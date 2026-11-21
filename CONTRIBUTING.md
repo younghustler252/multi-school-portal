@@ -14,6 +14,7 @@ Each module has one owner who reviews changes to it. Do not edit another owner's
 | Area | Owner |
 |---|---|
 | Finance (ledger, fees, payments, payroll, reconciliation), school settings, message templates, notifications, automation, provisioning visibility | @younghustler252 |
+| Analytics (reports built on other modules' data: school, branch and platform analytics) | @younghustler252 (nominated as backend lead; reads other modules' data, never edits their rules) |
 | Attendance, graduation and other modules named in `docs/*_NOTES.md` as someone else's | the developer who wrote the notes (add the name here) |
 
 ## Adding or changing an API route

@@ -1,6 +1,6 @@
 # Analytics API Contract (Proposal)
 
-> **Status:** Revision 2 for review. Not implemented. Envelopes verified against `shared/utils/api-response.ts`. Add types to `packages/contracts` in the implementation PR (CONTRIBUTING rule 7).
+> **Status:** Revision 3. Stage 1 implemented: `GET /analytics/capabilities` and the shared foundation. Report endpoints are added in Stages 2 to 5. Envelopes verified against `shared/utils/api-response.ts`. Add types to `packages/contracts` in the implementation PR (CONTRIBUTING rule 7).
 
 ## Routes
 
@@ -74,3 +74,22 @@ Returns, for the current school and caller: which analytics areas are entitled, 
 - **D5:** ranges spanning a timezone change: recommend splitting by effective period and returning one series per zone; reject only if the caller asks for a single bucket.
 - **D13:** branch-scoped Finance Analytics (needs a new scoped permission); v1 is school-wide finance only.
 - **D14:** payment day source: `paidAt` rule in audit section 14, or the journal entry date.
+
+## Implementation status
+
+| Route | Stage | State |
+|---|---|---|
+| `GET /analytics/capabilities` | 1 | implemented (any analytics permission; not plan-gated) |
+| `GET /analytics/overview`, `/students`, `/staff`, `/attendance` | 2 | not started |
+| `GET /analytics/academics`, `/finance`, CSV exports | 3 | not started |
+| `GET /platform/analytics/*` | 4 | not started |
+
+**Guard order for every report route:** `authenticate`, `requireTenant`, `requireAnalytics(area)` (permission, then plan entitlement), then `resolveRange` (lookback, maximum range, future dates) **before** any query runs.
+
+**Error codes implemented (Stage 1):** `ANALYTICS_INVALID_RANGE` (400), `ANALYTICS_LOOKBACK_EXCEEDED` (403), `ANALYTICS_RANGE_TOO_LARGE` (403), `ANALYTICS_TOO_MANY_BUCKETS` (400), `ANALYTICS_BRANCH_FORBIDDEN` (403), `ANALYTICS_EXPORT_ROWS_EXCEEDED` (403, used from Stage 3), plus the existing `FEATURE_NOT_AVAILABLE` and `PERMISSION_DENIED`. `ANALYTICS_TIMEZONE_CHANGE_IN_RANGE` is **not used**: decision 3 splits such ranges into segments instead of refusing them.
+
+**Period shape (final):** responses carry `period.segments[]`, one per time zone the school used in the range, each with its local dates and half-open UTC bounds; segments tile time exactly. Types are in `packages/contracts/src/analytics.ts`.
+
+**Capabilities response:** see `AnalyticsCapabilities` in the contracts package. Day grouping is capped at 400 points per report.
+
+**Role grants:** no role template was changed. The keys `analytics.view`, `analytics.finance.view`, `analytics.export` and `platform.analytics.view` are registered; a school admin holds them automatically, other roles receive them through the role editor or a reviewed template change (Stage 2 proposes the template change together with its guard-test update).

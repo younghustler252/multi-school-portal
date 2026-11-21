@@ -125,3 +125,15 @@ Scheduled reports, saved views and PDF export are not tested because they are no
 ## 5. Reporting results
 
 The PR description lists: commands run with pass/fail counts, tests skipped and why (for example no `TEST_DATABASE_URL`), and any case ID not covered. No result is claimed that was not executed.
+
+## 6. Stage 1 results (executed)
+
+Run with `tsx --import ./tests/setup/env.ts --test` on 2026-11-21. Files: `apps/api/tests/analytics/{time-zone,reporting-period,analytics-scope,access,timezone-and-defaults}.test.ts` plus the contract parity pair in `tests/contracts/parity.test.ts`.
+
+- Analytics tests: **63 passed, 0 failed.**
+- Existing suites touched by Stage 1 (contracts, foundation registries, school, roles, architecture): **71 passed, 0 failed.**
+- Routes, security, events, subscriptions, setup, shared, infrastructure: 176 passed, **1 failed**: `events.types.migration` expects the last three tenant migrations to be the event-type ones, but later tenant migrations already exist on `refactor/api`. Pre-existing and unrelated; not changed.
+- Typecheck (`tsc --noEmit`): **3 errors, all pre-existing and outside analytics** (the committed tenant client lacks `auditOutbox`; one in `billing-engine.service.ts`). No error in any file touched by Stage 1.
+- Not run: database integration tests (no database in this environment), the full suite, lint, and the migration against a real PostgreSQL (the SQL, including the audit-log backfill, is unexecuted).
+
+Cases covered so far: T1 to T8, T10, T13 (pure, plus the school-day `today` in capabilities), E1 to E6, E9, E11, E14, A2 to A5, A7, A8, A10, the entitlement-default sync (approved matrix, additive, idempotent). Not yet covered: T9 at use-case level, T11, T12, T14, E7, E8, E10, E12, E13, E15, A1, A6, A9, A11, A12 and all M, R cases (they depend on later stages or a database).

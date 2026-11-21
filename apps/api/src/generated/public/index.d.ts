@@ -19,6 +19,11 @@ export type PrismaPromise<T> = $Public.PrismaPromise<T>
  */
 export type School = $Result.DefaultSelection<Prisma.$SchoolPayload>
 /**
+ * Model SchoolTimezoneHistory
+ * 
+ */
+export type SchoolTimezoneHistory = $Result.DefaultSelection<Prisma.$SchoolTimezoneHistoryPayload>
+/**
  * Model SchoolDocument
  * 
  */
@@ -78,6 +83,11 @@ export type SubscriptionInvoiceItem = $Result.DefaultSelection<Prisma.$Subscript
  * 
  */
 export type PaymentAttempt = $Result.DefaultSelection<Prisma.$PaymentAttemptPayload>
+/**
+ * Model CapturedPaymentException
+ * 
+ */
+export type CapturedPaymentException = $Result.DefaultSelection<Prisma.$CapturedPaymentExceptionPayload>
 /**
  * Model PaymentMethod
  * 
@@ -396,6 +406,7 @@ export type PaymentAttemptMethod = (typeof PaymentAttemptMethod)[keyof typeof Pa
 
 export const WebhookEventStatus: {
   received: 'received',
+  processing: 'processing',
   processed: 'processed',
   ignored: 'ignored',
   failed: 'failed'
@@ -533,6 +544,27 @@ export const FeedbackStatus: {
 };
 
 export type FeedbackStatus = (typeof FeedbackStatus)[keyof typeof FeedbackStatus]
+
+
+export const CapturedPaymentExceptionKind: {
+  paid_on_void: 'paid_on_void',
+  duplicate_payment: 'duplicate_payment',
+  amount_mismatch: 'amount_mismatch',
+  superseded: 'superseded',
+  coupon_exhausted: 'coupon_exhausted'
+};
+
+export type CapturedPaymentExceptionKind = (typeof CapturedPaymentExceptionKind)[keyof typeof CapturedPaymentExceptionKind]
+
+
+export const CapturedPaymentExceptionStatus: {
+  open: 'open',
+  refunded: 'refunded',
+  applied_manually: 'applied_manually',
+  dismissed: 'dismissed'
+};
+
+export type CapturedPaymentExceptionStatus = (typeof CapturedPaymentExceptionStatus)[keyof typeof CapturedPaymentExceptionStatus]
 
 
 export const LedgerAccountType: {
@@ -683,6 +715,14 @@ export type FeedbackStatus = $Enums.FeedbackStatus
 
 export const FeedbackStatus: typeof $Enums.FeedbackStatus
 
+export type CapturedPaymentExceptionKind = $Enums.CapturedPaymentExceptionKind
+
+export const CapturedPaymentExceptionKind: typeof $Enums.CapturedPaymentExceptionKind
+
+export type CapturedPaymentExceptionStatus = $Enums.CapturedPaymentExceptionStatus
+
+export const CapturedPaymentExceptionStatus: typeof $Enums.CapturedPaymentExceptionStatus
+
 export type LedgerAccountType = $Enums.LedgerAccountType
 
 export const LedgerAccountType: typeof $Enums.LedgerAccountType
@@ -819,6 +859,16 @@ export class PrismaClient<
   get school(): Prisma.SchoolDelegate<ExtArgs, ClientOptions>;
 
   /**
+   * `prisma.schoolTimezoneHistory`: Exposes CRUD operations for the **SchoolTimezoneHistory** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more SchoolTimezoneHistories
+    * const schoolTimezoneHistories = await prisma.schoolTimezoneHistory.findMany()
+    * ```
+    */
+  get schoolTimezoneHistory(): Prisma.SchoolTimezoneHistoryDelegate<ExtArgs, ClientOptions>;
+
+  /**
    * `prisma.schoolDocument`: Exposes CRUD operations for the **SchoolDocument** model.
     * Example usage:
     * ```ts
@@ -937,6 +987,16 @@ export class PrismaClient<
     * ```
     */
   get paymentAttempt(): Prisma.PaymentAttemptDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.capturedPaymentException`: Exposes CRUD operations for the **CapturedPaymentException** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more CapturedPaymentExceptions
+    * const capturedPaymentExceptions = await prisma.capturedPaymentException.findMany()
+    * ```
+    */
+  get capturedPaymentException(): Prisma.CapturedPaymentExceptionDelegate<ExtArgs, ClientOptions>;
 
   /**
    * `prisma.paymentMethod`: Exposes CRUD operations for the **PaymentMethod** model.
@@ -1605,6 +1665,7 @@ export namespace Prisma {
 
   export const ModelName: {
     School: 'School',
+    SchoolTimezoneHistory: 'SchoolTimezoneHistory',
     SchoolDocument: 'SchoolDocument',
     User: 'User',
     UserSchool: 'UserSchool',
@@ -1617,6 +1678,7 @@ export namespace Prisma {
     SubscriptionInvoice: 'SubscriptionInvoice',
     SubscriptionInvoiceItem: 'SubscriptionInvoiceItem',
     PaymentAttempt: 'PaymentAttempt',
+    CapturedPaymentException: 'CapturedPaymentException',
     PaymentMethod: 'PaymentMethod',
     WebhookEvent: 'WebhookEvent',
     BillingNotice: 'BillingNotice',
@@ -1654,7 +1716,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "school" | "schoolDocument" | "user" | "userSchool" | "otp" | "refreshToken" | "invite" | "plan" | "subscription" | "coupon" | "subscriptionInvoice" | "subscriptionInvoiceItem" | "paymentAttempt" | "paymentMethod" | "webhookEvent" | "billingNotice" | "platformSequence" | "platformRole" | "platformRolePermission" | "platformMember" | "platformMemberRole" | "permissionDefinition" | "roleTemplate" | "roleTemplatePermission" | "featureDefinition" | "planEntitlement" | "schoolEntitlementOverride" | "settingDefinition" | "messageTemplate" | "auditLog" | "platformNotification" | "platformNotificationRecipient" | "platformSettings" | "feedback" | "ledgerAccountTemplate"
+      modelProps: "school" | "schoolTimezoneHistory" | "schoolDocument" | "user" | "userSchool" | "otp" | "refreshToken" | "invite" | "plan" | "subscription" | "coupon" | "subscriptionInvoice" | "subscriptionInvoiceItem" | "paymentAttempt" | "capturedPaymentException" | "paymentMethod" | "webhookEvent" | "billingNotice" | "platformSequence" | "platformRole" | "platformRolePermission" | "platformMember" | "platformMemberRole" | "permissionDefinition" | "roleTemplate" | "roleTemplatePermission" | "featureDefinition" | "planEntitlement" | "schoolEntitlementOverride" | "settingDefinition" | "messageTemplate" | "auditLog" | "platformNotification" | "platformNotificationRecipient" | "platformSettings" | "feedback" | "ledgerAccountTemplate"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -1729,6 +1791,80 @@ export namespace Prisma {
           count: {
             args: Prisma.SchoolCountArgs<ExtArgs>
             result: $Utils.Optional<SchoolCountAggregateOutputType> | number
+          }
+        }
+      }
+      SchoolTimezoneHistory: {
+        payload: Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>
+        fields: Prisma.SchoolTimezoneHistoryFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.SchoolTimezoneHistoryFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.SchoolTimezoneHistoryFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          findFirst: {
+            args: Prisma.SchoolTimezoneHistoryFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.SchoolTimezoneHistoryFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          findMany: {
+            args: Prisma.SchoolTimezoneHistoryFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>[]
+          }
+          create: {
+            args: Prisma.SchoolTimezoneHistoryCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          createMany: {
+            args: Prisma.SchoolTimezoneHistoryCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.SchoolTimezoneHistoryCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>[]
+          }
+          delete: {
+            args: Prisma.SchoolTimezoneHistoryDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          update: {
+            args: Prisma.SchoolTimezoneHistoryUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          deleteMany: {
+            args: Prisma.SchoolTimezoneHistoryDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.SchoolTimezoneHistoryUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.SchoolTimezoneHistoryUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>[]
+          }
+          upsert: {
+            args: Prisma.SchoolTimezoneHistoryUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          aggregate: {
+            args: Prisma.SchoolTimezoneHistoryAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateSchoolTimezoneHistory>
+          }
+          groupBy: {
+            args: Prisma.SchoolTimezoneHistoryGroupByArgs<ExtArgs>
+            result: $Utils.Optional<SchoolTimezoneHistoryGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.SchoolTimezoneHistoryCountArgs<ExtArgs>
+            result: $Utils.Optional<SchoolTimezoneHistoryCountAggregateOutputType> | number
           }
         }
       }
@@ -2617,6 +2753,80 @@ export namespace Prisma {
           count: {
             args: Prisma.PaymentAttemptCountArgs<ExtArgs>
             result: $Utils.Optional<PaymentAttemptCountAggregateOutputType> | number
+          }
+        }
+      }
+      CapturedPaymentException: {
+        payload: Prisma.$CapturedPaymentExceptionPayload<ExtArgs>
+        fields: Prisma.CapturedPaymentExceptionFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.CapturedPaymentExceptionFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CapturedPaymentExceptionPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.CapturedPaymentExceptionFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CapturedPaymentExceptionPayload>
+          }
+          findFirst: {
+            args: Prisma.CapturedPaymentExceptionFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CapturedPaymentExceptionPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.CapturedPaymentExceptionFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CapturedPaymentExceptionPayload>
+          }
+          findMany: {
+            args: Prisma.CapturedPaymentExceptionFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CapturedPaymentExceptionPayload>[]
+          }
+          create: {
+            args: Prisma.CapturedPaymentExceptionCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CapturedPaymentExceptionPayload>
+          }
+          createMany: {
+            args: Prisma.CapturedPaymentExceptionCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.CapturedPaymentExceptionCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CapturedPaymentExceptionPayload>[]
+          }
+          delete: {
+            args: Prisma.CapturedPaymentExceptionDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CapturedPaymentExceptionPayload>
+          }
+          update: {
+            args: Prisma.CapturedPaymentExceptionUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CapturedPaymentExceptionPayload>
+          }
+          deleteMany: {
+            args: Prisma.CapturedPaymentExceptionDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.CapturedPaymentExceptionUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.CapturedPaymentExceptionUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CapturedPaymentExceptionPayload>[]
+          }
+          upsert: {
+            args: Prisma.CapturedPaymentExceptionUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$CapturedPaymentExceptionPayload>
+          }
+          aggregate: {
+            args: Prisma.CapturedPaymentExceptionAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateCapturedPaymentException>
+          }
+          groupBy: {
+            args: Prisma.CapturedPaymentExceptionGroupByArgs<ExtArgs>
+            result: $Utils.Optional<CapturedPaymentExceptionGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.CapturedPaymentExceptionCountArgs<ExtArgs>
+            result: $Utils.Optional<CapturedPaymentExceptionCountAggregateOutputType> | number
           }
         }
       }
@@ -4372,6 +4582,7 @@ export namespace Prisma {
   }
   export type GlobalOmitConfig = {
     school?: SchoolOmit
+    schoolTimezoneHistory?: SchoolTimezoneHistoryOmit
     schoolDocument?: SchoolDocumentOmit
     user?: UserOmit
     userSchool?: UserSchoolOmit
@@ -4384,6 +4595,7 @@ export namespace Prisma {
     subscriptionInvoice?: SubscriptionInvoiceOmit
     subscriptionInvoiceItem?: SubscriptionInvoiceItemOmit
     paymentAttempt?: PaymentAttemptOmit
+    capturedPaymentException?: CapturedPaymentExceptionOmit
     paymentMethod?: PaymentMethodOmit
     webhookEvent?: WebhookEventOmit
     billingNotice?: BillingNoticeOmit
@@ -4495,6 +4707,7 @@ export namespace Prisma {
     feedback: number
     subscriptionInvoices: number
     paymentMethods: number
+    timezoneHistory: number
   }
 
   export type SchoolCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -4507,6 +4720,7 @@ export namespace Prisma {
     feedback?: boolean | SchoolCountOutputTypeCountFeedbackArgs
     subscriptionInvoices?: boolean | SchoolCountOutputTypeCountSubscriptionInvoicesArgs
     paymentMethods?: boolean | SchoolCountOutputTypeCountPaymentMethodsArgs
+    timezoneHistory?: boolean | SchoolCountOutputTypeCountTimezoneHistoryArgs
   }
 
   // Custom InputTypes
@@ -4581,6 +4795,13 @@ export namespace Prisma {
    */
   export type SchoolCountOutputTypeCountPaymentMethodsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: PaymentMethodWhereInput
+  }
+
+  /**
+   * SchoolCountOutputType without action
+   */
+  export type SchoolCountOutputTypeCountTimezoneHistoryArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SchoolTimezoneHistoryWhereInput
   }
 
 
@@ -5440,6 +5661,7 @@ export namespace Prisma {
     feedback?: boolean | School$feedbackArgs<ExtArgs>
     subscriptionInvoices?: boolean | School$subscriptionInvoicesArgs<ExtArgs>
     paymentMethods?: boolean | School$paymentMethodsArgs<ExtArgs>
+    timezoneHistory?: boolean | School$timezoneHistoryArgs<ExtArgs>
     _count?: boolean | SchoolCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["school"]>
 
@@ -5571,6 +5793,7 @@ export namespace Prisma {
     feedback?: boolean | School$feedbackArgs<ExtArgs>
     subscriptionInvoices?: boolean | School$subscriptionInvoicesArgs<ExtArgs>
     paymentMethods?: boolean | School$paymentMethodsArgs<ExtArgs>
+    timezoneHistory?: boolean | School$timezoneHistoryArgs<ExtArgs>
     _count?: boolean | SchoolCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type SchoolIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
@@ -5588,6 +5811,7 @@ export namespace Prisma {
       feedback: Prisma.$FeedbackPayload<ExtArgs>[]
       subscriptionInvoices: Prisma.$SubscriptionInvoicePayload<ExtArgs>[]
       paymentMethods: Prisma.$PaymentMethodPayload<ExtArgs>[]
+      timezoneHistory: Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -6029,6 +6253,7 @@ export namespace Prisma {
     feedback<T extends School$feedbackArgs<ExtArgs> = {}>(args?: Subset<T, School$feedbackArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$FeedbackPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     subscriptionInvoices<T extends School$subscriptionInvoicesArgs<ExtArgs> = {}>(args?: Subset<T, School$subscriptionInvoicesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SubscriptionInvoicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     paymentMethods<T extends School$paymentMethodsArgs<ExtArgs> = {}>(args?: Subset<T, School$paymentMethodsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PaymentMethodPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    timezoneHistory<T extends School$timezoneHistoryArgs<ExtArgs> = {}>(args?: Subset<T, School$timezoneHistoryArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -6703,6 +6928,30 @@ export namespace Prisma {
   }
 
   /**
+   * School.timezoneHistory
+   */
+  export type School$timezoneHistoryArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    where?: SchoolTimezoneHistoryWhereInput
+    orderBy?: SchoolTimezoneHistoryOrderByWithRelationInput | SchoolTimezoneHistoryOrderByWithRelationInput[]
+    cursor?: SchoolTimezoneHistoryWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: SchoolTimezoneHistoryScalarFieldEnum | SchoolTimezoneHistoryScalarFieldEnum[]
+  }
+
+  /**
    * School without action
    */
   export type SchoolDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -6718,6 +6967,1095 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: SchoolInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model SchoolTimezoneHistory
+   */
+
+  export type AggregateSchoolTimezoneHistory = {
+    _count: SchoolTimezoneHistoryCountAggregateOutputType | null
+    _min: SchoolTimezoneHistoryMinAggregateOutputType | null
+    _max: SchoolTimezoneHistoryMaxAggregateOutputType | null
+  }
+
+  export type SchoolTimezoneHistoryMinAggregateOutputType = {
+    id: string | null
+    schoolId: string | null
+    timezone: string | null
+    effectiveFrom: Date | null
+    effectiveTo: Date | null
+    changedById: string | null
+    createdAt: Date | null
+  }
+
+  export type SchoolTimezoneHistoryMaxAggregateOutputType = {
+    id: string | null
+    schoolId: string | null
+    timezone: string | null
+    effectiveFrom: Date | null
+    effectiveTo: Date | null
+    changedById: string | null
+    createdAt: Date | null
+  }
+
+  export type SchoolTimezoneHistoryCountAggregateOutputType = {
+    id: number
+    schoolId: number
+    timezone: number
+    effectiveFrom: number
+    effectiveTo: number
+    changedById: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type SchoolTimezoneHistoryMinAggregateInputType = {
+    id?: true
+    schoolId?: true
+    timezone?: true
+    effectiveFrom?: true
+    effectiveTo?: true
+    changedById?: true
+    createdAt?: true
+  }
+
+  export type SchoolTimezoneHistoryMaxAggregateInputType = {
+    id?: true
+    schoolId?: true
+    timezone?: true
+    effectiveFrom?: true
+    effectiveTo?: true
+    changedById?: true
+    createdAt?: true
+  }
+
+  export type SchoolTimezoneHistoryCountAggregateInputType = {
+    id?: true
+    schoolId?: true
+    timezone?: true
+    effectiveFrom?: true
+    effectiveTo?: true
+    changedById?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type SchoolTimezoneHistoryAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SchoolTimezoneHistory to aggregate.
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SchoolTimezoneHistories to fetch.
+     */
+    orderBy?: SchoolTimezoneHistoryOrderByWithRelationInput | SchoolTimezoneHistoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: SchoolTimezoneHistoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SchoolTimezoneHistories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SchoolTimezoneHistories.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned SchoolTimezoneHistories
+    **/
+    _count?: true | SchoolTimezoneHistoryCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: SchoolTimezoneHistoryMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: SchoolTimezoneHistoryMaxAggregateInputType
+  }
+
+  export type GetSchoolTimezoneHistoryAggregateType<T extends SchoolTimezoneHistoryAggregateArgs> = {
+        [P in keyof T & keyof AggregateSchoolTimezoneHistory]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateSchoolTimezoneHistory[P]>
+      : GetScalarType<T[P], AggregateSchoolTimezoneHistory[P]>
+  }
+
+
+
+
+  export type SchoolTimezoneHistoryGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SchoolTimezoneHistoryWhereInput
+    orderBy?: SchoolTimezoneHistoryOrderByWithAggregationInput | SchoolTimezoneHistoryOrderByWithAggregationInput[]
+    by: SchoolTimezoneHistoryScalarFieldEnum[] | SchoolTimezoneHistoryScalarFieldEnum
+    having?: SchoolTimezoneHistoryScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: SchoolTimezoneHistoryCountAggregateInputType | true
+    _min?: SchoolTimezoneHistoryMinAggregateInputType
+    _max?: SchoolTimezoneHistoryMaxAggregateInputType
+  }
+
+  export type SchoolTimezoneHistoryGroupByOutputType = {
+    id: string
+    schoolId: string
+    timezone: string
+    effectiveFrom: Date
+    effectiveTo: Date | null
+    changedById: string | null
+    createdAt: Date
+    _count: SchoolTimezoneHistoryCountAggregateOutputType | null
+    _min: SchoolTimezoneHistoryMinAggregateOutputType | null
+    _max: SchoolTimezoneHistoryMaxAggregateOutputType | null
+  }
+
+  type GetSchoolTimezoneHistoryGroupByPayload<T extends SchoolTimezoneHistoryGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<SchoolTimezoneHistoryGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof SchoolTimezoneHistoryGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], SchoolTimezoneHistoryGroupByOutputType[P]>
+            : GetScalarType<T[P], SchoolTimezoneHistoryGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type SchoolTimezoneHistorySelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    schoolId?: boolean
+    timezone?: boolean
+    effectiveFrom?: boolean
+    effectiveTo?: boolean
+    changedById?: boolean
+    createdAt?: boolean
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["schoolTimezoneHistory"]>
+
+  export type SchoolTimezoneHistorySelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    schoolId?: boolean
+    timezone?: boolean
+    effectiveFrom?: boolean
+    effectiveTo?: boolean
+    changedById?: boolean
+    createdAt?: boolean
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["schoolTimezoneHistory"]>
+
+  export type SchoolTimezoneHistorySelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    schoolId?: boolean
+    timezone?: boolean
+    effectiveFrom?: boolean
+    effectiveTo?: boolean
+    changedById?: boolean
+    createdAt?: boolean
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["schoolTimezoneHistory"]>
+
+  export type SchoolTimezoneHistorySelectScalar = {
+    id?: boolean
+    schoolId?: boolean
+    timezone?: boolean
+    effectiveFrom?: boolean
+    effectiveTo?: boolean
+    changedById?: boolean
+    createdAt?: boolean
+  }
+
+  export type SchoolTimezoneHistoryOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "schoolId" | "timezone" | "effectiveFrom" | "effectiveTo" | "changedById" | "createdAt", ExtArgs["result"]["schoolTimezoneHistory"]>
+  export type SchoolTimezoneHistoryInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }
+  export type SchoolTimezoneHistoryIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }
+  export type SchoolTimezoneHistoryIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }
+
+  export type $SchoolTimezoneHistoryPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "SchoolTimezoneHistory"
+    objects: {
+      school: Prisma.$SchoolPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      schoolId: string
+      timezone: string
+      effectiveFrom: Date
+      effectiveTo: Date | null
+      changedById: string | null
+      createdAt: Date
+    }, ExtArgs["result"]["schoolTimezoneHistory"]>
+    composites: {}
+  }
+
+  type SchoolTimezoneHistoryGetPayload<S extends boolean | null | undefined | SchoolTimezoneHistoryDefaultArgs> = $Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload, S>
+
+  type SchoolTimezoneHistoryCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<SchoolTimezoneHistoryFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: SchoolTimezoneHistoryCountAggregateInputType | true
+    }
+
+  export interface SchoolTimezoneHistoryDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['SchoolTimezoneHistory'], meta: { name: 'SchoolTimezoneHistory' } }
+    /**
+     * Find zero or one SchoolTimezoneHistory that matches the filter.
+     * @param {SchoolTimezoneHistoryFindUniqueArgs} args - Arguments to find a SchoolTimezoneHistory
+     * @example
+     * // Get one SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends SchoolTimezoneHistoryFindUniqueArgs>(args: SelectSubset<T, SchoolTimezoneHistoryFindUniqueArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one SchoolTimezoneHistory that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {SchoolTimezoneHistoryFindUniqueOrThrowArgs} args - Arguments to find a SchoolTimezoneHistory
+     * @example
+     * // Get one SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends SchoolTimezoneHistoryFindUniqueOrThrowArgs>(args: SelectSubset<T, SchoolTimezoneHistoryFindUniqueOrThrowArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SchoolTimezoneHistory that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryFindFirstArgs} args - Arguments to find a SchoolTimezoneHistory
+     * @example
+     * // Get one SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends SchoolTimezoneHistoryFindFirstArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryFindFirstArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SchoolTimezoneHistory that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryFindFirstOrThrowArgs} args - Arguments to find a SchoolTimezoneHistory
+     * @example
+     * // Get one SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends SchoolTimezoneHistoryFindFirstOrThrowArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryFindFirstOrThrowArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more SchoolTimezoneHistories that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all SchoolTimezoneHistories
+     * const schoolTimezoneHistories = await prisma.schoolTimezoneHistory.findMany()
+     * 
+     * // Get first 10 SchoolTimezoneHistories
+     * const schoolTimezoneHistories = await prisma.schoolTimezoneHistory.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const schoolTimezoneHistoryWithIdOnly = await prisma.schoolTimezoneHistory.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends SchoolTimezoneHistoryFindManyArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a SchoolTimezoneHistory.
+     * @param {SchoolTimezoneHistoryCreateArgs} args - Arguments to create a SchoolTimezoneHistory.
+     * @example
+     * // Create one SchoolTimezoneHistory
+     * const SchoolTimezoneHistory = await prisma.schoolTimezoneHistory.create({
+     *   data: {
+     *     // ... data to create a SchoolTimezoneHistory
+     *   }
+     * })
+     * 
+     */
+    create<T extends SchoolTimezoneHistoryCreateArgs>(args: SelectSubset<T, SchoolTimezoneHistoryCreateArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many SchoolTimezoneHistories.
+     * @param {SchoolTimezoneHistoryCreateManyArgs} args - Arguments to create many SchoolTimezoneHistories.
+     * @example
+     * // Create many SchoolTimezoneHistories
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends SchoolTimezoneHistoryCreateManyArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many SchoolTimezoneHistories and returns the data saved in the database.
+     * @param {SchoolTimezoneHistoryCreateManyAndReturnArgs} args - Arguments to create many SchoolTimezoneHistories.
+     * @example
+     * // Create many SchoolTimezoneHistories
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many SchoolTimezoneHistories and only return the `id`
+     * const schoolTimezoneHistoryWithIdOnly = await prisma.schoolTimezoneHistory.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends SchoolTimezoneHistoryCreateManyAndReturnArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a SchoolTimezoneHistory.
+     * @param {SchoolTimezoneHistoryDeleteArgs} args - Arguments to delete one SchoolTimezoneHistory.
+     * @example
+     * // Delete one SchoolTimezoneHistory
+     * const SchoolTimezoneHistory = await prisma.schoolTimezoneHistory.delete({
+     *   where: {
+     *     // ... filter to delete one SchoolTimezoneHistory
+     *   }
+     * })
+     * 
+     */
+    delete<T extends SchoolTimezoneHistoryDeleteArgs>(args: SelectSubset<T, SchoolTimezoneHistoryDeleteArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one SchoolTimezoneHistory.
+     * @param {SchoolTimezoneHistoryUpdateArgs} args - Arguments to update one SchoolTimezoneHistory.
+     * @example
+     * // Update one SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends SchoolTimezoneHistoryUpdateArgs>(args: SelectSubset<T, SchoolTimezoneHistoryUpdateArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more SchoolTimezoneHistories.
+     * @param {SchoolTimezoneHistoryDeleteManyArgs} args - Arguments to filter SchoolTimezoneHistories to delete.
+     * @example
+     * // Delete a few SchoolTimezoneHistories
+     * const { count } = await prisma.schoolTimezoneHistory.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends SchoolTimezoneHistoryDeleteManyArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SchoolTimezoneHistories.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many SchoolTimezoneHistories
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends SchoolTimezoneHistoryUpdateManyArgs>(args: SelectSubset<T, SchoolTimezoneHistoryUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SchoolTimezoneHistories and returns the data updated in the database.
+     * @param {SchoolTimezoneHistoryUpdateManyAndReturnArgs} args - Arguments to update many SchoolTimezoneHistories.
+     * @example
+     * // Update many SchoolTimezoneHistories
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more SchoolTimezoneHistories and only return the `id`
+     * const schoolTimezoneHistoryWithIdOnly = await prisma.schoolTimezoneHistory.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends SchoolTimezoneHistoryUpdateManyAndReturnArgs>(args: SelectSubset<T, SchoolTimezoneHistoryUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one SchoolTimezoneHistory.
+     * @param {SchoolTimezoneHistoryUpsertArgs} args - Arguments to update or create a SchoolTimezoneHistory.
+     * @example
+     * // Update or create a SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.upsert({
+     *   create: {
+     *     // ... data to create a SchoolTimezoneHistory
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the SchoolTimezoneHistory we want to update
+     *   }
+     * })
+     */
+    upsert<T extends SchoolTimezoneHistoryUpsertArgs>(args: SelectSubset<T, SchoolTimezoneHistoryUpsertArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of SchoolTimezoneHistories.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryCountArgs} args - Arguments to filter SchoolTimezoneHistories to count.
+     * @example
+     * // Count the number of SchoolTimezoneHistories
+     * const count = await prisma.schoolTimezoneHistory.count({
+     *   where: {
+     *     // ... the filter for the SchoolTimezoneHistories we want to count
+     *   }
+     * })
+    **/
+    count<T extends SchoolTimezoneHistoryCountArgs>(
+      args?: Subset<T, SchoolTimezoneHistoryCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], SchoolTimezoneHistoryCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a SchoolTimezoneHistory.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends SchoolTimezoneHistoryAggregateArgs>(args: Subset<T, SchoolTimezoneHistoryAggregateArgs>): Prisma.PrismaPromise<GetSchoolTimezoneHistoryAggregateType<T>>
+
+    /**
+     * Group by SchoolTimezoneHistory.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends SchoolTimezoneHistoryGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: SchoolTimezoneHistoryGroupByArgs['orderBy'] }
+        : { orderBy?: SchoolTimezoneHistoryGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, SchoolTimezoneHistoryGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetSchoolTimezoneHistoryGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the SchoolTimezoneHistory model
+   */
+  readonly fields: SchoolTimezoneHistoryFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for SchoolTimezoneHistory.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__SchoolTimezoneHistoryClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    school<T extends SchoolDefaultArgs<ExtArgs> = {}>(args?: Subset<T, SchoolDefaultArgs<ExtArgs>>): Prisma__SchoolClient<$Result.GetResult<Prisma.$SchoolPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the SchoolTimezoneHistory model
+   */
+  interface SchoolTimezoneHistoryFieldRefs {
+    readonly id: FieldRef<"SchoolTimezoneHistory", 'String'>
+    readonly schoolId: FieldRef<"SchoolTimezoneHistory", 'String'>
+    readonly timezone: FieldRef<"SchoolTimezoneHistory", 'String'>
+    readonly effectiveFrom: FieldRef<"SchoolTimezoneHistory", 'DateTime'>
+    readonly effectiveTo: FieldRef<"SchoolTimezoneHistory", 'DateTime'>
+    readonly changedById: FieldRef<"SchoolTimezoneHistory", 'String'>
+    readonly createdAt: FieldRef<"SchoolTimezoneHistory", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * SchoolTimezoneHistory findUnique
+   */
+  export type SchoolTimezoneHistoryFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter, which SchoolTimezoneHistory to fetch.
+     */
+    where: SchoolTimezoneHistoryWhereUniqueInput
+  }
+
+  /**
+   * SchoolTimezoneHistory findUniqueOrThrow
+   */
+  export type SchoolTimezoneHistoryFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter, which SchoolTimezoneHistory to fetch.
+     */
+    where: SchoolTimezoneHistoryWhereUniqueInput
+  }
+
+  /**
+   * SchoolTimezoneHistory findFirst
+   */
+  export type SchoolTimezoneHistoryFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter, which SchoolTimezoneHistory to fetch.
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SchoolTimezoneHistories to fetch.
+     */
+    orderBy?: SchoolTimezoneHistoryOrderByWithRelationInput | SchoolTimezoneHistoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SchoolTimezoneHistories.
+     */
+    cursor?: SchoolTimezoneHistoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SchoolTimezoneHistories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SchoolTimezoneHistories.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SchoolTimezoneHistories.
+     */
+    distinct?: SchoolTimezoneHistoryScalarFieldEnum | SchoolTimezoneHistoryScalarFieldEnum[]
+  }
+
+  /**
+   * SchoolTimezoneHistory findFirstOrThrow
+   */
+  export type SchoolTimezoneHistoryFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter, which SchoolTimezoneHistory to fetch.
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SchoolTimezoneHistories to fetch.
+     */
+    orderBy?: SchoolTimezoneHistoryOrderByWithRelationInput | SchoolTimezoneHistoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SchoolTimezoneHistories.
+     */
+    cursor?: SchoolTimezoneHistoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SchoolTimezoneHistories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SchoolTimezoneHistories.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SchoolTimezoneHistories.
+     */
+    distinct?: SchoolTimezoneHistoryScalarFieldEnum | SchoolTimezoneHistoryScalarFieldEnum[]
+  }
+
+  /**
+   * SchoolTimezoneHistory findMany
+   */
+  export type SchoolTimezoneHistoryFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter, which SchoolTimezoneHistories to fetch.
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SchoolTimezoneHistories to fetch.
+     */
+    orderBy?: SchoolTimezoneHistoryOrderByWithRelationInput | SchoolTimezoneHistoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing SchoolTimezoneHistories.
+     */
+    cursor?: SchoolTimezoneHistoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SchoolTimezoneHistories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SchoolTimezoneHistories.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SchoolTimezoneHistories.
+     */
+    distinct?: SchoolTimezoneHistoryScalarFieldEnum | SchoolTimezoneHistoryScalarFieldEnum[]
+  }
+
+  /**
+   * SchoolTimezoneHistory create
+   */
+  export type SchoolTimezoneHistoryCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * The data needed to create a SchoolTimezoneHistory.
+     */
+    data: XOR<SchoolTimezoneHistoryCreateInput, SchoolTimezoneHistoryUncheckedCreateInput>
+  }
+
+  /**
+   * SchoolTimezoneHistory createMany
+   */
+  export type SchoolTimezoneHistoryCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many SchoolTimezoneHistories.
+     */
+    data: SchoolTimezoneHistoryCreateManyInput | SchoolTimezoneHistoryCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * SchoolTimezoneHistory createManyAndReturn
+   */
+  export type SchoolTimezoneHistoryCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * The data used to create many SchoolTimezoneHistories.
+     */
+    data: SchoolTimezoneHistoryCreateManyInput | SchoolTimezoneHistoryCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * SchoolTimezoneHistory update
+   */
+  export type SchoolTimezoneHistoryUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * The data needed to update a SchoolTimezoneHistory.
+     */
+    data: XOR<SchoolTimezoneHistoryUpdateInput, SchoolTimezoneHistoryUncheckedUpdateInput>
+    /**
+     * Choose, which SchoolTimezoneHistory to update.
+     */
+    where: SchoolTimezoneHistoryWhereUniqueInput
+  }
+
+  /**
+   * SchoolTimezoneHistory updateMany
+   */
+  export type SchoolTimezoneHistoryUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update SchoolTimezoneHistories.
+     */
+    data: XOR<SchoolTimezoneHistoryUpdateManyMutationInput, SchoolTimezoneHistoryUncheckedUpdateManyInput>
+    /**
+     * Filter which SchoolTimezoneHistories to update
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * Limit how many SchoolTimezoneHistories to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * SchoolTimezoneHistory updateManyAndReturn
+   */
+  export type SchoolTimezoneHistoryUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * The data used to update SchoolTimezoneHistories.
+     */
+    data: XOR<SchoolTimezoneHistoryUpdateManyMutationInput, SchoolTimezoneHistoryUncheckedUpdateManyInput>
+    /**
+     * Filter which SchoolTimezoneHistories to update
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * Limit how many SchoolTimezoneHistories to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * SchoolTimezoneHistory upsert
+   */
+  export type SchoolTimezoneHistoryUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * The filter to search for the SchoolTimezoneHistory to update in case it exists.
+     */
+    where: SchoolTimezoneHistoryWhereUniqueInput
+    /**
+     * In case the SchoolTimezoneHistory found by the `where` argument doesn't exist, create a new SchoolTimezoneHistory with this data.
+     */
+    create: XOR<SchoolTimezoneHistoryCreateInput, SchoolTimezoneHistoryUncheckedCreateInput>
+    /**
+     * In case the SchoolTimezoneHistory was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<SchoolTimezoneHistoryUpdateInput, SchoolTimezoneHistoryUncheckedUpdateInput>
+  }
+
+  /**
+   * SchoolTimezoneHistory delete
+   */
+  export type SchoolTimezoneHistoryDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter which SchoolTimezoneHistory to delete.
+     */
+    where: SchoolTimezoneHistoryWhereUniqueInput
+  }
+
+  /**
+   * SchoolTimezoneHistory deleteMany
+   */
+  export type SchoolTimezoneHistoryDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SchoolTimezoneHistories to delete
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * Limit how many SchoolTimezoneHistories to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * SchoolTimezoneHistory without action
+   */
+  export type SchoolTimezoneHistoryDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
   }
 
 
@@ -20358,6 +21696,8 @@ export namespace Prisma {
     failureReason: string | null
     createdAt: Date | null
     completedAt: Date | null
+    authorizationUrl: string | null
+    checkoutKey: string | null
   }
 
   export type PaymentAttemptMaxAggregateOutputType = {
@@ -20372,6 +21712,8 @@ export namespace Prisma {
     failureReason: string | null
     createdAt: Date | null
     completedAt: Date | null
+    authorizationUrl: string | null
+    checkoutKey: string | null
   }
 
   export type PaymentAttemptCountAggregateOutputType = {
@@ -20386,6 +21728,8 @@ export namespace Prisma {
     failureReason: number
     createdAt: number
     completedAt: number
+    authorizationUrl: number
+    checkoutKey: number
     _all: number
   }
 
@@ -20410,6 +21754,8 @@ export namespace Prisma {
     failureReason?: true
     createdAt?: true
     completedAt?: true
+    authorizationUrl?: true
+    checkoutKey?: true
   }
 
   export type PaymentAttemptMaxAggregateInputType = {
@@ -20424,6 +21770,8 @@ export namespace Prisma {
     failureReason?: true
     createdAt?: true
     completedAt?: true
+    authorizationUrl?: true
+    checkoutKey?: true
   }
 
   export type PaymentAttemptCountAggregateInputType = {
@@ -20438,6 +21786,8 @@ export namespace Prisma {
     failureReason?: true
     createdAt?: true
     completedAt?: true
+    authorizationUrl?: true
+    checkoutKey?: true
     _all?: true
   }
 
@@ -20539,6 +21889,8 @@ export namespace Prisma {
     failureReason: string | null
     createdAt: Date
     completedAt: Date | null
+    authorizationUrl: string | null
+    checkoutKey: string | null
     _count: PaymentAttemptCountAggregateOutputType | null
     _avg: PaymentAttemptAvgAggregateOutputType | null
     _sum: PaymentAttemptSumAggregateOutputType | null
@@ -20572,6 +21924,8 @@ export namespace Prisma {
     failureReason?: boolean
     createdAt?: boolean
     completedAt?: boolean
+    authorizationUrl?: boolean
+    checkoutKey?: boolean
     invoice?: boolean | SubscriptionInvoiceDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["paymentAttempt"]>
 
@@ -20587,6 +21941,8 @@ export namespace Prisma {
     failureReason?: boolean
     createdAt?: boolean
     completedAt?: boolean
+    authorizationUrl?: boolean
+    checkoutKey?: boolean
     invoice?: boolean | SubscriptionInvoiceDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["paymentAttempt"]>
 
@@ -20602,6 +21958,8 @@ export namespace Prisma {
     failureReason?: boolean
     createdAt?: boolean
     completedAt?: boolean
+    authorizationUrl?: boolean
+    checkoutKey?: boolean
     invoice?: boolean | SubscriptionInvoiceDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["paymentAttempt"]>
 
@@ -20617,9 +21975,11 @@ export namespace Prisma {
     failureReason?: boolean
     createdAt?: boolean
     completedAt?: boolean
+    authorizationUrl?: boolean
+    checkoutKey?: boolean
   }
 
-  export type PaymentAttemptOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "invoiceId" | "reference" | "amountKobo" | "status" | "method" | "paymentMethodId" | "providerStatus" | "failureReason" | "createdAt" | "completedAt", ExtArgs["result"]["paymentAttempt"]>
+  export type PaymentAttemptOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "invoiceId" | "reference" | "amountKobo" | "status" | "method" | "paymentMethodId" | "providerStatus" | "failureReason" | "createdAt" | "completedAt" | "authorizationUrl" | "checkoutKey", ExtArgs["result"]["paymentAttempt"]>
   export type PaymentAttemptInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     invoice?: boolean | SubscriptionInvoiceDefaultArgs<ExtArgs>
   }
@@ -20647,6 +22007,8 @@ export namespace Prisma {
       failureReason: string | null
       createdAt: Date
       completedAt: Date | null
+      authorizationUrl: string | null
+      checkoutKey: string | null
     }, ExtArgs["result"]["paymentAttempt"]>
     composites: {}
   }
@@ -21082,6 +22444,8 @@ export namespace Prisma {
     readonly failureReason: FieldRef<"PaymentAttempt", 'String'>
     readonly createdAt: FieldRef<"PaymentAttempt", 'DateTime'>
     readonly completedAt: FieldRef<"PaymentAttempt", 'DateTime'>
+    readonly authorizationUrl: FieldRef<"PaymentAttempt", 'String'>
+    readonly checkoutKey: FieldRef<"PaymentAttempt", 'String'>
   }
     
 
@@ -21498,6 +22862,1140 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: PaymentAttemptInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model CapturedPaymentException
+   */
+
+  export type AggregateCapturedPaymentException = {
+    _count: CapturedPaymentExceptionCountAggregateOutputType | null
+    _avg: CapturedPaymentExceptionAvgAggregateOutputType | null
+    _sum: CapturedPaymentExceptionSumAggregateOutputType | null
+    _min: CapturedPaymentExceptionMinAggregateOutputType | null
+    _max: CapturedPaymentExceptionMaxAggregateOutputType | null
+  }
+
+  export type CapturedPaymentExceptionAvgAggregateOutputType = {
+    amountKobo: number | null
+  }
+
+  export type CapturedPaymentExceptionSumAggregateOutputType = {
+    amountKobo: number | null
+  }
+
+  export type CapturedPaymentExceptionMinAggregateOutputType = {
+    id: string | null
+    attemptId: string | null
+    invoiceId: string | null
+    schoolId: string | null
+    kind: $Enums.CapturedPaymentExceptionKind | null
+    reference: string | null
+    amountKobo: number | null
+    status: $Enums.CapturedPaymentExceptionStatus | null
+    resolution: string | null
+    resolvedById: string | null
+    resolvedAt: Date | null
+    createdAt: Date | null
+  }
+
+  export type CapturedPaymentExceptionMaxAggregateOutputType = {
+    id: string | null
+    attemptId: string | null
+    invoiceId: string | null
+    schoolId: string | null
+    kind: $Enums.CapturedPaymentExceptionKind | null
+    reference: string | null
+    amountKobo: number | null
+    status: $Enums.CapturedPaymentExceptionStatus | null
+    resolution: string | null
+    resolvedById: string | null
+    resolvedAt: Date | null
+    createdAt: Date | null
+  }
+
+  export type CapturedPaymentExceptionCountAggregateOutputType = {
+    id: number
+    attemptId: number
+    invoiceId: number
+    schoolId: number
+    kind: number
+    reference: number
+    amountKobo: number
+    detail: number
+    status: number
+    resolution: number
+    resolvedById: number
+    resolvedAt: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type CapturedPaymentExceptionAvgAggregateInputType = {
+    amountKobo?: true
+  }
+
+  export type CapturedPaymentExceptionSumAggregateInputType = {
+    amountKobo?: true
+  }
+
+  export type CapturedPaymentExceptionMinAggregateInputType = {
+    id?: true
+    attemptId?: true
+    invoiceId?: true
+    schoolId?: true
+    kind?: true
+    reference?: true
+    amountKobo?: true
+    status?: true
+    resolution?: true
+    resolvedById?: true
+    resolvedAt?: true
+    createdAt?: true
+  }
+
+  export type CapturedPaymentExceptionMaxAggregateInputType = {
+    id?: true
+    attemptId?: true
+    invoiceId?: true
+    schoolId?: true
+    kind?: true
+    reference?: true
+    amountKobo?: true
+    status?: true
+    resolution?: true
+    resolvedById?: true
+    resolvedAt?: true
+    createdAt?: true
+  }
+
+  export type CapturedPaymentExceptionCountAggregateInputType = {
+    id?: true
+    attemptId?: true
+    invoiceId?: true
+    schoolId?: true
+    kind?: true
+    reference?: true
+    amountKobo?: true
+    detail?: true
+    status?: true
+    resolution?: true
+    resolvedById?: true
+    resolvedAt?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type CapturedPaymentExceptionAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which CapturedPaymentException to aggregate.
+     */
+    where?: CapturedPaymentExceptionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of CapturedPaymentExceptions to fetch.
+     */
+    orderBy?: CapturedPaymentExceptionOrderByWithRelationInput | CapturedPaymentExceptionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: CapturedPaymentExceptionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` CapturedPaymentExceptions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` CapturedPaymentExceptions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned CapturedPaymentExceptions
+    **/
+    _count?: true | CapturedPaymentExceptionCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: CapturedPaymentExceptionAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: CapturedPaymentExceptionSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: CapturedPaymentExceptionMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: CapturedPaymentExceptionMaxAggregateInputType
+  }
+
+  export type GetCapturedPaymentExceptionAggregateType<T extends CapturedPaymentExceptionAggregateArgs> = {
+        [P in keyof T & keyof AggregateCapturedPaymentException]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateCapturedPaymentException[P]>
+      : GetScalarType<T[P], AggregateCapturedPaymentException[P]>
+  }
+
+
+
+
+  export type CapturedPaymentExceptionGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: CapturedPaymentExceptionWhereInput
+    orderBy?: CapturedPaymentExceptionOrderByWithAggregationInput | CapturedPaymentExceptionOrderByWithAggregationInput[]
+    by: CapturedPaymentExceptionScalarFieldEnum[] | CapturedPaymentExceptionScalarFieldEnum
+    having?: CapturedPaymentExceptionScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: CapturedPaymentExceptionCountAggregateInputType | true
+    _avg?: CapturedPaymentExceptionAvgAggregateInputType
+    _sum?: CapturedPaymentExceptionSumAggregateInputType
+    _min?: CapturedPaymentExceptionMinAggregateInputType
+    _max?: CapturedPaymentExceptionMaxAggregateInputType
+  }
+
+  export type CapturedPaymentExceptionGroupByOutputType = {
+    id: string
+    attemptId: string
+    invoiceId: string
+    schoolId: string
+    kind: $Enums.CapturedPaymentExceptionKind
+    reference: string
+    amountKobo: number
+    detail: JsonValue | null
+    status: $Enums.CapturedPaymentExceptionStatus
+    resolution: string | null
+    resolvedById: string | null
+    resolvedAt: Date | null
+    createdAt: Date
+    _count: CapturedPaymentExceptionCountAggregateOutputType | null
+    _avg: CapturedPaymentExceptionAvgAggregateOutputType | null
+    _sum: CapturedPaymentExceptionSumAggregateOutputType | null
+    _min: CapturedPaymentExceptionMinAggregateOutputType | null
+    _max: CapturedPaymentExceptionMaxAggregateOutputType | null
+  }
+
+  type GetCapturedPaymentExceptionGroupByPayload<T extends CapturedPaymentExceptionGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<CapturedPaymentExceptionGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof CapturedPaymentExceptionGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], CapturedPaymentExceptionGroupByOutputType[P]>
+            : GetScalarType<T[P], CapturedPaymentExceptionGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type CapturedPaymentExceptionSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    attemptId?: boolean
+    invoiceId?: boolean
+    schoolId?: boolean
+    kind?: boolean
+    reference?: boolean
+    amountKobo?: boolean
+    detail?: boolean
+    status?: boolean
+    resolution?: boolean
+    resolvedById?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["capturedPaymentException"]>
+
+  export type CapturedPaymentExceptionSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    attemptId?: boolean
+    invoiceId?: boolean
+    schoolId?: boolean
+    kind?: boolean
+    reference?: boolean
+    amountKobo?: boolean
+    detail?: boolean
+    status?: boolean
+    resolution?: boolean
+    resolvedById?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["capturedPaymentException"]>
+
+  export type CapturedPaymentExceptionSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    attemptId?: boolean
+    invoiceId?: boolean
+    schoolId?: boolean
+    kind?: boolean
+    reference?: boolean
+    amountKobo?: boolean
+    detail?: boolean
+    status?: boolean
+    resolution?: boolean
+    resolvedById?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["capturedPaymentException"]>
+
+  export type CapturedPaymentExceptionSelectScalar = {
+    id?: boolean
+    attemptId?: boolean
+    invoiceId?: boolean
+    schoolId?: boolean
+    kind?: boolean
+    reference?: boolean
+    amountKobo?: boolean
+    detail?: boolean
+    status?: boolean
+    resolution?: boolean
+    resolvedById?: boolean
+    resolvedAt?: boolean
+    createdAt?: boolean
+  }
+
+  export type CapturedPaymentExceptionOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "attemptId" | "invoiceId" | "schoolId" | "kind" | "reference" | "amountKobo" | "detail" | "status" | "resolution" | "resolvedById" | "resolvedAt" | "createdAt", ExtArgs["result"]["capturedPaymentException"]>
+
+  export type $CapturedPaymentExceptionPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "CapturedPaymentException"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      attemptId: string
+      invoiceId: string
+      schoolId: string
+      kind: $Enums.CapturedPaymentExceptionKind
+      reference: string
+      amountKobo: number
+      detail: Prisma.JsonValue | null
+      status: $Enums.CapturedPaymentExceptionStatus
+      resolution: string | null
+      resolvedById: string | null
+      resolvedAt: Date | null
+      createdAt: Date
+    }, ExtArgs["result"]["capturedPaymentException"]>
+    composites: {}
+  }
+
+  type CapturedPaymentExceptionGetPayload<S extends boolean | null | undefined | CapturedPaymentExceptionDefaultArgs> = $Result.GetResult<Prisma.$CapturedPaymentExceptionPayload, S>
+
+  type CapturedPaymentExceptionCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<CapturedPaymentExceptionFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: CapturedPaymentExceptionCountAggregateInputType | true
+    }
+
+  export interface CapturedPaymentExceptionDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['CapturedPaymentException'], meta: { name: 'CapturedPaymentException' } }
+    /**
+     * Find zero or one CapturedPaymentException that matches the filter.
+     * @param {CapturedPaymentExceptionFindUniqueArgs} args - Arguments to find a CapturedPaymentException
+     * @example
+     * // Get one CapturedPaymentException
+     * const capturedPaymentException = await prisma.capturedPaymentException.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends CapturedPaymentExceptionFindUniqueArgs>(args: SelectSubset<T, CapturedPaymentExceptionFindUniqueArgs<ExtArgs>>): Prisma__CapturedPaymentExceptionClient<$Result.GetResult<Prisma.$CapturedPaymentExceptionPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one CapturedPaymentException that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {CapturedPaymentExceptionFindUniqueOrThrowArgs} args - Arguments to find a CapturedPaymentException
+     * @example
+     * // Get one CapturedPaymentException
+     * const capturedPaymentException = await prisma.capturedPaymentException.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends CapturedPaymentExceptionFindUniqueOrThrowArgs>(args: SelectSubset<T, CapturedPaymentExceptionFindUniqueOrThrowArgs<ExtArgs>>): Prisma__CapturedPaymentExceptionClient<$Result.GetResult<Prisma.$CapturedPaymentExceptionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first CapturedPaymentException that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CapturedPaymentExceptionFindFirstArgs} args - Arguments to find a CapturedPaymentException
+     * @example
+     * // Get one CapturedPaymentException
+     * const capturedPaymentException = await prisma.capturedPaymentException.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends CapturedPaymentExceptionFindFirstArgs>(args?: SelectSubset<T, CapturedPaymentExceptionFindFirstArgs<ExtArgs>>): Prisma__CapturedPaymentExceptionClient<$Result.GetResult<Prisma.$CapturedPaymentExceptionPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first CapturedPaymentException that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CapturedPaymentExceptionFindFirstOrThrowArgs} args - Arguments to find a CapturedPaymentException
+     * @example
+     * // Get one CapturedPaymentException
+     * const capturedPaymentException = await prisma.capturedPaymentException.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends CapturedPaymentExceptionFindFirstOrThrowArgs>(args?: SelectSubset<T, CapturedPaymentExceptionFindFirstOrThrowArgs<ExtArgs>>): Prisma__CapturedPaymentExceptionClient<$Result.GetResult<Prisma.$CapturedPaymentExceptionPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more CapturedPaymentExceptions that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CapturedPaymentExceptionFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all CapturedPaymentExceptions
+     * const capturedPaymentExceptions = await prisma.capturedPaymentException.findMany()
+     * 
+     * // Get first 10 CapturedPaymentExceptions
+     * const capturedPaymentExceptions = await prisma.capturedPaymentException.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const capturedPaymentExceptionWithIdOnly = await prisma.capturedPaymentException.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends CapturedPaymentExceptionFindManyArgs>(args?: SelectSubset<T, CapturedPaymentExceptionFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$CapturedPaymentExceptionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a CapturedPaymentException.
+     * @param {CapturedPaymentExceptionCreateArgs} args - Arguments to create a CapturedPaymentException.
+     * @example
+     * // Create one CapturedPaymentException
+     * const CapturedPaymentException = await prisma.capturedPaymentException.create({
+     *   data: {
+     *     // ... data to create a CapturedPaymentException
+     *   }
+     * })
+     * 
+     */
+    create<T extends CapturedPaymentExceptionCreateArgs>(args: SelectSubset<T, CapturedPaymentExceptionCreateArgs<ExtArgs>>): Prisma__CapturedPaymentExceptionClient<$Result.GetResult<Prisma.$CapturedPaymentExceptionPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many CapturedPaymentExceptions.
+     * @param {CapturedPaymentExceptionCreateManyArgs} args - Arguments to create many CapturedPaymentExceptions.
+     * @example
+     * // Create many CapturedPaymentExceptions
+     * const capturedPaymentException = await prisma.capturedPaymentException.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends CapturedPaymentExceptionCreateManyArgs>(args?: SelectSubset<T, CapturedPaymentExceptionCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many CapturedPaymentExceptions and returns the data saved in the database.
+     * @param {CapturedPaymentExceptionCreateManyAndReturnArgs} args - Arguments to create many CapturedPaymentExceptions.
+     * @example
+     * // Create many CapturedPaymentExceptions
+     * const capturedPaymentException = await prisma.capturedPaymentException.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many CapturedPaymentExceptions and only return the `id`
+     * const capturedPaymentExceptionWithIdOnly = await prisma.capturedPaymentException.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends CapturedPaymentExceptionCreateManyAndReturnArgs>(args?: SelectSubset<T, CapturedPaymentExceptionCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$CapturedPaymentExceptionPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a CapturedPaymentException.
+     * @param {CapturedPaymentExceptionDeleteArgs} args - Arguments to delete one CapturedPaymentException.
+     * @example
+     * // Delete one CapturedPaymentException
+     * const CapturedPaymentException = await prisma.capturedPaymentException.delete({
+     *   where: {
+     *     // ... filter to delete one CapturedPaymentException
+     *   }
+     * })
+     * 
+     */
+    delete<T extends CapturedPaymentExceptionDeleteArgs>(args: SelectSubset<T, CapturedPaymentExceptionDeleteArgs<ExtArgs>>): Prisma__CapturedPaymentExceptionClient<$Result.GetResult<Prisma.$CapturedPaymentExceptionPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one CapturedPaymentException.
+     * @param {CapturedPaymentExceptionUpdateArgs} args - Arguments to update one CapturedPaymentException.
+     * @example
+     * // Update one CapturedPaymentException
+     * const capturedPaymentException = await prisma.capturedPaymentException.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends CapturedPaymentExceptionUpdateArgs>(args: SelectSubset<T, CapturedPaymentExceptionUpdateArgs<ExtArgs>>): Prisma__CapturedPaymentExceptionClient<$Result.GetResult<Prisma.$CapturedPaymentExceptionPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more CapturedPaymentExceptions.
+     * @param {CapturedPaymentExceptionDeleteManyArgs} args - Arguments to filter CapturedPaymentExceptions to delete.
+     * @example
+     * // Delete a few CapturedPaymentExceptions
+     * const { count } = await prisma.capturedPaymentException.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends CapturedPaymentExceptionDeleteManyArgs>(args?: SelectSubset<T, CapturedPaymentExceptionDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more CapturedPaymentExceptions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CapturedPaymentExceptionUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many CapturedPaymentExceptions
+     * const capturedPaymentException = await prisma.capturedPaymentException.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends CapturedPaymentExceptionUpdateManyArgs>(args: SelectSubset<T, CapturedPaymentExceptionUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more CapturedPaymentExceptions and returns the data updated in the database.
+     * @param {CapturedPaymentExceptionUpdateManyAndReturnArgs} args - Arguments to update many CapturedPaymentExceptions.
+     * @example
+     * // Update many CapturedPaymentExceptions
+     * const capturedPaymentException = await prisma.capturedPaymentException.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more CapturedPaymentExceptions and only return the `id`
+     * const capturedPaymentExceptionWithIdOnly = await prisma.capturedPaymentException.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends CapturedPaymentExceptionUpdateManyAndReturnArgs>(args: SelectSubset<T, CapturedPaymentExceptionUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$CapturedPaymentExceptionPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one CapturedPaymentException.
+     * @param {CapturedPaymentExceptionUpsertArgs} args - Arguments to update or create a CapturedPaymentException.
+     * @example
+     * // Update or create a CapturedPaymentException
+     * const capturedPaymentException = await prisma.capturedPaymentException.upsert({
+     *   create: {
+     *     // ... data to create a CapturedPaymentException
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the CapturedPaymentException we want to update
+     *   }
+     * })
+     */
+    upsert<T extends CapturedPaymentExceptionUpsertArgs>(args: SelectSubset<T, CapturedPaymentExceptionUpsertArgs<ExtArgs>>): Prisma__CapturedPaymentExceptionClient<$Result.GetResult<Prisma.$CapturedPaymentExceptionPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of CapturedPaymentExceptions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CapturedPaymentExceptionCountArgs} args - Arguments to filter CapturedPaymentExceptions to count.
+     * @example
+     * // Count the number of CapturedPaymentExceptions
+     * const count = await prisma.capturedPaymentException.count({
+     *   where: {
+     *     // ... the filter for the CapturedPaymentExceptions we want to count
+     *   }
+     * })
+    **/
+    count<T extends CapturedPaymentExceptionCountArgs>(
+      args?: Subset<T, CapturedPaymentExceptionCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], CapturedPaymentExceptionCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a CapturedPaymentException.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CapturedPaymentExceptionAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends CapturedPaymentExceptionAggregateArgs>(args: Subset<T, CapturedPaymentExceptionAggregateArgs>): Prisma.PrismaPromise<GetCapturedPaymentExceptionAggregateType<T>>
+
+    /**
+     * Group by CapturedPaymentException.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {CapturedPaymentExceptionGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends CapturedPaymentExceptionGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: CapturedPaymentExceptionGroupByArgs['orderBy'] }
+        : { orderBy?: CapturedPaymentExceptionGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, CapturedPaymentExceptionGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetCapturedPaymentExceptionGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the CapturedPaymentException model
+   */
+  readonly fields: CapturedPaymentExceptionFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for CapturedPaymentException.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__CapturedPaymentExceptionClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the CapturedPaymentException model
+   */
+  interface CapturedPaymentExceptionFieldRefs {
+    readonly id: FieldRef<"CapturedPaymentException", 'String'>
+    readonly attemptId: FieldRef<"CapturedPaymentException", 'String'>
+    readonly invoiceId: FieldRef<"CapturedPaymentException", 'String'>
+    readonly schoolId: FieldRef<"CapturedPaymentException", 'String'>
+    readonly kind: FieldRef<"CapturedPaymentException", 'CapturedPaymentExceptionKind'>
+    readonly reference: FieldRef<"CapturedPaymentException", 'String'>
+    readonly amountKobo: FieldRef<"CapturedPaymentException", 'Int'>
+    readonly detail: FieldRef<"CapturedPaymentException", 'Json'>
+    readonly status: FieldRef<"CapturedPaymentException", 'CapturedPaymentExceptionStatus'>
+    readonly resolution: FieldRef<"CapturedPaymentException", 'String'>
+    readonly resolvedById: FieldRef<"CapturedPaymentException", 'String'>
+    readonly resolvedAt: FieldRef<"CapturedPaymentException", 'DateTime'>
+    readonly createdAt: FieldRef<"CapturedPaymentException", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * CapturedPaymentException findUnique
+   */
+  export type CapturedPaymentExceptionFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
+    /**
+     * Filter, which CapturedPaymentException to fetch.
+     */
+    where: CapturedPaymentExceptionWhereUniqueInput
+  }
+
+  /**
+   * CapturedPaymentException findUniqueOrThrow
+   */
+  export type CapturedPaymentExceptionFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
+    /**
+     * Filter, which CapturedPaymentException to fetch.
+     */
+    where: CapturedPaymentExceptionWhereUniqueInput
+  }
+
+  /**
+   * CapturedPaymentException findFirst
+   */
+  export type CapturedPaymentExceptionFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
+    /**
+     * Filter, which CapturedPaymentException to fetch.
+     */
+    where?: CapturedPaymentExceptionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of CapturedPaymentExceptions to fetch.
+     */
+    orderBy?: CapturedPaymentExceptionOrderByWithRelationInput | CapturedPaymentExceptionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for CapturedPaymentExceptions.
+     */
+    cursor?: CapturedPaymentExceptionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` CapturedPaymentExceptions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` CapturedPaymentExceptions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of CapturedPaymentExceptions.
+     */
+    distinct?: CapturedPaymentExceptionScalarFieldEnum | CapturedPaymentExceptionScalarFieldEnum[]
+  }
+
+  /**
+   * CapturedPaymentException findFirstOrThrow
+   */
+  export type CapturedPaymentExceptionFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
+    /**
+     * Filter, which CapturedPaymentException to fetch.
+     */
+    where?: CapturedPaymentExceptionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of CapturedPaymentExceptions to fetch.
+     */
+    orderBy?: CapturedPaymentExceptionOrderByWithRelationInput | CapturedPaymentExceptionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for CapturedPaymentExceptions.
+     */
+    cursor?: CapturedPaymentExceptionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` CapturedPaymentExceptions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` CapturedPaymentExceptions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of CapturedPaymentExceptions.
+     */
+    distinct?: CapturedPaymentExceptionScalarFieldEnum | CapturedPaymentExceptionScalarFieldEnum[]
+  }
+
+  /**
+   * CapturedPaymentException findMany
+   */
+  export type CapturedPaymentExceptionFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
+    /**
+     * Filter, which CapturedPaymentExceptions to fetch.
+     */
+    where?: CapturedPaymentExceptionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of CapturedPaymentExceptions to fetch.
+     */
+    orderBy?: CapturedPaymentExceptionOrderByWithRelationInput | CapturedPaymentExceptionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing CapturedPaymentExceptions.
+     */
+    cursor?: CapturedPaymentExceptionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` CapturedPaymentExceptions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` CapturedPaymentExceptions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of CapturedPaymentExceptions.
+     */
+    distinct?: CapturedPaymentExceptionScalarFieldEnum | CapturedPaymentExceptionScalarFieldEnum[]
+  }
+
+  /**
+   * CapturedPaymentException create
+   */
+  export type CapturedPaymentExceptionCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
+    /**
+     * The data needed to create a CapturedPaymentException.
+     */
+    data: XOR<CapturedPaymentExceptionCreateInput, CapturedPaymentExceptionUncheckedCreateInput>
+  }
+
+  /**
+   * CapturedPaymentException createMany
+   */
+  export type CapturedPaymentExceptionCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many CapturedPaymentExceptions.
+     */
+    data: CapturedPaymentExceptionCreateManyInput | CapturedPaymentExceptionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * CapturedPaymentException createManyAndReturn
+   */
+  export type CapturedPaymentExceptionCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
+    /**
+     * The data used to create many CapturedPaymentExceptions.
+     */
+    data: CapturedPaymentExceptionCreateManyInput | CapturedPaymentExceptionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * CapturedPaymentException update
+   */
+  export type CapturedPaymentExceptionUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
+    /**
+     * The data needed to update a CapturedPaymentException.
+     */
+    data: XOR<CapturedPaymentExceptionUpdateInput, CapturedPaymentExceptionUncheckedUpdateInput>
+    /**
+     * Choose, which CapturedPaymentException to update.
+     */
+    where: CapturedPaymentExceptionWhereUniqueInput
+  }
+
+  /**
+   * CapturedPaymentException updateMany
+   */
+  export type CapturedPaymentExceptionUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update CapturedPaymentExceptions.
+     */
+    data: XOR<CapturedPaymentExceptionUpdateManyMutationInput, CapturedPaymentExceptionUncheckedUpdateManyInput>
+    /**
+     * Filter which CapturedPaymentExceptions to update
+     */
+    where?: CapturedPaymentExceptionWhereInput
+    /**
+     * Limit how many CapturedPaymentExceptions to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * CapturedPaymentException updateManyAndReturn
+   */
+  export type CapturedPaymentExceptionUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
+    /**
+     * The data used to update CapturedPaymentExceptions.
+     */
+    data: XOR<CapturedPaymentExceptionUpdateManyMutationInput, CapturedPaymentExceptionUncheckedUpdateManyInput>
+    /**
+     * Filter which CapturedPaymentExceptions to update
+     */
+    where?: CapturedPaymentExceptionWhereInput
+    /**
+     * Limit how many CapturedPaymentExceptions to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * CapturedPaymentException upsert
+   */
+  export type CapturedPaymentExceptionUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
+    /**
+     * The filter to search for the CapturedPaymentException to update in case it exists.
+     */
+    where: CapturedPaymentExceptionWhereUniqueInput
+    /**
+     * In case the CapturedPaymentException found by the `where` argument doesn't exist, create a new CapturedPaymentException with this data.
+     */
+    create: XOR<CapturedPaymentExceptionCreateInput, CapturedPaymentExceptionUncheckedCreateInput>
+    /**
+     * In case the CapturedPaymentException was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<CapturedPaymentExceptionUpdateInput, CapturedPaymentExceptionUncheckedUpdateInput>
+  }
+
+  /**
+   * CapturedPaymentException delete
+   */
+  export type CapturedPaymentExceptionDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
+    /**
+     * Filter which CapturedPaymentException to delete.
+     */
+    where: CapturedPaymentExceptionWhereUniqueInput
+  }
+
+  /**
+   * CapturedPaymentException deleteMany
+   */
+  export type CapturedPaymentExceptionDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which CapturedPaymentExceptions to delete
+     */
+    where?: CapturedPaymentExceptionWhereInput
+    /**
+     * Limit how many CapturedPaymentExceptions to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * CapturedPaymentException without action
+   */
+  export type CapturedPaymentExceptionDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the CapturedPaymentException
+     */
+    select?: CapturedPaymentExceptionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the CapturedPaymentException
+     */
+    omit?: CapturedPaymentExceptionOmit<ExtArgs> | null
   }
 
 
@@ -22751,6 +25249,8 @@ export namespace Prisma {
     receivedAt: Date | null
     processedAt: Date | null
     lastAttemptAt: Date | null
+    claimToken: string | null
+    claimExpiresAt: Date | null
   }
 
   export type WebhookEventMaxAggregateOutputType = {
@@ -22765,6 +25265,8 @@ export namespace Prisma {
     receivedAt: Date | null
     processedAt: Date | null
     lastAttemptAt: Date | null
+    claimToken: string | null
+    claimExpiresAt: Date | null
   }
 
   export type WebhookEventCountAggregateOutputType = {
@@ -22780,6 +25282,8 @@ export namespace Prisma {
     receivedAt: number
     processedAt: number
     lastAttemptAt: number
+    claimToken: number
+    claimExpiresAt: number
     _all: number
   }
 
@@ -22804,6 +25308,8 @@ export namespace Prisma {
     receivedAt?: true
     processedAt?: true
     lastAttemptAt?: true
+    claimToken?: true
+    claimExpiresAt?: true
   }
 
   export type WebhookEventMaxAggregateInputType = {
@@ -22818,6 +25324,8 @@ export namespace Prisma {
     receivedAt?: true
     processedAt?: true
     lastAttemptAt?: true
+    claimToken?: true
+    claimExpiresAt?: true
   }
 
   export type WebhookEventCountAggregateInputType = {
@@ -22833,6 +25341,8 @@ export namespace Prisma {
     receivedAt?: true
     processedAt?: true
     lastAttemptAt?: true
+    claimToken?: true
+    claimExpiresAt?: true
     _all?: true
   }
 
@@ -22935,6 +25445,8 @@ export namespace Prisma {
     receivedAt: Date
     processedAt: Date | null
     lastAttemptAt: Date | null
+    claimToken: string | null
+    claimExpiresAt: Date | null
     _count: WebhookEventCountAggregateOutputType | null
     _avg: WebhookEventAvgAggregateOutputType | null
     _sum: WebhookEventSumAggregateOutputType | null
@@ -22969,6 +25481,8 @@ export namespace Prisma {
     receivedAt?: boolean
     processedAt?: boolean
     lastAttemptAt?: boolean
+    claimToken?: boolean
+    claimExpiresAt?: boolean
   }, ExtArgs["result"]["webhookEvent"]>
 
   export type WebhookEventSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -22984,6 +25498,8 @@ export namespace Prisma {
     receivedAt?: boolean
     processedAt?: boolean
     lastAttemptAt?: boolean
+    claimToken?: boolean
+    claimExpiresAt?: boolean
   }, ExtArgs["result"]["webhookEvent"]>
 
   export type WebhookEventSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -22999,6 +25515,8 @@ export namespace Prisma {
     receivedAt?: boolean
     processedAt?: boolean
     lastAttemptAt?: boolean
+    claimToken?: boolean
+    claimExpiresAt?: boolean
   }, ExtArgs["result"]["webhookEvent"]>
 
   export type WebhookEventSelectScalar = {
@@ -23014,9 +25532,11 @@ export namespace Prisma {
     receivedAt?: boolean
     processedAt?: boolean
     lastAttemptAt?: boolean
+    claimToken?: boolean
+    claimExpiresAt?: boolean
   }
 
-  export type WebhookEventOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "provider" | "eventKey" | "eventType" | "reference" | "status" | "error" | "attempts" | "payload" | "receivedAt" | "processedAt" | "lastAttemptAt", ExtArgs["result"]["webhookEvent"]>
+  export type WebhookEventOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "provider" | "eventKey" | "eventType" | "reference" | "status" | "error" | "attempts" | "payload" | "receivedAt" | "processedAt" | "lastAttemptAt" | "claimToken" | "claimExpiresAt", ExtArgs["result"]["webhookEvent"]>
 
   export type $WebhookEventPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "WebhookEvent"
@@ -23034,6 +25554,8 @@ export namespace Prisma {
       receivedAt: Date
       processedAt: Date | null
       lastAttemptAt: Date | null
+      claimToken: string | null
+      claimExpiresAt: Date | null
     }, ExtArgs["result"]["webhookEvent"]>
     composites: {}
   }
@@ -23469,6 +25991,8 @@ export namespace Prisma {
     readonly receivedAt: FieldRef<"WebhookEvent", 'DateTime'>
     readonly processedAt: FieldRef<"WebhookEvent", 'DateTime'>
     readonly lastAttemptAt: FieldRef<"WebhookEvent", 'DateTime'>
+    readonly claimToken: FieldRef<"WebhookEvent", 'String'>
+    readonly claimExpiresAt: FieldRef<"WebhookEvent", 'DateTime'>
   }
     
 
@@ -47031,6 +49555,19 @@ export namespace Prisma {
   export type SchoolScalarFieldEnum = (typeof SchoolScalarFieldEnum)[keyof typeof SchoolScalarFieldEnum]
 
 
+  export const SchoolTimezoneHistoryScalarFieldEnum: {
+    id: 'id',
+    schoolId: 'schoolId',
+    timezone: 'timezone',
+    effectiveFrom: 'effectiveFrom',
+    effectiveTo: 'effectiveTo',
+    changedById: 'changedById',
+    createdAt: 'createdAt'
+  };
+
+  export type SchoolTimezoneHistoryScalarFieldEnum = (typeof SchoolTimezoneHistoryScalarFieldEnum)[keyof typeof SchoolTimezoneHistoryScalarFieldEnum]
+
+
   export const SchoolDocumentScalarFieldEnum: {
     id: 'id',
     schoolId: 'schoolId',
@@ -47260,10 +49797,31 @@ export namespace Prisma {
     providerStatus: 'providerStatus',
     failureReason: 'failureReason',
     createdAt: 'createdAt',
-    completedAt: 'completedAt'
+    completedAt: 'completedAt',
+    authorizationUrl: 'authorizationUrl',
+    checkoutKey: 'checkoutKey'
   };
 
   export type PaymentAttemptScalarFieldEnum = (typeof PaymentAttemptScalarFieldEnum)[keyof typeof PaymentAttemptScalarFieldEnum]
+
+
+  export const CapturedPaymentExceptionScalarFieldEnum: {
+    id: 'id',
+    attemptId: 'attemptId',
+    invoiceId: 'invoiceId',
+    schoolId: 'schoolId',
+    kind: 'kind',
+    reference: 'reference',
+    amountKobo: 'amountKobo',
+    detail: 'detail',
+    status: 'status',
+    resolution: 'resolution',
+    resolvedById: 'resolvedById',
+    resolvedAt: 'resolvedAt',
+    createdAt: 'createdAt'
+  };
+
+  export type CapturedPaymentExceptionScalarFieldEnum = (typeof CapturedPaymentExceptionScalarFieldEnum)[keyof typeof CapturedPaymentExceptionScalarFieldEnum]
 
 
   export const PaymentMethodScalarFieldEnum: {
@@ -47298,7 +49856,9 @@ export namespace Prisma {
     payload: 'payload',
     receivedAt: 'receivedAt',
     processedAt: 'processedAt',
-    lastAttemptAt: 'lastAttemptAt'
+    lastAttemptAt: 'lastAttemptAt',
+    claimToken: 'claimToken',
+    claimExpiresAt: 'claimExpiresAt'
   };
 
   export type WebhookEventScalarFieldEnum = (typeof WebhookEventScalarFieldEnum)[keyof typeof WebhookEventScalarFieldEnum]
@@ -48005,6 +50565,34 @@ export namespace Prisma {
 
 
   /**
+   * Reference to a field of type 'CapturedPaymentExceptionKind'
+   */
+  export type EnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CapturedPaymentExceptionKind'>
+    
+
+
+  /**
+   * Reference to a field of type 'CapturedPaymentExceptionKind[]'
+   */
+  export type ListEnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CapturedPaymentExceptionKind[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'CapturedPaymentExceptionStatus'
+   */
+  export type EnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CapturedPaymentExceptionStatus'>
+    
+
+
+  /**
+   * Reference to a field of type 'CapturedPaymentExceptionStatus[]'
+   */
+  export type ListEnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'CapturedPaymentExceptionStatus[]'>
+    
+
+
+  /**
    * Reference to a field of type 'WebhookEventStatus'
    */
   export type EnumWebhookEventStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'WebhookEventStatus'>
@@ -48322,6 +50910,7 @@ export namespace Prisma {
     feedback?: FeedbackListRelationFilter
     subscriptionInvoices?: SubscriptionInvoiceListRelationFilter
     paymentMethods?: PaymentMethodListRelationFilter
+    timezoneHistory?: SchoolTimezoneHistoryListRelationFilter
   }
 
   export type SchoolOrderByWithRelationInput = {
@@ -48370,6 +50959,7 @@ export namespace Prisma {
     feedback?: FeedbackOrderByRelationAggregateInput
     subscriptionInvoices?: SubscriptionInvoiceOrderByRelationAggregateInput
     paymentMethods?: PaymentMethodOrderByRelationAggregateInput
+    timezoneHistory?: SchoolTimezoneHistoryOrderByRelationAggregateInput
   }
 
   export type SchoolWhereUniqueInput = Prisma.AtLeast<{
@@ -48421,6 +51011,7 @@ export namespace Prisma {
     feedback?: FeedbackListRelationFilter
     subscriptionInvoices?: SubscriptionInvoiceListRelationFilter
     paymentMethods?: PaymentMethodListRelationFilter
+    timezoneHistory?: SchoolTimezoneHistoryListRelationFilter
   }, "id" | "subdomain" | "email" | "schemaName">
 
   export type SchoolOrderByWithAggregationInput = {
@@ -48505,6 +51096,72 @@ export namespace Prisma {
     settlementAccountLast4?: StringNullableWithAggregatesFilter<"School"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"School"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"School"> | Date | string
+  }
+
+  export type SchoolTimezoneHistoryWhereInput = {
+    AND?: SchoolTimezoneHistoryWhereInput | SchoolTimezoneHistoryWhereInput[]
+    OR?: SchoolTimezoneHistoryWhereInput[]
+    NOT?: SchoolTimezoneHistoryWhereInput | SchoolTimezoneHistoryWhereInput[]
+    id?: StringFilter<"SchoolTimezoneHistory"> | string
+    schoolId?: StringFilter<"SchoolTimezoneHistory"> | string
+    timezone?: StringFilter<"SchoolTimezoneHistory"> | string
+    effectiveFrom?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+    effectiveTo?: DateTimeNullableFilter<"SchoolTimezoneHistory"> | Date | string | null
+    changedById?: StringNullableFilter<"SchoolTimezoneHistory"> | string | null
+    createdAt?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+    school?: XOR<SchoolScalarRelationFilter, SchoolWhereInput>
+  }
+
+  export type SchoolTimezoneHistoryOrderByWithRelationInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    timezone?: SortOrder
+    effectiveFrom?: SortOrder
+    effectiveTo?: SortOrderInput | SortOrder
+    changedById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    school?: SchoolOrderByWithRelationInput
+  }
+
+  export type SchoolTimezoneHistoryWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    schoolId_effectiveFrom?: SchoolTimezoneHistorySchoolIdEffectiveFromCompoundUniqueInput
+    AND?: SchoolTimezoneHistoryWhereInput | SchoolTimezoneHistoryWhereInput[]
+    OR?: SchoolTimezoneHistoryWhereInput[]
+    NOT?: SchoolTimezoneHistoryWhereInput | SchoolTimezoneHistoryWhereInput[]
+    schoolId?: StringFilter<"SchoolTimezoneHistory"> | string
+    timezone?: StringFilter<"SchoolTimezoneHistory"> | string
+    effectiveFrom?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+    effectiveTo?: DateTimeNullableFilter<"SchoolTimezoneHistory"> | Date | string | null
+    changedById?: StringNullableFilter<"SchoolTimezoneHistory"> | string | null
+    createdAt?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+    school?: XOR<SchoolScalarRelationFilter, SchoolWhereInput>
+  }, "id" | "schoolId_effectiveFrom">
+
+  export type SchoolTimezoneHistoryOrderByWithAggregationInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    timezone?: SortOrder
+    effectiveFrom?: SortOrder
+    effectiveTo?: SortOrderInput | SortOrder
+    changedById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: SchoolTimezoneHistoryCountOrderByAggregateInput
+    _max?: SchoolTimezoneHistoryMaxOrderByAggregateInput
+    _min?: SchoolTimezoneHistoryMinOrderByAggregateInput
+  }
+
+  export type SchoolTimezoneHistoryScalarWhereWithAggregatesInput = {
+    AND?: SchoolTimezoneHistoryScalarWhereWithAggregatesInput | SchoolTimezoneHistoryScalarWhereWithAggregatesInput[]
+    OR?: SchoolTimezoneHistoryScalarWhereWithAggregatesInput[]
+    NOT?: SchoolTimezoneHistoryScalarWhereWithAggregatesInput | SchoolTimezoneHistoryScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"SchoolTimezoneHistory"> | string
+    schoolId?: StringWithAggregatesFilter<"SchoolTimezoneHistory"> | string
+    timezone?: StringWithAggregatesFilter<"SchoolTimezoneHistory"> | string
+    effectiveFrom?: DateTimeWithAggregatesFilter<"SchoolTimezoneHistory"> | Date | string
+    effectiveTo?: DateTimeNullableWithAggregatesFilter<"SchoolTimezoneHistory"> | Date | string | null
+    changedById?: StringNullableWithAggregatesFilter<"SchoolTimezoneHistory"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"SchoolTimezoneHistory"> | Date | string
   }
 
   export type SchoolDocumentWhereInput = {
@@ -49672,6 +52329,8 @@ export namespace Prisma {
     failureReason?: StringNullableFilter<"PaymentAttempt"> | string | null
     createdAt?: DateTimeFilter<"PaymentAttempt"> | Date | string
     completedAt?: DateTimeNullableFilter<"PaymentAttempt"> | Date | string | null
+    authorizationUrl?: StringNullableFilter<"PaymentAttempt"> | string | null
+    checkoutKey?: StringNullableFilter<"PaymentAttempt"> | string | null
     invoice?: XOR<SubscriptionInvoiceScalarRelationFilter, SubscriptionInvoiceWhereInput>
   }
 
@@ -49687,6 +52346,8 @@ export namespace Prisma {
     failureReason?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     completedAt?: SortOrderInput | SortOrder
+    authorizationUrl?: SortOrderInput | SortOrder
+    checkoutKey?: SortOrderInput | SortOrder
     invoice?: SubscriptionInvoiceOrderByWithRelationInput
   }
 
@@ -49705,6 +52366,8 @@ export namespace Prisma {
     failureReason?: StringNullableFilter<"PaymentAttempt"> | string | null
     createdAt?: DateTimeFilter<"PaymentAttempt"> | Date | string
     completedAt?: DateTimeNullableFilter<"PaymentAttempt"> | Date | string | null
+    authorizationUrl?: StringNullableFilter<"PaymentAttempt"> | string | null
+    checkoutKey?: StringNullableFilter<"PaymentAttempt"> | string | null
     invoice?: XOR<SubscriptionInvoiceScalarRelationFilter, SubscriptionInvoiceWhereInput>
   }, "id" | "reference">
 
@@ -49720,6 +52383,8 @@ export namespace Prisma {
     failureReason?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     completedAt?: SortOrderInput | SortOrder
+    authorizationUrl?: SortOrderInput | SortOrder
+    checkoutKey?: SortOrderInput | SortOrder
     _count?: PaymentAttemptCountOrderByAggregateInput
     _avg?: PaymentAttemptAvgOrderByAggregateInput
     _max?: PaymentAttemptMaxOrderByAggregateInput
@@ -49742,6 +52407,102 @@ export namespace Prisma {
     failureReason?: StringNullableWithAggregatesFilter<"PaymentAttempt"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"PaymentAttempt"> | Date | string
     completedAt?: DateTimeNullableWithAggregatesFilter<"PaymentAttempt"> | Date | string | null
+    authorizationUrl?: StringNullableWithAggregatesFilter<"PaymentAttempt"> | string | null
+    checkoutKey?: StringNullableWithAggregatesFilter<"PaymentAttempt"> | string | null
+  }
+
+  export type CapturedPaymentExceptionWhereInput = {
+    AND?: CapturedPaymentExceptionWhereInput | CapturedPaymentExceptionWhereInput[]
+    OR?: CapturedPaymentExceptionWhereInput[]
+    NOT?: CapturedPaymentExceptionWhereInput | CapturedPaymentExceptionWhereInput[]
+    id?: StringFilter<"CapturedPaymentException"> | string
+    attemptId?: StringFilter<"CapturedPaymentException"> | string
+    invoiceId?: StringFilter<"CapturedPaymentException"> | string
+    schoolId?: StringFilter<"CapturedPaymentException"> | string
+    kind?: EnumCapturedPaymentExceptionKindFilter<"CapturedPaymentException"> | $Enums.CapturedPaymentExceptionKind
+    reference?: StringFilter<"CapturedPaymentException"> | string
+    amountKobo?: IntFilter<"CapturedPaymentException"> | number
+    detail?: JsonNullableFilter<"CapturedPaymentException">
+    status?: EnumCapturedPaymentExceptionStatusFilter<"CapturedPaymentException"> | $Enums.CapturedPaymentExceptionStatus
+    resolution?: StringNullableFilter<"CapturedPaymentException"> | string | null
+    resolvedById?: StringNullableFilter<"CapturedPaymentException"> | string | null
+    resolvedAt?: DateTimeNullableFilter<"CapturedPaymentException"> | Date | string | null
+    createdAt?: DateTimeFilter<"CapturedPaymentException"> | Date | string
+  }
+
+  export type CapturedPaymentExceptionOrderByWithRelationInput = {
+    id?: SortOrder
+    attemptId?: SortOrder
+    invoiceId?: SortOrder
+    schoolId?: SortOrder
+    kind?: SortOrder
+    reference?: SortOrder
+    amountKobo?: SortOrder
+    detail?: SortOrderInput | SortOrder
+    status?: SortOrder
+    resolution?: SortOrderInput | SortOrder
+    resolvedById?: SortOrderInput | SortOrder
+    resolvedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type CapturedPaymentExceptionWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    attemptId?: string
+    AND?: CapturedPaymentExceptionWhereInput | CapturedPaymentExceptionWhereInput[]
+    OR?: CapturedPaymentExceptionWhereInput[]
+    NOT?: CapturedPaymentExceptionWhereInput | CapturedPaymentExceptionWhereInput[]
+    invoiceId?: StringFilter<"CapturedPaymentException"> | string
+    schoolId?: StringFilter<"CapturedPaymentException"> | string
+    kind?: EnumCapturedPaymentExceptionKindFilter<"CapturedPaymentException"> | $Enums.CapturedPaymentExceptionKind
+    reference?: StringFilter<"CapturedPaymentException"> | string
+    amountKobo?: IntFilter<"CapturedPaymentException"> | number
+    detail?: JsonNullableFilter<"CapturedPaymentException">
+    status?: EnumCapturedPaymentExceptionStatusFilter<"CapturedPaymentException"> | $Enums.CapturedPaymentExceptionStatus
+    resolution?: StringNullableFilter<"CapturedPaymentException"> | string | null
+    resolvedById?: StringNullableFilter<"CapturedPaymentException"> | string | null
+    resolvedAt?: DateTimeNullableFilter<"CapturedPaymentException"> | Date | string | null
+    createdAt?: DateTimeFilter<"CapturedPaymentException"> | Date | string
+  }, "id" | "attemptId">
+
+  export type CapturedPaymentExceptionOrderByWithAggregationInput = {
+    id?: SortOrder
+    attemptId?: SortOrder
+    invoiceId?: SortOrder
+    schoolId?: SortOrder
+    kind?: SortOrder
+    reference?: SortOrder
+    amountKobo?: SortOrder
+    detail?: SortOrderInput | SortOrder
+    status?: SortOrder
+    resolution?: SortOrderInput | SortOrder
+    resolvedById?: SortOrderInput | SortOrder
+    resolvedAt?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: CapturedPaymentExceptionCountOrderByAggregateInput
+    _avg?: CapturedPaymentExceptionAvgOrderByAggregateInput
+    _max?: CapturedPaymentExceptionMaxOrderByAggregateInput
+    _min?: CapturedPaymentExceptionMinOrderByAggregateInput
+    _sum?: CapturedPaymentExceptionSumOrderByAggregateInput
+  }
+
+  export type CapturedPaymentExceptionScalarWhereWithAggregatesInput = {
+    AND?: CapturedPaymentExceptionScalarWhereWithAggregatesInput | CapturedPaymentExceptionScalarWhereWithAggregatesInput[]
+    OR?: CapturedPaymentExceptionScalarWhereWithAggregatesInput[]
+    NOT?: CapturedPaymentExceptionScalarWhereWithAggregatesInput | CapturedPaymentExceptionScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"CapturedPaymentException"> | string
+    attemptId?: StringWithAggregatesFilter<"CapturedPaymentException"> | string
+    invoiceId?: StringWithAggregatesFilter<"CapturedPaymentException"> | string
+    schoolId?: StringWithAggregatesFilter<"CapturedPaymentException"> | string
+    kind?: EnumCapturedPaymentExceptionKindWithAggregatesFilter<"CapturedPaymentException"> | $Enums.CapturedPaymentExceptionKind
+    reference?: StringWithAggregatesFilter<"CapturedPaymentException"> | string
+    amountKobo?: IntWithAggregatesFilter<"CapturedPaymentException"> | number
+    detail?: JsonNullableWithAggregatesFilter<"CapturedPaymentException">
+    status?: EnumCapturedPaymentExceptionStatusWithAggregatesFilter<"CapturedPaymentException"> | $Enums.CapturedPaymentExceptionStatus
+    resolution?: StringNullableWithAggregatesFilter<"CapturedPaymentException"> | string | null
+    resolvedById?: StringNullableWithAggregatesFilter<"CapturedPaymentException"> | string | null
+    resolvedAt?: DateTimeNullableWithAggregatesFilter<"CapturedPaymentException"> | Date | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"CapturedPaymentException"> | Date | string
   }
 
   export type PaymentMethodWhereInput = {
@@ -49863,6 +52624,8 @@ export namespace Prisma {
     receivedAt?: DateTimeFilter<"WebhookEvent"> | Date | string
     processedAt?: DateTimeNullableFilter<"WebhookEvent"> | Date | string | null
     lastAttemptAt?: DateTimeNullableFilter<"WebhookEvent"> | Date | string | null
+    claimToken?: StringNullableFilter<"WebhookEvent"> | string | null
+    claimExpiresAt?: DateTimeNullableFilter<"WebhookEvent"> | Date | string | null
   }
 
   export type WebhookEventOrderByWithRelationInput = {
@@ -49878,6 +52641,8 @@ export namespace Prisma {
     receivedAt?: SortOrder
     processedAt?: SortOrderInput | SortOrder
     lastAttemptAt?: SortOrderInput | SortOrder
+    claimToken?: SortOrderInput | SortOrder
+    claimExpiresAt?: SortOrderInput | SortOrder
   }
 
   export type WebhookEventWhereUniqueInput = Prisma.AtLeast<{
@@ -49897,6 +52662,8 @@ export namespace Prisma {
     receivedAt?: DateTimeFilter<"WebhookEvent"> | Date | string
     processedAt?: DateTimeNullableFilter<"WebhookEvent"> | Date | string | null
     lastAttemptAt?: DateTimeNullableFilter<"WebhookEvent"> | Date | string | null
+    claimToken?: StringNullableFilter<"WebhookEvent"> | string | null
+    claimExpiresAt?: DateTimeNullableFilter<"WebhookEvent"> | Date | string | null
   }, "id" | "provider_eventKey">
 
   export type WebhookEventOrderByWithAggregationInput = {
@@ -49912,6 +52679,8 @@ export namespace Prisma {
     receivedAt?: SortOrder
     processedAt?: SortOrderInput | SortOrder
     lastAttemptAt?: SortOrderInput | SortOrder
+    claimToken?: SortOrderInput | SortOrder
+    claimExpiresAt?: SortOrderInput | SortOrder
     _count?: WebhookEventCountOrderByAggregateInput
     _avg?: WebhookEventAvgOrderByAggregateInput
     _max?: WebhookEventMaxOrderByAggregateInput
@@ -49935,6 +52704,8 @@ export namespace Prisma {
     receivedAt?: DateTimeWithAggregatesFilter<"WebhookEvent"> | Date | string
     processedAt?: DateTimeNullableWithAggregatesFilter<"WebhookEvent"> | Date | string | null
     lastAttemptAt?: DateTimeNullableWithAggregatesFilter<"WebhookEvent"> | Date | string | null
+    claimToken?: StringNullableWithAggregatesFilter<"WebhookEvent"> | string | null
+    claimExpiresAt?: DateTimeNullableWithAggregatesFilter<"WebhookEvent"> | Date | string | null
   }
 
   export type BillingNoticeWhereInput = {
@@ -51757,6 +54528,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateInput = {
@@ -51805,6 +54577,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUpdateInput = {
@@ -51853,6 +54626,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateInput = {
@@ -51901,6 +54675,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolCreateManyInput = {
@@ -52018,6 +54793,75 @@ export namespace Prisma {
     settlementAccountLast4?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SchoolTimezoneHistoryCreateInput = {
+    id?: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
+    school: SchoolCreateNestedOneWithoutTimezoneHistoryInput
+  }
+
+  export type SchoolTimezoneHistoryUncheckedCreateInput = {
+    id?: string
+    schoolId: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type SchoolTimezoneHistoryUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    school?: SchoolUpdateOneRequiredWithoutTimezoneHistoryNestedInput
+  }
+
+  export type SchoolTimezoneHistoryUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SchoolTimezoneHistoryCreateManyInput = {
+    id?: string
+    schoolId: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type SchoolTimezoneHistoryUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SchoolTimezoneHistoryUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type SchoolDocumentCreateInput = {
@@ -53365,6 +56209,8 @@ export namespace Prisma {
     failureReason?: string | null
     createdAt?: Date | string
     completedAt?: Date | string | null
+    authorizationUrl?: string | null
+    checkoutKey?: string | null
     invoice: SubscriptionInvoiceCreateNestedOneWithoutAttemptsInput
   }
 
@@ -53380,6 +56226,8 @@ export namespace Prisma {
     failureReason?: string | null
     createdAt?: Date | string
     completedAt?: Date | string | null
+    authorizationUrl?: string | null
+    checkoutKey?: string | null
   }
 
   export type PaymentAttemptUpdateInput = {
@@ -53393,6 +56241,8 @@ export namespace Prisma {
     failureReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    authorizationUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    checkoutKey?: NullableStringFieldUpdateOperationsInput | string | null
     invoice?: SubscriptionInvoiceUpdateOneRequiredWithoutAttemptsNestedInput
   }
 
@@ -53408,6 +56258,8 @@ export namespace Prisma {
     failureReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    authorizationUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    checkoutKey?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type PaymentAttemptCreateManyInput = {
@@ -53422,6 +56274,8 @@ export namespace Prisma {
     failureReason?: string | null
     createdAt?: Date | string
     completedAt?: Date | string | null
+    authorizationUrl?: string | null
+    checkoutKey?: string | null
   }
 
   export type PaymentAttemptUpdateManyMutationInput = {
@@ -53435,6 +56289,8 @@ export namespace Prisma {
     failureReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    authorizationUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    checkoutKey?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type PaymentAttemptUncheckedUpdateManyInput = {
@@ -53449,6 +56305,120 @@ export namespace Prisma {
     failureReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    authorizationUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    checkoutKey?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type CapturedPaymentExceptionCreateInput = {
+    id?: string
+    attemptId: string
+    invoiceId: string
+    schoolId: string
+    kind: $Enums.CapturedPaymentExceptionKind
+    reference: string
+    amountKobo: number
+    detail?: NullableJsonNullValueInput | InputJsonValue
+    status?: $Enums.CapturedPaymentExceptionStatus
+    resolution?: string | null
+    resolvedById?: string | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+  }
+
+  export type CapturedPaymentExceptionUncheckedCreateInput = {
+    id?: string
+    attemptId: string
+    invoiceId: string
+    schoolId: string
+    kind: $Enums.CapturedPaymentExceptionKind
+    reference: string
+    amountKobo: number
+    detail?: NullableJsonNullValueInput | InputJsonValue
+    status?: $Enums.CapturedPaymentExceptionStatus
+    resolution?: string | null
+    resolvedById?: string | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+  }
+
+  export type CapturedPaymentExceptionUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    attemptId?: StringFieldUpdateOperationsInput | string
+    invoiceId?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    kind?: EnumCapturedPaymentExceptionKindFieldUpdateOperationsInput | $Enums.CapturedPaymentExceptionKind
+    reference?: StringFieldUpdateOperationsInput | string
+    amountKobo?: IntFieldUpdateOperationsInput | number
+    detail?: NullableJsonNullValueInput | InputJsonValue
+    status?: EnumCapturedPaymentExceptionStatusFieldUpdateOperationsInput | $Enums.CapturedPaymentExceptionStatus
+    resolution?: NullableStringFieldUpdateOperationsInput | string | null
+    resolvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type CapturedPaymentExceptionUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    attemptId?: StringFieldUpdateOperationsInput | string
+    invoiceId?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    kind?: EnumCapturedPaymentExceptionKindFieldUpdateOperationsInput | $Enums.CapturedPaymentExceptionKind
+    reference?: StringFieldUpdateOperationsInput | string
+    amountKobo?: IntFieldUpdateOperationsInput | number
+    detail?: NullableJsonNullValueInput | InputJsonValue
+    status?: EnumCapturedPaymentExceptionStatusFieldUpdateOperationsInput | $Enums.CapturedPaymentExceptionStatus
+    resolution?: NullableStringFieldUpdateOperationsInput | string | null
+    resolvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type CapturedPaymentExceptionCreateManyInput = {
+    id?: string
+    attemptId: string
+    invoiceId: string
+    schoolId: string
+    kind: $Enums.CapturedPaymentExceptionKind
+    reference: string
+    amountKobo: number
+    detail?: NullableJsonNullValueInput | InputJsonValue
+    status?: $Enums.CapturedPaymentExceptionStatus
+    resolution?: string | null
+    resolvedById?: string | null
+    resolvedAt?: Date | string | null
+    createdAt?: Date | string
+  }
+
+  export type CapturedPaymentExceptionUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    attemptId?: StringFieldUpdateOperationsInput | string
+    invoiceId?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    kind?: EnumCapturedPaymentExceptionKindFieldUpdateOperationsInput | $Enums.CapturedPaymentExceptionKind
+    reference?: StringFieldUpdateOperationsInput | string
+    amountKobo?: IntFieldUpdateOperationsInput | number
+    detail?: NullableJsonNullValueInput | InputJsonValue
+    status?: EnumCapturedPaymentExceptionStatusFieldUpdateOperationsInput | $Enums.CapturedPaymentExceptionStatus
+    resolution?: NullableStringFieldUpdateOperationsInput | string | null
+    resolvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type CapturedPaymentExceptionUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    attemptId?: StringFieldUpdateOperationsInput | string
+    invoiceId?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    kind?: EnumCapturedPaymentExceptionKindFieldUpdateOperationsInput | $Enums.CapturedPaymentExceptionKind
+    reference?: StringFieldUpdateOperationsInput | string
+    amountKobo?: IntFieldUpdateOperationsInput | number
+    detail?: NullableJsonNullValueInput | InputJsonValue
+    status?: EnumCapturedPaymentExceptionStatusFieldUpdateOperationsInput | $Enums.CapturedPaymentExceptionStatus
+    resolution?: NullableStringFieldUpdateOperationsInput | string | null
+    resolvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    resolvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type PaymentMethodCreateInput = {
@@ -53582,6 +56552,8 @@ export namespace Prisma {
     receivedAt?: Date | string
     processedAt?: Date | string | null
     lastAttemptAt?: Date | string | null
+    claimToken?: string | null
+    claimExpiresAt?: Date | string | null
   }
 
   export type WebhookEventUncheckedCreateInput = {
@@ -53597,6 +56569,8 @@ export namespace Prisma {
     receivedAt?: Date | string
     processedAt?: Date | string | null
     lastAttemptAt?: Date | string | null
+    claimToken?: string | null
+    claimExpiresAt?: Date | string | null
   }
 
   export type WebhookEventUpdateInput = {
@@ -53612,6 +56586,8 @@ export namespace Prisma {
     receivedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimToken?: NullableStringFieldUpdateOperationsInput | string | null
+    claimExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type WebhookEventUncheckedUpdateInput = {
@@ -53627,6 +56603,8 @@ export namespace Prisma {
     receivedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimToken?: NullableStringFieldUpdateOperationsInput | string | null
+    claimExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type WebhookEventCreateManyInput = {
@@ -53642,6 +56620,8 @@ export namespace Prisma {
     receivedAt?: Date | string
     processedAt?: Date | string | null
     lastAttemptAt?: Date | string | null
+    claimToken?: string | null
+    claimExpiresAt?: Date | string | null
   }
 
   export type WebhookEventUpdateManyMutationInput = {
@@ -53657,6 +56637,8 @@ export namespace Prisma {
     receivedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimToken?: NullableStringFieldUpdateOperationsInput | string | null
+    claimExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type WebhookEventUncheckedUpdateManyInput = {
@@ -53672,6 +56654,8 @@ export namespace Prisma {
     receivedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     processedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimToken?: NullableStringFieldUpdateOperationsInput | string | null
+    claimExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type BillingNoticeCreateInput = {
@@ -55836,6 +58820,12 @@ export namespace Prisma {
     none?: PaymentMethodWhereInput
   }
 
+  export type SchoolTimezoneHistoryListRelationFilter = {
+    every?: SchoolTimezoneHistoryWhereInput
+    some?: SchoolTimezoneHistoryWhereInput
+    none?: SchoolTimezoneHistoryWhereInput
+  }
+
   export type SortOrderInput = {
     sort: SortOrder
     nulls?: NullsOrder
@@ -55874,6 +58864,10 @@ export namespace Prisma {
   }
 
   export type PaymentMethodOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type SchoolTimezoneHistoryOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -56106,6 +59100,46 @@ export namespace Prisma {
     _max?: NestedDateTimeFilter<$PrismaModel>
   }
 
+  export type SchoolScalarRelationFilter = {
+    is?: SchoolWhereInput
+    isNot?: SchoolWhereInput
+  }
+
+  export type SchoolTimezoneHistorySchoolIdEffectiveFromCompoundUniqueInput = {
+    schoolId: string
+    effectiveFrom: Date | string
+  }
+
+  export type SchoolTimezoneHistoryCountOrderByAggregateInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    timezone?: SortOrder
+    effectiveFrom?: SortOrder
+    effectiveTo?: SortOrder
+    changedById?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type SchoolTimezoneHistoryMaxOrderByAggregateInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    timezone?: SortOrder
+    effectiveFrom?: SortOrder
+    effectiveTo?: SortOrder
+    changedById?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type SchoolTimezoneHistoryMinOrderByAggregateInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    timezone?: SortOrder
+    effectiveFrom?: SortOrder
+    effectiveTo?: SortOrder
+    changedById?: SortOrder
+    createdAt?: SortOrder
+  }
+
   export type EnumDocumentTypeFilter<$PrismaModel = never> = {
     equals?: $Enums.DocumentType | EnumDocumentTypeFieldRefInput<$PrismaModel>
     in?: $Enums.DocumentType[] | ListEnumDocumentTypeFieldRefInput<$PrismaModel>
@@ -56148,11 +59182,6 @@ export namespace Prisma {
     gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
     gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
     not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-  }
-
-  export type SchoolScalarRelationFilter = {
-    is?: SchoolWhereInput
-    isNot?: SchoolWhereInput
   }
 
   export type SchoolDocumentCountOrderByAggregateInput = {
@@ -57151,6 +60180,8 @@ export namespace Prisma {
     failureReason?: SortOrder
     createdAt?: SortOrder
     completedAt?: SortOrder
+    authorizationUrl?: SortOrder
+    checkoutKey?: SortOrder
   }
 
   export type PaymentAttemptAvgOrderByAggregateInput = {
@@ -57169,6 +60200,8 @@ export namespace Prisma {
     failureReason?: SortOrder
     createdAt?: SortOrder
     completedAt?: SortOrder
+    authorizationUrl?: SortOrder
+    checkoutKey?: SortOrder
   }
 
   export type PaymentAttemptMinOrderByAggregateInput = {
@@ -57183,6 +60216,8 @@ export namespace Prisma {
     failureReason?: SortOrder
     createdAt?: SortOrder
     completedAt?: SortOrder
+    authorizationUrl?: SortOrder
+    checkoutKey?: SortOrder
   }
 
   export type PaymentAttemptSumOrderByAggregateInput = {
@@ -57207,6 +60242,94 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumPaymentAttemptMethodFilter<$PrismaModel>
     _max?: NestedEnumPaymentAttemptMethodFilter<$PrismaModel>
+  }
+
+  export type EnumCapturedPaymentExceptionKindFilter<$PrismaModel = never> = {
+    equals?: $Enums.CapturedPaymentExceptionKind | EnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    in?: $Enums.CapturedPaymentExceptionKind[] | ListEnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.CapturedPaymentExceptionKind[] | ListEnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumCapturedPaymentExceptionKindFilter<$PrismaModel> | $Enums.CapturedPaymentExceptionKind
+  }
+
+  export type EnumCapturedPaymentExceptionStatusFilter<$PrismaModel = never> = {
+    equals?: $Enums.CapturedPaymentExceptionStatus | EnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.CapturedPaymentExceptionStatus[] | ListEnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.CapturedPaymentExceptionStatus[] | ListEnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumCapturedPaymentExceptionStatusFilter<$PrismaModel> | $Enums.CapturedPaymentExceptionStatus
+  }
+
+  export type CapturedPaymentExceptionCountOrderByAggregateInput = {
+    id?: SortOrder
+    attemptId?: SortOrder
+    invoiceId?: SortOrder
+    schoolId?: SortOrder
+    kind?: SortOrder
+    reference?: SortOrder
+    amountKobo?: SortOrder
+    detail?: SortOrder
+    status?: SortOrder
+    resolution?: SortOrder
+    resolvedById?: SortOrder
+    resolvedAt?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type CapturedPaymentExceptionAvgOrderByAggregateInput = {
+    amountKobo?: SortOrder
+  }
+
+  export type CapturedPaymentExceptionMaxOrderByAggregateInput = {
+    id?: SortOrder
+    attemptId?: SortOrder
+    invoiceId?: SortOrder
+    schoolId?: SortOrder
+    kind?: SortOrder
+    reference?: SortOrder
+    amountKobo?: SortOrder
+    status?: SortOrder
+    resolution?: SortOrder
+    resolvedById?: SortOrder
+    resolvedAt?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type CapturedPaymentExceptionMinOrderByAggregateInput = {
+    id?: SortOrder
+    attemptId?: SortOrder
+    invoiceId?: SortOrder
+    schoolId?: SortOrder
+    kind?: SortOrder
+    reference?: SortOrder
+    amountKobo?: SortOrder
+    status?: SortOrder
+    resolution?: SortOrder
+    resolvedById?: SortOrder
+    resolvedAt?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type CapturedPaymentExceptionSumOrderByAggregateInput = {
+    amountKobo?: SortOrder
+  }
+
+  export type EnumCapturedPaymentExceptionKindWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.CapturedPaymentExceptionKind | EnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    in?: $Enums.CapturedPaymentExceptionKind[] | ListEnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.CapturedPaymentExceptionKind[] | ListEnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumCapturedPaymentExceptionKindWithAggregatesFilter<$PrismaModel> | $Enums.CapturedPaymentExceptionKind
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumCapturedPaymentExceptionKindFilter<$PrismaModel>
+    _max?: NestedEnumCapturedPaymentExceptionKindFilter<$PrismaModel>
+  }
+
+  export type EnumCapturedPaymentExceptionStatusWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.CapturedPaymentExceptionStatus | EnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.CapturedPaymentExceptionStatus[] | ListEnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.CapturedPaymentExceptionStatus[] | ListEnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumCapturedPaymentExceptionStatusWithAggregatesFilter<$PrismaModel> | $Enums.CapturedPaymentExceptionStatus
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumCapturedPaymentExceptionStatusFilter<$PrismaModel>
+    _max?: NestedEnumCapturedPaymentExceptionStatusFilter<$PrismaModel>
   }
 
   export type PaymentMethodSchoolIdSignatureCompoundUniqueInput = {
@@ -57300,6 +60423,8 @@ export namespace Prisma {
     receivedAt?: SortOrder
     processedAt?: SortOrder
     lastAttemptAt?: SortOrder
+    claimToken?: SortOrder
+    claimExpiresAt?: SortOrder
   }
 
   export type WebhookEventAvgOrderByAggregateInput = {
@@ -57318,6 +60443,8 @@ export namespace Prisma {
     receivedAt?: SortOrder
     processedAt?: SortOrder
     lastAttemptAt?: SortOrder
+    claimToken?: SortOrder
+    claimExpiresAt?: SortOrder
   }
 
   export type WebhookEventMinOrderByAggregateInput = {
@@ -57332,6 +60459,8 @@ export namespace Prisma {
     receivedAt?: SortOrder
     processedAt?: SortOrder
     lastAttemptAt?: SortOrder
+    claimToken?: SortOrder
+    claimExpiresAt?: SortOrder
   }
 
   export type WebhookEventSumOrderByAggregateInput = {
@@ -58845,6 +61974,13 @@ export namespace Prisma {
     connect?: PaymentMethodWhereUniqueInput | PaymentMethodWhereUniqueInput[]
   }
 
+  export type SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput = {
+    create?: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput> | SchoolTimezoneHistoryCreateWithoutSchoolInput[] | SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput | SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput[]
+    createMany?: SchoolTimezoneHistoryCreateManySchoolInputEnvelope
+    connect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+  }
+
   export type UserSchoolUncheckedCreateNestedManyWithoutSchoolInput = {
     create?: XOR<UserSchoolCreateWithoutSchoolInput, UserSchoolUncheckedCreateWithoutSchoolInput> | UserSchoolCreateWithoutSchoolInput[] | UserSchoolUncheckedCreateWithoutSchoolInput[]
     connectOrCreate?: UserSchoolCreateOrConnectWithoutSchoolInput | UserSchoolCreateOrConnectWithoutSchoolInput[]
@@ -58906,6 +62042,13 @@ export namespace Prisma {
     connectOrCreate?: PaymentMethodCreateOrConnectWithoutSchoolInput | PaymentMethodCreateOrConnectWithoutSchoolInput[]
     createMany?: PaymentMethodCreateManySchoolInputEnvelope
     connect?: PaymentMethodWhereUniqueInput | PaymentMethodWhereUniqueInput[]
+  }
+
+  export type SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput = {
+    create?: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput> | SchoolTimezoneHistoryCreateWithoutSchoolInput[] | SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput | SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput[]
+    createMany?: SchoolTimezoneHistoryCreateManySchoolInputEnvelope
+    connect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
   }
 
   export type StringFieldUpdateOperationsInput = {
@@ -59070,6 +62213,20 @@ export namespace Prisma {
     deleteMany?: PaymentMethodScalarWhereInput | PaymentMethodScalarWhereInput[]
   }
 
+  export type SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput = {
+    create?: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput> | SchoolTimezoneHistoryCreateWithoutSchoolInput[] | SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput | SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput[]
+    upsert?: SchoolTimezoneHistoryUpsertWithWhereUniqueWithoutSchoolInput | SchoolTimezoneHistoryUpsertWithWhereUniqueWithoutSchoolInput[]
+    createMany?: SchoolTimezoneHistoryCreateManySchoolInputEnvelope
+    set?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    disconnect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    delete?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    connect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    update?: SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput | SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput[]
+    updateMany?: SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput | SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput[]
+    deleteMany?: SchoolTimezoneHistoryScalarWhereInput | SchoolTimezoneHistoryScalarWhereInput[]
+  }
+
   export type UserSchoolUncheckedUpdateManyWithoutSchoolNestedInput = {
     create?: XOR<UserSchoolCreateWithoutSchoolInput, UserSchoolUncheckedCreateWithoutSchoolInput> | UserSchoolCreateWithoutSchoolInput[] | UserSchoolUncheckedCreateWithoutSchoolInput[]
     connectOrCreate?: UserSchoolCreateOrConnectWithoutSchoolInput | UserSchoolCreateOrConnectWithoutSchoolInput[]
@@ -59194,6 +62351,34 @@ export namespace Prisma {
     update?: PaymentMethodUpdateWithWhereUniqueWithoutSchoolInput | PaymentMethodUpdateWithWhereUniqueWithoutSchoolInput[]
     updateMany?: PaymentMethodUpdateManyWithWhereWithoutSchoolInput | PaymentMethodUpdateManyWithWhereWithoutSchoolInput[]
     deleteMany?: PaymentMethodScalarWhereInput | PaymentMethodScalarWhereInput[]
+  }
+
+  export type SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput = {
+    create?: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput> | SchoolTimezoneHistoryCreateWithoutSchoolInput[] | SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput | SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput[]
+    upsert?: SchoolTimezoneHistoryUpsertWithWhereUniqueWithoutSchoolInput | SchoolTimezoneHistoryUpsertWithWhereUniqueWithoutSchoolInput[]
+    createMany?: SchoolTimezoneHistoryCreateManySchoolInputEnvelope
+    set?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    disconnect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    delete?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    connect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    update?: SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput | SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput[]
+    updateMany?: SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput | SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput[]
+    deleteMany?: SchoolTimezoneHistoryScalarWhereInput | SchoolTimezoneHistoryScalarWhereInput[]
+  }
+
+  export type SchoolCreateNestedOneWithoutTimezoneHistoryInput = {
+    create?: XOR<SchoolCreateWithoutTimezoneHistoryInput, SchoolUncheckedCreateWithoutTimezoneHistoryInput>
+    connectOrCreate?: SchoolCreateOrConnectWithoutTimezoneHistoryInput
+    connect?: SchoolWhereUniqueInput
+  }
+
+  export type SchoolUpdateOneRequiredWithoutTimezoneHistoryNestedInput = {
+    create?: XOR<SchoolCreateWithoutTimezoneHistoryInput, SchoolUncheckedCreateWithoutTimezoneHistoryInput>
+    connectOrCreate?: SchoolCreateOrConnectWithoutTimezoneHistoryInput
+    upsert?: SchoolUpsertWithoutTimezoneHistoryInput
+    connect?: SchoolWhereUniqueInput
+    update?: XOR<XOR<SchoolUpdateToOneWithWhereWithoutTimezoneHistoryInput, SchoolUpdateWithoutTimezoneHistoryInput>, SchoolUncheckedUpdateWithoutTimezoneHistoryInput>
   }
 
   export type SchoolCreateNestedOneWithoutDocumentsInput = {
@@ -59996,6 +63181,14 @@ export namespace Prisma {
     upsert?: SubscriptionInvoiceUpsertWithoutAttemptsInput
     connect?: SubscriptionInvoiceWhereUniqueInput
     update?: XOR<XOR<SubscriptionInvoiceUpdateToOneWithWhereWithoutAttemptsInput, SubscriptionInvoiceUpdateWithoutAttemptsInput>, SubscriptionInvoiceUncheckedUpdateWithoutAttemptsInput>
+  }
+
+  export type EnumCapturedPaymentExceptionKindFieldUpdateOperationsInput = {
+    set?: $Enums.CapturedPaymentExceptionKind
+  }
+
+  export type EnumCapturedPaymentExceptionStatusFieldUpdateOperationsInput = {
+    set?: $Enums.CapturedPaymentExceptionStatus
   }
 
   export type SchoolCreateNestedOneWithoutPaymentMethodsInput = {
@@ -61231,6 +64424,40 @@ export namespace Prisma {
     _max?: NestedEnumPaymentAttemptMethodFilter<$PrismaModel>
   }
 
+  export type NestedEnumCapturedPaymentExceptionKindFilter<$PrismaModel = never> = {
+    equals?: $Enums.CapturedPaymentExceptionKind | EnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    in?: $Enums.CapturedPaymentExceptionKind[] | ListEnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.CapturedPaymentExceptionKind[] | ListEnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumCapturedPaymentExceptionKindFilter<$PrismaModel> | $Enums.CapturedPaymentExceptionKind
+  }
+
+  export type NestedEnumCapturedPaymentExceptionStatusFilter<$PrismaModel = never> = {
+    equals?: $Enums.CapturedPaymentExceptionStatus | EnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.CapturedPaymentExceptionStatus[] | ListEnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.CapturedPaymentExceptionStatus[] | ListEnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumCapturedPaymentExceptionStatusFilter<$PrismaModel> | $Enums.CapturedPaymentExceptionStatus
+  }
+
+  export type NestedEnumCapturedPaymentExceptionKindWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.CapturedPaymentExceptionKind | EnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    in?: $Enums.CapturedPaymentExceptionKind[] | ListEnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    notIn?: $Enums.CapturedPaymentExceptionKind[] | ListEnumCapturedPaymentExceptionKindFieldRefInput<$PrismaModel>
+    not?: NestedEnumCapturedPaymentExceptionKindWithAggregatesFilter<$PrismaModel> | $Enums.CapturedPaymentExceptionKind
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumCapturedPaymentExceptionKindFilter<$PrismaModel>
+    _max?: NestedEnumCapturedPaymentExceptionKindFilter<$PrismaModel>
+  }
+
+  export type NestedEnumCapturedPaymentExceptionStatusWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.CapturedPaymentExceptionStatus | EnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.CapturedPaymentExceptionStatus[] | ListEnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.CapturedPaymentExceptionStatus[] | ListEnumCapturedPaymentExceptionStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumCapturedPaymentExceptionStatusWithAggregatesFilter<$PrismaModel> | $Enums.CapturedPaymentExceptionStatus
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumCapturedPaymentExceptionStatusFilter<$PrismaModel>
+    _max?: NestedEnumCapturedPaymentExceptionStatusFilter<$PrismaModel>
+  }
+
   export type NestedEnumWebhookEventStatusFilter<$PrismaModel = never> = {
     equals?: $Enums.WebhookEventStatus | EnumWebhookEventStatusFieldRefInput<$PrismaModel>
     in?: $Enums.WebhookEventStatus[] | ListEnumWebhookEventStatusFieldRefInput<$PrismaModel>
@@ -61992,6 +65219,34 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type SchoolTimezoneHistoryCreateWithoutSchoolInput = {
+    id?: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput = {
+    id?: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput = {
+    where: SchoolTimezoneHistoryWhereUniqueInput
+    create: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput>
+  }
+
+  export type SchoolTimezoneHistoryCreateManySchoolInputEnvelope = {
+    data: SchoolTimezoneHistoryCreateManySchoolInput | SchoolTimezoneHistoryCreateManySchoolInput[]
+    skipDuplicates?: boolean
+  }
+
   export type UserSchoolUpsertWithWhereUniqueWithoutSchoolInput = {
     where: UserSchoolWhereUniqueInput
     update: XOR<UserSchoolUpdateWithoutSchoolInput, UserSchoolUncheckedUpdateWithoutSchoolInput>
@@ -62325,6 +65580,243 @@ export namespace Prisma {
     removedAt?: DateTimeNullableFilter<"PaymentMethod"> | Date | string | null
   }
 
+  export type SchoolTimezoneHistoryUpsertWithWhereUniqueWithoutSchoolInput = {
+    where: SchoolTimezoneHistoryWhereUniqueInput
+    update: XOR<SchoolTimezoneHistoryUpdateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedUpdateWithoutSchoolInput>
+    create: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput>
+  }
+
+  export type SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput = {
+    where: SchoolTimezoneHistoryWhereUniqueInput
+    data: XOR<SchoolTimezoneHistoryUpdateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedUpdateWithoutSchoolInput>
+  }
+
+  export type SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput = {
+    where: SchoolTimezoneHistoryScalarWhereInput
+    data: XOR<SchoolTimezoneHistoryUpdateManyMutationInput, SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolInput>
+  }
+
+  export type SchoolTimezoneHistoryScalarWhereInput = {
+    AND?: SchoolTimezoneHistoryScalarWhereInput | SchoolTimezoneHistoryScalarWhereInput[]
+    OR?: SchoolTimezoneHistoryScalarWhereInput[]
+    NOT?: SchoolTimezoneHistoryScalarWhereInput | SchoolTimezoneHistoryScalarWhereInput[]
+    id?: StringFilter<"SchoolTimezoneHistory"> | string
+    schoolId?: StringFilter<"SchoolTimezoneHistory"> | string
+    timezone?: StringFilter<"SchoolTimezoneHistory"> | string
+    effectiveFrom?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+    effectiveTo?: DateTimeNullableFilter<"SchoolTimezoneHistory"> | Date | string | null
+    changedById?: StringNullableFilter<"SchoolTimezoneHistory"> | string | null
+    createdAt?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+  }
+
+  export type SchoolCreateWithoutTimezoneHistoryInput = {
+    id?: string
+    name: string
+    subdomain: string
+    customDomain?: string | null
+    customDomainVerifiedAt?: Date | string | null
+    email: string
+    phone?: string | null
+    website?: string | null
+    logoUrl?: string | null
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    country?: string
+    timezone?: string
+    schoolCategory?: $Enums.SchoolCategory
+    schoolOwnership?: $Enums.SchoolOwnership
+    status?: $Enums.SchoolStatus
+    verificationStatus?: $Enums.VerificationStatus
+    verificationNote?: string | null
+    verifiedAt?: Date | string | null
+    verifiedById?: string | null
+    activatedAt?: Date | string | null
+    isActive?: boolean
+    suspendedAt?: Date | string | null
+    suspensionReason?: string | null
+    deletedAt?: Date | string | null
+    schemaName?: string | null
+    schemaProvisionedAt?: Date | string | null
+    paystackSubaccountCode?: string | null
+    paystackSubaccountId?: string | null
+    settlementBankCode?: string | null
+    settlementAccountNumber?: string | null
+    settlementAccountName?: string | null
+    settlementAccountLast4?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    userSchools?: UserSchoolCreateNestedManyWithoutSchoolInput
+    subscriptions?: SubscriptionCreateNestedManyWithoutSchoolInput
+    documents?: SchoolDocumentCreateNestedManyWithoutSchoolInput
+    auditLogs?: AuditLogCreateNestedManyWithoutSchoolInput
+    platformNotificationRecipients?: PlatformNotificationRecipientCreateNestedManyWithoutSchoolInput
+    entitlementOverrides?: SchoolEntitlementOverrideCreateNestedManyWithoutSchoolInput
+    feedback?: FeedbackCreateNestedManyWithoutSchoolInput
+    subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
+    paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+  }
+
+  export type SchoolUncheckedCreateWithoutTimezoneHistoryInput = {
+    id?: string
+    name: string
+    subdomain: string
+    customDomain?: string | null
+    customDomainVerifiedAt?: Date | string | null
+    email: string
+    phone?: string | null
+    website?: string | null
+    logoUrl?: string | null
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    country?: string
+    timezone?: string
+    schoolCategory?: $Enums.SchoolCategory
+    schoolOwnership?: $Enums.SchoolOwnership
+    status?: $Enums.SchoolStatus
+    verificationStatus?: $Enums.VerificationStatus
+    verificationNote?: string | null
+    verifiedAt?: Date | string | null
+    verifiedById?: string | null
+    activatedAt?: Date | string | null
+    isActive?: boolean
+    suspendedAt?: Date | string | null
+    suspensionReason?: string | null
+    deletedAt?: Date | string | null
+    schemaName?: string | null
+    schemaProvisionedAt?: Date | string | null
+    paystackSubaccountCode?: string | null
+    paystackSubaccountId?: string | null
+    settlementBankCode?: string | null
+    settlementAccountNumber?: string | null
+    settlementAccountName?: string | null
+    settlementAccountLast4?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    userSchools?: UserSchoolUncheckedCreateNestedManyWithoutSchoolInput
+    subscriptions?: SubscriptionUncheckedCreateNestedManyWithoutSchoolInput
+    documents?: SchoolDocumentUncheckedCreateNestedManyWithoutSchoolInput
+    auditLogs?: AuditLogUncheckedCreateNestedManyWithoutSchoolInput
+    platformNotificationRecipients?: PlatformNotificationRecipientUncheckedCreateNestedManyWithoutSchoolInput
+    entitlementOverrides?: SchoolEntitlementOverrideUncheckedCreateNestedManyWithoutSchoolInput
+    feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
+    subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
+    paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+  }
+
+  export type SchoolCreateOrConnectWithoutTimezoneHistoryInput = {
+    where: SchoolWhereUniqueInput
+    create: XOR<SchoolCreateWithoutTimezoneHistoryInput, SchoolUncheckedCreateWithoutTimezoneHistoryInput>
+  }
+
+  export type SchoolUpsertWithoutTimezoneHistoryInput = {
+    update: XOR<SchoolUpdateWithoutTimezoneHistoryInput, SchoolUncheckedUpdateWithoutTimezoneHistoryInput>
+    create: XOR<SchoolCreateWithoutTimezoneHistoryInput, SchoolUncheckedCreateWithoutTimezoneHistoryInput>
+    where?: SchoolWhereInput
+  }
+
+  export type SchoolUpdateToOneWithWhereWithoutTimezoneHistoryInput = {
+    where?: SchoolWhereInput
+    data: XOR<SchoolUpdateWithoutTimezoneHistoryInput, SchoolUncheckedUpdateWithoutTimezoneHistoryInput>
+  }
+
+  export type SchoolUpdateWithoutTimezoneHistoryInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    subdomain?: StringFieldUpdateOperationsInput | string
+    customDomain?: NullableStringFieldUpdateOperationsInput | string | null
+    customDomainVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    schoolCategory?: EnumSchoolCategoryFieldUpdateOperationsInput | $Enums.SchoolCategory
+    schoolOwnership?: EnumSchoolOwnershipFieldUpdateOperationsInput | $Enums.SchoolOwnership
+    status?: EnumSchoolStatusFieldUpdateOperationsInput | $Enums.SchoolStatus
+    verificationStatus?: EnumVerificationStatusFieldUpdateOperationsInput | $Enums.VerificationStatus
+    verificationNote?: NullableStringFieldUpdateOperationsInput | string | null
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    verifiedById?: NullableStringFieldUpdateOperationsInput | string | null
+    activatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    suspendedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    suspensionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    schemaName?: NullableStringFieldUpdateOperationsInput | string | null
+    schemaProvisionedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    paystackSubaccountCode?: NullableStringFieldUpdateOperationsInput | string | null
+    paystackSubaccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementBankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountLast4?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    userSchools?: UserSchoolUpdateManyWithoutSchoolNestedInput
+    subscriptions?: SubscriptionUpdateManyWithoutSchoolNestedInput
+    documents?: SchoolDocumentUpdateManyWithoutSchoolNestedInput
+    auditLogs?: AuditLogUpdateManyWithoutSchoolNestedInput
+    platformNotificationRecipients?: PlatformNotificationRecipientUpdateManyWithoutSchoolNestedInput
+    entitlementOverrides?: SchoolEntitlementOverrideUpdateManyWithoutSchoolNestedInput
+    feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
+    subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
+    paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+  }
+
+  export type SchoolUncheckedUpdateWithoutTimezoneHistoryInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    subdomain?: StringFieldUpdateOperationsInput | string
+    customDomain?: NullableStringFieldUpdateOperationsInput | string | null
+    customDomainVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    schoolCategory?: EnumSchoolCategoryFieldUpdateOperationsInput | $Enums.SchoolCategory
+    schoolOwnership?: EnumSchoolOwnershipFieldUpdateOperationsInput | $Enums.SchoolOwnership
+    status?: EnumSchoolStatusFieldUpdateOperationsInput | $Enums.SchoolStatus
+    verificationStatus?: EnumVerificationStatusFieldUpdateOperationsInput | $Enums.VerificationStatus
+    verificationNote?: NullableStringFieldUpdateOperationsInput | string | null
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    verifiedById?: NullableStringFieldUpdateOperationsInput | string | null
+    activatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    suspendedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    suspensionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    schemaName?: NullableStringFieldUpdateOperationsInput | string | null
+    schemaProvisionedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    paystackSubaccountCode?: NullableStringFieldUpdateOperationsInput | string | null
+    paystackSubaccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementBankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountLast4?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    userSchools?: UserSchoolUncheckedUpdateManyWithoutSchoolNestedInput
+    subscriptions?: SubscriptionUncheckedUpdateManyWithoutSchoolNestedInput
+    documents?: SchoolDocumentUncheckedUpdateManyWithoutSchoolNestedInput
+    auditLogs?: AuditLogUncheckedUpdateManyWithoutSchoolNestedInput
+    platformNotificationRecipients?: PlatformNotificationRecipientUncheckedUpdateManyWithoutSchoolNestedInput
+    entitlementOverrides?: SchoolEntitlementOverrideUncheckedUpdateManyWithoutSchoolNestedInput
+    feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
+    subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
+    paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+  }
+
   export type SchoolCreateWithoutDocumentsInput = {
     id?: string
     name: string
@@ -62370,6 +65862,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutDocumentsInput = {
@@ -62417,6 +65910,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutDocumentsInput = {
@@ -62480,6 +65974,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutDocumentsInput = {
@@ -62527,6 +66022,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlatformMemberCreateWithoutUserInput = {
@@ -62983,6 +66479,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutUserSchoolsInput = {
@@ -63030,6 +66527,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutUserSchoolsInput = {
@@ -63158,6 +66656,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutUserSchoolsInput = {
@@ -63205,6 +66704,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type UserCreateWithoutOtpsInput = {
@@ -63837,6 +67337,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutSubscriptionsInput = {
@@ -63884,6 +67385,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutSubscriptionsInput = {
@@ -64093,6 +67595,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutSubscriptionsInput = {
@@ -64140,6 +67643,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlanUpsertWithoutSubscriptionsInput = {
@@ -64416,6 +67920,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideCreateNestedManyWithoutSchoolInput
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutSubscriptionInvoicesInput = {
@@ -64463,6 +67968,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedCreateNestedManyWithoutSchoolInput
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutSubscriptionInvoicesInput = {
@@ -64546,6 +68052,8 @@ export namespace Prisma {
     failureReason?: string | null
     createdAt?: Date | string
     completedAt?: Date | string | null
+    authorizationUrl?: string | null
+    checkoutKey?: string | null
   }
 
   export type PaymentAttemptUncheckedCreateWithoutInvoiceInput = {
@@ -64559,6 +68067,8 @@ export namespace Prisma {
     failureReason?: string | null
     createdAt?: Date | string
     completedAt?: Date | string | null
+    authorizationUrl?: string | null
+    checkoutKey?: string | null
   }
 
   export type PaymentAttemptCreateOrConnectWithoutInvoiceInput = {
@@ -64686,6 +68196,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUpdateManyWithoutSchoolNestedInput
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutSubscriptionInvoicesInput = {
@@ -64733,6 +68244,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedUpdateManyWithoutSchoolNestedInput
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlanUpsertWithoutInvoicesInput = {
@@ -64839,6 +68351,8 @@ export namespace Prisma {
     failureReason?: StringNullableFilter<"PaymentAttempt"> | string | null
     createdAt?: DateTimeFilter<"PaymentAttempt"> | Date | string
     completedAt?: DateTimeNullableFilter<"PaymentAttempt"> | Date | string | null
+    authorizationUrl?: StringNullableFilter<"PaymentAttempt"> | string | null
+    checkoutKey?: StringNullableFilter<"PaymentAttempt"> | string | null
   }
 
   export type SubscriptionInvoiceCreateWithoutItemsInput = {
@@ -65166,6 +68680,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideCreateNestedManyWithoutSchoolInput
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutPaymentMethodsInput = {
@@ -65213,6 +68728,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedCreateNestedManyWithoutSchoolInput
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutPaymentMethodsInput = {
@@ -65276,6 +68792,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUpdateManyWithoutSchoolNestedInput
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutPaymentMethodsInput = {
@@ -65323,6 +68840,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedUpdateManyWithoutSchoolNestedInput
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlatformRolePermissionCreateWithoutRoleInput = {
@@ -66441,6 +69959,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutEntitlementOverridesInput = {
@@ -66488,6 +70007,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutEntitlementOverridesInput = {
@@ -66590,6 +70110,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutEntitlementOverridesInput = {
@@ -66637,6 +70158,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type FeatureDefinitionUpsertWithoutOverridesInput = {
@@ -66729,6 +70251,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutAuditLogsInput = {
@@ -66776,6 +70299,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutAuditLogsInput = {
@@ -66839,6 +70363,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutAuditLogsInput = {
@@ -66886,6 +70411,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlatformNotificationRecipientCreateWithoutNotificationInput = {
@@ -67032,6 +70558,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutPlatformNotificationRecipientsInput = {
@@ -67079,6 +70606,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutPlatformNotificationRecipientsInput = {
@@ -67181,6 +70709,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutPlatformNotificationRecipientsInput = {
@@ -67228,6 +70757,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type UserCreateWithoutFeedbackInput = {
@@ -67334,6 +70864,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutFeedbackInput = {
@@ -67381,6 +70912,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutFeedbackInput = {
@@ -67509,6 +71041,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutFeedbackInput = {
@@ -67556,6 +71089,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type UserSchoolCreateManySchoolInput = {
@@ -67709,6 +71243,15 @@ export namespace Prisma {
     isDefault?: boolean
     createdAt?: Date | string
     removedAt?: Date | string | null
+  }
+
+  export type SchoolTimezoneHistoryCreateManySchoolInput = {
+    id?: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
   }
 
   export type UserSchoolUpdateWithoutSchoolInput = {
@@ -68174,6 +71717,33 @@ export namespace Prisma {
     isDefault?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     removedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type SchoolTimezoneHistoryUpdateWithoutSchoolInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SchoolTimezoneHistoryUncheckedUpdateWithoutSchoolInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type UserSchoolCreateManyUserInput = {
@@ -68887,6 +72457,8 @@ export namespace Prisma {
     failureReason?: string | null
     createdAt?: Date | string
     completedAt?: Date | string | null
+    authorizationUrl?: string | null
+    checkoutKey?: string | null
   }
 
   export type SubscriptionInvoiceItemUpdateWithoutInvoiceInput = {
@@ -68924,6 +72496,8 @@ export namespace Prisma {
     failureReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    authorizationUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    checkoutKey?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type PaymentAttemptUncheckedUpdateWithoutInvoiceInput = {
@@ -68937,6 +72511,8 @@ export namespace Prisma {
     failureReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    authorizationUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    checkoutKey?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type PaymentAttemptUncheckedUpdateManyWithoutInvoiceInput = {
@@ -68950,6 +72526,8 @@ export namespace Prisma {
     failureReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    authorizationUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    checkoutKey?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type PlatformRolePermissionCreateManyRoleInput = {

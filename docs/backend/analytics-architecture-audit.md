@@ -173,6 +173,8 @@ Student and Guardian: **no analytics endpoints in v1** (personal summaries alrea
 
 ## 13. Decisions log
 
+**Rev 3 (implementation go-ahead).** Audit accepted as the implementation baseline. Maximum report ranges: 31 / 366 / 731 days, separate from lookback (90 / 365 / 1,095). Finance payment date: use the authoritative journal entry date if verification during Finance Analytics shows it reliably represents the accounting event for manual and gateway payments (do not rely on `Payment.paidAt`). Reports spanning a timezone change are split into per-timezone segments (implemented, Stage 1). Platform Analytics has its own platform-level permission and entitlement, independent of school plans. Branch-scoped finance is deferred; v1 finance is school-wide. Technical owner: the backend lead, nominated below.
+
 Resolved by owner: D1 (keep `TIMESTAMP(3)`), D2 (platform timezone setting), D3 (entitlement defaults), D4 (first effective enrolment, createdAt with limits), D6 (single owner, name pending), D10 (base `refactor/api`).
 Resolved by default, no objection needed unless you disagree: D7 use `Intl` plus a small tested helper, no new dependency; D8 no student/guardian analytics endpoints in v1; D9 Admissions returns "unavailable".
 
@@ -219,7 +221,7 @@ If `matches_utc` is false, historical raw-written rows are offset by the session
 **Branch rule (CONTRIBUTING.md line 7):** branch from `main` "or the agreed integration branch", named `feature/<module>-<what>`.
 **State:** `main` = `refactor/modules` = `03d4d43`. `refactor/api` (`f38f4a7`, 2026-11-20) is 58 commits ahead and 7 behind it (merge base `1c39951`).
 **Resolution:** `refactor/api` is the agreed integration branch for API work per the brief, so basing on it is within CONTRIBUTING; **documented exceptions:** (1) branch name is `feature/analytics`, not `feature/analytics-<what>` (the brief fixes the name); (2) the PR targets `refactor/api`, not `main`. Before opening the implementation PR, rebase on the latest `refactor/api` and re-run the role-template checks, because the 7 commits that `refactor/api` lacks change principal and bursar grants.
-**Owner:** CONTRIBUTING requires one owner per module (line 12) and keeps an owner table (line 14). **A name is needed from you.** Proposed table row: `Analytics (reports over other modules' data) | @<owner>`. Analytics reads other modules' data through read-only repositories and does not edit their code.
+**Owner:** CONTRIBUTING requires one owner per module and keeps an owner table. **Nominated technical owner: @younghustler252** (backend lead; owner of most backend modules in that table). Added to the table in `CONTRIBUTING.md`; change the name there if the lead nominates someone else. Not a blocker. Analytics reads other modules' data through read-only repositories and does not edit their code.
 
 ## 17. Reuse of finance reporting (verified)
 

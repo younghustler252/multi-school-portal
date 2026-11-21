@@ -9,6 +9,7 @@ import { UpdateSchoolPreferencesDto } from "../../src/modules/school-settings/dt
 import { ProvisioningQuery } from "../../src/modules/school/usecases/platform/school-provisioning.usecases";
 import { GenerateDto, RemarksDto, PublishDto, UnpublishDto, ListCardsQuery, TemplateQuery, ClassPdfQuery, ClassPdfJobParams } from "../../src/modules/report-cards/dtos/report-card.dto";
 import { REPORT_CARD_TEMPLATES } from "../../src/infrastructure/pdf/report-card.html";
+import { AnalyticsRangeQuery } from "../../src/modules/analytics/dtos/analytics.dto";
 import { ImpersonateSchoolDto } from "../../src/modules/school/usecases/platform/impersonate-school.usecase";
 
 /* The shared contract and the API's own DTO must accept and refuse exactly the same inputs. */
@@ -60,6 +61,10 @@ const pairs: Pair[] = [
     { name: "ClassPdfQuery", shared: C.ClassPdfQueryRequest, api: ClassPdfQuery, samples: [
         {}, { classId: UID }, { classId: "x" }, { classId: UID, termId: UID }, { classId: UID, template: "modern" }, { classId: UID, template: "fancy" },
         { classId: UID, include: "published" }, { classId: UID, include: "all" }, { classId: UID, include: "everything" }, { classId: UID, extra: 1 },
+    ] },
+    { name: "AnalyticsRange", shared: C.AnalyticsRangeRequest, api: AnalyticsRangeQuery, samples: [
+        {}, { from: "2026-11-01", to: "2026-12-01" }, { from: "2026-02-30" }, { from: "2026-1-1" }, { to: "not-a-date" }, { granularity: "day" }, { granularity: "hour" },
+        { weekStart: "monday" }, { weekStart: "friday" }, { branchId: UID }, { branchId: "main" }, { from: "2026-11-01", extra: 1 }, { schoolId: UID },
     ] },
     { name: "ClassPdfJobParams", shared: C.ClassPdfJobParamsRequest, api: ClassPdfJobParams, samples: [
         {}, { jobId: "0123456789abcdef" }, { jobId: "0123456789ABCDEF" }, { jobId: "abc" }, { jobId: "0123456789abcdef0" }, { jobId: "" },

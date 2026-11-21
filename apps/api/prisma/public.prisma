@@ -316,11 +316,30 @@ model School {
   feedback                       Feedback[]
   subscriptionInvoices SubscriptionInvoice[]
   paymentMethods       PaymentMethod[]
+  timezoneHistory      SchoolTimezoneHistory[]
 
   // Indexes
   @@index([status])
   @@index([status, activatedAt])
   @@index([deletedAt])
+}
+
+// Which IANA time zone a school's reports use, and from when (Analytics). School.timezone stays the CURRENT zone; this keeps the past so an old report
+// is never reinterpreted when the school changes zone. One open row (effectiveTo null) per school. effectiveFrom is a UTC instant; the first row
+// starts at the school's creation. Written by the school update path (analytics hook) and backfilled from the audit log by the migration.
+model SchoolTimezoneHistory {
+  id            String    @id @default(uuid())
+  schoolId      String
+  timezone      String
+  effectiveFrom DateTime
+  effectiveTo   DateTime?
+  changedById   String?
+  createdAt     DateTime  @default(now())
+
+  school School @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, effectiveFrom])
+  @@index([schoolId, effectiveTo])
 }
 
 model SchoolDocument {

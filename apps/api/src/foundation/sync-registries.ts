@@ -6,6 +6,7 @@ import { syncPermissions } from "./sync-permissions";
 import { syncRoleTemplates } from "./sync-role-templates";
 import { syncAuthTemplates } from "../modules/auth/auth.templates";
 import { syncDefaultPlans } from "../modules/plans/plans.seed";
+import { syncAnalyticsEntitlementDefaults } from "../modules/analytics/analytics.entitlement-defaults";
 import { syncLedgerAccountTemplates, LedgerTemplateDb } from "../modules/ledger/ledger.templates";
 
 /*
@@ -52,6 +53,9 @@ async function main(): Promise<void> {
 
     const plans = await syncDefaultPlans(prisma);
     console.log("plans:", JSON.stringify(plans, null, 2));
+
+    const analyticsEntitlements = await syncAnalyticsEntitlementDefaults(prisma);
+    console.log("analyticsEntitlements:", JSON.stringify(analyticsEntitlements, null, 2));
 
     const ledger = await syncLedgerAccountTemplates(prisma as unknown as LedgerTemplateDb);
     console.log("ledgerAccountTemplates:", JSON.stringify(ledger, null, 2));

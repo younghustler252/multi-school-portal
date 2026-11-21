@@ -4,6 +4,7 @@ import { SCHOOL_PERMISSIONS } from "../modules/school/school.permissions";
 import { PLANS_PERMISSIONS }  from "../modules/plans/plans.permissions";
 import { SUBSCRIPTION_PERMISSIONS } from "../modules/subscriptions/subscriptions.permissions";
 import { BRANCH_PERMISSIONS } from "../modules/branches/branches.permissions";
+import { ANALYTICS_PERMISSIONS } from "../modules/analytics/analytics.permissions";
 import { STAFF_PERMISSIONS } from "../modules/staff/staff.permissions";
 import { ROLES_PERMISSIONS } from "../modules/roles/roles.permissions";
 import { STUDENT_PERMISSIONS } from "../modules/students/students.permissions";
@@ -76,6 +77,7 @@ const ALL: readonly PermissionDef[] = [
     ...PLANS_PERMISSIONS,
     ...SUBSCRIPTION_PERMISSIONS,
     ...BRANCH_PERMISSIONS,
+    ...ANALYTICS_PERMISSIONS,
     ...STAFF_PERMISSIONS,
     ...ROLES_PERMISSIONS,
     ...STUDENT_PERMISSIONS,
