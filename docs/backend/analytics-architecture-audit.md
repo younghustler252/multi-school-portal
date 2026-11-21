@@ -1,20 +1,33 @@
 # Analytics Architecture Audit
 
-> **Status:** Audit for review. No implementation has started. No application code was changed.
-> **Source:** `refactor/api` at `f38f4a7` (merge of PR #48), read from a fresh clone. Local branch `feature/analytics` created from it; nothing pushed.
-> **Verification:** This is a read-only code audit. Typecheck and tests were **not** run (dependencies not installed in the audit environment). Things marked **VERIFY** need a check against the real database or environment.
+> **Status:** Revision 2 for review. Documentation only; no application code changed.
+> **Source:** `refactor/api` at `f38f4a7` (merge of PR #48). Local branch `feature/analytics`; not pushed.
+> **Verification:** Read-only code audit. Typecheck and tests were **not** run (dependencies not installed). No production database was available, so anything needing real data is listed in section 14 as a runbook, not as a finding.
+
+## 0. Decisions received (rev 2)
+
+| # | Decision | How it is applied |
+|---|---|---|
+| 1 | Keep `TIMESTAMP(3)`; enforce UTC in the application; verify write paths and history | Section 14 (findings and runbook) |
+| 2 | Platform Analytics uses the existing platform timezone setting (default `Africa/Lagos`) | Section 5; metrics doc |
+| 3 | Entitlement defaults approved (Free none; Starter basic 90d; Standard/Premium advanced, 365d/1,095d, CSV 10k/50k) | `analytics-entitlements.md` |
+| 4 | New enrolments use the first effective enrolment date; use `Enrolment.createdAt` only if it is the recorded event | Section 15 |
+| 5 | One accountable technical owner | Section 16 (name still needed) |
+| 6 | Base `feature/analytics` on `refactor/api`, PR to `refactor/api`, reconcile with CONTRIBUTING | Section 16 |
 
 ## 1. Headline findings (read these first)
 
 1. **Tenancy is schema-per-school, not a `tenant_id` column.** Each school has its own PostgreSQL schema; a request's tenant comes from the Host header. School Analytics inherits isolation for free by using `getTenantClient()`. **Platform Analytics must fan out across schools** (the existing `PlatformOverviewUseCase` already does this, one school at a time, counting unreadable schools). Scale, latency and partial failure are the main platform risks.
-2. **Timestamps are `TIMESTAMP(3)` (no time zone) everywhere; there is no `TIMESTAMPTZ` in any migration.** The de-facto convention is "UTC instant written by Prisma into a zone-less column". The brief prefers `TIMESTAMPTZ`; I recommend we **follow the existing convention** (interpret as UTC explicitly in SQL) rather than migrate every table. Needs your decision (D1).
+2. **Timestamps are `TIMESTAMP(3)` (no time zone); there is no `TIMESTAMPTZ` in any migration.** Decision 1 keeps this. Verified: application writes are UTC, but **database-side `now()`/`CURRENT_TIMESTAMP` writes depend on the session time zone, which the app never pins** (section 14). Also, `Payment.paidAt` mixes a real instant (online payments) with a date stored as UTC midnight (manual payments).
 3. **School timezone is a plain string with no history.** `School.timezone` (default `Africa/Lagos`, validated through `Intl`) can be changed by the school update use case (which writes an audit log) but there is no effective-dating. Several modules ignore it and hard-code Lagos: attendance (`SCHOOL_TIME_ZONE`), ledger (`FINANCE_TIMEZONE`), students (`admissionYear`). Only the school dashboard uses `school.timezone`. `CONTRIBUTING.md` states "school time is Africa/Lagos" (v1 is Nigeria only).
-4. **Entitlements are not exposed through `/users/me/permissions`.** That endpoint returns realm, persona, roles, permissions with scopes, and branches only. There is no entitlement or feature list for the frontend. Analytics needs its own capabilities endpoint (see section 9) rather than changing that contract.
+4. **Active students has one canonical rule, `ACTIVE_STUDENT_WHERE` (`isActive` and not graduated)**, used by plan limits and the dashboard; a test enforces it. Analytics will use it (it is the "enrolment rule" in effect), and report current-term enrolment separately.
+4a. **Entitlements are not exposed through `/users/me/permissions`.** That endpoint returns realm, persona, roles, permissions with scopes, and branches only. There is no entitlement or feature list for the frontend. Analytics needs its own capabilities endpoint (see section 9) rather than changing that contract.
 5. **Plans in code are Free, Starter, Standard, Premium** (seed only; plans are editable data in the platform console, so **VERIFY production plan names and entitlements**). Free costs 0, so "every paid plan" means Starter, Standard, Premium.
 6. **Subscription states:** `trialing`, `active`, `past_due` keep entitlements. After the grace period (platform setting `subscriptionGracePeriodDays`, default 7) a school is moved to the Free plan with data kept and `lapsedPlanId` remembered. Scheduled downgrades apply at `currentPeriodEnd` through the billing lifecycle job. Analytics must not add any grace logic; reading the central entitlement service is enough.
-7. **Much finance reporting already exists** (ageing, defaulters, collections, finance dashboard, a report engine with CSV export and formula-injection protection). Finance Analytics should reuse these rules, not reinvent them.
+7. **Finance reporting exists but cannot be called directly for analytics** (section 17): fee and finance report permissions are `ALL`-scope only, the use cases take `branchId` from the query string without checking the caller's scope, collections load rows into memory, and the collections date filter has an end-of-day boundary defect. Reuse the pure policies and the CSV writer; write new scoped aggregate queries.
 8. **Admissions has no source data.** There is no applicant or application model. Only `Student.admittedAt` exists. Admissions Analytics is **missing** and must not be approximated (brief section 5).
-9. **No effective date for enrolment.** `Enrolment` has `createdAt`, `termId`, `status`, no enrolment date. "New enrolments" needs a defined event date (D4).
+9. **Enrolment has no effective-date column.** Decision 4 is resolved in section 15: `createdAt` is a reliable recorded event for the first enrolment, with documented limits.
+9a. **`refactor/api` has diverged from `refactor/modules`/`main`**: 58 commits ahead, 7 behind. The 7 change role templates (bursar loses `students.view`/`enrolment.view`, gains `students.lookup`; principal loses `school.update`). Role grants for Analytics must be re-checked after reconciliation (section 16).
 10. **`requestContext` middleware is not mounted** (REM-112), so request IDs and actor enrichment are missing from audit writes. This weakens audit logging of exports until fixed.
 
 ## 2. Capability status
@@ -44,7 +57,7 @@
 - **Tenant:** `resolveTenant` from Host; `req.schoolId`/`req.tenantSchema`; school token must match host school; platform tokens cannot act in a school. Never accept `schoolId` from the client.
 - **Standard route guard:** `authenticate` then `requireTenant` then `requirePermission(key)` then `requireFeature(key)`.
 - **Scopes:** `ALL`, `BRANCH`, `ASSIGNED`, `OWN`. `Access.scopeOf(key)` and `branchScope(key)` return `"ALL" | branchId[] | null`. `school_admin` has `grantsAll`.
-- **Existing scope helpers to reuse:** `attendanceViewWhere(access)` for attendance rows; `branchScope()` for branch filters. Grades, students and fees have equivalent module-level scoping to inspect in Phase 1 (**VERIFY**: grades/students scope helpers, not read in this audit).
+- **Existing scope helpers to reuse:** `attendanceViewWhere(access)` for attendance rows; `branchScope()` for branch filters. Also `gradesViewWhere`, `sheetsViewWhere`, `studentScopeWhere` and `staff-scope` (verified, section 18). Fee and finance reports have **no** scope helper (section 17).
 - **Role templates:** editable (principal, teacher, bursar, branch_principal) so new keys are not granted automatically; sensitive keys need `sync:registries` then `sync:school-roles`.
 - **Platform realm:** keys start with `platform.`; platform sessions are separate from school sessions.
 
@@ -64,7 +77,8 @@
 | Timestamp columns | `TIMESTAMP(3)` (UTC by convention) | Not `TIMESTAMPTZ` |
 | Date-only columns | `@db.Date` on invoice issue and due dates; `Attendance.date` is a `DateTime` at 00:00 UTC | Attendance date is date-only in practice; never apply timezone conversion to it |
 | School timezone | `School.timezone`, IANA string | No history, no effective dates; other modules hard-code Lagos |
-| Platform timezone | `PlatformSettings.defaultTimezone` (default `Africa/Lagos`) | Brief says platform reporting uses UTC; reconcile (D2) |
+| Platform timezone | `PlatformSettings.defaultTimezone` (default `Africa/Lagos`) | **Decided (2):** Platform Analytics uses this setting; returns the zone used in every response |
+| Timezone change audit | `PUT /schools` (`school.update`) writes `school.updated` with old and new values to the audit log | History can be reconstructed from audit rows going forward; retention of old rows to confirm |
 | Week start | not configured | Add as analytics parameter, default Monday |
 | Academic calendar | `Session`, `Term` start/end dates | Use for academic periods |
 | Holidays | `CalendarEvent` with `isHoliday`; attendance policy already reads them | Reuse |
@@ -75,7 +89,7 @@
 - **Enrolment:** statuses `active`, `withdrawn`, `transferred`, `completed`; unique `(studentId, termId)`.
 - **Students:** `isActive`, `graduatedAt`, `admittedAt`, `branchId`; branch transfers recorded in `StudentBranchTransfer`.
 - **Staff:** `isActive`, `joinDate`, `exitDate`, `deletedAt`; branches via `StaffBranch`.
-- **Grades:** only `ResultSheet.status` of `published` (or `locked`) and `Grade.isPublished` should count by default (**VERIFY** whether `locked` implies published).
+- **Grades:** only `ResultSheet.status` of `published` (or `locked`) counts; verified: `locked` counts as published (section 18).
 - **Finance:** money is integer kobo (BigInt); collections use `Payment.status = CONFIRMED` and `paidAt`; allocations with `reversedAt IS NULL`; refunds `PAID`; invoices exclude `draft` and `void`; overdue honours setting `finance.grace_days`.
 
 ## 7. Database and performance concerns
@@ -97,7 +111,7 @@
 - **Exports:** finance `toCsv` (RFC 4180, BOM, naira text, formula defusing). No export-job table or row-limit policy.
 - **Rate limits:** `express-rate-limit`, optional Redis store; a stricter analytics/export limiter is needed.
 - **Audit:** `AuditService.log` and an audit outbox; use for exports and timezone changes.
-- **Response conventions:** `{ success, message?, data }`-style via `shared/utils/api-response.ts`; typed `AppError` subclasses with stable `code`; `FEATURE_NOT_AVAILABLE`, `PLAN_LIMIT_REACHED`, `PERMISSION_DENIED`, `VALIDATION_ERROR`. **VERIFY** the exact success envelope against `api-response.ts` before writing the contract.
+- **Response conventions:** `{ success, message, data }` (plus `meta` when paginated) via `shared/utils/api-response.ts`; typed `AppError` subclasses with stable `code`; `FEATURE_NOT_AVAILABLE`, `PLAN_LIMIT_REACHED`, `PERMISSION_DENIED`, `VALIDATION_ERROR`. Envelopes verified (section 19).
 - **Contracts:** `packages/contracts` is shared with the web app; contract changes ship in the same PR; `tests/contracts/parity.test.ts` guards it.
 - **Tests:** `node:test` via `tsx`, in-memory fakes in `apps/api/tests/<module>/`, DB tests need `TEST_DATABASE_URL`.
 
@@ -105,12 +119,12 @@
 
 - New module `apps/api/src/modules/analytics/` using the standard layout (`controllers/ dtos/ domain/ repositories/ services/ usecases/ routes/`, `analytics.container.ts`, `analytics.permissions.ts`).
 - **Analytics reads source modules' data through read-only repositories; it does not duplicate rules.** Where a rule lives in a pure policy (attendance rate, enrolment statuses, invoice exclusions), import it.
-- **Date service** (pure): school-local calendar range to UTC half-open instants using IANA rules; DST-safe (use a tested library or `Intl` with an iterative offset resolution; adding a dependency is decision D7).
+- **Date service** (pure): school-local calendar range to UTC half-open instants using IANA rules; DST-safe (use a tested library or `Intl` with an iterative offset resolution; no new dependency).
 - **Pipeline per request:** authenticate, tenant, permission and scope, entitlement, parameter validation and plan limits, then query.
 - **Capabilities endpoint** `GET /analytics/capabilities`: entitlements and limits for this school plus this user's analytics permissions, so the web app can render without guessing.
 - **Timezone changes:** introduce `SchoolTimezoneHistory` (public schema): `schoolId`, `timezone`, `effectiveFrom` (UTC instant), `effectiveTo`, `changedById`, `createdAt`; seeded from current `School.timezone` using `School.createdAt`. Analytics resolves the zone for a date range by effective date; a range spanning a change is split or rejected (D5). Other modules' hard-coded Lagos stays untouched (not my module); report the inconsistency.
 - **Platform analytics:** start with per-school fan-out under a concurrency cap and short cache, with `unreadableSchools` reported; add a `PlatformSchoolDailyStats` rollup (public schema) only if measured latency requires it.
-- **Subscription revenue:** use `SubscriptionInvoice` with settled status as the authoritative source (**VERIFY** status and payment-attempt semantics, and whether revenue is in kobo net of discounts).
+- **Subscription revenue:** use `SubscriptionInvoice` with settled status as the authoritative source (rules verified, section 20).
 
 ## 10. Permission and scope matrix (proposed)
 
@@ -127,7 +141,11 @@ New keys: `analytics.view` (ALL/BRANCH/ASSIGNED/OWN), `analytics.finance.view` (
 | Guardian | linked children only | OWN | OWN | none | none |
 | Platform admin | n/a | n/a | n/a | n/a | n/a (`platform.analytics.view`) |
 
-Student and Guardian: recommend **no analytics endpoints in v1** (their personal summaries already exist in module endpoints). Needs decision (D8).
+Student and Guardian: **no analytics endpoints in v1** (personal summaries already exist in module endpoints).
+
+**Finance scope:** `fees.reports.view`, `finance.reports.view` and `payments.view` are defined with `ALL` scope only, so v1 Finance Analytics is **school-wide only**; a branch-scoped bursar cannot hold the permission today. Branch finance would need a new `BRANCH` scope on a new key, plus scoped queries (deferred, decision D13).
+
+**Post-reconciliation roles (`refactor/modules`):** bursar has `students.lookup` and `school.dashboard.counts` instead of `students.view`, so bursar gets Finance Analytics only; principal cannot change school timezone (`school.update` removed), only school admin can.
 
 ## 11. Edge cases and risks
 
@@ -153,16 +171,104 @@ Student and Guardian: recommend **no analytics endpoints in v1** (their personal
 4. **Platform Analytics:** schools, users, subscriptions, adoption.
 5. **Performance and exports:** index changes backed by measurements, caching, CSV exports.
 
-## 13. Outstanding decisions requiring approval
+## 13. Decisions log
 
-- **D1** Keep `TIMESTAMP(3)`-as-UTC convention instead of migrating to `TIMESTAMPTZ`?
-- **D2** Platform reporting timezone: UTC (per brief) while platform default setting says Lagos. Which wins?
-- **D3** Confirm the entitlement matrix and numeric limits (`analytics-entitlements.md`).
-- **D4** Event date for "new enrolments": `Enrolment.createdAt`, `Student.admittedAt`, or term start?
-- **D5** Report ranges that span a timezone change: split by effective period, or reject?
-- **D6** Who owns the analytics module (CONTRIBUTING requires one owner per module)?
-- **D7** May we add a date/timezone library, or stay on `Intl`?
-- **D8** Students and guardians: no analytics endpoints in v1?
-- **D9** Admissions: defer entirely (no source data)?
-- **D10** Is the base branch `refactor/api` (brief) or `main`/integration (CONTRIBUTING)? Brief wins unless you say otherwise.
-- **D11** Verify actual production plans, since the console can differ from the seed.
+Resolved by owner: D1 (keep `TIMESTAMP(3)`), D2 (platform timezone setting), D3 (entitlement defaults), D4 (first effective enrolment, createdAt with limits), D6 (single owner, name pending), D10 (base `refactor/api`).
+Resolved by default, no objection needed unless you disagree: D7 use `Intl` plus a small tested helper, no new dependency; D8 no student/guardian analytics endpoints in v1; D9 Admissions returns "unavailable".
+
+## 14. Timestamp verification (decision 1)
+
+**Findings from code**
+- All timestamp columns are `TIMESTAMP(3)`; 116 column definitions also have `DEFAULT CURRENT_TIMESTAMP`; no `TIMESTAMPTZ`.
+- The `pg` pools in `prisma.client.ts` set no session `timezone`; the tenant pool only sets `search_path`. Session zone is whatever the server, database or role default is. `docker-compose.yml` uses `postgres:15` (default UTC); **production zone is unknown**.
+- **Application-side writes are UTC:** values from Prisma (`@default(now())`, `@updatedAt`) and JavaScript `new Date()`. Prisma generates `now()` defaults in the query engine; confirm empirically on staging with the probe below.
+- **Database-side writes depend on session zone:** raw SQL `now()` and column defaults. Raw `now()` writers: `SalaryTransfer` (insert, `sentAt`, `updatedAt`), `AuditOutbox` claim times, `GatewaySettlement.reversedAt`, ledger seed, school provisioning worker (default branch, roles, founding membership), `sync-school-roles`. A zone-less column receives the session-local wall time, so a non-UTC session writes non-UTC values.
+- **Mixed semantics:** manual payments and refunds store `paidAt = parseDay(paidOn)` (a date as UTC midnight); online payments store the provider's instant. Attendance `date` is UTC midnight. Invoice dates are `@db.Date`.
+- **Analytics impact:** the main event columns (`Enrolment.createdAt`, `Student.admittedAt`, `Staff.joinDate`, `User.createdAt`, `School.createdAt`, `Payment.paidAt`, `Attendance.date`) are not written by raw `now()`. The exposed one is the founding admin's membership (`new user accounts`) and branch rows created by provisioning.
+
+**Policy for Analytics (no code change to other modules)**
+1. Analytics treats every `TIMESTAMP(3)` value as UTC and never converts with the session zone.
+2. `Payment.paidAt` and `Refund.paidAt`: a value at exactly `00:00:00.000` UTC is a **date** (calendar day = its UTC date, no zone conversion); any other value is an **instant** (convert to school-local day). Known limitation for the rare real instant at exactly midnight UTC. Alternative: the posted journal's `entryDate` (decision D14).
+3. Analytics adds no writers of its own except via the Prisma client.
+4. Recommended separate change for the module owners (not part of Analytics): pin pools with `-c timezone=UTC` and change raw `now()` to `now() AT TIME ZONE 'UTC'`.
+
+**Runbook (read-only; run on staging, then production)**
+```sql
+SHOW timezone;                                   -- expect UTC
+SELECT * FROM pg_db_role_setting;                -- any per-role/db timezone override
+BEGIN;
+  CREATE TEMP TABLE tz_probe (a timestamp(3) NOT NULL DEFAULT CURRENT_TIMESTAMP);
+  INSERT INTO tz_probe DEFAULT VALUES;
+  SELECT a, (now() AT TIME ZONE 'UTC')::timestamp(3) AS utc_now, a = (now() AT TIME ZONE 'UTC')::timestamp(3) AS matches_utc FROM tz_probe;
+ROLLBACK;
+```
+If `matches_utc` is false, historical raw-written rows are offset by the session zone. For `Africa/Lagos` that is a constant +1 hour (no DST), which is detectable and correctable. Compare a raw-written column with a Prisma-written one that must follow it (for example a school's founding membership versus `School.activatedAt`); a consistent offset confirms drift. **Not yet run.**
+
+## 15. New enrolments (decision 4)
+
+**Where `Enrolment` rows come from (all verified):** (a) staff enrol a student (`EnrolStudentUseCase`, audited `enrolment.created`); (b) student creation with a class (`createStudent` transaction `enrol`); (c) student import (`tx.enrol` per row); (d) term rollover carry-forward (`createMany`); (e) end-of-year promotion (`createMany`).
+
+**Can `createdAt` establish the first effective enrolment?** Partly.
+- Yes: for each student, the earliest `Enrolment.createdAt` is the time their first enrolment was recorded (rows are never recreated; unique per `(studentId, term)`).
+- Rows from (d) and (e) are continuations, not new enrolments, so the metric must count **a student's first-ever enrolment only**.
+- Limits: backdated admissions are recorded when entered, not when effective; bulk imports stamp every historical student with the import time; status changes keep no history (`updatedAt` also moves on class change); data created before this module existed may carry migration time.
+- Rule adopted: **new enrolments = students whose earliest `Enrolment.createdAt` falls in the period.** Not `admittedAt`, not term start. Responses carry `dataQuality.note` explaining that backdated or imported records appear on the date they were recorded. Optional future improvement (needs approval and a tenant migration): a nullable `enrolledOn` date written by the enrolment paths.
+
+## 16. Branch, ownership and reconciliation (decisions 5 and 6)
+
+**Branch rule (CONTRIBUTING.md line 7):** branch from `main` "or the agreed integration branch", named `feature/<module>-<what>`.
+**State:** `main` = `refactor/modules` = `03d4d43`. `refactor/api` (`f38f4a7`, 2026-11-20) is 58 commits ahead and 7 behind it (merge base `1c39951`).
+**Resolution:** `refactor/api` is the agreed integration branch for API work per the brief, so basing on it is within CONTRIBUTING; **documented exceptions:** (1) branch name is `feature/analytics`, not `feature/analytics-<what>` (the brief fixes the name); (2) the PR targets `refactor/api`, not `main`. Before opening the implementation PR, rebase on the latest `refactor/api` and re-run the role-template checks, because the 7 commits that `refactor/api` lacks change principal and bursar grants.
+**Owner:** CONTRIBUTING requires one owner per module (line 12) and keeps an owner table (line 14). **A name is needed from you.** Proposed table row: `Analytics (reports over other modules' data) | @<owner>`. Analytics reads other modules' data through read-only repositories and does not edit their code.
+
+## 17. Reuse of finance reporting (verified)
+
+| Existing piece | Reusable directly? | Why |
+|---|---|---|
+| `buildAgeing`, `defaultersOf`, ageing buckets (`fees/domain/report.policy.ts`) | Yes (pure) | rules are in pure functions |
+| `buildCollections` | Reuse the grouping rules only | pure, but fed by in-memory rows |
+| `FeeReportRepository.confirmedPayments` | No | loads all rows plus allocations into memory; filter `paidAt <= to` with `to` as UTC midnight **drops payments made on the last day**; day grouping uses UTC date, not the finance zone |
+| Fee/finance report use cases | No | no caller scope (branch from query string); permissions are `ALL` only |
+| `ReportEngine` and `toCsv` | Yes for export pattern | permission, feature, row cap (`REPORT_TOO_LARGE`), formula defusing, BOM |
+| `FinanceDashboardUseCase` | No | ledger-based, no date range |
+| Rules to carry over | Yes | collections = `Payment.CONFIRMED` + allocations with `reversedAt` null; invoices exclude `draft` and `void`; money in kobo |
+
+**Defect to report to the finance owner (not fixed here):** collections report end-boundary and UTC day grouping, described above.
+
+## 18. Grades and students scope (verified)
+
+- **Grades:** `gradesViewWhere(access)` and `sheetsViewWhere(access)` in `grades/services/grades-scope.ts`. ALL; BRANCH (class `branchId` in the viewer's branches, staff only); ASSIGNED (own subjects, or classes they lead); OWN (student or guardian, published sheets only); otherwise nobody (fail closed).
+- **Locked counts as published:** `isVisibleToFamilies` and the scope helper treat `published` and `locked` alike. `Grade.isPublished` is set true on publish and false on reopen, so it is equivalent; **authoritative rule: sheet status in (`published`, `locked`)**.
+- **Students:** `studentScopeWhere(access)` in `students/services/student-scope.ts`; ALL, BRANCH (`student.branchId`), ASSIGNED (current-term classes they lead or teach), OWN, otherwise nobody.
+- **Staff:** `staff/services/staff-scope.ts` uses `branchScope("staff.view")`.
+- Analytics will call these helpers unchanged.
+
+## 19. API envelopes (verified)
+
+- Success: `{ success: true, message, data }`; paginated adds `meta: { total, page, limit, totalPages, hasNext, hasPrev }`; query params are `page` and `limit` (default 20, max 100) via `parsePagination`.
+- Error: `{ success: false, message, code?, details?, errors? }`; clients branch on `code` (CONTRIBUTING).
+- Money is integer kobo serialised as strings (`koboOut`).
+
+## 20. Subscription revenue (verified)
+
+- Source: `SubscriptionInvoice` (public schema). Existing platform trend sums `amountPaidKobo` of invoices with `status = paid`, grouped by `paidAt` (UTC month), loaded in memory.
+- Authoritative rule adopted: **revenue = invoices with `status = paid`, amount `amountPaidKobo` (equals `totalKobo`, after coupon discount and proration credits), event date `paidAt`, cash basis.**
+- `paid` is set only by the billing engine (`applyInvoice`) after a successful `PaymentAttempt`, or by a platform user's manual mark-paid (method `manual`, reference `MANUAL-...`). Include both; report the split by attempt method.
+- Excluded: `open`, `void`, `uncollectible`; zero-value invoices count as 0.
+- Only `open` invoices can be voided, so a paid invoice never disappears. Subscription refunds are **not modelled** (provider money that cannot be applied becomes a `CapturedPaymentException`; resolution `refunded` reverses nothing in invoices). Revenue is therefore gross of provider refunds; report open exception totals separately.
+- Existing `getRevenueTrend` returns the key `mrrKobo` but is collected revenue, not MRR; Analytics will name it `revenueKobo`.
+
+## 21. Platform failure handling (verified)
+
+- `PlatformOverviewUseCase` loops over schools **one at a time**; per school it opens that school's tenant client, and a thrown error is caught and counted as `unreadableSchools`. No error detail is logged or returned, no timeout, no concurrency control, no retry.
+- `getTenantClient()` keeps one `pg.Pool` (max 5) per school schema in a map and never closes them; idle connections are released by `pg` defaults, but a fan-out touches every school and the number of live pools only grows.
+- Consequence: totals silently understate when schools fail (the count is the only signal), and one hung school stalls the whole request.
+- **Analytics policy:** bounded concurrency (for example 5), per-school timeout, no retry within a request, per-school failure recorded server-side with school id and reason, response carries `coverage: { schoolsTotal, schoolsReadable, schoolsFailed, failedSchoolIds? }` (ids only for platform admins) and every cross-school figure is flagged `partial: true` when coverage is incomplete. Never return a partial total as complete.
+
+## 22. Remaining risks (additions)
+
+- Production database timezone unknown (section 14).
+- `refactor/api` role templates lag `refactor/modules` (section 16).
+- Finance collections defect and mixed `paidAt` semantics (sections 14 and 17).
+- Tenant pools accumulate with platform fan-out (section 21).
+

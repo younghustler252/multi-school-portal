@@ -1,0 +1,127 @@
+# Analytics Testing Strategy and Acceptance Cases
+
+> **Status:** Draft for review, written before implementation. Nothing here has been run.
+> **Rule:** a test is reported as passed only if it was executed. Anything not run is listed as not run, with the reason, in the PR description (CONTRIBUTING rule 4).
+
+## 1. Framework and layout
+
+- Runner: `node:test` through `tsx`, the repository's existing setup. Tests live in `apps/api/tests/analytics/`, with fakes in the same style as other modules (in-memory repositories, injected `now`).
+- Three layers:
+  1. **Pure unit tests** (no database): date service, metric calculators, entitlement and limit checks, scope translation, cache keys, CSV writer. Run everywhere.
+  2. **Use-case tests with fakes**: authorization order, entitlement order, error codes, envelope shape.
+  3. **Database integration tests** (need `TEST_DATABASE_URL` and a migrated tenant schema): SQL aggregates, indexes, timestamp semantics, two-school isolation, platform fan-out failure. Skipped automatically without a database, and the skip is stated in the PR.
+- Contract tests: extend `tests/contracts/parity.test.ts` for the new `packages/contracts` types.
+- Commands to run and report: `npm run typecheck`, `npm run lint`, the analytics test files, the full API suite, and the contract parity test.
+
+## 2. Test data (fixtures)
+
+- School A (Lagos, Premium, 2 branches), School B (Lagos, Premium), School C (`America/New_York`, Standard), School D (`Pacific/Auckland`, Starter), School E (Free, lapsed).
+- Per school: staff (admin, principal, branch principal, bursar, class teacher, subject teacher, plain teacher), students across both branches, one withdrawn, one graduated, one transferred branch, guardians linked to two children, a current and a previous term, holidays.
+- Money: invoices (draft, void, waived, unpaid, partial, paid), payments (confirmed, pending, awaiting confirmation, failed, reversed), allocations (one reversed), unallocated credit, a refund (requested, paid).
+- Time: all instants injected; helper `lagos(dateString)` builds UTC from school-local wall time.
+
+## 3. Acceptance cases
+
+Each case has an ID so the PR can cite it. **P** = pure, **U** = use case with fakes, **D** = database.
+
+### 3.1 Metric correctness
+| ID | Case | Layer |
+|---|---|---|
+| M1 | Empty school returns valid zero/unavailable payloads, no errors | U, D |
+| M2 | Zero denominator gives `null` rate, not 0 or NaN | P |
+| M3 | Previous-period zero baseline gives `change: null` | P |
+| M4 | Active students equals `ACTIVE_STUDENT_WHERE` (inactive and graduated excluded) | D |
+| M5 | New student enrolments count a student once, on the earliest `Enrolment.createdAt`; rollover and promotion rows do not count | D |
+| M6 | Student or user account creation alone does not create an enrolment | D |
+| M7 | New user accounts by month and persona; independent of enrolments | D |
+| M8 | Attendance rate excludes excused; present+late over present+late+absent; future days and holidays excluded | P, D |
+| M9 | Corrected attendance updates live results | D |
+| M10 | Academic average uses `published` and `locked` sheets only; draft, submitted, approved excluded; reopened sheet removed | D |
+| M11 | Fees collected: `CONFIRMED` payments only; pending, awaiting, failed excluded | D |
+| M12 | Reversed allocations (`reversedAt` set) and `REVERSED` payments excluded | D |
+| M13 | Refunds counted when `PAID` only; refund shown separately from collections | D |
+| M14 | Partial and unallocated payments: collected includes allocated amount; unallocated shown as credit | D |
+| M15 | Duplicate payment events do not double count | D |
+| M16 | Cancelled (`void`) and `draft` invoices excluded from invoiced and outstanding; `waived` reported separately | D |
+| M17 | Collection on the last day of the range is included (regression for the existing report's boundary defect) | D |
+| M18 | Manual payment (date at UTC midnight) lands on its entered day; gateway payment at 23:30 UTC lands on next local day in Lagos | P, D |
+| M19 | Platform revenue: paid invoices only, by `paidAt`, manual and gateway split, void/open excluded | D |
+| M20 | Students joining mid-term, withdrawn students and branch transfers follow documented denominators | D |
+| M21 | Admissions returns `available: false` | U |
+
+### 3.2 Timezone and dates
+| ID | Case | Layer |
+|---|---|---|
+| T1 | Lagos day boundary: 23:30 UTC belongs to the next Lagos day | P |
+| T2 | School C (New York): local day boundary and offset | P |
+| T3 | School D (Auckland): day ahead of UTC | P |
+| T4 | Month boundary produces `[start, end)` with the first instant of the next month excluded | P |
+| T5 | Week boundary with Monday default and configurable week start | P |
+| T6 | DST: spring-forward day has 23 hours, fall-back day 25 (New York); no 24-hour assumption | P |
+| T7 | Half-open ranges: an event at exactly `end` is excluded, at exactly `start` included | P, D |
+| T8 | Timezone change: reports before and after the change use the zone in force at the time; the change is audited; a finalized earlier report is unchanged | P, D |
+| T9 | Range spanning a timezone change returns split series (or `ANALYTICS_TIMEZONE_CHANGE_IN_RANGE` if a single bucket is requested) | U |
+| T10 | Viewer in another timezone gets identical boundaries (device zone ignored) | U |
+| T11 | Platform analytics uses `PlatformSettings.defaultTimezone` and reports it | U |
+| T12 | `Attendance.date` is never zone-converted | D |
+| T13 | Future periods and invalid ranges rejected with `ANALYTICS_INVALID_RANGE` | U |
+| T14 | UTC integrity: analytics reads timestamps as UTC regardless of the database session zone (probe with `SET TIME ZONE 'Africa/Lagos'` in the test session) | D |
+
+### 3.3 Entitlements and limits
+| ID | Case | Layer |
+|---|---|---|
+| E1 | Starter, Standard, Premium each receive Basic Analytics | U |
+| E2 | Free has no Analytics (403 `FEATURE_NOT_AVAILABLE`) | U |
+| E3 | Advanced unavailable on Starter | U |
+| E4 | Finance denied when the plan lacks it; denied when the user lacks `analytics.finance.view` even if the plan has it | U |
+| E5 | Lookback exceeded returns `ANALYTICS_LOOKBACK_EXCEEDED` with `limitDays`, before any query runs (spy on repository) | U |
+| E6 | Range longer than max returns `ANALYTICS_RANGE_TOO_LARGE` before any query | U |
+| E7 | Upgrade takes effect once the billing change is applied (cache invalidated) | U |
+| E8 | Scheduled downgrade keeps current entitlements until `currentPeriodEnd` | U |
+| E9 | Expired/lapsed school (on Free) denied; data untouched | U |
+| E10 | `past_due` within grace keeps entitlements; no Analytics-specific grace logic | U |
+| E11 | Export entitlement missing denies export | U |
+| E12 | Export rows over `analytics.max_export_rows` rejected, never truncated | U |
+| E13 | School entitlement override and expiry respected | U |
+| E14 | No plan names appear in controllers or analytics code (static check) | P |
+| E15 | Entitlements revalidated when an export file is released | U |
+
+### 3.4 Authorization and isolation
+| ID | Case | Layer |
+|---|---|---|
+| A1 | School A caller cannot read School B (host and token mismatch) | D |
+| A2 | Client-supplied `schoolId`, `branchId`, `classId`, `studentId` never widen scope | U |
+| A3 | Branch principal sees only own branch; other branch id returns `ANALYTICS_BRANCH_FORBIDDEN` | U, D |
+| A4 | Branch filter by a school-wide caller works and does not exceed their scope | U |
+| A5 | Teacher sees only classes they lead or subjects they teach; class teacher sees own class | D |
+| A6 | Subject teacher cannot see other subjects' grades | D |
+| A7 | Finance requires entitlement and permission; bursar without `analytics.finance.view` denied | U |
+| A8 | Guardian and student have no analytics endpoints in v1 (403) | U |
+| A9 | Platform admin reaches platform routes; school users get 403; platform admins cannot use school routes | U |
+| A10 | Check order is authentication, tenant, permission and scope, entitlement, limits (assert with spies) | U |
+| A11 | Totals, charts, drill-downs and CSV for one caller all use the same scope (same numbers) | D |
+| A12 | Role templates after rebasing on `refactor/modules` still grant the expected analytics access | U |
+
+### 3.5 Reliability and performance
+| ID | Case | Layer |
+|---|---|---|
+| R1 | Late-arriving and backdated records appear in the right period | D |
+| R2 | Corrected records change live results | D |
+| R3 | Large range on a large fixture stays under the agreed time budget (budget set after first measurement) | D |
+| R4 | Pagination: stable order, `page`/`limit`, correct `meta`, no overlap | D |
+| R5 | `EXPLAIN` shows indexed access for tenant/date queries; any new index justified by measurement | D |
+| R6 | No query loads a whole table into memory (row-count guard on repository results) | D |
+| R7 | Cache key includes school, realm, scope fingerprint, branch set, entitlement values, parameters | P |
+| R8 | Two callers with different scopes never share a cached response | U |
+| R9 | Cache expiry and invalidation after source data changes | U |
+| R10 | Platform fan-out: one failing school and one slow school; response has `partial: true` and `coverage`; healthy totals still returned; per-school timeout enforced; concurrency cap respected | U, D |
+| R11 | Export is rate limited; sensitive exports write an audit row with actor, filters, row count | U |
+| R12 | CSV safety: formula-injection defusing, BOM, no personal data beyond the permitted columns | P |
+
+## 4. Out of scope for the first release
+
+Scheduled reports, saved views and PDF export are not tested because they are not built. The date service keeps local-schedule-to-UTC conversion pure so it can be tested later.
+
+## 5. Reporting results
+
+The PR description lists: commands run with pass/fail counts, tests skipped and why (for example no `TEST_DATABASE_URL`), and any case ID not covered. No result is claimed that was not executed.
