@@ -28,8 +28,8 @@ export const AnalyticsRangeRequest = z.object({
 });
 export type AnalyticsRangeInput = z.infer<typeof AnalyticsRangeRequest>;
 
-export type AnalyticsArea = "overview" | "students" | "staff" | "attendance" | "attendance_advanced" | "academics" | "finance" | "export";
-export type AnalyticsAvailabilityReason = "permission_missing" | "plan_not_included" | "no_source_data" | null;
+export type AnalyticsArea = "overview" | "students" | "enrolments" | "staff" | "attendance" | "attendance_advanced" | "academics" | "finance" | "export";
+export type AnalyticsAvailabilityReason = "permission_missing" | "plan_not_included" | "no_source_data" | "not_released" | null;
 
 /** GET /analytics/capabilities */
 export interface AnalyticsCapabilities {
@@ -48,12 +48,102 @@ export interface AnalyticsCapabilities {
     areas: Record<AnalyticsArea | "admissions", { available: boolean; reason: AnalyticsAvailabilityReason }>;
 }
 
-/** What every report response carries about its period (added with the report endpoints). */
+/** What every report response carries about its period. */
 export interface AnalyticsPeriod {
-    from: string; to: string; timezone: string;
-    /** One entry per time zone the school used during the range (usually one). Each segment is reported separately. */
+    from: string; to: string;
+    /** The school's CURRENT zone; `today` is the school's local date now. */
+    timezone: string; today: string;
+    /** One entry per time zone the school used during the range (usually one). Each segment is reported separately; segments tile time exactly. */
     segments: Array<{ timeZone: string; fromDate: string; toDate: string; utcFrom: string; utcTo: string; boundaryAdjusted: boolean }>;
 }
 
-/** A metric the source cannot supply is `available: false` with a reason, never a made-up zero. */
-export interface AnalyticsMetric<T = number> { value: T | null; available: boolean; reason?: string }
+/** A metric the source cannot supply is `available: false` with a reason, never a made-up zero. A real zero is `{ value: 0, available: true }`. */
+export interface AnalyticsMetric { value: number | null; available: boolean; reason?: string }
+
+/** This period against the one of the same length just before it. `changePct` is null when the previous value was 0 (no baseline). */
+export interface AnalyticsComparison {
+    current: number | null; previous: number | null; delta: number | null; changePct: number | null;
+    previousAvailable: boolean;
+    /** Why there is no previous figure, e.g. "beyond_plan_lookback" (the previous period is older than the plan allows). */
+    previousReason?: string;
+    previousPeriod: { from: string; to: string };
+}
+
+export type AnalyticsGranularity = "day" | "week" | "month";
+export interface AnalyticsSeriesPoint { key: string; from: string; to: string; value: number | null }
+/** Present only when `granularity` was requested (an advanced feature: refused with FEATURE_NOT_AVAILABLE on plans without it). One entry per time zone segment. */
+export type AnalyticsSeries =
+    | { available: true; granularity: AnalyticsGranularity; segments: Array<{ timeZone: string; points: AnalyticsSeriesPoint[] }> }
+    | { available: false; reason: string };
+
+export interface AnalyticsBranchRow { branchId: string; name: string | null; value: number | null }
+
+export type AnalyticsDataQualityCode =
+    | "ENROLMENT_RECORDED_NOT_ADMISSION" | "ENROLMENT_BULK_RECORDING_DETECTED" | "ENROLMENT_STATUS_HAS_NO_HISTORY" | "ENROLMENT_RESULT_TRUNCATED"
+    | "STAFF_JOIN_DATE_MISSING" | "ATTENDANCE_WITHOUT_CLASS" | "PREVIOUS_PERIOD_UNAVAILABLE";
+/** Honest limits of a figure. Show them next to the number they qualify. */
+export interface AnalyticsDataQualityNote { code: AnalyticsDataQualityCode; message: string; details?: Record<string, unknown> }
+
+/** Fields every report carries. */
+export interface AnalyticsReportBase {
+    period: AnalyticsPeriod;
+    /** What the caller may see (never taken from the request) and the branch filter actually applied (null = none). */
+    scope: { level: "ALL" | "BRANCH" | "ASSIGNED"; branchIds: string[]; branchFilter: string[] | null };
+    generatedAt: string;
+}
+
+/** GET /analytics/students: a snapshot of now (the period does not change headcounts). */
+export interface AnalyticsStudentsReport extends AnalyticsReportBase {
+    asOf: string;
+    headcount: { active: AnalyticsMetric; inactive: AnalyticsMetric; graduated: AnalyticsMetric };
+    byBranch: AnalyticsBranchRow[];
+    definition: string;
+}
+
+/**
+ * GET /analytics/enrolments. RECORDED enrolment data, not a definitive admission or historical headcount:
+ * `isDefinitiveAdmissionFigure` is always false. See `dataQuality` for what each figure can and cannot tell you.
+ */
+export interface AnalyticsEnrolmentsReport extends AnalyticsReportBase {
+    basis: "first_recorded_enrolment";
+    isDefinitiveAdmissionFigure: false;
+    newEnrolments: AnalyticsComparison;
+    currentTerm: { term: { id: string; name: string; session: string | null }; byStatus: { active: number; withdrawn: number; transferred: number; completed: number }; total: number } | { available: false; reason: string };
+    series?: AnalyticsSeries;
+    dataQuality: AnalyticsDataQualityNote[];
+}
+
+/** GET /analytics/staff */
+export interface AnalyticsStaffReport extends AnalyticsReportBase {
+    asOf: string;
+    headcount: { active: AnalyticsMetric };
+    newStaff: AnalyticsComparison;
+    exitedInPeriod: AnalyticsMetric;
+    byBranch: AnalyticsBranchRow[];
+    series?: AnalyticsSeries;
+    dataQuality: AnalyticsDataQualityNote[];
+    definition: string;
+}
+
+/** GET /analytics/attendance. `rate` and `byBranch[].value` are percentages (excused marks are left out, as in the attendance module). */
+export interface AnalyticsAttendanceReport extends AnalyticsReportBase {
+    summary: { present: number; late: number; absent: number; excused: number; daysMarked: number; timesPresent: number; rate: number | null; lowAttendance: boolean };
+    rate: AnalyticsComparison;
+    byBranch?: AnalyticsBranchRow[];
+    series?: AnalyticsSeries;
+    dataQuality: AnalyticsDataQualityNote[];
+    definition: string;
+}
+
+export interface AnalyticsSection<T> { available: boolean; reason?: string; metrics?: T }
+
+/** GET /analytics/overview. Each section is shown only when the caller holds that module's permission; otherwise `available: false`. */
+export interface AnalyticsOverviewReport extends AnalyticsReportBase {
+    sections: {
+        students:   AnalyticsSection<{ activeStudents: AnalyticsMetric; newEnrolments: AnalyticsComparison }>;
+        staff:      AnalyticsSection<{ activeStaff: AnalyticsMetric; newStaff: AnalyticsComparison }>;
+        attendance: AnalyticsSection<{ rate: AnalyticsComparison; daysMarked: AnalyticsMetric }>;
+        /** New LOGIN accounts by kind of user. Not enrolments and not employment. School-wide callers only. */
+        accounts:   AnalyticsSection<{ total: AnalyticsMetric; byPersona: Record<string, number> }>;
+    };
+}

@@ -137,3 +137,17 @@ Run with `tsx --import ./tests/setup/env.ts --test` on 2026-11-21. Files: `apps/
 - Not run: database integration tests (no database in this environment), the full suite, lint, and the migration against a real PostgreSQL (the SQL, including the audit-log backfill, is unexecuted).
 
 Cases covered so far: T1 to T8, T10, T13 (pure, plus the school-day `today` in capabilities), E1 to E6, E9, E11, E14, A2 to A5, A7, A8, A10, the entitlement-default sync (approved matrix, additive, idempotent). Not yet covered: T9 at use-case level, T11, T12, T14, E7, E8, E10, E12, E13, E15, A1, A6, A9, A11, A12 and all M, R cases (they depend on later stages or a database).
+
+## 7. Stage 2 results (executed 2026-11-21/22)
+
+**Environment:** a real PostgreSQL 16 (installed in the sandbox, timezone `Etc/UTC`) with `TEST_DATABASE_URL`, two real tenant schemas per file, built from the repository's own tenant migrations.
+
+- **Analytics tests: 128 passed, 0 failed** (11 files; includes `school-analytics.db.test.ts` 29 tests and `timezone-history.migration.db.test.ts` 9 tests, both on real PostgreSQL).
+- **Mutation check:** removing the "no earlier enrolment" clause from the new-enrolment query made 4 tests fail; restored afterwards.
+- **DI wiring:** `wiring.test.ts` resolves every analytics registration through the real container and loads the router (5 passed). This is **not** an HTTP test.
+- **Existing suites:** a per-file sweep of all 144 test files (no database) compared with the untouched baseline: identical results for every file except `contracts/parity.test.ts` (one more passing case, mine) and `finance/period-close-race.test.ts` (one failure in a parallel sweep, 5 passes out of 5 when run alone: a timing flake). The pre-existing failures are listed in section 24 of the audit.
+- **Typecheck:** 3 errors, identical to the baseline's remaining 3 (baseline has 23; see audit section 24). `tsc` on `packages/contracts`: clean.
+- **Role matrix:** `permissions.test.ts` asserts each role's analytics grants; the events baseline guard now ignores analytics keys (asserted here instead).
+
+**Not run, and therefore not claimed:** HTTP-level tests (no running server, authentication, host-based tenant resolution or Redis here); the migration against real production-shaped data; lint; the full suite in a single run (several pre-existing tests hang or fail without their own services); load or query-plan measurements.
+**Cases now covered:** the Stage 1 list plus M1 to M3, M4 (active students), M5 and M6 (new enrolments, continuation rows), M8 and M9-style attendance rules, M20 partly, A1 to A5, A7, A8, A11, A12, T7, T9-style per-segment series, T10, E5, E6, R4-style empty periods, the tenant isolation of every report, and bulk-recording detection.

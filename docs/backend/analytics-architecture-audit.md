@@ -274,3 +274,43 @@ If `matches_utc` is false, historical raw-written rows are offset by the session
 - Finance collections defect and mixed `paidAt` semantics (sections 14 and 17).
 - Tenant pools accumulate with platform fan-out (section 21).
 
+
+## 23. Timezone-history migration: status and required staging verification (Stage 1 and 2)
+
+**Status: pending verification on staging. Do not deploy to production until done.**
+
+What has been run: `20261121100000_school_timezone_history` was applied to a real PostgreSQL 16 after all earlier public migrations, and exercised against eight synthetic schools (never changed, one change, two changes, change made before audit logging, log entry without an old value, log entry dated before the school existed, unrelated audit rows, log disagreeing with the current zone). Running it found two defects in the first version of the backfill (a repeated zone and an untrusted trail), both fixed and now covered by `tests/analytics/timezone-history.migration.db.test.ts`.
+
+What that does **not** prove: real audit logs will contain shapes the synthetic data does not. Before production:
+1. Restore a recent production backup to staging and run the migration there.
+2. Check every school has exactly one open row equal to `School.timezone`:
+   `SELECT s.id FROM "School" s WHERE (SELECT count(*) FROM "SchoolTimezoneHistory" h WHERE h."schoolId"=s.id AND h."effectiveTo" IS NULL) <> 1 OR (SELECT h.timezone FROM "SchoolTimezoneHistory" h WHERE h."schoolId"=s.id AND h."effectiveTo" IS NULL) <> s.timezone;` must return no rows.
+3. List schools with more than one row and compare each change date with what the school remembers; list schools whose history was discarded as untrusted (single row, but with `school.updated` timezone entries in the audit log) so the owner knows which schools' old reports use the current zone throughout.
+4. Check `AuditLog` retention: changes older than the oldest retained log entry cannot be recovered.
+5. Schools with no change records get one open row from their creation in their current zone: that is correct if they never changed zone, and the only possible answer if they changed it before logging existed.
+Rollback: the migration only creates a new table; dropping `SchoolTimezoneHistory` restores the previous state (Analytics then falls back to each school's current zone for all time).
+
+## 24. Typecheck baseline
+
+`tsc --noEmit` on an untouched `origin/refactor/api` reports **23 errors**. The committed generated Prisma clients were behind the schemas that were already merged. Regenerating the public client for the new `SchoolTimezoneHistory` model also brought it up to date, which clears 20 of them. **3 errors remain; they are identical on the baseline and none was introduced by Analytics:**
+- `src/modules/audit/repositories/audit-outbox.repository.impl.ts` lines 8 and 23: `Property 'auditOutbox' does not exist on type 'PrismaClient'`. The `AuditOutbox` model is in `tenant.prisma` but the committed tenant client lacks it (the tenant client was not regenerated here).
+- `src/modules/subscriptions/services/billing-engine.service.ts` line 74: `Argument of type 'string | undefined' is not assignable to parameter of type 'string'` (a genuine type issue in billing code).
+Regenerating the tenant client should clear the first two; the third needs the billing owner. Each future Analytics stage must keep this count at 3.
+
+**Other pre-existing failing tests** (identical on the baseline, not touched): `finance/payroll.test.ts` (43), `finance/payroll-transfers.test.ts` (18), `finance/finance-settings.test.ts` (1), `classes/subjects.test.ts` (1), `events/events.types.migration.test.ts` (1), `graduation/graduation.db.test.ts` (18 cancelled), and `students/student-import.db.test.ts` hangs.
+
+## 25. Role grants (implemented in Stage 2)
+
+Deliberate, minimal grants that match each role's existing responsibilities. Nothing is granted to make dashboards visible.
+
+| Role | Analytics permissions | Why |
+|---|---|---|
+| School admin | all, through the locked all-access template | owns the school; still limited by the plan |
+| Principal | `analytics.view` (whole school) | leads academics and attendance; **no finance analytics, no export** (grant deliberately if wanted) |
+| Branch principal | `analytics.view` (own branches) | branch leadership; the students, staff and attendance scopes narrow it further |
+| Bursar | `analytics.finance.view` (school-wide) | finance staff only; sensitive; no school analytics screens; needs the plan's finance analytics too; inert until the Stage 3 finance endpoint exists |
+| Teacher | none by default | their use is class and subject analytics (Stage 3); the assigned-class scope is built and tested, so a school can grant `analytics.view` through the role editor |
+| Student, guardian | none | no analytics in v1 |
+| Export, platform analytics | nobody by template | export is sensitive and granted deliberately; platform analytics is platform-realm (Stage 4) |
+
+**Rollout:** run `sync:registries`, then `sync:school-roles --dry-run` and review. Template changes reach existing schools only for roles a school has not customised. `analytics.finance.view` is sensitive: review the bursar line of the dry run before applying it to existing schools. After rebasing on `refactor/modules`, re-run `tests/analytics/permissions.test.ts` (bursar lost `students.view` there, which is why it gets no school analytics).

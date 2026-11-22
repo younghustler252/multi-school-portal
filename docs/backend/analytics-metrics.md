@@ -1,6 +1,6 @@
 # Analytics Metric Definitions
 
-> **Status:** Revision 2 for review. Nothing here is implemented. Rules below were checked against `refactor/api` at `f38f4a7`; the only remaining unknowns are production data questions (audit section 14).
+> **Status:** Revision 3. Basic school metrics (students, enrolments, staff, attendance, login accounts) are implemented in Stage 2 and match this document; finance, academics and platform metrics are not yet. Rules below were checked against `refactor/api` at `f38f4a7`; the only remaining unknowns are production data questions (audit section 14).
 > **Rule:** Analytics reads source-module data and reuses source-module rules. It does not define new business rules.
 
 ## Common rules
@@ -61,3 +61,19 @@ Reporting timezone: `PlatformSettings.defaultTimezone` (currently `Africa/Lagos`
 | Active and expired subscriptions | `Subscription.status` | now | | same |
 | Subscription revenue | `SubscriptionInvoice` | `paidAt` | `status = paid`, `amountPaidKobo`, cash basis, gross of provider refunds (none modelled); manual and gateway payments both count and are split by attempt method; open `CapturedPaymentException` totals shown separately; named `revenueKobo` (not MRR) | same |
 | Adoption trend | derived from the above | month in platform zone | | same |
+
+## Implemented in Stage 2 (as built)
+
+| Metric | Rule as built | Notes |
+|---|---|---|
+| Active students (now) | `ACTIVE_STUDENT_WHERE` (`isActive`, not graduated), within the caller's student scope | the same rule as the plan's student limit and the dashboard; a snapshot, not changed by the period |
+| Inactive / graduated | `isActive = false` and not graduated / `graduatedAt` set | snapshot |
+| New enrolments | students whose FIRST enrolment was recorded in the period (has one in the period and none before it) | continuation rows from rollover and promotion are not new; response is flagged recorded-not-admission; bulk recording is detected and flagged, never adjusted |
+| Current-term enrolment | `Enrolment.status` counts for the current term | snapshot: status changes have no history |
+| Active staff | `isActive` and not deleted, within staff scope | |
+| New staff | `joinDate` in the period (date, no zone shift) | active staff without a join date are reported in `dataQuality`, not guessed |
+| Exited staff | `exitDate` in the period | |
+| Attendance rate | the attendance module's `summarize`: (present + late) / (present + late + absent); excused left out | rows are calendar days; branch comes from the register's class; marks with no class count in school totals but not in any branch (flagged) |
+| New login accounts | tenant `Membership.createdAt` by kind of user | school-wide callers only; not enrolments, not employment |
+
+**Previous period:** same length immediately before; withheld beyond the plan's lookback.

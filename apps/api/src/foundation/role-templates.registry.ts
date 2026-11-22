@@ -49,6 +49,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
             { key: "notifications.view", scope: "ALL" }, { key: "notifications.send", scope: "ALL" },
             { key: "automation.view", scope: "ALL" }, { key: "automation.manage", scope: "ALL" },
             { key: "events.manage", scope: "ALL" }, { key: "events.publish", scope: "ALL" },
+            { key: "analytics.view", scope: "ALL" },          // school analytics: people, attendance and (later) academics. Not finance, not export: those are granted deliberately.
         ],
     },
     {
@@ -59,6 +60,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
             { key: "classes.view", scope: "BRANCH" }, { key: "classes.manage", scope: "BRANCH" }, { key: "sessions.view", scope: "ALL" }, { key: "enrolment.view", scope: "BRANCH" }, { key: "students.view", scope: "BRANCH" }, { key: "attendance.view", scope: "BRANCH" }, { key: "grades.view", scope: "BRANCH" },
             { key: "fees.view", scope: "BRANCH" }, { key: "staff.view", scope: "BRANCH" }, { key: "staff.manage", scope: "BRANCH" },
             { key: "events.manage", scope: "BRANCH" },
+            { key: "analytics.view", scope: "BRANCH" },       // their own branches only; the students, staff and attendance scopes narrow it further
         ],
     },
     {
@@ -85,6 +87,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
             { key: "finance.accounts.view", scope: "ALL" }, { key: "finance.journals.view", scope: "ALL" }, { key: "finance.periods.view", scope: "ALL" }, { key: "finance.reports.view", scope: "ALL" }, { key: "finance.reports.export", scope: "ALL" }, { key: "finance.reports.accountant", scope: "ALL" },
             { key: "finance.settings.view", scope: "ALL" },
             { key: "finance.bank_reconciliation.view", scope: "ALL" }, { key: "finance.bank_reconciliation.import", scope: "ALL" }, { key: "finance.bank_reconciliation.match", scope: "ALL" },
+            { key: "analytics.finance.view", scope: "ALL" },   // finance analytics (sensitive, school-wide only in v1); the plan must also include it
         ],
     },
     {

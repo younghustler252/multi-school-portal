@@ -13,7 +13,10 @@ import { localDateAt, toIso, WeekStart } from "../domain/time-zone";
 interface Dependencies { analyticsEntitlementsService: AnalyticsEntitlementsService; schoolTimeZoneService: SchoolTimeZoneService }
 
 export const WEEK_START_DEFAULT: WeekStart = "monday";
-export type AvailabilityReason = "permission_missing" | "plan_not_included" | "no_source_data" | null;
+export type AvailabilityReason = "permission_missing" | "plan_not_included" | "no_source_data" | "not_released" | null;
+
+/** Areas whose endpoints exist. An area the person may use but that is not built yet is "not_released", so the web app never links to a missing screen. */
+export const RELEASED_AREAS: ReadonlySet<AnalyticsArea> = new Set<AnalyticsArea>(["overview", "students", "enrolments", "staff", "attendance", "attendance_advanced"]);
 export interface AreaAvailability { available: boolean; reason: AvailabilityReason }
 
 export interface CapabilitiesData {
@@ -39,6 +42,7 @@ export class GetAnalyticsCapabilitiesUseCase {
             const rule = AREA_RULES[area];
             if (!access.can(rule.permission) || access.scopeOf(rule.permission) === "OWN") areas[area] = { available: false, reason: "permission_missing" };
             else if (!rule.entitled(entitlements))                                         areas[area] = { available: false, reason: "plan_not_included" };
+            else if (!RELEASED_AREAS.has(area))                                            areas[area] = { available: false, reason: "not_released" };
             else                                                                           areas[area] = { available: true,  reason: null };
         }
         areas.admissions = { available: false, reason: "no_source_data" };       // the platform has no applicant data; never approximated

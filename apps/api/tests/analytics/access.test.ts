@@ -118,10 +118,19 @@ describe("capabilities", () => {
         const c = await caps(STARTER_PLAN).execute(me, SCHOOL, Date.parse("2026-11-21T22:30:00Z"));
         assert.deepEqual(c.areas.overview, { available: true, reason: null });
         assert.deepEqual(c.areas.academics, { available: false, reason: "plan_not_included" });
+        assert.deepEqual(c.areas.enrolments, { available: true, reason: null });
         assert.deepEqual(c.areas.finance, { available: false, reason: "permission_missing" });
         assert.deepEqual(c.areas.admissions, { available: false, reason: "no_source_data" });
         assert.deepEqual(c.limits, { lookbackDays: 90, maxDateRangeDays: 31, maxExportRows: 0, maxBuckets: 400 });
         assert.deepEqual(c.permissions, { view: "ALL", financeView: null, export: null });
+    });
+    it("an area the person may use but that is not built yet says so, so the web app never links to a missing screen", async () => {
+        const c = await caps(STANDARD_PLAN).execute(staff({ "analytics.view": "ALL", "analytics.finance.view": "ALL", "analytics.export": "ALL" }), SCHOOL);
+        assert.deepEqual(c.areas.academics, { available: false, reason: "not_released" });
+        assert.deepEqual(c.areas.finance, { available: false, reason: "not_released" });
+        assert.deepEqual(c.areas.export, { available: false, reason: "not_released" });
+        assert.deepEqual(c.areas.attendance_advanced, { available: true, reason: null });      // trends exist on the attendance report
+        assert.deepEqual(c.areas.overview, { available: true, reason: null });
     });
     it("T10 `today` is the school's day, not the viewer's: 22:30Z is already tomorrow in Lagos", async () => {
         const c = await caps(STANDARD_PLAN).execute(staff({ "analytics.view": "ALL" }), SCHOOL, Date.parse("2026-11-21T23:30:00Z"));

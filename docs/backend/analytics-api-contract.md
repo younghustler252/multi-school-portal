@@ -1,6 +1,6 @@
 # Analytics API Contract (Proposal)
 
-> **Status:** Revision 3. Stage 1 implemented: `GET /analytics/capabilities` and the shared foundation. Report endpoints are added in Stages 2 to 5. Envelopes verified against `shared/utils/api-response.ts`. Add types to `packages/contracts` in the implementation PR (CONTRIBUTING rule 7).
+> **Status:** Revision 4. Stages 1 and 2 implemented: capabilities and the basic school reports (overview, students, enrolments, staff, attendance). Academics, finance and exports are Stage 3; platform analytics Stage 4. Envelopes verified against `shared/utils/api-response.ts`. Add types to `packages/contracts` in the implementation PR (CONTRIBUTING rule 7).
 
 ## Routes
 
@@ -80,7 +80,7 @@ Returns, for the current school and caller: which analytics areas are entitled, 
 | Route | Stage | State |
 |---|---|---|
 | `GET /analytics/capabilities` | 1 | implemented (any analytics permission; not plan-gated) |
-| `GET /analytics/overview`, `/students`, `/staff`, `/attendance` | 2 | not started |
+| `GET /analytics/overview`, `/students`, `/enrolments`, `/staff`, `/attendance` | 2 | implemented |
 | `GET /analytics/academics`, `/finance`, CSV exports | 3 | not started |
 | `GET /platform/analytics/*` | 4 | not started |
 
@@ -93,3 +93,24 @@ Returns, for the current school and caller: which analytics areas are entitled, 
 **Capabilities response:** see `AnalyticsCapabilities` in the contracts package. Day grouping is capped at 400 points per report.
 
 **Role grants:** no role template was changed. The keys `analytics.view`, `analytics.finance.view`, `analytics.export` and `platform.analytics.view` are registered; a school admin holds them automatically, other roles receive them through the role editor or a reviewed template change (Stage 2 proposes the template change together with its guard-test update).
+
+## Stage 2: basic school reports
+
+All take the query `from`, `to` (school-local `YYYY-MM-DD`, `to` exclusive; omit both for the month so far), optional `granularity` (`day|week|month`, trend series), `weekStart`, and `branchId` (narrows only). Types: `packages/contracts/src/analytics.ts`.
+
+| Endpoint | Area | Also needs | Returns |
+|---|---|---|---|
+| `GET /analytics/overview` | overview | nothing (each section needs its own module permission) | `sections.students / staff / attendance / accounts`; a section the caller may not see is `{ available:false, reason }` |
+| `GET /analytics/students` | students | `students.view` | headcount snapshot (active, inactive, graduated) and `byBranch` |
+| `GET /analytics/enrolments` | enrolments | `enrolment.view`, `students.view` | `newEnrolments` with previous-period comparison, current-term status counts, optional `series`, `dataQuality` |
+| `GET /analytics/staff` | staff | `staff.view` at all-school or branch scope | active staff, `newStaff` comparison, exits, `byBranch`, optional `series` |
+| `GET /analytics/attendance` | attendance | `attendance.view` | summary, `rate` comparison, `byBranch`, optional `series`, `dataQuality` |
+
+**Rules that apply to every report**
+- **Authorization order:** authenticate, tenant, analytics permission, plan entitlement, then the underlying module permission, then the range checks. A person sees the **intersection** of the analytics scope and the module scope. A branch filter outside the caller's branches is `ANALYTICS_BRANCH_FORBIDDEN`; a class-scoped teacher cannot choose a branch.
+- **Plan limits run before any query:** lookback and maximum range are separate limits; an out-of-range request is refused with the limit in the error, never shortened.
+- **Trend `series` is an advanced feature:** requesting `granularity` on a plan without `analytics.advanced` (staff, enrolments) or `analytics.attendance` (attendance) returns `FEATURE_NOT_AVAILABLE`. Without `granularity` the report is the basic summary. Series are returned per timezone segment; day groupings are capped at 400 points.
+- **Previous period** is the same length immediately before. If it is older than the plan's lookback the comparison is withheld (`previousAvailable:false`, `previousReason:"beyond_plan_lookback"`), never shown partly. A previous value of 0 gives `changePct: null`.
+- **Zero vs unavailable:** a real zero is `{ value: 0, available: true }`. A school with no current term gets `currentTerm: { available:false, reason:"no_current_term" }`. No attendance in the period gives `rate: null` with zero counts.
+- **Enrolments are recorded data, not a definitive admission figure.** The response says so: `basis: "first_recorded_enrolment"`, `isDefinitiveAdmissionFigure: false`, and `dataQuality` carries `ENROLMENT_RECORDED_NOT_ADMISSION` (always), `ENROLMENT_STATUS_HAS_NO_HISTORY` (always) and `ENROLMENT_BULK_RECORDING_DETECTED` (when one day holds at least half of at least 20 records). Display those notes next to the figure.
+- **Capabilities** marks areas whose endpoints are not built yet as `not_released`.

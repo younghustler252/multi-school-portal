@@ -32,7 +32,7 @@ describe("event permissions and role templates", () => {
             const was = base.templates[t.key];
             assert.ok(was, `${t.key} is new`);
             assert.deepEqual(was.filter(x => !now.includes(x)), [], `${t.key} lost permissions`);
-            added[t.key] = now.filter(x => !was.includes(x));
+            added[t.key] = now.filter(x => !was.includes(x) && !x.startsWith("analytics."));     // analytics grants are asserted in tests/analytics/permissions.test.ts
         }
         assert.deepEqual(Object.keys(base.templates).sort(), ROLE_TEMPLATES.map(t => t.key).sort());
         assert.deepEqual(added.principal, ["events.manage:ALL", "events.publish:ALL"]);
