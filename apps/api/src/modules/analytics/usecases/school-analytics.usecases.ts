@@ -15,6 +15,7 @@ import {
 import { localDateAt, WeekStart } from "../domain/time-zone";
 import { WEEK_START_DEFAULT } from "./get-capabilities.usecase";
 import { AnalyticsRangeQueryType } from "../dtos/analytics.dto";
+import { both, branchWhere, holds, needs } from "./analytics-helpers";
 
 /*
 |--------------------------------------------------------------------------
@@ -39,18 +40,6 @@ interface Section<T> { available: boolean; reason?: string; metrics?: T }
 const unavailable = <T>(reason: string): Section<T> => ({ available: false, reason });
 
 interface Ctx { access: Access; grant: AnalyticsAccess; period: ResolvedPeriod; periodDto: PeriodDto; branchIds: string[] | null; query: AnalyticsRangeQueryType }
-
-/** Holds the module permission with a usable scope (school-wide, branch, or assigned classes; "own" is not an analytics scope). */
-const holds = (access: Access, key: string): boolean => access.can(key) && access.scopeOf(key) !== "OWN";
-const needs = (access: Access, key: string): void => { if (!holds(access, key)) throw new PermissionDeniedError(key); };
-
-const branchWhere = (branchIds: string[] | null, field: "branchId" | "class" | "branches"): Where => {
-    if (branchIds === null) return {};
-    if (field === "branchId") return { branchId: { in: branchIds } };
-    if (field === "class")    return { class: { branchId: { in: branchIds } } };
-    return { branches: { some: { branchId: { in: branchIds } } } };
-};
-const both = (a: Where, b: Where): Where => ({ AND: [a, b].filter(x => Object.keys(x).length > 0) });
 
 const studentWhere    = (c: Ctx): Where => both(studentScopeWhere(c.access), branchWhere(c.branchIds, "branchId"));
 const staffWhere      = (c: Ctx): Where => both(staffScopeWhere(c.access, "staff.view"), branchWhere(c.branchIds, "branches"));

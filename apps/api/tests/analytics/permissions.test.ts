@@ -49,7 +49,14 @@ describe("analytics permission matrix (role templates)", () => {
     it("A12 the roles that can see school analytics also hold the module permissions its sections need", () => {
         for (const role of ["principal", "branch_principal"]) {
             const g = grants(role);
-            for (const k of ["students.view", "enrolment.view", "staff.view", "attendance.view"]) assert.ok(g.has(k), `${role} lacks ${k}`);
+            for (const k of ["students.view", "enrolment.view", "staff.view", "attendance.view", "grades.view"]) assert.ok(g.has(k), `${role} lacks ${k}`);
         }
+    });
+    it("the bursar's finance analytics grant comes with the fee-reports permission it also requires, school-wide", () => {
+        assert.equal(grants("bursar").get("fees.reports.view"), "ALL");
+        assert.equal(grants("bursar").get("analytics.finance.view"), "ALL");
+    });
+    it("a branch principal's grades.view is branch-scoped, so academics stay within their branches", () => {
+        assert.equal(grants("branch_principal").get("grades.view"), "BRANCH");
     });
 });

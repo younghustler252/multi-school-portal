@@ -314,3 +314,24 @@ Deliberate, minimal grants that match each role's existing responsibilities. Not
 | Export, platform analytics | nobody by template | export is sensitive and granted deliberately; platform analytics is platform-realm (Stage 4) |
 
 **Rollout:** run `sync:registries`, then `sync:school-roles --dry-run` and review. Template changes reach existing schools only for roles a school has not customised. `analytics.finance.view` is sensitive: review the bursar line of the dry run before applying it to existing schools. After rebasing on `refactor/modules`, re-run `tests/analytics/permissions.test.ts` (bursar lost `students.view` there, which is why it gets no school analytics).
+
+## 26. Finance payment date: verification result (Stage 3, decision 2)
+
+**Question:** can the journal entry date stand in for `Payment.paidAt` (which mixes a date and an instant)? **Answer: yes, with one disclosed caveat. Implemented as the finance date basis.**
+
+Verified in code (`payments/services/payment-confirmation.service.ts`, `ledger/services/posting.service.ts`):
+- Every confirmed payment posts a `PAYMENT` journal whose `entryDate` is `paidOn = p.paidAt ? dayString(p.paidAt) : todayInFinanceZone(now)`. `dayString` is the UTC calendar date.
+- **Manual payments:** `paidAt` is the date the user entered at UTC midnight, so the journal date is exactly the entered date. Reliable.
+- **Online (gateway) payments:** `paidAt` is the provider's instant, so the journal date is its UTC calendar day. A payment made between 00:00 and 01:00 in Lagos is booked to the previous day. This is the books' own date (the ledger, period close, bank reconciliation and the `FUTURE_DATED` integrity check all use it), so analytics now reconciles with the books, but it can differ from the Lagos calendar day by one day for that one hour. Every finance response states `dateBasis: "journal_entry_date"` and carries a `FINANCE_DATE_BASIS` data-quality note saying this.
+- The posting service refuses future dates and files each entry in an open period, and the journal is created in the same transaction as the confirmation. Only confirmed payments have a journal, so pending, awaiting and failed payments can never be counted.
+- **Reversals** create a separate reversal journal dated when the reversal is posted. Analytics counts a reversal on that day, not on the original payment's day, so a closed period never changes.
+- Recommendation for the finance owner (not changed here): post gateway payments on the finance-zone (Lagos) date, which would remove the one-hour caveat.
+
+Other finance rules adopted: invoices are counted by issue date and exclude draft and void (waived is shown apart); the collection rate is the share of what was invoiced in the period that has been paid so far, from active allocations of confirmed payments; refunds count when PAID, on the refund journal's date; all sums are done in the database, with money as whole kobo.
+
+## 27. Stage 3 as built
+
+- **Academics** (`GET /analytics/academics`): one term (default current); published and locked sheets only (the grades module's rule, with a test that the two lists cannot drift); pass from each sheet's frozen scale; by class, by subject, term trend; grades scope helpers reused and intersected with the analytics scope; terms older than the plan's history are refused or hidden with a note.
+- **Finance** (`GET /analytics/finance`): school-wide only; needs the plan's finance analytics (and fee management), `analytics.finance.view` and `fees.reports.view`, both school-wide; a branch filter is refused (strict query).
+- **Exports** (`GET /analytics/exports/:key`): eight keys, aggregate tables only; needs `analytics.export` and the export entitlement and the access of the report being exported; row limit enforced before release; per-user rate limit (10 a minute); every export audit-logged; CSV through the shared writer (formula-defused, BOM, naira).
+- **Not built (by design):** admissions (no source data), branch-scoped finance, finance previous-period comparison, scheduled or stored exports, PDF.

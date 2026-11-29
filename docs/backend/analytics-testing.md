@@ -151,3 +151,15 @@ Cases covered so far: T1 to T8, T10, T13 (pure, plus the school-day `today` in c
 
 **Not run, and therefore not claimed:** HTTP-level tests (no running server, authentication, host-based tenant resolution or Redis here); the migration against real production-shaped data; lint; the full suite in a single run (several pre-existing tests hang or fail without their own services); load or query-plan measurements.
 **Cases now covered:** the Stage 1 list plus M1 to M3, M4 (active students), M5 and M6 (new enrolments, continuation rows), M8 and M9-style attendance rules, M20 partly, A1 to A5, A7, A8, A11, A12, T7, T9-style per-segment series, T10, E5, E6, R4-style empty periods, the tenant isolation of every report, and bulk-recording detection.
+
+## 8. Stage 3 results (executed)
+
+**Environment:** the same real PostgreSQL 16 and real tenant schemas as Stage 2.
+
+- **Analytics tests: 163 passed, 0 failed** (13 files). New: `advanced-analytics.db.test.ts` (27 tests on real PostgreSQL covering academics, finance and exports), `advanced.unit.test.ts` (5), more wiring and permission-matrix cases.
+- **Mutation checks:** making the finance range end-inclusive failed 4 tests; dropping "locked counts as published" failed 7 tests; both restored.
+- **Existing suites:** per-file sweep of all 146 test files: the only differences from Stage 2 are the new parity cases (+3 passing) and the earlier timing flake passing. The pre-existing failures are unchanged (audit section 24).
+- **Typecheck:** 3 errors, identical to the baseline's remaining 3; `packages/contracts` clean.
+
+**Covered now:** M10 to M19 (published and locked sheets, pending and failed payments excluded, reversals, refunds, partial and unallocated payments, draft/void/waived invoices, the half-open end of a range), A3, A5 to A7, A11, E4, E5, E6, E11, E12, R-empty-school, formula-injection defusing, export audit logging, plan row limits.
+**Not run, and not claimed:** HTTP tests; running an export through a real HTTP response (headers are set in the controller and unit-checked only by wiring); the rate limiter under load; a real gateway webhook flow; lint; query plans or timing at scale.

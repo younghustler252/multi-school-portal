@@ -80,7 +80,8 @@ export interface AnalyticsBranchRow { branchId: string; name: string | null; val
 
 export type AnalyticsDataQualityCode =
     | "ENROLMENT_RECORDED_NOT_ADMISSION" | "ENROLMENT_BULK_RECORDING_DETECTED" | "ENROLMENT_STATUS_HAS_NO_HISTORY" | "ENROLMENT_RESULT_TRUNCATED"
-    | "STAFF_JOIN_DATE_MISSING" | "ATTENDANCE_WITHOUT_CLASS" | "PREVIOUS_PERIOD_UNAVAILABLE";
+    | "STAFF_JOIN_DATE_MISSING" | "ATTENDANCE_WITHOUT_CLASS" | "PREVIOUS_PERIOD_UNAVAILABLE"
+    | "ACADEMICS_UNPUBLISHED_SHEETS_EXCLUDED" | "ACADEMICS_PASS_UNKNOWN" | "ACADEMICS_TREND_LIMITED_BY_PLAN" | "FINANCE_DATE_BASIS";
 /** Honest limits of a figure. Show them next to the number they qualify. */
 export interface AnalyticsDataQualityNote { code: AnalyticsDataQualityCode; message: string; details?: Record<string, unknown> }
 
@@ -147,3 +148,78 @@ export interface AnalyticsOverviewReport extends AnalyticsReportBase {
         accounts:   AnalyticsSection<{ total: AnalyticsMetric; byPersona: Record<string, number> }>;
     };
 }
+
+// ── Stage 3 ──────────────────────────────────────────────────────────────
+
+/** GET /analytics/academics: one TERM (the school's academic calendar), not a date range. Omit `termId` for the current term. */
+export const AnalyticsAcademicsRequest = z.object({
+    termId:    z.string().uuid().optional(),
+    branchId:  z.string().uuid().optional(),
+    classId:   z.string().uuid().optional(),
+    subjectId: z.string().uuid().optional(),
+});
+export type AnalyticsAcademicsInput = z.infer<typeof AnalyticsAcademicsRequest>;
+
+export interface AnalyticsTerm { id: string; name: string; session: string | null; startDate: string; endDate: string; isCurrent: boolean }
+export interface AnalyticsAcademicRow { id: string; name: string; branch?: { id: string; name: string | null } | null; average: AnalyticsMetric; passRate: AnalyticsMetric; gradedCount: number }
+
+/** Only published or locked mark sheets count; `overall.sheetsNotPublished` says how many are left out. A pass is decided by the grading scale frozen on each sheet. */
+export interface AnalyticsAcademicsReport {
+    scope: { level: "ALL" | "BRANCH" | "ASSIGNED"; branchIds: string[]; branchFilter: string[] | null };
+    generatedAt: string;
+    /** null when the school has no current term (and none was asked for). */
+    term: AnalyticsTerm | null;
+    status?: { available: false; reason: string };
+    filters?: { classId: string | null; subjectId: string | null };
+    overall: { average: AnalyticsMetric; passRate: AnalyticsMetric; gradedCount: AnalyticsMetric; sheetsNotPublished: number } | null;
+    byClass: AnalyticsAcademicRow[];
+    bySubject: AnalyticsAcademicRow[];
+    /** Average per term, oldest first. Terms older than the plan's history are left out and a data-quality note says so. */
+    trend: Array<{ term: AnalyticsTerm; average: AnalyticsMetric; gradedCount: number }>;
+    dataQuality: AnalyticsDataQualityNote[];
+    definition?: string;
+}
+
+/** GET /analytics/finance. School-wide only: a branch filter is refused (the query is strict). All money is whole kobo as digit strings. */
+export const AnalyticsFinanceRequest = z.object({
+    from: localDate.optional(), to: localDate.optional(),
+    granularity: z.enum(["day", "week", "month"]).optional(), weekStart: z.enum(["monday", "sunday", "saturday"]).optional(),
+}).strict();
+export type AnalyticsFinanceInput = z.infer<typeof AnalyticsFinanceRequest>;
+
+export interface AnalyticsKoboCount { count: number; totalKobo: string }
+export interface AnalyticsFinanceReport {
+    period: AnalyticsPeriod;
+    scope: { level: "ALL"; branchIds: string[]; branchFilter: null };
+    generatedAt: string;
+    /** What a "day" means here: the accounting (journal entry) date, a plain calendar date. */
+    dateBasis: "journal_entry_date";
+    invoiced: { totalKobo: string; count: number; byStatus: Record<"unpaid" | "partial" | "paid" | "waived", AnalyticsKoboCount>; byType: Record<string, AnalyticsKoboCount> };
+    received: { grossKobo: string; paymentCount: number; appliedToInvoicesKobo: string; advanceCreditKobo: string; byMethod: Record<string, { count: number; receivedKobo: string }> };
+    reversals: AnalyticsKoboCount;
+    refunds: AnalyticsKoboCount;
+    /** received - reversals - refunds, each on the day it was posted. */
+    netReceivedKobo: string;
+    /** A snapshot of open invoices right now. */
+    outstanding: { balanceKobo: string; invoiceCount: number; asOf: string };
+    /** Of the invoices issued in the period, the share paid against them so far (null when nothing was invoiced). */
+    collectionRate: AnalyticsMetric & { invoicedKobo: string; collectedKobo: string };
+    series?: { available: true; granularity: AnalyticsGranularity; segments: Array<{ timeZone: string; points: Array<{ key: string; from: string; to: string; receivedKobo: string; reversedKobo: string; refundedKobo: string; netReceivedKobo: string }> }> };
+    dataQuality: AnalyticsDataQualityNote[];
+    definition: string;
+}
+
+/**
+ * GET /analytics/exports/:key  -> a CSV file (not the usual JSON envelope), with headers
+ * `Content-Disposition`, `X-Analytics-Generated-At`, `X-Analytics-Period`, `X-Analytics-Rows` and (when the report has one) `X-Analytics-Time-Zone`.
+ * Needs the export permission and plan entitlement AND the access of the report it exports. Refused, never cut short, above the plan's row limit
+ * (ANALYTICS_EXPORT_ROWS_EXCEEDED). Trend exports default to monthly grouping.
+ */
+export const ANALYTICS_EXPORT_KEYS = ["enrolments-trend", "staff-trend", "attendance-trend", "attendance-by-branch", "academics-by-class", "academics-by-subject", "finance-collections", "finance-summary"] as const;
+export type AnalyticsExportKey = typeof ANALYTICS_EXPORT_KEYS[number];
+export const AnalyticsExportRequest = z.object({
+    from: localDate.optional(), to: localDate.optional(),
+    granularity: z.enum(["day", "week", "month"]).optional(), weekStart: z.enum(["monday", "sunday", "saturday"]).optional(),
+    branchId: z.string().uuid().optional(), termId: z.string().uuid().optional(), classId: z.string().uuid().optional(), subjectId: z.string().uuid().optional(),
+});
+export type AnalyticsExportInput = z.infer<typeof AnalyticsExportRequest>;

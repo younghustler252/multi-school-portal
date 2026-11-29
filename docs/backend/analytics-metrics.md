@@ -1,6 +1,6 @@
 # Analytics Metric Definitions
 
-> **Status:** Revision 3. Basic school metrics (students, enrolments, staff, attendance, login accounts) are implemented in Stage 2 and match this document; finance, academics and platform metrics are not yet. Rules below were checked against `refactor/api` at `f38f4a7`; the only remaining unknowns are production data questions (audit section 14).
+> **Status:** Revision 4. School metrics (basic, academics, finance) are implemented in Stages 2 and 3 and match this document; platform metrics are not yet. Rules below were checked against `refactor/api` at `f38f4a7`; the only remaining unknowns are production data questions (audit section 14).
 > **Rule:** Analytics reads source-module data and reuses source-module rules. It does not define new business rules.
 
 ## Common rules
@@ -77,3 +77,19 @@ Reporting timezone: `PlatformSettings.defaultTimezone` (currently `Africa/Lagos`
 | New login accounts | tenant `Membership.createdAt` by kind of user | school-wide callers only; not enrolments, not employment |
 
 **Previous period:** same length immediately before; withheld beyond the plan's lookback.
+
+## Implemented in Stage 3 (as built)
+
+| Metric | Rule as built |
+|---|---|
+| Academic average | mean of `Grade.total` for the term over sheets that are `published` or `locked`; rows with no total are left out; scope from `gradesViewWhere` intersected with the analytics scope |
+| Pass rate | share of counted results whose grade is a pass band in the scale frozen on that sheet; results with no matching band are left out and counted in a data-quality note |
+| By class / by subject | the same figures grouped by class and by subject; a sheet that is reopened leaves the figures at once |
+| Term trend | the average per term, oldest first, limited to terms inside the plan's history |
+| Fees invoiced | invoices issued in the period (issue date, a date) with status unpaid, partial or paid; draft and void never; waived reported apart; split by status and type |
+| Money received | payments CONFIRMED in the period on their journal entry date (a date, no zone); gross, by method, applied to invoices, advance credit (received but not yet against an invoice) |
+| Reversals | payment reversals on the day the reversal journal is posted, with the full payment amount |
+| Refunds | refunds PAID, on the refund journal's date; requested or approved refunds are not counted |
+| Net received | received - reversals - refunds |
+| Outstanding | open balance of unpaid and partly paid invoices right now |
+| Collection rate | of invoices issued in the period, active allocations of confirmed payments divided by the total invoiced, as of now; null if nothing was invoiced |

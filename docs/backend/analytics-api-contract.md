@@ -1,6 +1,6 @@
 # Analytics API Contract (Proposal)
 
-> **Status:** Revision 4. Stages 1 and 2 implemented: capabilities and the basic school reports (overview, students, enrolments, staff, attendance). Academics, finance and exports are Stage 3; platform analytics Stage 4. Envelopes verified against `shared/utils/api-response.ts`. Add types to `packages/contracts` in the implementation PR (CONTRIBUTING rule 7).
+> **Status:** Revision 5. Stages 1 to 3 implemented: capabilities, the basic school reports, academics, finance and CSV exports. Platform analytics is Stage 4. Envelopes verified against `shared/utils/api-response.ts`. Add types to `packages/contracts` in the implementation PR (CONTRIBUTING rule 7).
 
 ## Routes
 
@@ -81,7 +81,7 @@ Returns, for the current school and caller: which analytics areas are entitled, 
 |---|---|---|
 | `GET /analytics/capabilities` | 1 | implemented (any analytics permission; not plan-gated) |
 | `GET /analytics/overview`, `/students`, `/enrolments`, `/staff`, `/attendance` | 2 | implemented |
-| `GET /analytics/academics`, `/finance`, CSV exports | 3 | not started |
+| `GET /analytics/academics`, `/finance`, `/exports/:key` | 3 | implemented |
 | `GET /platform/analytics/*` | 4 | not started |
 
 **Guard order for every report route:** `authenticate`, `requireTenant`, `requireAnalytics(area)` (permission, then plan entitlement), then `resolveRange` (lookback, maximum range, future dates) **before** any query runs.
@@ -114,3 +114,17 @@ All take the query `from`, `to` (school-local `YYYY-MM-DD`, `to` exclusive; omit
 - **Zero vs unavailable:** a real zero is `{ value: 0, available: true }`. A school with no current term gets `currentTerm: { available:false, reason:"no_current_term" }`. No attendance in the period gives `rate: null` with zero counts.
 - **Enrolments are recorded data, not a definitive admission figure.** The response says so: `basis: "first_recorded_enrolment"`, `isDefinitiveAdmissionFigure: false`, and `dataQuality` carries `ENROLMENT_RECORDED_NOT_ADMISSION` (always), `ENROLMENT_STATUS_HAS_NO_HISTORY` (always) and `ENROLMENT_BULK_RECORDING_DETECTED` (when one day holds at least half of at least 20 records). Display those notes next to the figure.
 - **Capabilities** marks areas whose endpoints are not built yet as `not_released`.
+
+## Stage 3: academics, finance, exports
+
+| Endpoint | Area | Also needs | Notes |
+|---|---|---|---|
+| `GET /analytics/academics?termId&branchId&classId&subjectId` | academics (`analytics.academic`) | `grades.view` | one term, not a date range; default the current term |
+| `GET /analytics/finance?from&to&granularity&weekStart` | finance (`analytics.finance` and fee management) | `analytics.finance.view` and `fees.reports.view`, both school-wide | strict query: `branchId` is refused; money is whole kobo as strings |
+| `GET /analytics/exports/:key` | export (`analytics.exports`) | `analytics.export` plus the exported report's own access | returns `text/csv`, not the JSON envelope |
+
+**Export keys:** `enrolments-trend`, `staff-trend`, `attendance-trend`, `attendance-by-branch`, `academics-by-class`, `academics-by-subject`, `finance-collections`, `finance-summary`. Trend exports default to monthly. Headers: `Content-Disposition`, `Cache-Control: no-store`, `X-Analytics-Generated-At`, `X-Analytics-Period`, `X-Analytics-Rows`, `X-Analytics-Time-Zone`. Errors: `NOT_FOUND` for an unknown key, `ANALYTICS_EXPORT_ROWS_EXCEEDED` above the plan's row limit (never truncated), the usual range and permission errors. Rate limit: 10 per user per minute.
+
+**Academics rules:** only published and locked sheets count (`overall.sheetsNotPublished` says how many do not); a pass is decided by the scale frozen on the sheet; a term that ended before the plan's lookback is `ANALYTICS_LOOKBACK_EXCEEDED`; earlier terms beyond it are hidden from `trend` with `ACADEMICS_TREND_LIMITED_BY_PLAN`; an unknown `termId` is `NOT_FOUND`; no current term returns `term: null`.
+
+**Finance rules:** `dateBasis: "journal_entry_date"` (see audit section 26). Received, reversed and refunded are each counted on the day they are posted; `netReceivedKobo` = received - reversed - refunded. `collectionRate` is null with `nothing_invoiced` when nothing was invoiced. A school with no finance data returns zeros, not an error.

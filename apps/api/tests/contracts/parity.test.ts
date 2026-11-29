@@ -9,7 +9,7 @@ import { UpdateSchoolPreferencesDto } from "../../src/modules/school-settings/dt
 import { ProvisioningQuery } from "../../src/modules/school/usecases/platform/school-provisioning.usecases";
 import { GenerateDto, RemarksDto, PublishDto, UnpublishDto, ListCardsQuery, TemplateQuery, ClassPdfQuery, ClassPdfJobParams } from "../../src/modules/report-cards/dtos/report-card.dto";
 import { REPORT_CARD_TEMPLATES } from "../../src/infrastructure/pdf/report-card.html";
-import { AnalyticsRangeQuery } from "../../src/modules/analytics/dtos/analytics.dto";
+import { AnalyticsAcademicsQuery, AnalyticsExportQuery, AnalyticsFinanceQuery, AnalyticsRangeQuery } from "../../src/modules/analytics/dtos/analytics.dto";
 import { ImpersonateSchoolDto } from "../../src/modules/school/usecases/platform/impersonate-school.usecase";
 
 /* The shared contract and the API's own DTO must accept and refuse exactly the same inputs. */
@@ -66,6 +66,9 @@ const pairs: Pair[] = [
         {}, { from: "2026-11-01", to: "2026-12-01" }, { from: "2026-02-30" }, { from: "2026-1-1" }, { to: "not-a-date" }, { granularity: "day" }, { granularity: "hour" },
         { weekStart: "monday" }, { weekStart: "friday" }, { branchId: UID }, { branchId: "main" }, { from: "2026-11-01", extra: 1 }, { schoolId: UID },
     ] },
+    { name: "AnalyticsAcademics", shared: C.AnalyticsAcademicsRequest, api: AnalyticsAcademicsQuery, samples: [{}, { termId: UID }, { termId: "t1" }, { classId: UID, subjectId: UID }, { branchId: "x" }, { extra: 1 }] },
+    { name: "AnalyticsFinance", shared: C.AnalyticsFinanceRequest, api: AnalyticsFinanceQuery, samples: [{}, { from: "2026-09-01", to: "2026-10-01" }, { granularity: "week" }, { branchId: UID }, { from: "2026-13-01" }, { extra: 1 }] },
+    { name: "AnalyticsExport", shared: C.AnalyticsExportRequest, api: AnalyticsExportQuery, samples: [{}, { from: "2026-09-01", to: "2026-10-01", granularity: "month" }, { termId: UID, classId: UID, subjectId: UID }, { branchId: "x" }, { granularity: "year" }] },
     { name: "ClassPdfJobParams", shared: C.ClassPdfJobParamsRequest, api: ClassPdfJobParams, samples: [
         {}, { jobId: "0123456789abcdef" }, { jobId: "0123456789ABCDEF" }, { jobId: "abc" }, { jobId: "0123456789abcdef0" }, { jobId: "" },
     ] },

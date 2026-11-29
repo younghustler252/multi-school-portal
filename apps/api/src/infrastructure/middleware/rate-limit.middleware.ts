@@ -107,3 +107,14 @@ export const bankListLimiter = rateLimit({
     standardHeaders: true,
     legacyHeaders:   false,
 });
+
+// ── Analytics CSV exports — keyed by the signed-in user. Each export runs the full report queries, so: 10 per user per minute. Place AFTER authenticate.
+export const analyticsExportLimiter = rateLimit({
+    ...storeFor("analyticsExportLimiter"),
+    windowMs: 60 * 1000,
+    max:      10,
+    keyGenerator: perUserKey as any,
+    message: { success: false, message: "Too many exports. Please wait a minute and try again." },
+    standardHeaders: true,
+    legacyHeaders:   false,
+});
