@@ -48,6 +48,19 @@ test("overview: live position for everyone, card status and staleness per studen
     await assert.rejects(uc.execute({ classId: "c1" }, access({ persona: "GUARDIAN", me: "g1", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } })), /cannot see/);
 });
 
+test("overview under BRANCH scope: the class's branch decides (the loaded class carries its branchId)", async () => {
+    const { repo, builder } = fakeRepo(world());
+    const uc = new ClassOverviewUseCase({ reportCardsRepository: repo, reportCardBuilder: builder });
+    const viewer = (branches: string[]) => access({ can: ["report_cards.view"], scopes: { "report_cards.view": "BRANCH" }, branches });
+    const r = await uc.execute({ classId: "c1" }, viewer(["b1"]));              // c1 is in branch b1 (see helpers.ts classOf)
+    assert.equal(r.counts.students, 3);
+    assert.equal(r.can.generate, false); assert.equal(r.can.publish, false);     // looking is not working: BRANCH never grants these
+    await assert.rejects(uc.execute({ classId: "c1" }, viewer(["b2"])), /cannot see this class/);
+    await assert.rejects(uc.execute({ classId: "c1" }, viewer(["b2", "b3"])), /cannot see this class/);
+    await assert.rejects(uc.execute({ classId: "c1" }, viewer([])), /cannot see this class/, "no branches: nothing");
+    assert.equal((await uc.execute({ classId: "c1" }, viewer(["b2", "b1"]))).counts.students, 3, "one of several branches is enough");
+});
+
 test("opening a card: staff get stale flag and abilities, families get the card and the download only", async () => {
     const { repo, rows, builder } = fakeRepo(world()); const a = auditLog();
     await new GenerateReportCardsUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, auditService: a.svc }).execute({ classId: "c1" }, "sch", admin(), { userId: "u" });
