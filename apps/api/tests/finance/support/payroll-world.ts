@@ -69,6 +69,7 @@ export function payrollWorld() {
     let profN = 0;
     const view = (p: any) => ({ ...p, components: p.components.map((c: any) => ({ ...c })) });
     const payProfileRepository: any = {
+        async lockStaff(_staffId: string) { /* no row locks in memory */ },
         async findById(id: string) { const p = profiles.get(id); return p ? view(p) : null; },
         async effectiveOn(staffId: string, day: Date) { const d = dayString(day); const p = [...profiles.values()].find(x => x.staffId === staffId && dayString(x.effectiveFrom) <= d && (!x.effectiveTo || dayString(x.effectiveTo) >= d)); return p ? view(p) : null; },
         async history(staffId: string) { return [...profiles.values()].filter(p => p.staffId === staffId).sort((a, b) => +b.effectiveFrom - +a.effectiveFrom).map(view); },
@@ -136,6 +137,7 @@ export function payrollWorld() {
             Object.assign(s, { payslipNumber: number, snapshot, status: "FINAL" });
         },
         async markPayslipsPaid(runId: string, at: Date, ref: string | null) { for (const p of runs.get(runId).payslips) if (p.status === "FINAL") Object.assign(p, { status: "PAID", paidAt: at, paymentReference: ref }); },
+        async markPayslipUnpaid(id: string) { for (const r of runs.values()) { const p = r.payslips.find((x: any) => x.id === id); if (p && p.status === "PAID") { Object.assign(p, { status: "FINAL", paidAt: null, paymentReference: null }); return true; } } return false; },
         async markPayslipsVoid(runId: string) { for (const p of runs.get(runId).payslips) if (p.status === "FINAL") p.status = "VOID"; },
         async runsInYear(year: number) { return [...runs.values()].filter(r => r.periodYear === year).map(runView); },
     };
