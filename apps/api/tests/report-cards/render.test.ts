@@ -191,6 +191,16 @@ test("single PDF: a second identical request is served from cache, a changed rem
     assert.equal([...s.cacheStore.files.keys()].filter(k => k.startsWith(folder)).length, 1, "the old cached file was evicted");
 });
 
+test("class PDF under BRANCH scope: allowed for the class's branch, refused elsewhere (branchId comes from the class lookup)", async () => {
+    const s = await setup();
+    s.rows[0].status = "published";
+    const viewer = (branches: string[]) => access({ can: ["report_cards.view"], scopes: { "report_cards.view": "BRANCH" }, branches });
+    const ok = await s.classPdf.execute({ classId: "c1", include: "published" } as any, "sch", "schema1", viewer(["b1"]));   // c1 is in branch b1
+    assert.equal(ok.status, "queued");
+    await assert.rejects(s.classPdf.execute({ classId: "c1", include: "published" } as any, "sch", "schema1", viewer(["b2"])), /cannot see this class/);
+    await assert.rejects(s.classPdf.execute({ classId: "c1", include: "published" } as any, "sch", "schema1", viewer([])), /cannot see this class/, "no branches: nothing");
+});
+
 test("class PDF: a miss queues a background job, not an inline render; staff only, drafts excluded by default", async () => {
     const s = await setup();
     await assert.rejects(s.classPdf.execute({ classId: "c1", include: "published" } as any, "sch", "schema1", family()), /not allowed/);
