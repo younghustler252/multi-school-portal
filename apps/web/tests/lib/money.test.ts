@@ -90,6 +90,22 @@ describe("nairaToKobo", () => {
 	it("refuses what is not an amount", () => {
 		for (const bad of ["", "-5", "1.234", "abc", "1.", ".5", "1e3", "12 000"]) expect(nairaToKobo(bad)).toBeNull();
 	});
+	it("accepts only proper thousands grouping", () => {
+		expect(nairaToKobo("1,250")).toBe(125000n);
+		expect(nairaToKobo("12,345,678.9")).toBe(1234567890n);
+		expect(nairaToKobo("999")).toBe(99900n);
+		expect(nairaToKobo("₦1,000.00")).toBe(100000n);
+		expect(nairaToKobo("1250")).toBe(125000n);
+	});
+	it("refuses malformed comma grouping instead of reading a different amount", () => {
+		for (const bad of ["1,,250", "12,34", "1,25", "1,2500", ",500", "500,", "1,250,", "1,250,5", "1234,567", "0,5", "1,250.5,0", "1.250,50", "1,25.50"]) {
+			expect(nairaToKobo(bad), bad).toBeNull();
+		}
+	});
+	it("refuses more digits than the API accepts", () => {
+		expect(nairaToKobo("1".repeat(17))).toBeNull();
+		expect(nairaToKobo("1,000,000,000,000,000,000")).toBeNull();
+	});
 });
 
 describe("koboForRequest", () => {
