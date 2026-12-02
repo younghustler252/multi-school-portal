@@ -97,7 +97,11 @@ How to read the evidence: paths are from the `refactor/web` tree at my base comm
 
 ---
 
+## Added during reconciliation
+- **FE-06 Two money-formatting conventions on `refactor/web`:** `lib/money.ts` (`formatKobo`, bigint-safe, required by the new fees/payments work) and the older `lib/format-money.ts` (`formatNaira`, divides a JS number by 100) are both still used (about 20 files, including super-admin, school fees, payments and finance dashboard). Owner: frontend logic. The redesigned dashboard uses `formatKobo`.
+- **BE-08 Dashboard fee sums pass through `Number()`:** `termInvoiceTotals` (`school-tenant.repository.ts` l.64-72) converts BigInt sums to JS numbers, so totals above 2^53 kobo would lose precision, while `lib/money.ts` expects large amounts as digit strings. Practically unreachable for school fees; Owner: backend, low.
+
 ## Notes that are not defects
-- `formatNaira(kobo)` takes kobo (verified); the dashboard passes kobo fields.
+- `formatNaira(kobo)` takes kobo (verified); the dashboard now uses `formatKobo` from `lib/money.ts` (see FE-06).
 - The original platform top bar never had notifications or account settings; the redesigned one keeps that.
 - Text and UI-control contrast of the approved tokens was computed (see `docs/UI_UX_REDESIGN.md`, "Accessibility check").

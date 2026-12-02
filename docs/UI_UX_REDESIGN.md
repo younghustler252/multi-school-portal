@@ -192,6 +192,13 @@ All pass. A first pass of the segmented bar did **not**: the amber segment was 1
 
 **Status:** Stages 0, 1 and 2 approved. Stage 3 (admin dashboard pilot) is in review in PR #63. Stages 4 and 5 are not started; Stage 4 waits for the pilot to be approved.
 
+### Reconciliation and verification record (2026-12-03)
+- **Reconciled** with `refactor/web` at `5c9d155` (merge commit, no textual conflicts; one file touched on both sides, `family/children/page.tsx`, auto-merged and re-read: their money/fees change and my `PersonAvatar` change coexist). One semantic follow-up: `refactor/web` now requires money to go through `lib/money.ts`, so the dashboard's fees panel and pending-fees card use `formatKobo` instead of `formatNaira` (display only; the dashboard API sends fees as JSON numbers).
+- **Attendance rate** (approved Option A): `(present + late) / (present + late + absent)`, excused excluded from numerator and denominator and still shown in the breakdown; late is shown as its own figure, never counted as absent. Tested for present, late, absent, excused, only-absent (0%), only-excused (no rate) and nothing marked (no rate).
+- **Run here:** the pure-logic suites through a Node shim (people 13, breadcrumbs 8, nav-active 6, school-dashboard 26, data-table 11: all pass). This is not Vitest.
+- **Not run here:** the real web typecheck, the full Vitest suite, lint, build, any browser or responsive rendering, and any request against a live API (no `node_modules`, package installs and network are unavailable in this environment). These are **not passed**; they need to run in the project environment. The earlier local run (27 files, 283 tests) predates the merge and the Stage 1b components.
+- **Not compared against a live API response:** the dashboard type was checked against the backend source (`get-dashboard.usecase.ts`), not against a real response.
+
 ### Stage 1b components (added, awaiting review)
 Built and not yet used by any page except as noted (adoption is Stage 4):
 

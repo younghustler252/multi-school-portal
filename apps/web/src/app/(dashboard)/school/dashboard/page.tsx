@@ -15,7 +15,7 @@ import { StatCard } from "@/components/ui/stat-card";
 import { useSchoolDashboard, useSetupChecklist } from "@/features/school/hooks/use-school";
 import { useAccess } from "@/lib/use-access";
 import { canOpenRoute } from "@/lib/route-access";
-import { formatNaira } from "@/lib/format-money";
+import { formatKobo } from "@/lib/money";
 import { ROUTES } from "@/lib/routes";
 import { attendanceScopeLabel, attendanceView, hasNothingToShow } from "@/lib/school-dashboard";
 import { useAuthStore } from "@/stores/auth.store";
@@ -144,7 +144,7 @@ export default function SchoolAdminDashboardPage() {
 					{data.fees && (
 						<StatCard
 							label="Fees outstanding"
-							value={formatNaira(data.fees.totalPendingKobo)}
+							value={formatKobo(data.fees.totalPendingKobo)}
 							hint={data.fees.overdueInvoices > 0 ? `${data.fees.overdueInvoices} overdue` : "None overdue"}
 							icon={Receipt}
 							accent="warning"

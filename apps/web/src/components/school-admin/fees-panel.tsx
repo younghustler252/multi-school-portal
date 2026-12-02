@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { SegmentedBar } from "@/components/ui/segmented-bar";
 import type { SchoolDashboardData } from "@/features/school/types/school.types";
-import { formatNaira } from "@/lib/format-money";
+import { formatKobo } from "@/lib/money";
 import { feesView } from "@/lib/school-dashboard";
 
 interface Props {
@@ -37,12 +37,12 @@ export function FeesPanel({ data, href }: Props) {
 						<div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
 							<span className="text-figure">{view.collectedPercent}%</span>
 							<span className="text-sm text-muted-foreground">
-								collected of {formatNaira(data.totalInvoicedKobo)} invoiced
+								collected of {formatKobo(data.totalInvoicedKobo)} invoiced
 							</span>
 						</div>
 						<SegmentedBar
 							label="Fees this term"
-							formatValue={formatNaira}
+							formatValue={(v) => formatKobo(v)}
 							segments={[
 								{ key: "collected", label: "Collected", value: data.totalCollectedKobo, tone: "primary" },
 								{ key: "outstanding", label: "Outstanding", value: data.totalPendingKobo, tone: "neutral" },

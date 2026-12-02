@@ -28,7 +28,7 @@ export interface Segment {
 
 interface SegmentedBarProps {
 	segments: Segment[];
-	/** Turns a value into text for the legend and the screen-reader label (e.g. formatNaira). Default: the number. */
+	/** Turns a value into text for the legend and the screen-reader label (e.g. formatKobo). Default: the number. */
 	formatValue?: (value: number) => string;
 	/** What the bar shows, for screen readers: "Attendance today". */
 	label: string;
