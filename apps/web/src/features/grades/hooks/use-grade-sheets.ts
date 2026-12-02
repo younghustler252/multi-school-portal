@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { gradesContractApi } from "../services/grades-contract.api";
 import type {
 	GradeLevel, ListGradeResultsParams, ListSheetsParams, ReopenDto, SaveScaleDto, SaveSchemeDto, SaveScoresDto, SheetAction,
@@ -35,6 +35,13 @@ function useRefreshSheets() {
 	]);
 }
 
+export function invalidateSheetQueries(qc: QueryClient) {
+	return Promise.all([
+		qc.invalidateQueries({ queryKey: ["grades", "sheet"] }),
+		qc.invalidateQueries({ queryKey: ["grades", "sheets"] }),
+	]);
+}
+
 export function useSaveScores(classSubjectId: string) {
 	const refresh = useRefreshSheets();
 	return useMutation({ mutationFn: (dto: SaveScoresDto) => gradesContractApi.saveScores(classSubjectId, dto), onSuccess: () => refresh(classSubjectId) });
@@ -57,11 +64,26 @@ export function useGradeSchemes() {
 	return useQuery({ queryKey: gradeKeys.schemes(), queryFn: gradesContractApi.schemes });
 }
 
+export function refreshSchemes(qc: QueryClient) {
+	return Promise.all([
+		qc.invalidateQueries({ queryKey: gradeKeys.schemes() }),
+		invalidateSheetQueries(qc),
+	]);
+}
+
 export function useSaveScale() {
 	const qc = useQueryClient();
 	return useMutation({ mutationFn: (v: { level: GradeLevel; dto: SaveScaleDto }) => gradesContractApi.saveScale(v.level, v.dto), onSuccess: () => qc.invalidateQueries({ queryKey: gradeKeys.scales() }) });
 }
 export function useSaveScheme() {
 	const qc = useQueryClient();
-	return useMutation({ mutationFn: (v: { level: GradeLevel; dto: SaveSchemeDto }) => gradesContractApi.saveScheme(v.level, v.dto), onSuccess: () => qc.invalidateQueries({ queryKey: gradeKeys.schemes() }) });
+	return useMutation({ mutationFn: (v: { level: GradeLevel; dto: SaveSchemeDto }) => gradesContractApi.saveScheme(v.level, v.dto), onSuccess: () => refreshSchemes(qc) });
+}
+export function useRemoveScale() {
+	const qc = useQueryClient();
+	return useMutation({ mutationFn: (level: Exclude<GradeLevel, "default">) => gradesContractApi.removeScale(level), onSuccess: () => qc.invalidateQueries({ queryKey: gradeKeys.scales() }) });
+}
+export function useRemoveScheme() {
+	const qc = useQueryClient();
+	return useMutation({ mutationFn: (level: Exclude<GradeLevel, "default">) => gradesContractApi.removeScheme(level), onSuccess: () => refreshSchemes(qc) });
 }
