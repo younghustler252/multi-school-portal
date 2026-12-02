@@ -59,4 +59,16 @@ describe("statementRange", () => {
 	it("refuses a reversed range", () => {
 		expect(statementRange("2026-10-01", "2026-09-01")).toBeNull();
 	});
+	it("never sends an impossible calendar day to the API", () => {
+		for (const bad of ["2026-02-30", "2026-13-01", "2026-00-10", "2026-04-31", "2026-11-00", "2026-11-32", "2026-02-29", "1900-02-29", "2026-1-05"]) {
+			expect(statementRange(bad, ""), bad).toEqual({});
+			expect(statementRange("", bad), bad).toEqual({});
+		}
+		expect(statementRange("2026-02-30", "2026-03-01")).toEqual({ to: "2026-03-01" });
+	});
+	it("accepts leap days and month ends", () => {
+		expect(statementRange("2028-02-29", "2028-03-31")).toEqual({ from: "2028-02-29", to: "2028-03-31" });
+		expect(statementRange("2000-02-29", "")).toEqual({ from: "2000-02-29" });
+		expect(statementRange("2026-12-31", "")).toEqual({ from: "2026-12-31" });
+	});
 });

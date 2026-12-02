@@ -1,4 +1,5 @@
 import { isPositiveKobo, sumKobo, type Kobo } from "@/lib/money";
+import { isCalendarDay } from "@/lib/school-day";
 import type { FamilyChildBalance, FamilyInvoice } from "../types/finance.types";
 
 /* Pure rules behind the family fee screens, kept out of the components so they can be tested. */
@@ -44,10 +45,10 @@ export const childrenOwing = (children: readonly FamilyChildBalance[]): FamilyCh
 export const balanceOf = (children: readonly FamilyChildBalance[] | undefined, studentId: string): FamilyChildBalance | undefined =>
 	children?.find((c) => c.studentId === studentId);
 
-/** A statement query from two optional day inputs: empty means open-ended, and a reversed range is swapped out of the request. */
+/** A statement query from two optional day inputs: empty or not a real calendar day (2026-02-30, 2026-13-01) is left out of the request, and a reversed range is refused (null). */
 export function statementRange(from: string, to: string): { from?: string; to?: string } | null {
-	const f = /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : undefined;
-	const t = /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : undefined;
+	const f = isCalendarDay(from) ? from : undefined;
+	const t = isCalendarDay(to) ? to : undefined;
 	if (f && t && f > t) return null;
 	return { ...(f ? { from: f } : {}), ...(t ? { to: t } : {}) };
 }
