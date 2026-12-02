@@ -137,7 +137,7 @@ export function payrollWorld() {
             Object.assign(s, { payslipNumber: number, snapshot, status: "FINAL" });
         },
         async markPayslipsPaid(runId: string, at: Date, ref: string | null) { for (const p of runs.get(runId).payslips) if (p.status === "FINAL") Object.assign(p, { status: "PAID", paidAt: at, paymentReference: ref }); },
-        async markPayslipUnpaid(id: string) { for (const r of runs.values()) { const p = r.payslips.find((x: any) => x.id === id); if (p && p.status === "PAID") { Object.assign(p, { status: "FINAL", paidAt: null, paymentReference: null }); return true; } } return false; },
+        async markPayslipUnpaid(id: string, ref: string) { for (const r of runs.values()) { const p = r.payslips.find((x: any) => x.id === id); if (p && p.status === "PAID" && p.paymentReference === ref) { Object.assign(p, { status: "FINAL", paidAt: null, paymentReference: null }); return true; } } return false; },
         async markPayslipsVoid(runId: string) { for (const p of runs.get(runId).payslips) if (p.status === "FINAL") p.status = "VOID"; },
         async runsInYear(year: number) { return [...runs.values()].filter(r => r.periodYear === year).map(runView); },
     };

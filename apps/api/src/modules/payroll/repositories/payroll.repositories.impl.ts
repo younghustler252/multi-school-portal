@@ -134,8 +134,8 @@ export class PayrollRunRepositoryImpl extends BaseTenantRepository<PayrollRunEnt
         await this.prisma.payslip.updateMany({ where: { runId }, data: { status: "PAID", paidAt: at, paymentReference: reference } });
     }
 
-    async markPayslipUnpaid(payslipId: string): Promise<boolean> {
-        const r = await this.prisma.payslip.updateMany({ where: { id: payslipId, status: "PAID" }, data: { status: "FINAL", paidAt: null, paymentReference: null } });
+    async markPayslipUnpaid(payslipId: string, paidWithReference: string): Promise<boolean> {
+        const r = await this.prisma.payslip.updateMany({ where: { id: payslipId, status: "PAID", paymentReference: paidWithReference }, data: { status: "FINAL", paidAt: null, paymentReference: null } });
         return r.count > 0;
     }
 

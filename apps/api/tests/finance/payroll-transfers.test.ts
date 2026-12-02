@@ -241,6 +241,33 @@ describe("salary transfers: a returned salary is not 'paid' (REM-049)", () => {
         assert.equal(other.status, "PAID");
     });
 
+    it("two returns in the same run, one after the other: each reopens its own payslip (issue #87)", async () => {
+        const { t, run } = await paidRun();
+        const [a, b] = [...t.transfers.values()];
+        await t.events.execute("school-1", "transfer.reversed", { reference: a.reference });
+        let r = t.w.runs.get(run.id);
+        assert.equal(r.status, "APPROVED"); assert.equal(r.paymentReference, null);   // the run's reference is already cleared here
+        assert.equal(slip(t, run.id, a.staffId).status, "FINAL");
+        assert.equal(slip(t, run.id, b.staffId).status, "PAID");                       // the other transfer is still good
+        await t.events.execute("school-1", "transfer.reversed", { reference: b.reference });
+        r = t.w.runs.get(run.id);
+        assert.equal(r.status, "APPROVED");
+        const [ra, rb] = [slip(t, run.id, a.staffId), slip(t, run.id, b.staffId)];
+        assert.deepEqual([ra.status, ra.paidAt, ra.paymentReference, rb.status, rb.paidAt, rb.paymentReference], ["FINAL", null, null, "FINAL", null, null]);
+        assert.deepEqual([t.transfers.get(a.id).status, t.transfers.get(b.id).status], ["REVERSED", "REVERSED"]);
+        assert.equal(t.w.balance("a-bank"), 0n);                                       // both returns are back in the books
+    });
+
+    it("a payslip paid another way is not reopened by a later return, and a successful payslip stays PAID", async () => {
+        const { t, run } = await paidRun();
+        const [a, b] = [...t.transfers.values()];
+        await t.events.execute("school-1", "transfer.reversed", { reference: a.reference });
+        slip(t, run.id, b.staffId).paymentReference = "CHQ-9";                          // b's payslip now carries a hand-paid reference
+        await t.events.execute("school-1", "transfer.reversed", { reference: b.reference });
+        assert.equal(slip(t, run.id, b.staffId).status, "PAID");
+        assert.equal(slip(t, run.id, a.staffId).status, "FINAL");
+    });
+
     it("a retry that succeeds makes the run and the payslip PAID again", async () => {
         const { t, run } = await paidRun();
         const a = [...t.transfers.values()][0];

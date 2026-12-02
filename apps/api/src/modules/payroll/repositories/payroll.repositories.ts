@@ -60,8 +60,8 @@ export interface IPayrollRunRepository {
     listPayslips(f: PayslipFilters, page?: number, limit?: number): Promise<PaginatedResult<PayslipEntity>>;
     finalizePayslip(id: string, payslipNumber: string, snapshot: PayslipSnapshot): Promise<void>;
     markPayslipsPaid(runId: string, at: Date, reference: string | null): Promise<void>;
-    /** One payslip goes back from PAID to FINAL (its bank transfer was returned). False when it was not PAID. */
-    markPayslipUnpaid(payslipId: string): Promise<boolean>;
+    /** One payslip goes back from PAID to FINAL (its bank transfer was returned). Only when it is PAID with this payment reference, so a payslip paid another way is never touched. False when nothing changed. */
+    markPayslipUnpaid(payslipId: string, paidWithReference: string): Promise<boolean>;
     markPayslipsVoid(runId: string): Promise<void>;                         // the run was reversed
     /** Approved or paid and still standing: the runs behind the books' Salaries payable. */
     runsInYear(year: number): Promise<PayrollRunEntity[]>;
