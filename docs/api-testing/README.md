@@ -95,8 +95,26 @@ npm run db:reset:test
 
 Back up anything needed first. After reset, apply the public migrations, start API + worker, and run the seed so the worker provisions the tenant schema. The normal `test:local` command never invokes reset.
 
+## Seeded test data vs verified tests
+
+These are different things. This branch delivers the first; it does not deliver the second.
+
+| | What it is | Status on this branch |
+|---|---|---|
+| **Seeded test data** | Accounts, memberships and two provisioned schools created by `seed-test-data.ts` (Greenfield and Riverside Academy, persona, must-change-password, suspended-membership, inactive-account and cross-school fixtures). | Provided. Never executed against a database as part of preparing this branch. |
+| **Smoke checks** | The GET-only Newman collection run by `npm run test:local`. It confirms read endpoints respond; it asserts nothing about login routing or tenant isolation. | Provided. Never executed as part of preparing this branch. |
+| **Verified auth / tenant-isolation tests** | Automated assertions that prove redirect, school selection, persona selection, inactive-account rejection and cross-school authorization behave as described under "Authentication contract to verify". | **Not provided.** They still need to be written and run. |
+
+A fixture account existing is not evidence that the flow it exercises works. Until dedicated assertions exist and pass, treat the authentication contract above as the behavior to verify, not as verified behavior.
+
 ## Current implementation limits / verification status
 
-This branch provisions Greenfield Academy and Riverside Academy through the platform provisioning workflow. The `multi.school@schoolos.test` user has an active STAFF membership in both tenant schemas. It also provisions the deterministic Greenfield persona fixtures and imports the refreshed Postman inventories. The seed requires the named role templates to exist in the provisioned tenant schema; it fails loudly rather than creating substitute roles. Dedicated automated assertions for redirect, school selection, persona selection, inactive-account rejection and cross-school authorization still need to be added; the seeded accounts and tenant memberships are test data, not proof those flows pass.
+This branch provisions Greenfield Academy and Riverside Academy through the platform provisioning workflow. The `multi.school@schoolos.test` user has an active STAFF membership in both tenant schemas. It also provisions the deterministic Greenfield persona fixtures and imports the refreshed Postman inventories. The seed requires the named role templates to exist in the provisioned tenant schema; it fails loudly rather than creating substitute roles.
 
-No Prisma generation, migration, API/worker startup, database seed, idempotency run, Newman execution or runtime auth/tenant-isolation test has been performed by the GitHub connector. Run those locally and report the actual output; static file commits are not evidence of runtime success.
+Checks performed when this branch was refreshed onto `refactor/api`:
+
+- `npm ci` and `npm run typecheck` in `apps/api` passed. That script only covers `src/**/*`; it does not include `scripts/`.
+- `scripts/seed-test-data.ts` and `scripts/reset-test-database.ts` typechecked cleanly against the committed generated Prisma clients, using a temporary config that was not committed.
+- All three Postman JSON files parse. The smoke collection contains only GET requests, and the environment file contains no committed secret values.
+
+Not run (no local runtime or database was available, and Prisma engine downloads were blocked): Prisma generation and migrations, database reset, API and worker startup, the seed and its idempotency, Newman, and any runtime auth or tenant-isolation test. Run those locally and report the actual output; static checks and file commits are not evidence of runtime success.
