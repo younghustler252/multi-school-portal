@@ -88,16 +88,21 @@ export class TransferOutcomeService {
         return { result: "applied", status: "REVERSED" };
     }
 
-    /* A returned salary makes the run and the payslip unpaid again (only when transfers, not a manual payment, had paid them). Runs inside the reversal's transaction. */
+    /*
+    | A returned salary makes the payslip (and, if it was PAID, the run) unpaid again. Runs inside the reversal's transaction.
+    | The run is only reopened while it is PAID by transfers. The payslip is judged on its OWN reference ("bank transfers"), not the run's: after
+    | the first return clears the run's reference, a later return from the same run must still reopen its own payslip. Anything paid by hand is left alone.
+    */
     private async reopenAfterReturn(t: SalaryTransferEntity): Promise<void> {
         const d = this.d;
         const run = await d.payrollRunRepository.findById(t.runId);
-        if (!run || run.paymentReference !== BANK_TRANSFERS) return;
+        if (!run) return;
         if (run.status === "PAID") {
+            if (run.paymentReference !== BANK_TRANSFERS) return;   // paid by hand: not touched
             const ok = await d.payrollRunRepository.transition(run.id, ["PAID"], run.version, { status: "APPROVED", paidAt: null, paidById: null, paidOn: null, paidFromAccountId: null, paymentReference: null });
             if (!ok) throw transferErrors.changed();
         }
-        await d.payrollRunRepository.markPayslipUnpaid(t.payslipId);
+        await d.payrollRunRepository.markPayslipUnpaid(t.payslipId, BANK_TRANSFERS);
     }
 
     /* Books the payment and marks the transfer SUCCESS in one transaction. The journal's key is the transfer id, so a repeat never books twice. */
