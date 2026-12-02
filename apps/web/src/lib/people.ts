@@ -45,3 +45,15 @@ export function sessionLabel(realm: "school" | "platform", persona: PersonaKey |
 	if (realm === "platform") return "Platform admin";
 	return persona ? PERSONA_LABEL[persona] : "Member";
 }
+
+/**
+ * How many people an avatar group draws and how many it folds into "+N". The "+N" tile takes a slot, so with 6 people
+ * and max 5 you see 4 avatars and "+2", never 5 avatars and "+1".
+ */
+export function avatarGroupSplit(total: number, max: number): { shown: number; overflow: number } {
+	const count = Math.max(0, Math.floor(total));
+	const limit = Math.max(1, Math.floor(max));
+	if (count <= limit) return { shown: count, overflow: 0 };
+	const shown = limit - 1;
+	return { shown, overflow: count - shown };
+}

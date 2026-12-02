@@ -92,7 +92,8 @@ How to read the evidence: paths are from the `refactor/web` tree at my base comm
 ### FE-05 `@tanstack/react-table` is declared but never imported
 - **Affected:** `apps/web/package.json` l.19.
 - **Evidence (verified):** zero imports in `apps/web/src`; list pages hand-roll their tables. A Dependabot branch bumping it exists.
-- **Expected:** decide whether to adopt it (Stage 4 data-table work will need to decide) or remove it.
+- **Expected:** decide whether to adopt it or remove it.
+- **Redesign decision:** the new `DataTable` does not use it (pagination and sorting are server-driven through `meta`). Unless another feature needs it, it can be removed.
 
 ---
 

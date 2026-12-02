@@ -192,8 +192,21 @@ All pass. A first pass of the segmented bar did **not**: the amber segment was 1
 
 **Status:** Stages 0, 1 and 2 approved. Stage 3 (admin dashboard pilot) is in review in PR #63. Stages 4 and 5 are not started; Stage 4 waits for the pilot to be approved.
 
-### Stage 1 components in the brief that do not exist yet
-Form-field wrapper (label, helper, error wiring for react-hook-form), password input with show/hide, searchable select (combobox), date picker, radio group, alert, data table (sorting, filters, pagination, mobile card layout), avatar group, role badge, school/branch badge. Already present and restyled by tokens: dialog, alert-dialog, sheet (drawer), dropdown, popover, command, tabs, switch, checkbox, textarea, select, skeleton, toast (sonner).
+### Stage 1b components (added, awaiting review)
+Built and not yet used by any page except as noted (adoption is Stage 4):
+
+| Component | File | Notes |
+|---|---|---|
+| `DataTable`, `DataTablePagination`, `SearchInput` | `components/data-table/` | Controlled; renders a table from `md` up and one card per row below. Sort, page and search are owned by the page. States are exclusive: error, first load, empty, rows (a refetch keeps rows, dimmed, `aria-busy`). Sorting is opt-in per column and must only be enabled where the page or API really sorts. Not built on `@tanstack/react-table` (see FE-05): server-side pagination and sorting need no client table engine. Pure logic (`nextSort`, `ariaSortFor`, `rangeSummary`, `pageItems`) is in `lib/data-table.ts` with tests. |
+| `FormField` | `ui/form-field.tsx` | Label, hint, error, required marker; hands `id`, `aria-invalid`, `aria-describedby`, `aria-required` to the control through a render prop, so errors are announced with the field. Works with `register()`. Existing forms hand-wire label and error with no `aria-describedby`. |
+| `PasswordInput` | `ui/password-input.tsx` | Show/hide toggle (`aria-pressed`). The caller sets `autoComplete`. |
+| `Alert` | `ui/alert.tsx` | `info`, `success`, `warning`, `destructive`, each with an icon; `role="alert"` for warning and destructive, `status` otherwise. |
+| `RadioGroup`, `RadioGroupItem`, `RadioOption` | `ui/radio-group.tsx` | Base UI radio. |
+| `Combobox` | `ui/combobox.tsx` | Searchable single select from the existing `Popover` + `Command`; options passed in, nothing fetched. `shouldFilter={false}` for server-filtered lists. |
+| `DateInput` | `ui/date-input.tsx` | The native date input, styled. A calendar popup was not added: no calendar library is installed, and the native control is accessible and opens the platform picker on phones. Revisit only if a screen needs date ranges or disabled days. |
+| `AvatarGroup` | `ui/avatar-group.tsx` | Overlapping `PersonAvatar`s with a "+N" tile; split logic `avatarGroupSplit` in `lib/people.ts`, tested. |
+
+**Not built, on purpose: role badge and school/branch badge.** The code has no shared role or branch label pattern to extract (no role-label helper; branch appears in a few staff screens as plain text). Role names come from the API and a badge would only be `Badge` with that text. I will add them when a module adoption shows two or more places that render the same thing.
 
 ### Stage 4: adoption (nothing outside the pilot has been migrated)
 - Other dashboards: Principal overview (`/insights/overview`, only a data-mapping fix so far), teacher, bursar/finance, family (guardian and student), platform admin.
