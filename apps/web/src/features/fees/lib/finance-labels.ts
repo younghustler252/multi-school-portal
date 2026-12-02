@@ -53,6 +53,11 @@ export function formatDay(day: string | null | undefined, empty = "—"): string
 	if (!day) return empty;
 	const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(day);
 	if (!m) return empty;
-	const date = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+	const year = Number(m[1]), month = Number(m[2]), dayOfMonth = Number(m[3]);
+	// setUTCFullYear (not Date.UTC) so years 0000-0099 are not shifted into 1900-1999.
+	const date = new Date(0);
+	date.setUTCFullYear(year, month - 1, dayOfMonth);
+	// An impossible day (month 13, 30 Feb, 31 Apr) is normalised by Date into another date: refuse it instead.
+	if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== dayOfMonth) return empty;
 	return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
 }

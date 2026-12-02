@@ -69,12 +69,16 @@ export function formatKobo(value: Kobo | null | undefined, empty = "—"): strin
 /*
 | What a person types ("1,250", "1250.5", "₦1,250.50") as whole kobo, or null when it is not a valid amount.
 | At most two decimals; never negative; nothing is rounded.
+| Commas are only accepted as proper thousands grouping ("1,250", "12,345,678"); "1,,250", "12,34" and ",500" are refused, not reinterpreted.
 */
+const NAIRA_INPUT = /^(\d{1,16}|\d{1,3}(?:,\d{3})+)(?:\.(\d{1,2}))?$/;
+
 export function nairaToKobo(input: string): bigint | null {
-	const text = input.trim().replace(/^₦/, "").replace(/,/g, "");
-	const match = /^(\d{1,16})(?:\.(\d{1,2}))?$/.exec(text);
+	const match = NAIRA_INPUT.exec(input.trim().replace(/^₦/, ""));
 	if (!match) return null;
-	return BigInt(match[1]) * 100n + BigInt((match[2] ?? "").padEnd(2, "0") || "0");
+	const whole = match[1].replace(/,/g, "");
+	if (whole.length > 16) return null;
+	return BigInt(whole) * 100n + BigInt((match[2] ?? "").padEnd(2, "0") || "0");
 }
 
 /** A positive amount in the form the API accepts in a request body (a safe number, else a digit string). */
