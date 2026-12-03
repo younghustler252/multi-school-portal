@@ -32,7 +32,15 @@ describe("entriesToSend", () => {
 		const out = entriesToSend(r, { a: { status: "late" }, b: { status: "present" }, c: { status: "present" }, d: {} });
 		expect(out).toEqual([{ studentId: "a", status: "late" }]);
 	});
-	it("sends a status change", () => expect(entriesToSend(r, { b: { status: "excused" } })).toEqual([{ studentId: "b", status: "excused" }]));
+	it("sends a status change and keeps the saved note (the server clears a note that is not sent)", () => {
+		expect(entriesToSend(r, { b: { status: "excused" } })).toEqual([{ studentId: "b", status: "excused", note: "x" }]);
+	});
+	it("a note typed by the teacher wins over the saved one, and a change to present does not resend the old note", () => {
+		const r2 = register([row("e", { status: "absent", id: "m5", note: "ill" })]);
+		expect(entriesToSend(r2, { e: { status: "late" } })).toEqual([{ studentId: "e", status: "late", note: "ill" }]);
+		expect(entriesToSend(r2, { e: { status: "late", note: "bus" } })).toEqual([{ studentId: "e", status: "late", note: "bus" }]);
+		expect(entriesToSend(r2, { e: { status: "present" } })).toEqual([{ studentId: "e", status: "present" }]);
+	});
 	it("sends a note change with the saved status, and clears a blank note with null", () => {
 		expect(entriesToSend(r, { b: { note: " sick " } })).toEqual([{ studentId: "b", status: "present", note: "sick" }]);
 		expect(entriesToSend(r, { b: { note: "  " } })).toEqual([{ studentId: "b", status: "present", note: null }]);
@@ -59,7 +67,7 @@ describe("registerClosedReason", () => {
 
 describe("messages", () => {
 	it("summarises a saved register", () => {
-		const base = { class: { id: "c", name: "x" }, date: "d", term: { id: "t", name: "T", session: null }, skipped: [], unmarked: 0 };
+		const base = { class: { id: "c", name: "x" }, date: "d", term: { id: "t", name: "T", session: null }, skipped: [], unmarked: [] };
 		expect(submitSummary({ ...base, created: 20, updated: 2, unchanged: 1 })).toBe("20 marked, 2 corrected, 1 unchanged");
 		expect(submitSummary({ ...base, created: 0, updated: 0, unchanged: 0 })).toBe("Nothing to change");
 	});

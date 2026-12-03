@@ -68,7 +68,8 @@ export interface SubmitRegisterResult {
 	updated: number;
 	unchanged: number;
 	skipped: Array<{ student: StudentRef | null; studentId: string; reason: SkipReason }>;
-	unmarked: number;
+	/** Students on the class list who still have no mark for this day. */
+	unmarked: StudentRef[];
 }
 
 /** PUT /attendance/:id. At least one field. An empty note clears it. */

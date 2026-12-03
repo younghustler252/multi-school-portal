@@ -39,7 +39,9 @@ export function entriesToSend(register: ClassRegister, draft: RegisterDraft): Re
 		if (!status) continue;
 		const noteChanged = d.note !== undefined && d.note.trim() !== (row.note ?? "");
 		if (status === row.status && !noteChanged) continue;
-		const note = d.note !== undefined ? d.note.trim() : undefined;
+		// The server clears a note that is not sent. If only the status changed, send the saved note again (unless the new
+		// status is present, where the note box is hidden).
+		const note = d.note !== undefined ? d.note.trim() : status !== "present" && row.note ? row.note : undefined;
 		out.push({ studentId: row.student.id, status, ...(note !== undefined ? { note: note === "" ? null : note } : {}) });
 	}
 	return out;
