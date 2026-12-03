@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CheckCheck, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
@@ -18,42 +18,50 @@ import {
 import type { AttendanceStatus, SubmitRegisterResult } from "@/features/attendance/types/attendance.types";
 import { isApiError } from "@/lib/api/api-error";
 
+const EMPTY_DRAFT: RegisterDraft = {};
+
 export default function AttendancePage() {
 	const today = todayInLagos();
-	const [classId, setClassId] = useState("");
+	const [pickedClassId, setPickedClassId] = useState("");
 	const [date, setDate] = useState(today);
-	const [draft, setDraft] = useState<RegisterDraft>({});
-	const [result, setResult] = useState<SubmitRegisterResult | null>(null);
 
+	// The first class is shown until the person picks one (derived, so no effect has to set it).
 	const { classes } = useScopedClasses();
-	useEffect(() => {
-		if (!classId && classes.length > 0) setClassId(classes[0].id);
-	}, [classes, classId]);
+	const classId = pickedClassId || classes[0]?.id || "";
 
 	// The register is the class list for that day with what each student was marked. The term comes from the date.
 	const { data: register, isLoading, error } = useClassRegister(classId, date);
 	const submit = useSubmitRegister(classId);
 
-	useEffect(() => { setDraft({}); setResult(null); }, [classId, date]);
+	// The teacher's unsaved choices and the last save result belong to one class and day. When either changes they are
+	// ignored (derived from the key), so nothing has to be reset in an effect.
+	const viewKey = `${classId}|${date}`;
+	const [work, setWork] = useState<{ key: string; draft: RegisterDraft; result: SubmitRegisterResult | null }>({ key: viewKey, draft: {}, result: null });
+	const draft = work.key === viewKey ? work.draft : EMPTY_DRAFT;
+	const result = work.key === viewKey ? work.result : null;
+	const updateDraft = (change: (d: RegisterDraft) => RegisterDraft) =>
+		setWork((w) => {
+			const same = w.key === viewKey;
+			return { key: viewKey, draft: change(same ? w.draft : EMPTY_DRAFT), result: same ? w.result : null };
+		});
 
 	const entries = register ? entriesToSend(register, draft) : [];
 	const closedReason = register ? registerClosedReason(register, today) : null;
 	const loadError = error ? attendanceErrorMessage(isApiError(error) ? error.code : undefined, (error as Error).message || "Couldn't open this register.") : null;
 
 	function setStatus(studentId: string, status: AttendanceStatus) {
-		setDraft((d) => ({ ...d, [studentId]: { ...d[studentId], status } }));
+		updateDraft((d) => ({ ...d, [studentId]: { ...d[studentId], status } }));
 	}
 
 	function setNote(studentId: string, note: string) {
-		setDraft((d) => ({ ...d, [studentId]: { ...d[studentId], note } }));
+		updateDraft((d) => ({ ...d, [studentId]: { ...d[studentId], note } }));
 	}
 
 	async function save() {
 		if (!register || entries.length === 0) return;
 		try {
 			const res = await submit.mutateAsync({ date, entries });
-			setResult(res);
-			setDraft({});
+			setWork({ key: viewKey, draft: EMPTY_DRAFT, result: res });
 			toast.success(submitSummary(res));
 		} catch (err) {
 			toast.error(attendanceErrorMessage(isApiError(err) ? err.code : undefined, (err as Error).message || "Couldn't save attendance"));
@@ -67,7 +75,7 @@ export default function AttendancePage() {
 			<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
 				<div className="space-y-1.5 sm:w-56">
 					<label className="text-xs text-muted-foreground">Class</label>
-					<Select value={classId} onValueChange={(v) => setClassId(v ?? "")}>
+					<Select value={classId} onValueChange={(v) => setPickedClassId(v ?? "")}>
 						<SelectTrigger className="w-full">
 							<SelectValue placeholder="Select a class">{(value: string | null) => classes.find((c) => c.id === value)?.name ?? "Select a class"}</SelectValue>
 						</SelectTrigger>
@@ -83,7 +91,7 @@ export default function AttendancePage() {
 				</div>
 
 				{register?.canMark && register.students.length > 0 && (
-					<Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => setDraft((d) => presentForUnmarked(register, d))}>
+					<Button variant="outline" size="sm" className="w-full sm:w-auto" onClick={() => updateDraft((d) => presentForUnmarked(register, d))}>
 						<CheckCheck className="size-3.5" /> Mark the rest present
 					</Button>
 				)}
