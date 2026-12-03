@@ -51,7 +51,7 @@ export default function PrincipalAttendancePage() {
 							)}
 						</div>
 					))}
-					{register.students.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No students are on this class's list.</p>}
+					{register.students.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">No students are on this class&apos;s list.</p>}
 				</div>
 			)}
 		</>

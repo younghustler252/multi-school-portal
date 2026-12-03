@@ -107,7 +107,7 @@ export default function AttendancePage() {
 					{closedReason && <p className="mb-3 rounded-lg border border-border bg-muted/40 p-3 text-sm">{closedReason}</p>}
 
 					{register.students.length === 0 ? (
-						<p className="text-sm text-muted-foreground">No students are on this class's list for this term.</p>
+						<p className="text-sm text-muted-foreground">No students are on this class&apos;s list for this term.</p>
 					) : (
 						<div className="overflow-hidden rounded-xl border border-border bg-card/60 pb-20 sm:pb-0">
 							{register.students.map((row, i) => {
@@ -143,7 +143,7 @@ export default function AttendancePage() {
 						</div>
 					)}
 
-					{result && (result.skipped.length > 0 || result.unmarked > 0) && (
+					{result && (result.skipped.length > 0 || result.unmarked.length > 0) && (
 						<div role="status" className="mt-4 space-y-1 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
 							<div className="font-medium">{submitSummary(result)}.</div>
 							{result.skipped.map((s) => (
@@ -151,7 +151,7 @@ export default function AttendancePage() {
 									{s.student?.name ?? "A student"} was skipped: {SKIP_REASON_LABELS[s.reason]}.
 								</div>
 							))}
-							{result.unmarked > 0 && <div className="text-xs">{result.unmarked} student{result.unmarked === 1 ? " is" : "s are"} still not marked.</div>}
+							{result.unmarked.length > 0 && <div className="text-xs">{result.unmarked.length} student{result.unmarked.length === 1 ? " is" : "s are"} still not marked.</div>}
 						</div>
 					)}
 
