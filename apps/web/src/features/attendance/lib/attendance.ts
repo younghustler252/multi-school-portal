@@ -28,6 +28,10 @@ export function statusShown(row: ClassRegister["students"][number], draft: Regis
 /**
  * Entries to send: only lines the viewer may change, where the teacher chose a status or changed a note, and the result
  * differs from what is saved. A note alone needs a status, so a saved status is reused.
+ *
+ * Notes: a present line never carries a note (the note box is hidden for it, and the server clears a note that is not
+ * sent), even if a note was typed while another status was selected. For absent, late and excused the note the teacher
+ * typed wins; if they only changed the status, the saved note is sent again so the server does not clear it.
  */
 export function entriesToSend(register: ClassRegister, draft: RegisterDraft): RegisterEntry[] {
 	const out: RegisterEntry[] = [];
@@ -37,12 +41,14 @@ export function entriesToSend(register: ClassRegister, draft: RegisterDraft): Re
 		if (!d) continue;
 		const status = d.status ?? row.status;
 		if (!status) continue;
-		const noteChanged = d.note !== undefined && d.note.trim() !== (row.note ?? "");
+		const present = status === "present";
+		const noteChanged = !present && d.note !== undefined && d.note.trim() !== (row.note ?? "");
 		if (status === row.status && !noteChanged) continue;
-		// The server clears a note that is not sent. If only the status changed, send the saved note again (unless the new
-		// status is present, where the note box is hidden).
-		const note = d.note !== undefined ? d.note.trim() : status !== "present" && row.note ? row.note : undefined;
-		out.push({ studentId: row.student.id, status, ...(note !== undefined ? { note: note === "" ? null : note } : {}) });
+		let note: string | null | undefined;
+		if (present) note = undefined;
+		else if (d.note !== undefined) note = d.note.trim() === "" ? null : d.note.trim();
+		else note = row.note ?? undefined;
+		out.push({ studentId: row.student.id, status, ...(note !== undefined ? { note } : {}) });
 	}
 	return out;
 }

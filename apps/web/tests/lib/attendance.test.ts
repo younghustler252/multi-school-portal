@@ -42,8 +42,28 @@ describe("entriesToSend", () => {
 		expect(entriesToSend(r2, { e: { status: "present" } })).toEqual([{ studentId: "e", status: "present" }]);
 	});
 	it("sends a note change with the saved status, and clears a blank note with null", () => {
-		expect(entriesToSend(r, { b: { note: " sick " } })).toEqual([{ studentId: "b", status: "present", note: "sick" }]);
-		expect(entriesToSend(r, { b: { note: "  " } })).toEqual([{ studentId: "b", status: "present", note: null }]);
+		const r3 = register([row("f", { status: "absent", id: "m6", note: "ill" })]);
+		expect(entriesToSend(r3, { f: { note: " sick " } })).toEqual([{ studentId: "f", status: "absent", note: "sick" }]);
+		expect(entriesToSend(r3, { f: { note: "  " } })).toEqual([{ studentId: "f", status: "absent", note: null }]);
+	});
+	it("never sends a note for a present line", () => {
+		// a note alone on a present line is not a change (the note box is hidden for present)
+		expect(entriesToSend(r, { b: { note: " sick " } })).toEqual([]);
+		// a new present mark carries no note even if one was typed
+		expect(entriesToSend(r, { a: { status: "present", note: "hello" } })).toEqual([{ studentId: "a", status: "present" }]);
+	});
+	it("regression: absent, then a note, then present sends the entry with no note", () => {
+		// pick absent and type a note on an unmarked line, then change the pick to present
+		const afterAbsent = entriesToSend(r, { a: { status: "absent", note: "ill" } });
+		expect(afterAbsent).toEqual([{ studentId: "a", status: "absent", note: "ill" }]);
+		const afterPresent = entriesToSend(r, { a: { status: "present", note: "ill" } });
+		expect(afterPresent).toEqual([{ studentId: "a", status: "present" }]);
+		expect(afterPresent[0]).not.toHaveProperty("note");
+		// the same on a line that was already marked absent with a saved note
+		const r4 = register([row("g", { status: "absent", id: "m7", note: "ill" })]);
+		const out = entriesToSend(r4, { g: { status: "present", note: "ill again" } });
+		expect(out).toEqual([{ studentId: "g", status: "present" }]);
+		expect(out[0]).not.toHaveProperty("note");
 	});
 	it("ignores a note on an unmarked line (a note needs a status)", () => expect(entriesToSend(r, { a: { note: "hi" } })).toEqual([]));
 });
