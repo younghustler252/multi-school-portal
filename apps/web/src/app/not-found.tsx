@@ -15,7 +15,7 @@ export default function NotFound() {
 			<div className="text-6xl font-bold text-muted-foreground/30">404</div>
 			<h1 className="mt-4 text-xl font-semibold tracking-tight">Page not found</h1>
 			<p className="mt-2 max-w-sm text-sm text-muted-foreground">
-				The page you're looking for doesn't exist or may have moved.
+				The page you&apos;re looking for doesn&apos;t exist or may have moved.
 			</p>
 
 			<Button className="mt-6" nativeButton={false} render={<Link href={ROUTES.public.landing}>Go home</Link>} />
