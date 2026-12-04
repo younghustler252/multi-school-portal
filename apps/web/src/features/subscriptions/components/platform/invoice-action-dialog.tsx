@@ -24,10 +24,11 @@ export function InvoiceActionDialog({ invoice, action, onClose }: Props) {
 	const voidInvoice = useVoidInvoice();
 	const markPaid = useMarkInvoicePaid();
 	// The form starts fresh for each invoice and action.
-	const [reason, setReason] = useKeyedState([invoice, action], () => "");
-	const [reference, setReference] = useKeyedState([invoice, action], () => "");
-	const [note, setNote] = useKeyedState([invoice, action], () => "");
-	const [touched, setTouched] = useKeyedState([invoice, action], () => false);
+	const formDeps = [invoice?.id, action];
+	const [reason, setReason] = useKeyedState(formDeps, () => "");
+	const [reference, setReference] = useKeyedState(formDeps, () => "");
+	const [note, setNote] = useKeyedState(formDeps, () => "");
+	const [touched, setTouched] = useKeyedState(formDeps, () => false);
 
 	const isVoid = action === "void";
 	const problem = isVoid ? reasonProblem(reason) : markPaidProblem(reference, note);
