@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
@@ -64,7 +64,7 @@ export default function GradesPage() {
 	const { data: studentData, isLoading: studentsLoading } = useStudents({ limit: 500 });
 
 	const { data: existingGrades, isLoading: gradesLoading } = useGrades({
-		classSubjectId: classSubjectId || undefined,
+		classSubjectId: selectedClassSubjectId || undefined,
 		termId: termId || undefined,
 	});
 
@@ -118,7 +118,7 @@ export default function GradesPage() {
 
 	async function handlePublish() {
 		if (!termId) { toast.error("No current term selected"); return; }
-		if (!classSubjectId) { toast.error("Please select a subject"); return; }
+		if (!selectedClassSubjectId) { toast.error("Please select a subject"); return; }
 
 		try {
 			await publishGrades.mutateAsync({ termId, classSubjectId: selectedClassSubjectId });
@@ -232,7 +232,7 @@ export default function GradesPage() {
 				</div>
 			)}
 
-			{termId && classId && classSubjectId && !loadingStudents && roster.length === 0 && (
+			{termId && classId && selectedClassSubjectId && !loadingStudents && roster.length === 0 && (
 				<p className="text-sm text-muted-foreground">No students enrolled in this class this term.</p>
 			)}
 
