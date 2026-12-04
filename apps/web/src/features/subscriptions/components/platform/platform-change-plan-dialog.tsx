@@ -58,7 +58,7 @@ export function PlatformChangePlanDialog({ schoolId, currentPlanId, open, onOpen
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Change plan</DialogTitle>
-					<DialogDescription>This switches the school's plan directly. No payment is collected; after the period below the school is invoiced the plan's normal price.</DialogDescription>
+					<DialogDescription>This switches the school&apos;s plan directly. No payment is collected; after the period below the school is invoiced the plan's normal price.</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-4">
 					<div className="space-y-1.5">
@@ -93,7 +93,7 @@ export function PlatformChangePlanDialog({ schoolId, currentPlanId, open, onOpen
 					<div className="space-y-1.5">
 						<Label htmlFor="change-reason">Reason</Label>
 						<Textarea id="change-reason" rows={3} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} />
-						<p className="text-xs text-muted-foreground">At least 10 characters. Kept in the school's billing history.</p>
+						<p className="text-xs text-muted-foreground">At least 10 characters. Kept in the school&apos;s billing history.</p>
 					</div>
 					{touched && problem && <p className="text-sm text-destructive">{problem}</p>}
 				</div>
