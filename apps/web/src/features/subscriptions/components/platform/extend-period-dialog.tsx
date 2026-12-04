@@ -40,7 +40,7 @@ export function ExtendPeriodDialog({ schoolId, open, onOpenChange }: Props) {
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Extend billing period</DialogTitle>
-					<DialogDescription>Moves the school's renewal date forward and clears any overdue state.</DialogDescription>
+					<DialogDescription>Moves the school&apos;s renewal date forward and clears any overdue state.</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-4">
 					<div className="space-y-1.5">
