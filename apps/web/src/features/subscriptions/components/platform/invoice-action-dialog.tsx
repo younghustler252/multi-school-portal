@@ -74,7 +74,7 @@ export function InvoiceActionDialog({ invoice, action, onClose }: Props) {
 								<Label htmlFor="paid-note">Note (optional)</Label>
 								<Textarea id="paid-note" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
 							</div>
-							<p className="text-xs text-muted-foreground">The school's plan is applied as if it had paid at checkout. Only confirm money you have received.</p>
+							<p className="text-xs text-muted-foreground">The school&apos;s plan is applied as if it had paid at checkout. Only confirm money you have received.</p>
 						</>
 					)}
 					{touched && problem && <p className="text-sm text-destructive">{problem}</p>}
