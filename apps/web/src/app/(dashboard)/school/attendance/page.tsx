@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { Loader2, CheckCheck } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
@@ -24,17 +24,15 @@ function todayISO() {
 }
 
 export default function AttendancePage() {
-	const [classId, setClassId] = useState("");
+	const [pickedClassId, setPickedClassId] = useState("");
 	const [date, setDate] = useState(todayISO());
 	const [draft, setDraft] = useState<Record<string, AttendanceStatus>>({});
 
+	// The first class is shown until the person picks one (derived, so no effect has to set it).
 	const { classes } = useScopedClasses();
+	const classId = pickedClassId || classes[0]?.id || "";
 	const { data: currentSession } = useCurrentSession();
 	const termId = currentSession?.currentTerm?.id;
-
-	useEffect(() => {
-		if (!classId && classes.length > 0) setClassId(classes[0].id);
-	}, [classes, classId]);
 
 	const { data: enrolmentData, isLoading: enrolmentsLoading } = useEnrolments({
 		classId: classId || undefined,
@@ -97,7 +95,7 @@ export default function AttendancePage() {
 			<div className="mb-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
 				<div className="space-y-1.5 sm:w-56">
 					<label className="text-xs text-muted-foreground">Class</label>
-					<Select value={classId} onValueChange={(v) => setClassId(v ?? "")}>
+					<Select value={classId} onValueChange={(v) => setPickedClassId(v ?? "")}>
 						<SelectTrigger className="w-full">
 							<SelectValue placeholder="Select a class">
 								{(value: string | null) => classes.find((c) => c.id === value)?.name ?? "Select a class"}
