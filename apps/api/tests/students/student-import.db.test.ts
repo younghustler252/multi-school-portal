@@ -18,12 +18,12 @@ const HEAD = "firstName,lastName,dateOfBirth,gender,admissionNumber,className,gu
 const csv = (...lines: string[]) => Buffer.from([HEAD, ...lines].join("\r\n") + "\r\n", "utf8");
 
 describe("student import (real database)", { skip: dbTestsEnabled ? false : skipReason }, () => {
-    let school: TestSchool; const audits: any[] = []; let S: any;
+    let school: TestSchool; const audits: any[] = []; let S: any; let entitlementsService: any;
     const actor = { userId: "user-admin" } as any;
     const db = () => (require("../../src/infrastructure/database/prisma/prisma.client") as any).getTenantClient();
-    const preview = (b: Buffer) => new PreviewStudentImportUseCase({ studentRepository: studentRepository() }).execute(school.schoolId, { buffer: b, name: "students.csv" });
+    const preview = (b: Buffer) => new PreviewStudentImportUseCase({ studentRepository: studentRepository(), entitlementsService }).execute(school.schoolId, { buffer: b, name: "students.csv" });
     const studentRepository = () => new StudentRepositoryImpl({ studentMapper: new StudentMapper() } as any);
-    const run = (b: Buffer) => new ImportStudentsUseCase({ studentRepository: studentRepository(), numberSequenceService: new NumberSequenceService(), auditService: { log: async (p: any) => { audits.push(p); } } } as any).execute(school.schoolId, { buffer: b, name: "students.csv" }, actor);
+    const run = (b: Buffer) => new ImportStudentsUseCase({ studentRepository: studentRepository(), numberSequenceService: new NumberSequenceService(), auditService: { log: async (p: any) => { audits.push(p); } }, entitlementsService } as any).execute(school.schoolId, { buffer: b, name: "students.csv" }, actor);
     const counts = async () => ({ students: await db().student.count(), enrolments: await db().enrolment.count(), guardians: await db().guardian.count(), links: await db().studentGuardian.count() });
     const limit = async (max: number | null) => {
         const { container } = await import("../../src/container"); const { tenantMeters } = await import("../../src/foundation/foundation.container");
@@ -31,6 +31,7 @@ describe("student import (real database)", { skip: dbTestsEnabled ? false : skip
             const current = await tenantMeters()["students.active"]();
             return max === null || current + adding <= max ? { allowed: true } : { allowed: false, reason: "limit_reached", limit: max, current };
         } }) });
+        entitlementsService = container.resolve("entitlementsService");
     };
 
     before(async () => {
