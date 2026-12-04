@@ -1,7 +1,7 @@
 import { Request, Response, NextFunction } from "express";
 import { container } from "../../container";
-import { FeatureNotAvailableError, PlanLimitError } from "../../shared/errors/domain.errors";
-import { EntitlementsService } from "../../foundation/entitlements.service";
+import { FeatureNotAvailableError } from "../../shared/errors/domain.errors";
+import type { EntitlementsService } from "../../foundation/entitlements.service";
 import { assertWithinPlanLimit as checkPlanLimit, LIMIT_KEYS, type LimitType } from "../../foundation/plan-limit";
 export type { LimitType } from "../../foundation/plan-limit";
 
