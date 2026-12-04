@@ -1,5 +1,4 @@
 import { Request, Response, NextFunction } from "express";
-import { container } from "../../container";
 import { FeatureNotAvailableError } from "../../shared/errors/domain.errors";
 import type { EntitlementsService } from "../../foundation/entitlements.service";
 import { assertWithinPlanLimit as checkPlanLimit, LIMIT_KEYS, type LimitType } from "../../foundation/plan-limit";
@@ -20,7 +19,11 @@ export type { LimitType } from "../../foundation/plan-limit";
 
 export type FeatureArg = string;
 
-const entitlements = () => container.resolve<EntitlementsService>("entitlementsService");
+const entitlements = async () => {
+    // Defer loading the full application container until a request actually needs entitlements.
+    const { container } = await import("../../container");
+    return container.resolve<EntitlementsService>("entitlementsService");
+};
 
 // The resolved tenant wins; the token's school is only a fallback.
 const schoolIdOf = (req: Request): string | null =>
@@ -37,7 +40,7 @@ export const requireFeature = (feature: FeatureArg) => {
             if (!schoolId) { next(new FeatureNotAvailableError(feature)); return; }
 
             const key      = feature;
-            const decision = await entitlements().checkFeature(schoolId, key);
+            const decision = await (await entitlements()).checkFeature(schoolId, key);
 
             if (!decision.allowed) { next(new FeatureNotAvailableError(feature)); return; }
             if (decision.warn) warn(res, key);
@@ -48,8 +51,8 @@ export const requireFeature = (feature: FeatureArg) => {
     };
 };
 
-export const assertWithinPlanLimit = (schoolId: string, type: LimitType, adding = 1): Promise<{ warn: boolean }> =>
-    checkPlanLimit(entitlements(), schoolId, type, adding);
+export const assertWithinPlanLimit = async (schoolId: string, type: LimitType, adding = 1): Promise<{ warn: boolean }> =>
+    checkPlanLimit(await entitlements(), schoolId, type, adding);
 
 export const requirePlanLimit = (type: LimitType, adding = 1) => {
     return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
