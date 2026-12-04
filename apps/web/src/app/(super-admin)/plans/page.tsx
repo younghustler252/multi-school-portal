@@ -62,7 +62,7 @@ export default function AdminPlansPage() {
 			/>
 
 			{isError ? (
-				<p className="text-sm text-destructive">Couldn't load plans. Refresh to try again.</p>
+				<p className="text-sm text-destructive">Couldn&apos;t load plans. Refresh to try again.</p>
 			) : isLoading ? (
 				<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 					{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-48 rounded-xl" />)}
