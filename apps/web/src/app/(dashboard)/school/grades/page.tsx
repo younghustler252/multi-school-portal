@@ -50,6 +50,9 @@ export default function GradesPage() {
 
 	const { data: classes, isLoading: classesLoading } = useClasses(termId);
 	const { data: classSubjects, isLoading: classSubjectsLoading } = useClassSubjects(classId, termId);
+	const selectedClassSubjectId = classSubjects?.some((subject) => subject.classSubjectId === classSubjectId)
+		? classSubjectId
+		: classSubjects?.find((subject) => subject.classSubjectId)?.classSubjectId ?? "";
 	const { data: allSubjects, isLoading: subjectsLoading } = useSubjects();
 
 	const { data: enrolmentData, isLoading: enrolLoading } = useEnrolments({
@@ -67,24 +70,6 @@ export default function GradesPage() {
 
 	const bulkEnter = useBulkEnterGrades();
 	const publishGrades = usePublishGrades();
-
-	useEffect(() => {
-		if (!classId) {
-			setClassSubjectId("");
-			return;
-		}
-		if (!classSubjects || classSubjects.length === 0) {
-			setClassSubjectId("");
-			return;
-		}
-		const currentSubjectStillExists = classSubjects.some(
-			(subject) => subject.classSubjectId === classSubjectId,
-		);
-		if (!currentSubjectStillExists) {
-			// Only subjects assigned to the class this term (classSubjectId set) can be graded.
-			setClassSubjectId(classSubjects.find((subject) => subject.classSubjectId)?.classSubjectId ?? "");
-		}
-	}, [classId, classSubjects, classSubjectId]);
 
 	const roster = useMemo(() => {
 		if (!enrolmentData?.enrolments || !studentData?.students) return [];
@@ -113,7 +98,7 @@ export default function GradesPage() {
 
 	async function handleSave() {
 		if (!termId) { toast.error("No current term selected"); return; }
-		if (!classSubjectId) { toast.error("Please select a subject"); return; }
+		if (!selectedClassSubjectId) { toast.error("Please select a subject"); return; }
 		if (roster.length === 0) { toast.error("There are no students in this class"); return; }
 
 		const grades: BulkGradeRecord[] = roster.map((student) => {
@@ -122,7 +107,7 @@ export default function GradesPage() {
 		});
 
 		try {
-			await bulkEnter.mutateAsync({ termId, classSubjectId, grades });
+			await bulkEnter.mutateAsync({ termId, classSubjectId: selectedClassSubjectId, grades });
 			toast.success("Grades saved");
 			setDraft({});
 		} catch (err) {
@@ -136,7 +121,7 @@ export default function GradesPage() {
 		if (!classSubjectId) { toast.error("Please select a subject"); return; }
 
 		try {
-			await publishGrades.mutateAsync({ termId, classSubjectId });
+			await publishGrades.mutateAsync({ termId, classSubjectId: selectedClassSubjectId });
 			toast.success("Grades published");
 		} catch (err) {
 			const apiErr = err as ApiErrorResponse;
@@ -148,7 +133,7 @@ export default function GradesPage() {
 	const loadingSelectors = sessionLoading || classesLoading;
 
 	const selectedClassName = classes?.find((c) => c.id === classId)?.name;
-	const selectedSubjectLabel = classSubjects?.find((s) => s.classSubjectId === classSubjectId);
+	const selectedSubjectLabel = classSubjects?.find((s) => s.classSubjectId === selectedClassSubjectId);
 
 	return (
 		<>
@@ -188,7 +173,7 @@ export default function GradesPage() {
 				<div className="space-y-1.5">
 					<label className="text-xs text-muted-foreground">Subject</label>
 					<Select
-						value={classSubjectId}
+						value={selectedClassSubjectId}
 						onValueChange={(value) => {
 							setClassSubjectId(value ?? "");
 							setDraft({});
@@ -239,7 +224,7 @@ export default function GradesPage() {
 				<p className="text-sm text-muted-foreground">No subjects have been assigned to this class.</p>
 			)}
 
-			{termId && classId && classSubjectId && loadingStudents && (
+			{termId && classId && selectedClassSubjectId && loadingStudents && (
 				<div className="space-y-2">
 					{Array.from({ length: 5 }).map((_, index) => (
 						<Skeleton key={index} className="h-16 w-full rounded-xl" />
