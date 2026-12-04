@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
@@ -16,7 +16,7 @@ import { resetPasswordSchema, ResetPasswordFormValues } from "@/features/auth/sc
 import { ApiErrorResponse } from "@/types/api-response";
 import { ROUTES } from "@/lib/routes";
 
-export default function ResetPasswordPage() {
+function ResetPassword() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const emailFromQuery = searchParams.get("email") ?? "";
@@ -109,5 +109,20 @@ export default function ResetPasswordPage() {
 				</Link>
 			</div>
 		</div>
+	);
+}
+
+// useSearchParams() needs a Suspense boundary, or the production build cannot prerender this page.
+export default function ResetPasswordPage() {
+	return (
+		<Suspense
+			fallback={
+				<div className="flex min-h-[50vh] items-center justify-center">
+					<Loader2 className="size-6 animate-spin text-muted-foreground" />
+				</div>
+			}
+		>
+			<ResetPassword />
+		</Suspense>
 	);
 }

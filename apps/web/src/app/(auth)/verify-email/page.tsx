@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
@@ -15,7 +15,7 @@ import { ROUTES } from "@/lib/routes";
 const OTP_LENGTH = 6;
 const RESEND_COOLDOWN = 30; // seconds
 
-export default function VerifyEmailPage() {
+function VerifyEmail() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const email = searchParams.get("email") ?? "";
@@ -149,5 +149,20 @@ export default function VerifyEmailPage() {
 				</div>
 			</div>
 		</div>
+	);
+}
+
+// useSearchParams() needs a Suspense boundary, or the production build cannot prerender this page.
+export default function VerifyEmailPage() {
+	return (
+		<Suspense
+			fallback={
+				<div className="flex min-h-[50vh] items-center justify-center">
+					<Loader2 className="size-6 animate-spin text-muted-foreground" />
+				</div>
+			}
+		>
+			<VerifyEmail />
+		</Suspense>
 	);
 }
