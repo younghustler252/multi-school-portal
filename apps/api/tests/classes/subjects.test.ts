@@ -169,6 +169,22 @@ describe("bulk assign (checks before any saving)", () => {
         assert.deepEqual(out.assigned, []); assert.deepEqual(out.skipped.map(s => s.name), ["Maths", "English"]);
         assert.equal(out.class.name, "JSS 1"); assert.equal(out.term?.session?.name, "2025/2026"); assert.equal(state.audits.length, 0); assert.equal(state.created.length, 0);
     });
+    it("never calls the repository write path for an empty batch, and writes only the new subjects otherwise", async () => {
+        const calls: any[][] = [];
+        const all = world({ taken: [{ subjectId: SUBJ }, { subjectId: SUBJ2 }] });
+        const allWrite = all.deps.classRepository.createClassSubjects;
+        all.deps.classRepository.createClassSubjects = async (rows: any[]) => { calls.push(rows); return allWrite(rows); };
+        await new BulkAssignSubjectsUseCase(all.deps).execute("s", CLASS, dto, actor);
+        assert.equal(calls.length, 0, "an empty batch must not reach createClassSubjects");
+
+        const some = world({ taken: [{ subjectId: SUBJ }] });
+        const someWrite = some.deps.classRepository.createClassSubjects;
+        some.deps.classRepository.createClassSubjects = async (rows: any[]) => { calls.push(rows); return someWrite(rows); };
+        const out = await new BulkAssignSubjectsUseCase(some.deps).execute("s", CLASS, dto, actor);
+        assert.equal(calls.length, 1);
+        assert.deepEqual(calls[0].map(r => r.subjectId), [SUBJ2]);
+        assert.deepEqual(out.assigned.map(a => a.id), [SUBJ2]);
+    });
 });
 
 describe("subjects of a class", () => {
