@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { usePlatformInfo } from "@/lib/use-platform-info";
 
 interface LogoProps {
@@ -14,14 +14,12 @@ export function Logo({
 	name,
 	size = 32,
 }: LogoProps) {
-	const [failed, setFailed] = useState(false);
+	const [failedSource, setFailedSource] = useState<string | null>(null);
 	const company = usePlatformInfo();
 
 	// Handles null, undefined, and empty strings
 	const src = logoUrl?.trim() || company.logoUrl;
-
-	// A new address deserves a new try (e.g. right after a logo upload replaced a broken one).
-	useEffect(() => setFailed(false), [src]);
+	const failed = !!src && failedSource === src;
 	const displayName = name ?? company.name;
 
 	// Show fallback if there's no image or it failed to load
@@ -46,7 +44,7 @@ export function Logo({
 			width={size}
 			height={size}
 			className="rounded-lg object-contain"
-			onError={() => setFailed(true)}
+			onError={() => setFailedSource(src)}
 		/>
 	);
 }

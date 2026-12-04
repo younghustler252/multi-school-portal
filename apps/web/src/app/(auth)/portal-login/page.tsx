@@ -48,9 +48,9 @@ export default function PortalLoginPage() {
 					<div className="mx-auto grid size-14 place-items-center rounded-2xl bg-muted text-muted-foreground">
 						<span className="text-xl font-bold">?</span>
 					</div>
-					<h1 className="mt-5 text-xl font-semibold tracking-tight">We couldn't find this school</h1>
+					<h1 className="mt-5 text-xl font-semibold tracking-tight">We couldn&apos;t find this school</h1>
 					<p className="mt-2 text-sm text-muted-foreground">
-						There's no school portal at <span className="font-medium text-foreground">{subdomain}</span>. Check the link, or head back home.
+						There&apos;s no school portal at <span className="font-medium text-foreground">{subdomain}</span>. Check the link, or head back home.
 					</p>
 					<a href={ROUTES.public.landing} className="mt-6 inline-block text-sm font-medium text-primary hover:underline">
 						Go to {currentDeployment().baseDomain} →

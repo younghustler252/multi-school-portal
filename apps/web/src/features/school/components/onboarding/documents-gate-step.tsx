@@ -128,7 +128,7 @@ export function DocumentsGateStep({ isVerified, onVerified, schoolCategory }: Do
 			</div>
 
 			<div className="text-xs text-muted-foreground">
-				Showing the documents required for your school type — you can also add supporting documents if you'd like.
+				Showing the documents required for your school type — you can also add supporting documents if you&apos;d like.
 			</div>
 
 			<div className="space-y-6">

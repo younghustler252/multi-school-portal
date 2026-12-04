@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import {
 	Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -20,16 +20,14 @@ function todayISO() {
 export default function PrincipalAttendancePage() {
 	const [classId, setClassId] = useState("");
 	const { data: classes } = useClasses();
+	const selectedClassId = classId || classes?.[0]?.id || "";
 	const { data: currentSession } = useCurrentSession();
 	const termId = currentSession?.currentTerm?.id;
 
-	useEffect(() => {
-		if (!classId && classes && classes.length > 0) setClassId(classes[0].id);
-	}, [classes, classId]);
 
-	const { data: enrolmentData } = useEnrolments({ classId: classId || undefined, termId, status: "active" });
+	const { data: enrolmentData } = useEnrolments({ classId: selectedClassId || undefined, termId, status: "active" });
 	const { data: studentData } = useStudents({ limit: 500 });
-	const { data: records } = useAttendance({ classId: classId || undefined, termId, date: todayISO() });
+	const { data: records } = useAttendance({ classId: selectedClassId || undefined, termId, date: todayISO() });
 
 	const roster = enrolmentData?.enrolments
 		.map((e) => studentData?.students.find((s) => s.id === e.studentId))
@@ -45,7 +43,7 @@ export default function PrincipalAttendancePage() {
 
 			<div className="mb-6 w-56">
 				<Select
-					value={classId}
+					value={selectedClassId}
 					onValueChange={(v) => setClassId(v ?? "")}
 				>
 					<SelectTrigger>

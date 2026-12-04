@@ -6,14 +6,19 @@ import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PlatformName } from "@/components/layout/platform-name";
 
+/** The install event that Chromium browsers fire; it is not in the standard DOM types. */
+interface BeforeInstallPromptEvent extends Event {
+	prompt: () => Promise<void>;
+}
+
 export function InstallAppPrompt() {
-	const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+	const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
 	const [visible, setVisible] = useState(false);
 
 	useEffect(() => {
 		function handler(e: Event) {
 			e.preventDefault();
-			setDeferredPrompt(e);
+			setDeferredPrompt(e as BeforeInstallPromptEvent);
 			setVisible(true);
 		}
 		window.addEventListener("beforeinstallprompt", handler);

@@ -98,7 +98,7 @@ function SubscriptionsTab({ canManage }: { canManage: boolean }) {
 				</Select>
 			</div>
 
-			{isError ? <p className="text-sm text-destructive">Couldn't load subscriptions. Refresh to try again.</p> : (
+			{isError ? <p className="text-sm text-destructive">Couldn&apos;t load subscriptions. Refresh to try again.</p> : (
 				<div className="overflow-x-auto rounded-xl border border-border bg-card/60">
 					<table className="w-full text-sm">
 						<thead className="bg-muted/40 text-xs text-muted-foreground">
@@ -168,7 +168,7 @@ function InvoicesTab({ canManage }: { canManage: boolean }) {
 				</Select>
 			</div>
 
-			{isError ? <p className="text-sm text-destructive">Couldn't load invoices. Refresh to try again.</p> : (
+			{isError ? <p className="text-sm text-destructive">Couldn&apos;t load invoices. Refresh to try again.</p> : (
 				<div className="overflow-x-auto rounded-xl border border-border bg-card/60">
 					<table className="w-full text-sm">
 						<thead className="bg-muted/40 text-xs text-muted-foreground">

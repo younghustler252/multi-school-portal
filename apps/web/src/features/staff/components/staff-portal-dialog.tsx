@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -29,13 +29,10 @@ export function StaffPortalDialog({ staff, mode, open, onOpenChange }: Props) {
 	const roles = useAssignableRoles(open);
 	const invite = useInviteStaff(staff.id);
 	const changeRoles = useChangeStaffRoles(staff.id);
-	const [selected, setSelected] = useState<string[]>([]);
 	const isInvite = mode === "invite";
+	// The chosen roles start from the saved ones each time the dialog opens (or the mode or saved roles change).
+	const [selected, setSelected] = useKeyedState<string[]>([open, isInvite, staff.portal.roles], () => (open && !isInvite ? staff.portal.roles.map((r) => r.id) : []));
 	const pending = invite.isPending || changeRoles.isPending;
-
-	useEffect(() => {
-		if (open) setSelected(isInvite ? [] : staff.portal.roles.map((r) => r.id));
-	}, [open, isInvite, staff.portal.roles]);
 
 	const list = roles.data ?? [];
 	const problem = isInvite ? (selected.length === 1 ? null : "Choose a role.") : rolesSelectionProblem(selected);
@@ -73,9 +70,9 @@ export function StaffPortalDialog({ staff, mode, open, onOpenChange }: Props) {
 				{roles.isLoading ? (
 					<div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
 				) : roles.isError ? (
-					<p className="text-sm text-destructive">Couldn't load the roles you can give. Close this and try again.</p>
+					<p className="text-sm text-destructive">Couldn&apos;t load the roles you can give. Close this and try again.</p>
 				) : list.length === 0 ? (
-					<p className="text-sm text-muted-foreground">You don't hold enough access to give any role.</p>
+					<p className="text-sm text-muted-foreground">You don&apos;t hold enough access to give any role.</p>
 				) : (
 					<ul className="max-h-72 space-y-1 overflow-y-auto">
 						{list.map((r) => (

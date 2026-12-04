@@ -51,7 +51,7 @@ export function PayInvoiceDialog({ invoice, open, onOpenChange }: PayInvoiceDial
 				amountKobo: Math.round(Number(values.amountNaira) * 100),
 				callbackUrl,
 			});
-			window.location.href = result.authorizationUrl;
+			window.location.assign(result.authorizationUrl);
 		} catch (err) {
 			const apiErr = err as ApiErrorResponse;
 			toast.error(apiErr.message || "Couldn't start payment");
@@ -82,7 +82,7 @@ export function PayInvoiceDialog({ invoice, open, onOpenChange }: PayInvoiceDial
 							<Input id="amountNaira" type="number" className="rounded-l-none" {...register("amountNaira")} />
 						</div>
 						{errors.amountNaira && <p className="text-xs text-destructive">{errors.amountNaira.message}</p>}
-						<p className="text-xs text-muted-foreground">You can pay part of the balance if you'd like.</p>
+						<p className="text-xs text-muted-foreground">You can pay part of the balance if you&apos;d like.</p>
 					</div>
 
 					<DialogFooter>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,16 +25,12 @@ export function StaffBranchesDialog({ staff, open, onOpenChange }: Props) {
 	const branches = useAssignableBranches(open);
 	const setBranches = useSetStaffBranches(staff.id);
 	const options = useMemo(() => branches.data ?? [], [branches.data]);
-	const [selected, setSelected] = useState<string[]>([]);
-	const [primary, setPrimary] = useState<string | null>(null);
+	// The choices start from the staff member's saved branches each time the dialog opens or the branch list or staff change.
+	const editDeps = [open, branches.data, staff.branches];
+	const editStart = () => (open && branches.data ? branchEditState(staff.branches, branches.data) : { selected: [] as string[], primary: null as string | null });
+	const [selected, setSelected] = useKeyedState<string[]>(editDeps, () => editStart().selected);
+	const [primary, setPrimary] = useKeyedState<string | null>(editDeps, () => editStart().primary);
 	const kept = useMemo(() => branchEditState(staff.branches, options).kept, [staff.branches, options]);
-
-	useEffect(() => {
-		if (!open || !branches.data) return;
-		const s = branchEditState(staff.branches, branches.data);
-		setSelected(s.selected);
-		setPrimary(s.primary);
-	}, [open, branches.data, staff.branches]);
 
 	function toggle(id: string) {
 		const next = toggleId(selected, id);
@@ -64,7 +61,7 @@ export function StaffBranchesDialog({ staff, open, onOpenChange }: Props) {
 				{branches.isLoading ? (
 					<div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
 				) : branches.isError ? (
-					<p className="text-sm text-destructive">Couldn't load the branches you manage. Close this and try again.</p>
+					<p className="text-sm text-destructive">Couldn&apos;t load the branches you manage. Close this and try again.</p>
 				) : options.length === 0 ? (
 					<p className="text-sm text-muted-foreground">There are no active branches you can place staff in.</p>
 				) : (
@@ -89,7 +86,7 @@ export function StaffBranchesDialog({ staff, open, onOpenChange }: Props) {
 
 				{kept.length > 0 && (
 					<p className="text-xs text-muted-foreground">
-						Also works at {kept.map((b) => b.name).join(", ")}. You don't manage {kept.length === 1 ? "that branch" : "those branches"}, so {kept.length === 1 ? "it stays" : "they stay"} as it is.
+						Also works at {kept.map((b) => b.name).join(", ")}. You don&apos;t manage {kept.length === 1 ? "that branch" : "those branches"}, so {kept.length === 1 ? "it stays" : "they stay"} as it is.
 					</p>
 				)}
 

@@ -202,12 +202,12 @@ function RemarkDialog({
 	return (
 		<Dialog open={!!reportCard} onOpenChange={onOpenChange}>
 			<DialogContent>
-				<DialogHeader><DialogTitle>Teacher's remark</DialogTitle></DialogHeader>
+				<DialogHeader><DialogTitle>Teacher&apos;s remark</DialogTitle></DialogHeader>
 				<Textarea
 					value={remark}
 					onChange={(e) => setRemark(e.target.value)}
 					rows={4}
-					placeholder="A note about this student's performance and conduct this term…"
+					placeholder="A note about this student&apos;s performance and conduct this term…"
 				/>
 				<DialogFooter>
 					<Button onClick={handleSave} disabled={updateReportCard.isPending}>

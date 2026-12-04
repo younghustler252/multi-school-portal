@@ -38,14 +38,6 @@ export function useAdminSchoolDocuments(schoolId: string) {
 	});
 }
 
-function useSchoolAction(action: (id: string, ...args: any[]) => Promise<any>) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: (args: { id: string; reason?: string }) =>
-			args.reason ? action(args.id, args.reason) : action(args.id),
-		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["super-admin", "schools"] }),
-	});
-}
 export function useVerifySchool() {
 	const queryClient = useQueryClient();
 	return useMutation({

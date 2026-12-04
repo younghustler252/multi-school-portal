@@ -37,7 +37,7 @@ export function StudentsStep({
 			<div className="grid gap-4 md:grid-cols-2">
 				<ChoiceCard
 					title="New school"
-					description="I'm starting from scratch and want to add students manually."
+					description="I&apos;m starting from scratch and want to add students manually."
 					icon={<Sparkles className="size-5" />}
 					selected={mode === "new"}
 					onClick={() => setMode("new")}
@@ -55,7 +55,7 @@ export function StudentsStep({
 			{mode === "new" && (
 				<div className="rounded-xl border border-primary/25 bg-primary/5 p-5">
 					<div className="font-medium text-sm">
-						Great! Let's add your first students.
+						Great! Let&apos;s add your first students.
 					</div>
 
 					<p className="mt-1 text-sm text-muted-foreground">

@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useMounted } from "@/lib/use-mounted";
 import { useTheme } from "next-themes";
 import { Menu, Search, Sun, Moon, UserCircle, Settings, LogOut, MessageSquarePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ interface TopbarProps {
 
 export function Topbar({ onMenuClick, searchPlaceholder = "Search…" }: TopbarProps) {
 	const { theme, setTheme } = useTheme();
-	const [mounted, setMounted] = useState(false);
+	const mounted = useMounted();
 	const [feedbackOpen, setFeedbackOpen] = useState(false);
 	const router = useRouter();
 	const logout = useAuthStore((s) => s.logout);
@@ -32,8 +33,6 @@ export function Topbar({ onMenuClick, searchPlaceholder = "Search…" }: TopbarP
 		await logout();
 		router.replace(ROUTES.auth.login);
 	}
-
-	useEffect(() => { setMounted(true); }, []);
 
 	return (
 		<header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur md:px-6">

@@ -45,7 +45,7 @@ export function FeedbackDialog({ open, onOpenChange }: { open: boolean; onOpenCh
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Send feedback</DialogTitle>
-					<DialogDescription>Tell us what's wrong, what's missing, or what's working well.</DialogDescription>
+					<DialogDescription>Tell us what&apos;s wrong, what&apos;s missing, or what&apos;s working well.</DialogDescription>
 				</DialogHeader>
 
 				<div className="space-y-4">

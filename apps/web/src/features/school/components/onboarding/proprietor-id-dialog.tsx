@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { FileText, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -48,25 +48,17 @@ export function ProprietorIdDialog({
 	onConfirm,
 	isSubmitting,
 }: ProprietorIdDialogProps) {
+	// The typed details are cleared when the dialog closes (they start empty again each time `open` changes).
 	const [idDocumentType, setIdDocumentType] =
-		useState<IdDocumentType | "">("");
+		useKeyedState<IdDocumentType | "">([open], () => "");
 
-	const [idNumber, setIdNumber] = useState("");
+	const [idNumber, setIdNumber] = useKeyedState([open], () => "");
 
 	const [proprietorFullName, setProprietorFullName] =
-		useState("");
+		useKeyedState([open], () => "");
 
 	const [proprietorDateOfBirth, setProprietorDateOfBirth] =
-		useState("");
-
-	useEffect(() => {
-		if (!open) {
-			setIdDocumentType("");
-			setIdNumber("");
-			setProprietorFullName("");
-			setProprietorDateOfBirth("");
-		}
-	}, [open]);
+		useKeyedState([open], () => "");
 
 	function handleSubmit() {
 		if (

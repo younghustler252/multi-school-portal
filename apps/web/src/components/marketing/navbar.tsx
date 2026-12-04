@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Menu, LayoutDashboard } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
@@ -16,21 +16,19 @@ const NAV_LINKS = [
 	{ href: ROUTES.public.pricing, label: "Pricing" },
 ];
 
+const subscribeToPortal = () => () => {};
+const getDashboardHref = () => {
+	const portal = getLastPortal();
+	if (!portal) return null;
+	return portal.type === "super_admin"
+		? buildSubdomainUrl("admin", "/dashboard")
+		: buildSubdomainUrl(portal.subdomain, ROUTES.school.dashboard);
+};
+const getServerDashboardHref = (): string | null => null;
+
 export function Navbar() {
 	const [menuOpen, setMenuOpen] = useState(false);
-	const [dashboardHref, setDashboardHref] = useState<string | null>(null);
-
-	// Reads from localStorage — must run client-side after mount, not during
-	// SSR, so this intentionally starts null and fills in on mount.
-	useEffect(() => {
-		const portal = getLastPortal();
-		if (!portal) return;
-		setDashboardHref(
-			portal.type === "super_admin"
-				? buildSubdomainUrl("admin", "/dashboard")
-				: buildSubdomainUrl(portal.subdomain, ROUTES.school.dashboard)
-		);
-	}, []);
+	const dashboardHref = useSyncExternalStore(subscribeToPortal, getDashboardHref, getServerDashboardHref);
 
 	return (
 		<header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur">

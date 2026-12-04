@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Loader2, Upload } from "lucide-react";
 import { toast } from "sonner";
 
@@ -36,6 +36,9 @@ export default function TeacherGradesPage() {
 
 	const selectedClass = teachableClasses.find((c) => c.classId === classId);
 	const availableSubjects = selectedClass?.subjects ?? [];
+	const selectedClassSubjectId = availableSubjects.some((subject) => subject.classSubjectId === classSubjectId)
+		? classSubjectId
+		: availableSubjects[0]?.classSubjectId ?? "";
 
 	const { data: enrolmentData, isLoading: enrolLoading } = useEnrolments({
 		classId: classId || undefined,
@@ -44,23 +47,12 @@ export default function TeacherGradesPage() {
 	});
 	const { data: studentData, isLoading: studentsLoading } = useStudents({ limit: 500 });
 	const { data: existingGrades, isLoading: gradesLoading } = useGrades({
-		classSubjectId: classSubjectId || undefined,
+		classSubjectId: selectedClassSubjectId || undefined,
 		termId: termId || undefined,
 	});
 
 	const bulkEnter = useBulkEnterGrades();
 	const publishGrades = usePublishGrades();
-
-	// Reset subject if the selected class changes and the old subject
-	// no longer belongs to this teacher's list for the new class.
-	useEffect(() => {
-		if (!classId) { setClassSubjectId(""); return; }
-		const stillValid = availableSubjects.some((s) => s.classSubjectId === classSubjectId);
-		if (!stillValid) {
-			setClassSubjectId(availableSubjects[0]?.classSubjectId ?? "");
-		}
-		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [classId, availableSubjects]);
 
 	const roster = useMemo(() => {
 		if (!enrolmentData?.enrolments || !studentData?.students) return [];
@@ -89,7 +81,7 @@ export default function TeacherGradesPage() {
 
 	async function handleSave() {
 		if (!termId) { toast.error("No current term selected"); return; }
-		if (!classSubjectId) { toast.error("Please select a subject"); return; }
+		if (!selectedClassSubjectId) { toast.error("Please select a subject"); return; }
 		if (roster.length === 0) { toast.error("There are no students in this class"); return; }
 
 		const grades: BulkGradeRecord[] = roster.map((student) => {
@@ -98,7 +90,7 @@ export default function TeacherGradesPage() {
 		});
 
 		try {
-			await bulkEnter.mutateAsync({ termId, classSubjectId, grades });
+			await bulkEnter.mutateAsync({ termId, classSubjectId: selectedClassSubjectId, grades });
 			toast.success("Grades saved");
 			setDraft({});
 		} catch (err) {
@@ -111,7 +103,7 @@ export default function TeacherGradesPage() {
 		if (!termId) { toast.error("No current term selected"); return; }
 		if (!classSubjectId) { toast.error("Please select a subject"); return; }
 		try {
-			await publishGrades.mutateAsync({ termId, classSubjectId });
+			await publishGrades.mutateAsync({ termId, classSubjectId: selectedClassSubjectId });
 			toast.success("Grades published");
 		} catch (err) {
 			const apiErr = err as ApiErrorResponse;
@@ -123,7 +115,7 @@ export default function TeacherGradesPage() {
 	const loadingSelectors = sessionLoading || myClassesLoading;
 
 	const selectedClassName = selectedClass?.className;
-	const selectedSubject = availableSubjects.find((s) => s.classSubjectId === classSubjectId);
+	const selectedSubject = availableSubjects.find((s) => s.classSubjectId === selectedClassSubjectId);
 
 	return (
 		<>
@@ -153,7 +145,7 @@ export default function TeacherGradesPage() {
 				<div className="space-y-1.5">
 					<label className="text-xs text-muted-foreground">Subject</label>
 					<Select
-						value={classSubjectId}
+						value={selectedClassSubjectId}
 						onValueChange={(value) => { setClassSubjectId(value ?? ""); setDraft({}); }}
 						disabled={!classId || availableSubjects.length === 0}
 					>
@@ -191,7 +183,7 @@ export default function TeacherGradesPage() {
 				<p className="text-sm text-muted-foreground">Select a class to begin.</p>
 			)}
 
-			{termId && classId && classSubjectId && loadingStudents && (
+			{termId && classId && selectedClassSubjectId && loadingStudents && (
 				<div className="space-y-2">
 					{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-16 w-full rounded-xl" />)}
 				</div>

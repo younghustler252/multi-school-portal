@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { authApi } from "@/features/auth/services/auth.api";
@@ -8,7 +8,7 @@ import { useAuthStore } from "@/stores/auth.store";
 import { resolveDestination } from "@/lib/auth/destination";
 import { ROUTES } from "@/lib/routes";
 
-export default function ImpersonateEntryPage() {
+function ImpersonateEntry() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
 	const ticket = searchParams.get("ticket");
@@ -44,5 +44,20 @@ export default function ImpersonateEntryPage() {
 		<div className="flex min-h-screen items-center justify-center bg-hero-radial">
 			<Loader2 className="size-8 animate-spin text-muted-foreground" />
 		</div>
+	);
+}
+
+// useSearchParams() needs a Suspense boundary, or the production build cannot prerender this page.
+export default function ImpersonateEntryPage() {
+	return (
+		<Suspense
+			fallback={
+				<div className="flex min-h-screen items-center justify-center bg-hero-radial">
+					<Loader2 className="size-8 animate-spin text-muted-foreground" />
+				</div>
+			}
+		>
+			<ImpersonateEntry />
+		</Suspense>
 	);
 }

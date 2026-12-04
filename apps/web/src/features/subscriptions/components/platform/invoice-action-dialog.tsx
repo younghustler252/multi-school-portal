@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,12 +23,12 @@ interface Props {
 export function InvoiceActionDialog({ invoice, action, onClose }: Props) {
 	const voidInvoice = useVoidInvoice();
 	const markPaid = useMarkInvoicePaid();
-	const [reason, setReason] = useState("");
-	const [reference, setReference] = useState("");
-	const [note, setNote] = useState("");
-	const [touched, setTouched] = useState(false);
-
-	useEffect(() => { if (invoice) { setReason(""); setReference(""); setNote(""); setTouched(false); } }, [invoice, action]);
+	// The form starts fresh for each invoice and action.
+	const formDeps = [invoice?.id, action];
+	const [reason, setReason] = useKeyedState(formDeps, () => "");
+	const [reference, setReference] = useKeyedState(formDeps, () => "");
+	const [note, setNote] = useKeyedState(formDeps, () => "");
+	const [touched, setTouched] = useKeyedState(formDeps, () => false);
 
 	const isVoid = action === "void";
 	const problem = isVoid ? reasonProblem(reason) : markPaidProblem(reference, note);
@@ -74,7 +74,7 @@ export function InvoiceActionDialog({ invoice, action, onClose }: Props) {
 								<Label htmlFor="paid-note">Note (optional)</Label>
 								<Textarea id="paid-note" rows={2} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
 							</div>
-							<p className="text-xs text-muted-foreground">The school's plan is applied as if it had paid at checkout. Only confirm money you have received.</p>
+							<p className="text-xs text-muted-foreground">The school&apos;s plan is applied as if it had paid at checkout. Only confirm money you have received.</p>
 						</>
 					)}
 					{touched && problem && <p className="text-sm text-destructive">{problem}</p>}

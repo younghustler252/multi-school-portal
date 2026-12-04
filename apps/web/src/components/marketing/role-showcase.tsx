@@ -57,7 +57,7 @@ export function RoleShowcase() {
 						One portal. A different view for everyone.
 					</h2>
 					<p className="mt-3 text-muted-foreground">
-						Every role only sees what's relevant to them — nothing more, nothing less.
+						Every role only sees what&apos;s relevant to them — nothing more, nothing less.
 					</p>
 				</div>
 
