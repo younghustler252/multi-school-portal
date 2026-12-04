@@ -82,7 +82,7 @@ export function PayInvoiceDialog({ invoice, open, onOpenChange }: PayInvoiceDial
 							<Input id="amountNaira" type="number" className="rounded-l-none" {...register("amountNaira")} />
 						</div>
 						{errors.amountNaira && <p className="text-xs text-destructive">{errors.amountNaira.message}</p>}
-						<p className="text-xs text-muted-foreground">You can pay part of the balance if you'd like.</p>
+						<p className="text-xs text-muted-foreground">You can pay part of the balance if you&apos;d like.</p>
 					</div>
 
 					<DialogFooter>
