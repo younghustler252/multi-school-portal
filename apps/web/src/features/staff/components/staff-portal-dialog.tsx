@@ -73,9 +73,9 @@ export function StaffPortalDialog({ staff, mode, open, onOpenChange }: Props) {
 				{roles.isLoading ? (
 					<div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
 				) : roles.isError ? (
-					<p className="text-sm text-destructive">Couldn't load the roles you can give. Close this and try again.</p>
+					<p className="text-sm text-destructive">Couldn&apos;t load the roles you can give. Close this and try again.</p>
 				) : list.length === 0 ? (
-					<p className="text-sm text-muted-foreground">You don't hold enough access to give any role.</p>
+					<p className="text-sm text-muted-foreground">You don&apos;t hold enough access to give any role.</p>
 				) : (
 					<ul className="max-h-72 space-y-1 overflow-y-auto">
 						{list.map((r) => (
