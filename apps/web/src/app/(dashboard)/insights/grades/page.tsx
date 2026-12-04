@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
 	Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -17,24 +17,17 @@ export default function PrincipalGradesPage() {
 	const [classSubjectId, setClassSubjectId] = useState("");
 
 	const { data: classes } = useClasses();
+	const selectedClassId = classId || classes?.[0]?.id || "";
 	const { data: currentSession } = useCurrentSession();
 	const termId = currentSession?.currentTerm?.id;
-	const { data: classSubjects } = useClassSubjects(classId, termId);
+	const { data: classSubjects } = useClassSubjects(selectedClassId, termId);
+	const selectedClassSubjectId = classSubjectId || classSubjects?.find((c) => c.classSubjectId)?.classSubjectId || "";
 	const { data: allSubjects } = useSubjects();
 
-	useEffect(() => {
-		if (!classId && classes && classes.length > 0) setClassId(classes[0].id);
-	}, [classes, classId]);
 
-	useEffect(() => {
-		// Only subjects actually assigned to this class this term (classSubjectId set) can be graded.
-		const first = classSubjects?.find((c) => c.classSubjectId)?.classSubjectId;
-		if (!classSubjectId && first) setClassSubjectId(first);
-	}, [classSubjects, classSubjectId]);
-
-	const { data: enrolmentData } = useEnrolments({ classId: classId || undefined, termId, status: "active" });
+	const { data: enrolmentData } = useEnrolments({ classId: selectedClassId || undefined, termId, status: "active" });
 	const { data: studentData } = useStudents({ limit: 500 });
-	const { data: grades } = useGrades({ classSubjectId: classSubjectId || undefined, termId });
+	const { data: grades } = useGrades({ classSubjectId: selectedClassSubjectId || undefined, termId });
 
 	const roster = enrolmentData?.enrolments
 		.map((e) => studentData?.students.find((s) => s.id === e.studentId))
@@ -52,7 +45,7 @@ export default function PrincipalGradesPage() {
 				<div className="w-56 space-y-1.5">
 					<label className="text-xs text-muted-foreground">Class</label>
 					<Select
-						value={classId}
+						value={selectedClassId}
 						onValueChange={(v) => { setClassId(v ?? ""); setClassSubjectId(""); }}
 					>
 						<SelectTrigger>
@@ -69,9 +62,9 @@ export default function PrincipalGradesPage() {
 				<div className="w-56 space-y-1.5">
 					<label className="text-xs text-muted-foreground">Subject</label>
 					<Select
-						value={classSubjectId}
+						value={selectedClassSubjectId}
 						onValueChange={(v) => setClassSubjectId(v ?? "")}
-						disabled={!classId}
+						disabled={!selectedClassId}
 					>
 						<SelectTrigger>
 							<SelectValue placeholder="Select a subject">
@@ -90,9 +83,9 @@ export default function PrincipalGradesPage() {
 			</div>
 
 			{!termId && <p className="text-sm text-muted-foreground">No current term set.</p>}
-			{termId && !classSubjectId && <p className="text-sm text-muted-foreground">Select a class and subject.</p>}
+			{termId && !selectedClassSubjectId && <p className="text-sm text-muted-foreground">Select a class and subject.</p>}
 
-			{termId && classSubjectId && (
+			{termId && selectedClassSubjectId && (
 				<div className="overflow-x-auto rounded-xl border border-border bg-card/60">
 					<table className="w-full text-sm">
 						<thead className="bg-muted/40 text-xs text-muted-foreground">
