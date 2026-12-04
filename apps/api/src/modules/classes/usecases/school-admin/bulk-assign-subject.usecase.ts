@@ -41,7 +41,13 @@ export class BulkAssignSubjectsUseCase {
 
         const taken = new Set((await d.classRepository.findClassSubjects(classId, dto.termId)).map(r => r.subjectId));
         const toCreate = ids.filter(id => !taken.has(id));
-        await d.classRepository.createClassSubjects(toCreate.map(subjectId => ({ classId, subjectId, staffId: dto.staffId, termId: dto.termId, assignedVia: ClassSubjectAssignmentSource.manual })));
+        // An empty batch is a no-op; don't invoke the repository write path.
+        if (toCreate.length) {
+            await d.classRepository.createClassSubjects(toCreate.map(subjectId => ({
+                classId, subjectId, staffId: dto.staffId, termId: dto.termId,
+                assignedVia: ClassSubjectAssignmentSource.manual,
+            })));
+        }
 
         const ref = (id: string): SubjectRef => ({ id, name: subjects.get(id)!.name, code: subjects.get(id)!.code });
         const result: BulkAssignResult = {
