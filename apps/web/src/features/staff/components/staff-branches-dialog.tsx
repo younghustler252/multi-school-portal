@@ -64,7 +64,7 @@ export function StaffBranchesDialog({ staff, open, onOpenChange }: Props) {
 				{branches.isLoading ? (
 					<div className="space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
 				) : branches.isError ? (
-					<p className="text-sm text-destructive">Couldn't load the branches you manage. Close this and try again.</p>
+					<p className="text-sm text-destructive">Couldn&apos;t load the branches you manage. Close this and try again.</p>
 				) : options.length === 0 ? (
 					<p className="text-sm text-muted-foreground">There are no active branches you can place staff in.</p>
 				) : (
@@ -89,7 +89,7 @@ export function StaffBranchesDialog({ staff, open, onOpenChange }: Props) {
 
 				{kept.length > 0 && (
 					<p className="text-xs text-muted-foreground">
-						Also works at {kept.map((b) => b.name).join(", ")}. You don't manage {kept.length === 1 ? "that branch" : "those branches"}, so {kept.length === 1 ? "it stays" : "they stay"} as it is.
+						Also works at {kept.map((b) => b.name).join(", ")}. You don&apos;t manage {kept.length === 1 ? "that branch" : "those branches"}, so {kept.length === 1 ? "it stays" : "they stay"} as it is.
 					</p>
 				)}
 
