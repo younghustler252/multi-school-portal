@@ -223,7 +223,7 @@ export default function NewStaffPage() {
 							<div className="mt-4 space-y-2">
 								<Label>Branches</Label>
 								{branches.isLoading ? <p className="text-sm text-muted-foreground">Loading branches…</p> : branches.isError ? (
-									<p className="text-sm text-destructive">Couldn't load the branches you manage. Refresh to try again.</p>
+									<p className="text-sm text-destructive">Couldn&apos;t load the branches you manage. Refresh to try again.</p>
 								) : (
 									<ul className="space-y-1">
 										{(branches.data ?? []).map((b) => (
@@ -237,7 +237,7 @@ export default function NewStaffPage() {
 										))}
 									</ul>
 								)}
-								<p className="text-xs text-muted-foreground">If you choose none, the school's main branch is used. The first one you choose is their main branch.</p>
+								<p className="text-xs text-muted-foreground">If you choose none, the school&apos;s main branch is used. The first one you choose is their main branch.</p>
 							</div>
 						)}
 
