@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -12,20 +12,18 @@ import { ATTENDANCE_STATUS_LABELS, ATTENDANCE_STATUS_COLORS } from "@/features/a
 import { isApiError } from "@/lib/api/api-error";
 
 export default function PrincipalAttendancePage() {
-	const [classId, setClassId] = useState("");
+	const [pickedClassId, setPickedClassId] = useState("");
 	const { data: classes } = useClasses();
+	// The first class is shown until the person picks one (derived, so no effect has to set it).
+	const classId = pickedClassId || classes?.[0]?.id || "";
 	const { data: register, isLoading, error } = useClassRegister(classId, todayInLagos());
-
-	useEffect(() => {
-		if (!classId && classes && classes.length > 0) setClassId(classes[0].id);
-	}, [classes, classId]);
 
 	return (
 		<>
 			<PageHeader title="Attendance" description="View-only: today's register by class." />
 
 			<div className="mb-6 w-56">
-				<Select value={classId} onValueChange={(v) => setClassId(v ?? "")}>
+				<Select value={classId} onValueChange={(v) => setPickedClassId(v ?? "")}>
 					<SelectTrigger>
 						<SelectValue placeholder="Select a class">{(value: string | null) => classes?.find((c) => c.id === value)?.name ?? "Select a class"}</SelectValue>
 					</SelectTrigger>
