@@ -1,4 +1,5 @@
-import { assertWithinPlanLimit } from "../../../infrastructure/middleware/feature-gate.middleware";
+import { assertWithinPlanLimit } from "../../../foundation/plan-limit";
+import type { EntitlementsService } from "../../../foundation/entitlements.service";
 import { AuditService } from "../../audit/services/audit.service";
 import { NumberSequenceService } from "../../../shared/services/number-sequence.service";
 import { IStudentRepository } from "../repositories/student.repository";
@@ -13,6 +14,7 @@ import { CreateStudentDtoType } from "../dtos/student.dto";
 interface Dependencies {
     studentRepository: IStudentRepository; studentMapper: StudentMapper;
     numberSequenceService: NumberSequenceService; auditService: AuditService; studentPhotoService: StudentPhotoService;
+    entitlementsService: EntitlementsService;
 }
 
 export type Tx = Parameters<NumberSequenceService["next"]>[2] & { student: { findUnique(args: any): Promise<unknown> } };
@@ -47,7 +49,7 @@ export class CreateStudentUseCase {
 
     async execute(schoolId: string, dto: CreateStudentDtoType, actor: StudentActor): Promise<StudentResponseData> {
         const d = this.d;
-        await assertWithinPlanLimit(schoolId, "student", 1);
+        await assertWithinPlanLimit(d.entitlementsService, schoolId, "student", 1);
 
         if (dto.admissionNumber && await d.studentRepository.findByAdmissionNumber(dto.admissionNumber)) throw studentErrors.admissionNumberTaken();
 
