@@ -51,7 +51,7 @@ export function PayInvoiceDialog({ invoice, open, onOpenChange }: PayInvoiceDial
 				amountKobo: Math.round(Number(values.amountNaira) * 100),
 				callbackUrl,
 			});
-			window.location.href = result.authorizationUrl;
+			window.location.assign(result.authorizationUrl);
 		} catch (err) {
 			const apiErr = err as ApiErrorResponse;
 			toast.error(apiErr.message || "Couldn't start payment");

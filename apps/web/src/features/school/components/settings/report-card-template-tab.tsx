@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Upload, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -20,21 +21,13 @@ const TEMPLATES: ReportCardTemplate[] = ["classic", "modern", "minimal", "custom
 export function ReportCardTemplateTab() {
 	const { data: settings, isLoading } = useSchoolSettings();
 	const updateSettings = useUpdateSchoolSettings();
-	const [selected, setSelected] = useState<ReportCardTemplate>("classic");
-	const [letterheadUrl, setLetterheadUrl] = useState<string | null>(null);
-	const [topMm, setTopMm] = useState("50");
-	const [bottomMm, setBottomMm] = useState("30");
+	// These start from the saved settings and start over whenever fresh settings arrive (for example after saving).
+	const [selected, setSelected] = useKeyedState<ReportCardTemplate>([settings], () => settings?.reportCardTemplate ?? "classic");
+	const [letterheadUrl, setLetterheadUrl] = useKeyedState<string | null>([settings], () => settings?.reportCardLetterheadUrl ?? null);
+	const [topMm, setTopMm] = useKeyedState([settings], () => String(settings?.letterheadContentTopMm ?? 50));
+	const [bottomMm, setBottomMm] = useKeyedState([settings], () => String(settings?.letterheadContentBottomMm ?? 30));
 	const [isUploading, setIsUploading] = useState(false);
 	const fileInputRef = useRef<HTMLInputElement>(null);
-
-	useEffect(() => {
-		if (settings) {
-			setSelected(settings.reportCardTemplate ?? "classic");
-			setLetterheadUrl(settings.reportCardLetterheadUrl);
-			setTopMm(String(settings.letterheadContentTopMm ?? 50));
-			setBottomMm(String(settings.letterheadContentBottomMm ?? 30));
-		}
-	}, [settings]);
 
 	async function handleSelectTemplate(template: ReportCardTemplate) {
 		setSelected(template);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useQueryClient } from "@tanstack/react-query";
@@ -23,11 +23,9 @@ export default function PlatformSettingsPage() {
 	const updateSettings = useUpdatePlatformSettings();
 	const queryClient = useQueryClient();
 
-	const [form, setForm] = useState<UpdatePlatformSettingsDto>({});
-
-	useEffect(() => {
-		if (!settings) return;
-		setForm({
+	// The form starts from the saved settings and starts over whenever fresh settings arrive (for example after saving).
+	const [form, setForm] = useKeyedState<UpdatePlatformSettingsDto>([settings], () =>
+		settings ? {
 			platformName: settings.platformName,
 			supportEmail: settings.supportEmail,
 			supportPhone: settings.supportPhone ?? "",
@@ -40,8 +38,8 @@ export default function PlatformSettingsPage() {
 			maintenanceMode: settings.maintenanceMode,
 			maintenanceMessage: settings.maintenanceMessage ?? "",
 			announcementBanner: settings.announcementBanner ?? "",
-		});
-	}, [settings]);
+		} : {},
+	);
 
 	function update<K extends keyof UpdatePlatformSettingsDto>(key: K, value: UpdatePlatformSettingsDto[K]) {
 		setForm((prev) => ({ ...prev, [key]: value }));

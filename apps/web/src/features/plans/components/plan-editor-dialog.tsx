@@ -155,7 +155,7 @@ export function PlanEditorDialog({ plan, open, onOpenChange, canManage }: PlanEd
 								{full.isLoading ? (
 									<div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
 								) : full.isError ? (
-									<p className="text-sm text-destructive">Couldn't load this plan&apos;s features. Close and try again.</p>
+									<p className="text-sm text-destructive">Couldn&apos;t load this plan&apos;s features. Close and try again.</p>
 								) : (
 									<PlanFeaturesEditor features={features} drafts={drafts} onChange={setDraft} disabled={readOnly} />
 								)}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -27,15 +27,13 @@ export function PlatformChangePlanDialog({ schoolId, currentPlanId, open, onOpen
 	const { data: allPlans } = useAdminPlans(open);
 	const plans = (allPlans ?? []).filter((p) => p.isActive);
 	const change = usePlatformChangePlan();
-	const [planId, setPlanId] = useState("");
-	const [cycle, setCycle] = useState<BillingCycle>("monthly");
-	const [periodEnd, setPeriodEnd] = useState("");
-	const [reason, setReason] = useState("");
-	const [touched, setTouched] = useState(false);
-
-	useEffect(() => {
-		if (open) { setPlanId(currentPlanId ?? ""); setCycle("monthly"); setPeriodEnd(""); setReason(""); setTouched(false); }
-	}, [open, currentPlanId]);
+	// The form starts fresh (on the current plan) each time the dialog opens or the current plan changes.
+	const formDeps = [open, currentPlanId];
+	const [planId, setPlanId] = useKeyedState(formDeps, () => currentPlanId ?? "");
+	const [cycle, setCycle] = useKeyedState<BillingCycle>(formDeps, () => "monthly");
+	const [periodEnd, setPeriodEnd] = useKeyedState(formDeps, () => "");
+	const [reason, setReason] = useKeyedState(formDeps, () => "");
+	const [touched, setTouched] = useKeyedState(formDeps, () => false);
 
 	const selected = plans.find((p) => p.id === planId);
 	const isFree = !!selected?.isFree;
@@ -58,7 +56,7 @@ export function PlatformChangePlanDialog({ schoolId, currentPlanId, open, onOpen
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Change plan</DialogTitle>
-					<DialogDescription>This switches the school&apos;s plan directly. No payment is collected; after the period below the school is invoiced the plan's normal price.</DialogDescription>
+					<DialogDescription>This switches the school&apos;s plan directly. No payment is collected; after the period below the school is invoiced the plan&apos;s normal price.</DialogDescription>
 				</DialogHeader>
 				<div className="space-y-4">
 					<div className="space-y-1.5">

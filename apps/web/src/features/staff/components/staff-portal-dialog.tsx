@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -29,13 +29,10 @@ export function StaffPortalDialog({ staff, mode, open, onOpenChange }: Props) {
 	const roles = useAssignableRoles(open);
 	const invite = useInviteStaff(staff.id);
 	const changeRoles = useChangeStaffRoles(staff.id);
-	const [selected, setSelected] = useState<string[]>([]);
 	const isInvite = mode === "invite";
+	// The chosen roles start from the saved ones each time the dialog opens (or the mode or saved roles change).
+	const [selected, setSelected] = useKeyedState<string[]>([open, isInvite, staff.portal.roles], () => (open && !isInvite ? staff.portal.roles.map((r) => r.id) : []));
 	const pending = invite.isPending || changeRoles.isPending;
-
-	useEffect(() => {
-		if (open) setSelected(isInvite ? [] : staff.portal.roles.map((r) => r.id));
-	}, [open, isInvite, staff.portal.roles]);
 
 	const list = roles.data ?? [];
 	const problem = isInvite ? (selected.length === 1 ? null : "Choose a role.") : rolesSelectionProblem(selected);

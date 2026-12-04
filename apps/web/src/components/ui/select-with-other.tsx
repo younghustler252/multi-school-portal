@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
 	Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -16,22 +16,19 @@ interface SelectWithOtherProps {
 
 export function SelectWithOther({ options, value, onChange, placeholder = "Select", otherLabel = "Other" }: SelectWithOtherProps) {
 	const isKnownOption = value ? options.includes(value) : true;
-	const [showOther, setShowOther] = useState(!isKnownOption && !!value);
-	const [otherValue, setOtherValue] = useState(!isKnownOption ? value ?? "" : "");
-
-	useEffect(() => {
-		if (value && !options.includes(value)) {
-			setShowOther(true);
-			setOtherValue(value);
-		}
-	}, [value, options]);
+	// A value that is not in the list is always shown as "Other" with that text; otherwise the person's own choice decides.
+	const hasCustomValue = !isKnownOption && !!value;
+	const [pickedOther, setPickedOther] = useState(false);
+	const [typedOther, setOtherValue] = useState("");
+	const showOther = pickedOther || hasCustomValue;
+	const otherValue = hasCustomValue ? value : typedOther;
 
 	function handleSelectChange(v: string | null) {
 		if (v === otherLabel) {
-			setShowOther(true);
+			setPickedOther(true);
 			onChange(otherValue);
 		} else {
-			setShowOther(false);
+			setPickedOther(false);
 			onChange(v ?? "");
 		}
 	}
@@ -54,6 +51,7 @@ export function SelectWithOther({ options, value, onChange, placeholder = "Selec
 				<Input
 					value={otherValue}
 					onChange={(e) => {
+						setPickedOther(true);
 						setOtherValue(e.target.value);
 						onChange(e.target.value);
 					}}

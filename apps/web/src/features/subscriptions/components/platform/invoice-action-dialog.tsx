@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -23,12 +23,11 @@ interface Props {
 export function InvoiceActionDialog({ invoice, action, onClose }: Props) {
 	const voidInvoice = useVoidInvoice();
 	const markPaid = useMarkInvoicePaid();
-	const [reason, setReason] = useState("");
-	const [reference, setReference] = useState("");
-	const [note, setNote] = useState("");
-	const [touched, setTouched] = useState(false);
-
-	useEffect(() => { if (invoice) { setReason(""); setReference(""); setNote(""); setTouched(false); } }, [invoice, action]);
+	// The form starts fresh for each invoice and action.
+	const [reason, setReason] = useKeyedState([invoice, action], () => "");
+	const [reference, setReference] = useKeyedState([invoice, action], () => "");
+	const [note, setNote] = useKeyedState([invoice, action], () => "");
+	const [touched, setTouched] = useKeyedState([invoice, action], () => false);
 
 	const isVoid = action === "void";
 	const problem = isVoid ? reasonProblem(reason) : markPaidProblem(reference, note);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -31,19 +32,18 @@ export function ChangePlanDialog({ summary, open, onOpenChange }: Props) {
 	const { subscription, plan: currentPlan } = summary;
 
 	const [cycle, setCycle] = useState<BillingCycle>(subscription.billingCycle);
-	const [planId, setPlanId] = useState<string | null>(null);
-	const [coupon, setCoupon] = useState("");
-	const [appliedCoupon, setAppliedCoupon] = useState<string | undefined>();
+	// The pick, coupon and redirect flag start over whenever the dialog opens or closes.
+	const [planId, setPlanId] = useKeyedState<string | null>([open], () => null);
+	const [coupon, setCoupon] = useKeyedState([open], () => "");
+	const [appliedCoupon, setAppliedCoupon] = useKeyedState<string | undefined>([open], () => undefined);
 	const [autoRenew, setAutoRenew] = useState(true);
-	const [redirecting, setRedirecting] = useState(false);
+	const [redirecting, setRedirecting] = useKeyedState([open], () => false);
 
 	// Public plans only. A lapsed school returns to its former plan through this list as long as that plan is public.
 	const choices = plans ?? [];
 
 	const selected = choices.find((p) => p.id === planId) ?? null;
 	const kind = selected ? classifyChange({ plan: currentPlan, cycle: subscription.billingCycle, status: subscription.status }, selected, cycle) : null;
-
-	useEffect(() => { if (!open) { setPlanId(null); setCoupon(""); setAppliedCoupon(undefined); setRedirecting(false); } }, [open]);
 
 	const preview = usePlanChangePreview(selected && kind === "upgrade" ? { planId: selected.id, billingCycle: cycle, couponCode: appliedCoupon } : null);
 	const couponError = isApiError(preview.error) && preview.error.code === "COUPON_INVALID" ? preview.error.message : null;

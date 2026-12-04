@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,16 +25,12 @@ export function StaffBranchesDialog({ staff, open, onOpenChange }: Props) {
 	const branches = useAssignableBranches(open);
 	const setBranches = useSetStaffBranches(staff.id);
 	const options = useMemo(() => branches.data ?? [], [branches.data]);
-	const [selected, setSelected] = useState<string[]>([]);
-	const [primary, setPrimary] = useState<string | null>(null);
+	// The choices start from the staff member's saved branches each time the dialog opens or the branch list or staff change.
+	const editDeps = [open, branches.data, staff.branches];
+	const editStart = () => (open && branches.data ? branchEditState(staff.branches, branches.data) : { selected: [] as string[], primary: null as string | null });
+	const [selected, setSelected] = useKeyedState<string[]>(editDeps, () => editStart().selected);
+	const [primary, setPrimary] = useKeyedState<string | null>(editDeps, () => editStart().primary);
 	const kept = useMemo(() => branchEditState(staff.branches, options).kept, [staff.branches, options]);
-
-	useEffect(() => {
-		if (!open || !branches.data) return;
-		const s = branchEditState(staff.branches, branches.data);
-		setSelected(s.selected);
-		setPrimary(s.primary);
-	}, [open, branches.data, staff.branches]);
 
 	function toggle(id: string) {
 		const next = toggleId(selected, id);
