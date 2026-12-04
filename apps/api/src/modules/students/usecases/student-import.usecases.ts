@@ -1,4 +1,5 @@
-import { assertWithinPlanLimit } from "../../../infrastructure/middleware/feature-gate.middleware";
+import { assertWithinPlanLimit } from "../../../foundation/plan-limit";
+import type { EntitlementsService } from "../../../foundation/entitlements.service";
 import { PlanLimitError } from "../../../shared/errors/domain.errors";
 import { NumberSequenceService } from "../../../shared/services/number-sequence.service";
 import { AuditService } from "../../audit/services/audit.service";
@@ -9,7 +10,7 @@ import { StudentActor } from "../domain/student.types";
 import { ImportContext, PlannedRow, isFileProblem, parseBirthDate, parseImportCsv, personKey, planImportRows } from "../domain/student-import.policy";
 import { nextAdmissionNumber, Tx } from "./create-student.usecase";
 
-interface Dependencies { numberSequenceService: NumberSequenceService; auditService: AuditService; studentRepository: IStudentRepository }
+interface Dependencies { numberSequenceService: NumberSequenceService; auditService: AuditService; studentRepository: IStudentRepository; entitlementsService: EntitlementsService }
 
 /* Reads the file, looks up what already exists in the school, and decides every row (the SAME for preview and import). */
 async function analyse(repo: IStudentRepository, buffer: Buffer, now: Date) {
@@ -44,13 +45,13 @@ const rowView = (r: PlannedRow, created?: { id: string; name: string; admissionN
 | and whether the plan has room for the new students.
 */
 export class PreviewStudentImportUseCase {
-    constructor(private readonly d: { studentRepository: IStudentRepository }) {}
+    constructor(private readonly d: { studentRepository: IStudentRepository; entitlementsService: EntitlementsService }) {}
 
     async execute(schoolId: string, file: { buffer: Buffer; name: string }) {
         const a = await analyse(this.d.studentRepository, file.buffer, new Date());
         let planLimit: { allowed: boolean; adding: number; limit?: number; current?: number } = { allowed: true, adding: a.summary.ok };
         if (a.summary.ok > 0) {
-            try { await assertWithinPlanLimit(schoolId, "student", a.summary.ok); }
+            try { await assertWithinPlanLimit(this.d.entitlementsService, schoolId, "student", a.summary.ok); }
             catch (e) { if (!(e instanceof PlanLimitError)) throw e; const d = (e as any).details ?? {}; planLimit = { allowed: false, adding: a.summary.ok, limit: d.limit, current: d.current }; }
         }
         return { file: { name: file.name, rows: a.summary.total }, summary: { ...a.summary, willCreate: planLimit.allowed ? a.summary.ok : 0 }, planLimit, ignoredColumns: a.ignoredColumns, rows: a.rows.map(r => rowView(r)) };
@@ -77,7 +78,7 @@ export class ImportStudentsUseCase {
         let guardiansCreated = 0, guardiansLinked = 0;
 
         if (ok.length > 0) {
-            await assertWithinPlanLimit(schoolId, "student", ok.length);
+            await assertWithinPlanLimit(this.d.entitlementsService, schoolId, "student", ok.length);
             const termId = a.term?.id;
             try {
                 await this.d.studentRepository.transaction(async tx => {
