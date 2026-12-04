@@ -275,7 +275,7 @@ export default function InvoiceDetailPage() {
 								<div className="mb-3 font-medium">Discount</div>
 
 								<div className="mb-3 text-xs text-muted-foreground">
-									Reduce this invoice's subtotal.
+									Reduce this invoice&apos;s subtotal.
 								</div>
 
 								<Button
