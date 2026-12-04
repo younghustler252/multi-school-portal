@@ -55,7 +55,7 @@ export function DefaultTeacherCard({ subjectId, defaultTeacherId }: DefaultTeach
 				<div>
 					<h3 className="font-medium">Default teacher</h3>
 					<p className="mt-0.5 text-xs text-muted-foreground">
-						This subject will always default to this teacher in every class, regardless of your school's teaching model.
+						This subject will always default to this teacher in every class, regardless of your school&apos;s teaching model.
 					</p>
 				</div>
 			</div>
