@@ -56,7 +56,7 @@ export function BulkAssignSubjectsDialog({ classId, termId, open, onOpenChange }
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Assign multiple subjects</DialogTitle>
-					<DialogDescription>Pick the subjects and the teacher who'll take them for this class.</DialogDescription>
+					<DialogDescription>Pick the subjects and the teacher who&apos;ll take them for this class.</DialogDescription>
 				</DialogHeader>
 
 				<div className="space-y-4">
