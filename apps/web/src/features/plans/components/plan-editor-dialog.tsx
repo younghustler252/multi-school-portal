@@ -126,7 +126,7 @@ export function PlanEditorDialog({ plan, open, onOpenChange, canManage }: PlanEd
 					{errors.setupFee && <p className="text-xs text-destructive">{errors.setupFee.message}</p>}
 				</div>
 			</div>
-			{priceLocked && <p className="text-xs text-muted-foreground">The free plan's prices are fixed at ₦0.</p>}
+			{priceLocked && <p className="text-xs text-muted-foreground">The free plan&apos;s prices are fixed at ₦0.</p>}
 			<label className="flex items-center justify-between gap-4 rounded-lg border border-border px-3 py-2.5">
 				<span>
 					<span className="block text-sm font-medium">Listed on the pricing page</span>
@@ -155,7 +155,7 @@ export function PlanEditorDialog({ plan, open, onOpenChange, canManage }: PlanEd
 								{full.isLoading ? (
 									<div className="space-y-2">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>
 								) : full.isError ? (
-									<p className="text-sm text-destructive">Couldn't load this plan's features. Close and try again.</p>
+									<p className="text-sm text-destructive">Couldn't load this plan&apos;s features. Close and try again.</p>
 								) : (
 									<PlanFeaturesEditor features={features} drafts={drafts} onChange={setDraft} disabled={readOnly} />
 								)}
