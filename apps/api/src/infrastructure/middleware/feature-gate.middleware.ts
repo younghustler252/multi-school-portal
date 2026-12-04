@@ -2,6 +2,8 @@ import { Request, Response, NextFunction } from "express";
 import { container } from "../../container";
 import { FeatureNotAvailableError, PlanLimitError } from "../../shared/errors/domain.errors";
 import { EntitlementsService } from "../../foundation/entitlements.service";
+import { assertWithinPlanLimit as checkPlanLimit, LIMIT_KEYS, type LimitType } from "../../foundation/plan-limit";
+export type { LimitType } from "../../foundation/plan-limit";
 
 /*
 |--------------------------------------------------------------------------
@@ -17,10 +19,6 @@ import { EntitlementsService } from "../../foundation/entitlements.service";
 */
 
 export type FeatureArg = string;
-
-const LIMIT_KEYS = { student: "students.max", staff: "staff.max", branch: "branches.max" } as const;
-const LIMIT_LABEL = { student: "students", staff: "staff members", branch: "branches" } as const;
-export type LimitType = keyof typeof LIMIT_KEYS;
 
 const entitlements = () => container.resolve<EntitlementsService>("entitlementsService");
 
@@ -50,20 +48,8 @@ export const requireFeature = (feature: FeatureArg) => {
     };
 };
 
-export const assertWithinPlanLimit = async (schoolId: string, type: LimitType, adding = 1): Promise<{ warn: boolean }> => {
-    const decision = await entitlements().checkLimit(schoolId, LIMIT_KEYS[type], adding);
-    if (!decision.allowed) {
-        const key = LIMIT_KEYS[type];
-        if (decision.reason === "limit_reached") {
-            throw new PlanLimitError(
-                `You have reached your plan limit of ${decision.limit} ${LIMIT_LABEL[type]}. Please upgrade your plan.`,
-                { key, limit: decision.limit, current: decision.current },
-            );
-        }
-        throw new PlanLimitError(`Your plan does not allow adding ${LIMIT_LABEL[type]} right now. Please check your subscription.`, { key });
-    }
-    return { warn: decision.warn === true };
-};
+export const assertWithinPlanLimit = (schoolId: string, type: LimitType, adding = 1): Promise<{ warn: boolean }> =>
+    checkPlanLimit(entitlements(), schoolId, type, adding);
 
 export const requirePlanLimit = (type: LimitType, adding = 1) => {
     return async (req: Request, res: Response, next: NextFunction): Promise<void> => {
