@@ -1,10 +1,20 @@
-import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { attendanceApi } from "../services/attendance.api";
 import type { ListAttendanceParams, SubmitRegisterDto, UpdateAttendanceDto } from "../types/attendance.types";
 
+/*
+| The query behind useAttendanceMarks. There is deliberately no placeholderData: keepPreviousData here. This list is read
+| per child (a guardian switches between linked children), and keeping the previous result would show the previous
+| child's marks under the new child's name until the new request finished. A key that has not been loaded yet is
+| loading (data undefined), not "the last key's data".
+*/
+export function attendanceMarksQueryOptions(params: ListAttendanceParams, enabled = true) {
+	return { queryKey: ["attendance", "list", params] as const, queryFn: () => attendanceApi.list(params), enabled };
+}
+
 /** Marks, narrowed by the filters and by what the viewer may see. Students and guardians pass their own studentId. */
 export function useAttendanceMarks(params: ListAttendanceParams, enabled = true) {
-	return useQuery({ queryKey: ["attendance", "list", params], queryFn: () => attendanceApi.list(params), enabled, placeholderData: keepPreviousData });
+	return useQuery(attendanceMarksQueryOptions(params, enabled));
 }
 
 export function useAttendanceSummary(studentId: string, termId?: string) {

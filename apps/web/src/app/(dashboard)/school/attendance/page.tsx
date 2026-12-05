@@ -12,7 +12,7 @@ import { StatusPicker } from "@/features/attendance/components/status-picker";
 import { useScopedClasses } from "@/features/attendance/hooks/use-scoped-classes";
 import { useClassRegister, useSubmitRegister } from "@/features/attendance/hooks/use-attendance";
 import {
-	attendanceErrorMessage, entriesToSend, presentForUnmarked, registerClosedReason, SKIP_REASON_LABELS, statusShown, submitSummary,
+	attendanceErrorMessage, entriesToSend, presentForUnmarked, registerClosedReason, rowEditable, SKIP_REASON_LABELS, statusShown, submitSummary,
 	todayInLagos, type RegisterDraft,
 } from "@/features/attendance/lib/attendance";
 import type { AttendanceStatus, SubmitRegisterResult } from "@/features/attendance/types/attendance.types";
@@ -120,6 +120,7 @@ export default function AttendancePage() {
 						<div className="overflow-hidden rounded-xl border border-border bg-card/60 pb-20 sm:pb-0">
 							{register.students.map((row, i) => {
 								const shown = statusShown(row, draft);
+								const canEdit = rowEditable(register, row);
 								const needsNote = shown === "absent" || shown === "late" || shown === "excused";
 								return (
 									<div key={row.student.id} className={`p-3 ${i > 0 ? "border-t border-border" : ""}`}>
@@ -128,7 +129,7 @@ export default function AttendancePage() {
 												{row.student.name}
 												{row.student.admissionNumber && <span className="ml-1.5 text-xs font-normal text-muted-foreground">#{row.student.admissionNumber}</span>}
 											</span>
-											<StatusPicker value={shown} onChange={(s) => setStatus(row.student.id, s)} disabled={!row.editable} />
+											<StatusPicker value={shown} onChange={(s) => setStatus(row.student.id, s)} disabled={!canEdit} />
 										</div>
 										{row.status && row.markedBy && (
 											<p className="mt-1 text-[11px] text-muted-foreground">Marked by {row.markedBy.name}{row.markedAt ? ` · ${new Date(row.markedAt).toLocaleString()}` : ""}</p>
@@ -136,7 +137,7 @@ export default function AttendancePage() {
 										{row.status && !row.editable && register.canMark && (
 											<p className="mt-1 text-[11px] text-muted-foreground">Marks can be corrected for 48 hours. After that, only someone with override access can change them.</p>
 										)}
-										{needsNote && row.editable && (
+										{needsNote && canEdit && (
 											<Input
 												className="mt-2 h-8 text-xs"
 												maxLength={300}

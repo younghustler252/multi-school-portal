@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeTeachingClasses, attendanceErrorMessage, entriesToSend, formatRate, presentForUnmarked, registerClosedReason, statusShown, submitSummary, todayInLagos } from "@/features/attendance/lib/attendance";
+import { mergeTeachingClasses, attendanceErrorMessage, entriesToSend, formatRate, presentForUnmarked, registerClosedReason, rowEditable, statusShown, submitSummary, todayInLagos } from "@/features/attendance/lib/attendance";
 import type { ClassRegister, RegisterRow } from "@/features/attendance/types/attendance.types";
 
 const row = (id: string, o: Partial<RegisterRow> = {}): RegisterRow => ({
@@ -111,5 +111,27 @@ describe("mergeTeachingClasses", () => {
 	it("handles missing lists", () => {
 		expect(mergeTeachingClasses(undefined, undefined)).toEqual([]);
 		expect(mergeTeachingClasses(undefined, [{ classId: "b", className: "JSS2" }])).toEqual([{ id: "b", name: "JSS2" }]);
+	});
+});
+
+describe("register closed (canMark = false)", () => {
+	// The server can mark a line editable (inside the 48-hour window) while the register as a whole is closed (holiday, future date, view-only access).
+	const closed = register([row("a"), row("b", { status: "present", id: "m1" })], { canMark: false });
+
+	it("rowEditable needs both the register and the line", () => {
+		expect(rowEditable({ canMark: true }, { editable: true })).toBe(true);
+		expect(rowEditable({ canMark: true }, { editable: false })).toBe(false);
+		expect(rowEditable({ canMark: false }, { editable: true })).toBe(false);
+		expect(rowEditable({ canMark: false }, { editable: false })).toBe(false);
+	});
+	it("mark-the-rest-present changes nothing", () => {
+		expect(presentForUnmarked(closed, {})).toEqual({});
+	});
+	it("sends no entries, even for a draft left over from before the register closed", () => {
+		expect(entriesToSend(closed, { a: { status: "present" }, b: { status: "absent" } })).toEqual([]);
+	});
+	it("still sends entries for the same editable lines once the register can be marked", () => {
+		const open = { ...closed, canMark: true };
+		expect(entriesToSend(open, { a: { status: "present" }, b: { status: "absent" } }).map((e) => e.studentId)).toEqual(["a", "b"]);
 	});
 });

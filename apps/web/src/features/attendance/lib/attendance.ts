@@ -11,11 +11,20 @@ export function todayInLagos(now: Date = new Date()): string {
 
 export type RegisterDraft = Record<string, { status?: AttendanceStatus; note?: string }>;
 
+/**
+ * Whether the viewer can change this line right now. `row.editable` is per line (the 48-hour window, override access); the
+ * register-level `canMark` is stricter (holiday, future date, view-only access) and wins, so a closed register is read-only
+ * even if the server marks a line as editable.
+ */
+export function rowEditable(register: Pick<ClassRegister, "canMark">, row: Pick<ClassRegister["students"][number], "editable">): boolean {
+	return register.canMark && row.editable;
+}
+
 /** Mark every line that can still be changed and has no mark yet as present. Existing marks are never overwritten. */
 export function presentForUnmarked(register: ClassRegister, draft: RegisterDraft): RegisterDraft {
 	const next: RegisterDraft = { ...draft };
 	for (const row of register.students) {
-		if (row.editable && row.status === null && !next[row.student.id]?.status) next[row.student.id] = { ...next[row.student.id], status: "present" };
+		if (rowEditable(register, row) && row.status === null && !next[row.student.id]?.status) next[row.student.id] = { ...next[row.student.id], status: "present" };
 	}
 	return next;
 }
@@ -36,7 +45,7 @@ export function statusShown(row: ClassRegister["students"][number], draft: Regis
 export function entriesToSend(register: ClassRegister, draft: RegisterDraft): RegisterEntry[] {
 	const out: RegisterEntry[] = [];
 	for (const row of register.students) {
-		if (!row.editable) continue;
+		if (!rowEditable(register, row)) continue;
 		const d = draft[row.student.id];
 		if (!d) continue;
 		const status = d.status ?? row.status;
