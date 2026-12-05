@@ -6,7 +6,10 @@ import type { AttendanceMark } from "@/features/attendance/types/attendance.type
 
 vi.mock("@/features/attendance/services/attendance.api", () => ({ attendanceApi: { list: vi.fn() } }));
 
-const mark = (studentId: string) => ({ id: `m-${studentId}`, studentId }) as unknown as AttendanceMark;
+const mark = (studentId: string): AttendanceMark => ({
+	id: `m-${studentId}`, date: "2026-11-05", status: "present", note: null, student: { id: studentId, name: studentId, admissionNumber: null },
+	class: null, term: null, markedBy: null, markedAt: "2026-11-05T08:00:00Z", updatedAt: "2026-11-05T08:00:00Z",
+});
 const page = (studentId: string) => ({ data: [mark(studentId)], meta: {} as never });
 
 describe("attendanceMarksQueryOptions", () => {
@@ -21,7 +24,7 @@ describe("attendanceMarksQueryOptions", () => {
 		list.mockResolvedValueOnce(page("child-a"));
 		const observer = new QueryObserver(client, attendanceMarksQueryOptions({ studentId: "child-a", limit: 100 }));
 		const unsubscribe = observer.subscribe(() => undefined);
-		await vi.waitFor(() => expect(observer.getCurrentResult().data?.data[0].studentId).toBe("child-a"));
+		await vi.waitFor(() => expect(observer.getCurrentResult().data?.data[0].student?.id).toBe("child-a"));
 
 		let release: (value: ReturnType<typeof page>) => void = () => undefined;
 		list.mockReturnValueOnce(new Promise((resolve) => { release = resolve; }) as never);
@@ -32,7 +35,7 @@ describe("attendanceMarksQueryOptions", () => {
 		expect(loading.isPending).toBe(true);
 
 		release(page("child-b"));
-		await vi.waitFor(() => expect(observer.getCurrentResult().data?.data[0].studentId).toBe("child-b"));
+		await vi.waitFor(() => expect(observer.getCurrentResult().data?.data[0].student?.id).toBe("child-b"));
 		unsubscribe();
 		client.clear();
 	});
@@ -46,7 +49,7 @@ describe("attendanceMarksQueryOptions", () => {
 		const observer = new QueryObserver(client, attendanceMarksQueryOptions({ studentId: "child-b" }));
 		expect(observer.getCurrentResult().data).toBeUndefined();
 		observer.setOptions(attendanceMarksQueryOptions({ studentId: "child-a" }));
-		expect(observer.getCurrentResult().data?.data[0].studentId).toBe("child-a");
+		expect(observer.getCurrentResult().data?.data[0].student?.id).toBe("child-a");
 		client.clear();
 	});
 });
