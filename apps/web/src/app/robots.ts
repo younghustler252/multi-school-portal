@@ -1,12 +1,13 @@
 import type { MetadataRoute } from "next";
 import { COMPANY } from "@/config/company";
+import { robotsDisallow } from "@/lib/routes";
 
 export default function robots(): MetadataRoute.Robots {
 	return {
 		rules: {
 			userAgent: "*",
 			allow: "/",
-			disallow: ["/school-admin/", "/teacher/", "/bursar/", "/principal/", "/student/", "/guardian/", "/schools/", "/api/"],
+			disallow: robotsDisallow(),
 		},
 		sitemap: `${COMPANY.website}/sitemap.xml`,
 	};

@@ -67,3 +67,39 @@ These remain open/retained and should continue through the existing review and m
 4. Compare the three API testing branches by actual file content; preserve the best reference assets before retiring the other two.
 5. Review each legacy `phase2/*` branch for unique commits and recoverable work before deletion.
 6. Delete only branches confirmed obsolete, preserving the agreed core and active feature branches.
+
+## 7. Findings recorded during the API/WEB reconciliation (PR #94)
+
+Recorded, not fixed: PR #94 is limited to integration conflicts and regressions. Nothing below was found to stop the integrated branches working together, and each item behaves the same on the unmodified source branches unless noted.
+
+### 7.1 Web calls with no matching backend route (39 calls)
+Found with `tools/audit-web-endpoints.py` on the integrated tree (209 web calls, 469 backend routes); the unmodified `refactor/modules` baseline had 85. These are the old-model screens that the contract reviews (`docs/frontend/*_CONTRACT_REVIEW.md`, `CONTRACT_AUDIT.md`) already plan to move. The script also lists `POST /grades/sheets/{}/{}`; that is a false positive (the web builds the path from the action name, and submit, approve, publish and lock all exist).
+- `fees/services/fee.api.ts`: `DELETE /fees/invoice-items/{}`, `GET /fees/defaulters`, `PATCH /fees/invoices/{}/waive`, `POST /fees/defaulters/ping`, `POST /fees/invoices/bulk`, `POST /fees/invoices/class`, `POST /fees/invoices/copy-from-class`, `POST /fees/invoices/{}/record-payment`, `PUT /fees/invoice-items/{}`
+- `grades/services/grade.api.ts`: `GET /grades/config`, `GET /grades/me`, `POST /grades`, `POST /grades/bulk`, `POST /grades/publish`, `PUT /grades/config`, `PUT /grades/{}`
+- `guardians/services/guardian-portal.api.ts`: `GET /grades/my-children`
+- `notifications/services/notification.api.ts`: `PATCH /notifications/{}/read`
+- `report-cards/services/report-card.api.ts`: `GET /report-cards/bulk-status/{}`, `GET /report-cards/me`, `GET /report-cards/my-children`, `POST /report-cards`, `POST /report-cards/bulk`, `POST /report-cards/{}/send`, `PUT /report-cards/{}`
+- `school/services/school-settings.api.ts`: `POST /school/settings/letterhead`
+- `students/services/student.api.ts`: `DELETE /students/{}`, `POST /students/batch`, `POST /students/bulk-create`
+- `super-admin/services/feedback-management.api.ts`: `GET feedback`, `PUT /feedback/{}`
+- `super-admin/services/school-management.api.ts`: `GET /super-admin/schools/{}/activity`, `POST /super-admin/schools/{}/impersonate`, `POST /super-admin/schools/{}/reset-admin-password`
+- `super-admin/services/super-admin.api.ts`: `DELETE /super-admin/users/{}`, `GET /super-admin/stats`, `GET /super-admin/stats/mrr-trend`, `GET /super-admin/users`, `POST /super-admin/schools/{}/impersonate`
+
+### 7.2 Database-backed API tests that already fail on the source branches
+Run against a local PostgreSQL 16.15 with `TEST_DATABASE_URL` set (GitHub CI does not run them). The same files fail with the same counts on unmodified `refactor/api`; `refactor/modules` has the first three. Causes were not diagnosed, and some may depend on the local setup.
+- `tests/events/event-types.db.test.ts` (4 fail), `tests/graduation/graduation.db.test.ts` (18 cancelled), `tests/students/student-import.db.test.ts` (7 cancelled)
+- `tests/finance/invoice-payments.db.test.ts` (5 cancelled; check constraint `FeeInvoice_total_adds_up` violated), `tests/staff/staff-branches.db.test.ts` (1 fail; "No tenant context found"), `tests/subscriptions/school-invoice-history.db.test.ts` (5 cancelled), `tests/user/list-platform-users.db.test.ts` (6 cancelled; Prisma error)
+
+### 7.3 Test-infrastructure and tooling notes
+- `npm test -w apps/api` runs with `--test-force-exit`; on the integrated tree the reported total varied between runs (1918, 1905, 1883, all with 0 failures) because some output is lost. Running each test file on its own gave a stable result (153 files, 1886 tests). A fix belongs in a separate test-infrastructure change.
+- CI does not run the database-backed tests (they skip without `TEST_DATABASE_URL`).
+- Two tenant migration pairs share a timestamp (`20261027090000_*`, `20261031090000_*`); they predate the reconciliation and apply in name order.
+- CI warns that Node.js 20 actions are deprecated (`actions/checkout@v4`, `actions/setup-node@v4`).
+- `apps/web` lint reports 62 warnings and 0 errors.
+
+### 7.4 Checks that could not run in the reconciliation environment
+- `prisma generate`, `prisma validate` and `prisma migrate diff` (the Prisma engine download is blocked there). Still to run in CI or locally: regenerate both clients and diff them against the committed `apps/api/src/generated`, and compare the schema with the migrations. Done instead: all 26 public and 47 tenant migrations applied in order to fresh PostgreSQL 16 databases, and the committed generated client was compared with `refactor/api` (byte-identical).
+- The exact CI web build (`next build` needs Google Fonts). A webpack build with a mocked font response compiled and generated 69 of 69 pages.
+
+### 7.5 Re-check requested by section 2
+Against the integrated tree: `npm audit --omit=dev --audit-level=high` exits 0 (1 low advisory) and the web typecheck passes. The unmodified `refactor/modules` baseline fails both (audit finds high and critical advisories; web typecheck fails). The Prisma client check in section 2 was not run (see 7.4).

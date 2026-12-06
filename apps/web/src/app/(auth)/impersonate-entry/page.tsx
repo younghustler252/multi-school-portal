@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { authApi } from "@/features/auth/services/auth.api";
 import { useAuthStore } from "@/stores/auth.store";
 import { resolveDestination } from "@/lib/auth/destination";
+import { ROUTES } from "@/lib/routes";
 
-export default function ImpersonateEntryPage() {
+function ImpersonateEntry() {
 	const router = useRouter();
 	const searchParams = useSearchParams();
-	const token = searchParams.get("token");
+	const ticket = searchParams.get("ticket");
 	const started = useRef(false);
 
 	useEffect(() => {
@@ -19,14 +20,14 @@ export default function ImpersonateEntryPage() {
 		started.current = true;
 
 		async function exchange() {
-			if (!token) {
-				router.replace("/login");
+			if (!ticket) {
+				router.replace(ROUTES.auth.login);
 				return;
 			}
 			// Trades the one-time ticket for a real HttpOnly session cookie scoped to THIS school host.
-			const res = await authApi.exchangeImpersonationToken(token);
+			const res = await authApi.exchangeImpersonationToken(ticket);
 			if (!res.success) {
-				router.replace("/login");
+				router.replace(ROUTES.auth.login);
 				return;
 			}
 			const store = useAuthStore.getState();
@@ -34,14 +35,29 @@ export default function ImpersonateEntryPage() {
 			useAuthStore.setState({ status: "loading" });
 			await store.bootstrap();
 			const { profile, permissions } = useAuthStore.getState();
-			router.replace(profile && permissions ? resolveDestination(profile, permissions) : "/login");
+			router.replace(profile && permissions ? resolveDestination(profile, permissions) : ROUTES.auth.login);
 		}
 		void exchange();
-	}, [token, router]);
+	}, [ticket, router]);
 
 	return (
 		<div className="flex min-h-screen items-center justify-center bg-hero-radial">
 			<Loader2 className="size-8 animate-spin text-muted-foreground" />
 		</div>
+	);
+}
+
+// useSearchParams() needs a Suspense boundary, or the production build cannot prerender this page.
+export default function ImpersonateEntryPage() {
+	return (
+		<Suspense
+			fallback={
+				<div className="flex min-h-screen items-center justify-center bg-hero-radial">
+					<Loader2 className="size-8 animate-spin text-muted-foreground" />
+				</div>
+			}
+		>
+			<ImpersonateEntry />
+		</Suspense>
 	);
 }

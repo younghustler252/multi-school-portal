@@ -21,42 +21,38 @@ export function ReportCardPreviewDialog({
 	onOpenChange,
 	canDownload = true,
 }: ReportCardPreviewDialogProps) {
-	const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
+	// What came back for the report card that is open. It is cleared when the dialog closes or switches to another report
+	// card (in the cleanup below), so a reopened dialog always fetches a fresh signed URL. "Loading" is derived: a report
+	// card is open and nothing has come back yet.
+	const [fetched, setFetched] = useState<{ pdfUrl: string | null; error: string | null } | null>(null);
+	const loading = !!reportCardId && fetched === null;
+	const pdfUrl = reportCardId ? (fetched?.pdfUrl ?? null) : null;
+	const error = reportCardId ? (fetched?.error ?? null) : null;
 
 	useEffect(() => {
-		if (!reportCardId) {
-			setPdfUrl(null);
-			setError(null);
-			return;
-		}
+		if (!reportCardId) return;
 
 		let cancelled = false;
-		setLoading(true);
-		setError(null);
 
 		reportCardApi
 			.getById(reportCardId)
 			.then((res) => {
 				if (cancelled) return;
 				if (res.success && res.data.reportCard.pdfUrl) {
-					setPdfUrl(res.data.reportCard.pdfUrl);
+					setFetched({ pdfUrl: res.data.reportCard.pdfUrl, error: null });
 				} else {
-					setError("This report card isn't ready to view yet.");
+					setFetched({ pdfUrl: null, error: "This report card isn't ready to view yet." });
 				}
 			})
 			.catch((err) => {
 				if (cancelled) return;
 				const apiErr = err as ApiErrorResponse;
-				setError(apiErr.message || "Couldn't load the report card.");
-			})
-			.finally(() => {
-				if (!cancelled) setLoading(false);
+				setFetched({ pdfUrl: null, error: apiErr.message || "Couldn't load the report card." });
 			});
 
 		return () => {
 			cancelled = true;
+			setFetched(null);
 		};
 	}, [reportCardId]);
 

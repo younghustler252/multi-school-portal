@@ -61,7 +61,7 @@ export function DiscountInvoiceDialog({ invoice, open, onOpenChange }: DiscountI
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>{invoice.discountKobo > 0 ? "Edit discount" : "Add discount"}</DialogTitle>
-					<DialogDescription>Reduces this invoice's subtotal by a fixed amount.</DialogDescription>
+					<DialogDescription>Reduces this invoice&apos;s subtotal by a fixed amount.</DialogDescription>
 				</DialogHeader>
 
 				<form onSubmit={handleSubmit(onSubmit)} className="space-y-4">

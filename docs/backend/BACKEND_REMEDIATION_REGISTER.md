@@ -27,6 +27,8 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Authorize the target student before any related lookup; apply the same authorization boundary to every query contributing to the response. Return a not-found/forbidden response or a fully empty response according to the API's established privacy policy. Add tests asserting no student identity, class, enrolment or register-day metadata leaks for an unrelated child.
 - **Owner/workstream:** Attendance backend developer
 - **Acceptance criteria:** Unauthorized target requests reveal no student-specific metadata or aggregates; authorized own/linked-child and staff-scope cases continue to pass.
+- **Resolution (merged to `refactor/api`, commit f82e0b8; follow-up below):** Confirmed in source, then fixed. The summary now finds the student through a visibility filter (`studentViewWhere`) before looking up the class or register days, and an unreachable student is the same 404 as an unknown one. Covered by unit tests and DB-gated cases (own, linked child, class teacher, subject teacher, last-term teacher, no permission).
+- **Follow-up (branch `fix/api/attendance-summary-scope`, November 2026):** re-verified against the merged code: the student-summary gate holds for student, guardian, class teacher, subject teacher, branch staff, ALL and no-permission callers, and all counts are row-scoped. Two residual leaks fixed: (1) the school dashboard's attendance counts were school-wide for any staff member with `attendance.view` (now row-scoped, with `scope` in the response); (2) the term was validated after the student lookup, so a bad `termId` revealed whether a student exists (term is now validated first). The stale "open privacy review item" text in `docs/backend/modules/attendance.md` was replaced by the current rules. Tests: `tests/attendance/summary-scope.test.ts` (mutation-checked). **Remaining:** the dashboard's `people`/`academics` blocks use `students.view`/`staff.view` without narrowing (recorded in `docs/backend/needs-attention.md`).
 
 ### REM-002 — Enrolment BRANCH scope is declared but currently returns no records
 
@@ -49,6 +51,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Define branch visibility against the class's branch and implement it consistently for results, sheet lists and individual sheet reads; or remove the unsupported BRANCH scope from the permission declaration and role grants until class/branch authorization is available.
 - **Owner/workstream:** Grades/RBAC developer
 - **Acceptance criteria:** Branch-scoped access is tested across list, detail and result endpoints; no cross-branch data is visible.
+- **Resolution (branch `fix/api/grades-reportcards-decisions`, 2026-11-20):** Grades BRANCH was already implemented by class branch (commit e76bb69; the register entry was stale) and is now covered by `tests/grades/grades-scope.test.ts`. Report cards had the same gap (BRANCH resolved to nobody): `report_cards.view` now offers BRANCH, filtering cards, class overview and class PDF by the class's branch, fail closed when the branch is unknown. Decision: branch visibility follows the class's assigned branch consistently.
 
 ### REM-004 — Grades approval requirement is hard-coded rather than school-configurable
 
@@ -71,6 +74,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Decide whether family-facing clients need these configuration endpoints. If not, introduce a staff-only read permission or enforce the intended persona/permission. If yes, document the deliberate exposure and add an authorization test.
 - **Owner/workstream:** Grades/RBAC developer
 - **Acceptance criteria:** Explicit decision reflected in permission metadata, route behavior and tests.
+- **Resolution (branch `fix/api/grades-reportcards-decisions`, 2026-11-20):** Decision (product owner): students and guardians keep read-only access to the school's grading scales/schemes and their own published grades; no editing or configuration. Behavior unchanged; now documented and asserted in tests.
 
 ### REM-006 — Grades domain writes and audit writes are not atomic
 
@@ -148,6 +152,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Confirm whether this is a deliberate per-action override. If so, keep it explicit, audit it and test it. If it is a school policy, read a persisted setting instead of trusting the client. If it is exceptional, use a separate sensitive permission.
 - **Owner/workstream:** Report cards/product owner
 - **Acceptance criteria:** The selected policy is enforced server-side and represented in role/permission metadata and tests.
+- **Resolution (branch `fix/api/grades-reportcards-decisions`, 2026-11-20):** Decision: separate sensitive permission `report_cards.publish_incomplete` (ALL, staff). `allowMissing=true` without it is refused; every override is audited with `incompleteOverride` and the missing subjects per card; the administrator role template holds the permission, so existing administrators keep the capability. Existing schools' custom roles need the permission granted explicitly.
 
 ### REM-013 — Report-card integration tests do not cover database migrations or HTTP routing
 
@@ -215,6 +220,8 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Fees/reporting developer
 - **Acceptance criteria:** Regression test for an issued invoice followed by an approved additional discount proves statement closing balance equals the authoritative invoice balance/ledger receivable; waiver, write-off and credit-note statement cases still pass.
 
+- **Resolution (branch `fix/api/p1-remediation-batch1`, not yet merged):** Confirmed, then fixed. The invoice line now shows only the discount the invoice was issued with (`discountKobo` minus approved additional discounts); an extra discount appears once, as its own dated adjustment line, so the closing balance equals the invoice balance. Waiver, write-off, credit-note and refund cases are unchanged. The statement source now carries `invoiceId` on adjustments.
+
 ### REM-019 — Opening-balance response/audit converts whole-kobo BigInt through Number
 
 - **Module:** Fees / opening balances
@@ -225,6 +232,8 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Keep amounts as BigInt internally and serialize each result with the shared `koboOut` helper (number when safe, digit string otherwise). Compute the audit total directly from original BigInt values, never from serialized numbers.
 - **Owner/workstream:** Fees developer
 - **Acceptance criteria:** Test an amount above `Number.MAX_SAFE_INTEGER` kobo and assert exact response serialization, audit total and posted invoice amount.
+
+- **Resolution (branch `fix/api/p1-remediation-batch1`, not yet merged):** Confirmed, then fixed. Amounts stay BigInt, are serialised with `koboOut` (number when safe, digit string above 2^53), and the audit total is summed from the original BigInts. Test uses two amounts above `Number.MAX_SAFE_INTEGER` and checks response, posted draft amount and audit total.
 
 ### REM-020 — Persisted finance grace-days setting is not used by late-fee execution
 
@@ -259,6 +268,10 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Payments/ledger developer
 - **Acceptance criteria:** Concurrent operations cannot consume more than the original credit; payment unallocated balance, credit allocations, invoice allocations and Advance Payments ledger balance remain equal.
 
+- **Resolution (branch `fix/api/p1-remediation-batch3`, merged into `refactor/api` as PR #16):** Confirmed in source, then fixed. A per-student transaction lock (`lockStudentCredit`, `pg_advisory_xact_lock`) is taken before credit is read by credit application, refund payout and the credit-note move; `setAllocationAmount` gained a compare-and-set (`expectedKobo`) so a stale read can never overwrite, raising `CREDIT_CHANGED`. Tests: `tests/finance/credit-concurrency.test.ts` (concurrent applications share 10,000 as 8,000 + 2,000; a payout racing an application ends correctly; the CAS alone stops the loser when the lock is off). `scripts/db/verify-credit-lock.sh` proves the lock statement and the CAS predicate on real PostgreSQL with two sessions, and a control shows the lost update without the lock. **Not verified:** the Prisma `$executeRaw` call itself and a full DB-backed run (the `pg` driver is not installed in my sandbox); the lock is per student, not per payment.
+- **Payment reversal (found in the batch 3 review, fixed in the same batch):** a reversal racing a credit application on the same payment was a real risk, because `adjustUnallocated` does not bump the payment `version` and the reversal's version check could not see it (advance over-debited; an invoice left showing paid money whose allocation was closed). `ReversePaymentUseCase` now locks every student on the payment in ascending id order, then re-reads allocations and the refund count under the locks (`tests/finance/credit-concurrency.test.ts`, with a no-lock control that breaks the books). A refund requested after the reversal's first refund check is now also caught.
+- **Prisma verification limit:** the lock statement, its `text` binding and the compare-and-set are verified on real PostgreSQL via `scripts/db/verify-credit-lock.sh` (it reads the SQL from `PaymentRepositoryImpl`); the Prisma `$executeRaw` call through `withTenantTransaction` has not been run end to end (registry and `pg` driver unavailable in the review sandbox).
+
 ### REM-023 — Refund requests can over-reserve credit under concurrent requests
 
 - **Module:** Payments / refunds
@@ -270,6 +283,8 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Payments developer
 - **Acceptance criteria:** Concurrent refund requests cannot reserve more than available credit; test with two requests whose combined amount exceeds the held credit.
 
+- **Resolution (branch `fix/api/p1-remediation-batch3`, merged into `refactor/api` as PR #16):** Confirmed in source, then fixed. `RequestRefundUseCase` now checks available credit and creates the refund inside one transaction under the same student lock, so two requests can no longer both see the same available credit. Tests: two 6,000 requests against 10,000 credit give exactly one acceptance and one `INSUFFICIENT_CREDIT`; with the lock off both are accepted (control); a request racing a credit application cannot exceed the credit. **Remaining:** no database aggregate constraint bounds open refunds (the lock is the guard); refund approval does not re-check credit (payout does, under the lock).
+
 ### REM-024 — Gateway settlement response converts BigInt kobo amounts to Number
 
 - **Module:** Payments / settlements
@@ -280,6 +295,10 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Use the shared `koboOut` serializer for all three response fields and preserve BigInt for calculations.
 - **Owner/workstream:** Payments developer
 - **Acceptance criteria:** A settlement with values above `Number.MAX_SAFE_INTEGER` kobo returns exact digit strings and matches the posted journal amounts.
+
+- **Resolution (branch `fix/api/p1-remediation-batch2`, not yet merged):** Confirmed, then fixed. `RecordSettlementUseCase` returns `grossKobo`, `feeKobo` and `receivedKobo` through `koboOut` (number when safe, digit string above 2^53). Test posts a settlement above 2^53 and checks the response against the journal lines.
+
+- **Note (batch 3):** the use case this fixed is no longer reachable over HTTP (REM-074); the fix stays in the retained class.
 
 ### REM-025 — Settlement idempotency is bypassed when reference is omitted
 
@@ -324,6 +343,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Serialize both operations on the same FinancePeriod row. For example, acquire a row lock in the posting transaction before checking status and in close before final checklist/transition, with a consistent lock order. Ensure close re-runs the integrity/checklist under the chosen serialization boundary. Add a two-connection PostgreSQL race test.
 - **Owner/workstream:** Ledger developer
 - **Acceptance criteria:** A posting and close racing for the same period cannot produce a journal committed after closure; either the posting commits before close and is included in checks, or it is rejected as closed.
+- **Resolution (branch `fix/api/p1-remediation-batch4`, not yet merged):** `PostingService.openPeriodFor` now takes the period row's shared lock (`FinancePeriodRepository.lockForPosting`, `SELECT … FOR SHARE`, returns the current status) and refuses unless it is OPEN; `ClosePeriodUseCase` runs in one transaction that first takes the exclusive lock (`lockForClose`, `FOR UPDATE`), then re-reads the period, runs the checklist/integrity check and closes. Postings in flight finish and are counted; later ones wait and are refused as `PERIOD_CLOSED`. Many postings still run in parallel (shared lock). Lock order is period row first, nothing else is locked by a close, so there is no cycle. Tests: `period-close-race.test.ts` (read-write-lock model, no-lock control, mutation-checked) and real-PostgreSQL `scripts/db/verify-period-close-lock.sh`. **Remaining:** the raw `$queryRaw … FOR SHARE/UPDATE` calls through `withTenantTransaction` were not run end to end here (same sandbox limit as REM-022); the close holds the lock while the whole-school integrity check runs, so postings pause for its duration; reopen is not serialised against postings (it only widens what may be posted).
 
 ### REM-029 — Period-close behavior has no dedicated test or HTTP integration suite
 
@@ -369,6 +389,8 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Expenses/RBAC developer
 - **Acceptance criteria:** A user with only `expenses.create` cannot trigger auto-approval; a user with approval permission and the scheduled system runner can execute the intended workflow.
 
+- **Resolution (branch `fix/api/p1-remediation-batch1`, not yet merged):** Confirmed, then fixed. `run-now` only honours a template's `autoApprove` when the caller holds `expenses.approve`; otherwise due templates are created pending. The scheduled system runner keeps its existing behaviour. See `tests/finance/recurring-run-authorization.test.ts`.
+
 ### REM-033 — Budget block enforcement is vulnerable to concurrent approvals
 
 - **Module:** Expenses / budgets
@@ -390,6 +412,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Wrap delete and create in one tenant transaction or make the repository method explicitly transaction-bound. Add a failure-injection test proving the old lines survive if insertion fails.
 - **Owner/workstream:** Expenses/budget developer
 - **Acceptance criteria:** Budget line replacement is all-or-nothing.
+- **Resolution (branch `fix/api/p1-remediation-batch10`, not yet merged):** `SetBudgetLinesUseCase` runs delete + insert (and the audit event) in one tenant transaction; a failed insert leaves the old lines. Test: `tests/finance/atomicity-and-amounts.test.ts` (control + mutation-checked).
 
 ### REM-035 — Recurring auto-approval is attributed to the template creator rather than the system actor
 
@@ -423,6 +446,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Enforce one non-cancelled run per year/month at the database boundary (e.g. a partial unique index on year/month where status is not CANCELLED) and handle cancellation/replacement atomically. Add concurrent PostgreSQL creation tests.
 - **Owner/workstream:** Payroll developer
 - **Acceptance criteria:** Two concurrent create requests for the same month result in exactly one live run; a cancelled run can be replaced without deleting historical audit records.
+- **Resolution (branch `fix/api/p1-remediation-batch4`, not yet merged):** migration `20261115090000_payroll_run_one_live_per_month` adds the partial unique index `PayrollRun_one_live_per_month` on `(periodYear, periodMonth) WHERE status <> 'CANCELLED'`. `CreateRunUseCase` keeps its `existsForMonth` check as a friendly early answer and turns the database's unique violation (`P2002`) into `409 PAYROLL_RUN_EXISTS`, so the losing request of a race gets the same answer. The migration does NOT auto-cancel existing duplicates (runs hold money): if any exist it stops with a message naming the months, and a person must cancel the extra run first. Verified on PostgreSQL 16 by `scripts/db/verify-payroll-run-unique.sh` (duplicate refused, cancelled run replaced with history kept, six concurrent inserts leave one, migration refuses existing duplicates) and by `tests/finance/payroll-run-uniqueness.test.ts` (mutation-checked). **Deploy note:** check production for duplicate live runs before migrating.
 
 ### REM-038 — Payroll second-approval threshold double-counts gross pay
 
@@ -434,6 +458,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Use the intended single measure consistently—likely `employerCostKobo`—and name/document the threshold basis. Add boundary tests just below, at and above the threshold with employer contributions.
 - **Owner/workstream:** Payroll/product owner
 - **Acceptance criteria:** Approval count matches the agreed gross or total-employer-cost policy exactly.
+- **Resolution (branch `fix/api/p1-remediation-batch10`, not yet merged):** the second-approval check now compares the run's `employerCostKobo` (gross + employer contributions, its total cost to the school) once instead of gross + employer cost, matching the setting's description ("a payroll run at or above this amount"). Tests: boundary rule and source check in `atomicity-and-amounts.test.ts`. **Remaining:** the use case itself is not run end to end (the payroll world needs the real zod); runs already pending approval are re-evaluated with the new rule when approved.
 
 ### REM-039 — Effective-dated pay profile replacement is not atomic
 
@@ -445,6 +470,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Make profile close+create one tenant transaction. Serialize profile changes for a staff member (row/advisory lock or conditional version update) and enforce non-overlapping effective ranges where feasible.
 - **Owner/workstream:** Payroll developer
 - **Acceptance criteria:** Failure leaves the previous profile unchanged; concurrent profile changes cannot create overlapping active profiles.
+- **Resolution (branch `fix/api/p1-remediation-batch10`, not yet merged):** setting a pay profile runs in one transaction: an advisory lock per staff member, a re-read of the latest profile, then close + create together. A failed insert leaves the previous profile open; two simultaneous changes can no longer leave two open or overlapping profiles. Tests in `atomicity-and-amounts.test.ts` (control + mutation-checked). **Remaining:** no database-level exclusion constraint on overlapping ranges; the advisory lock is not run against Postgres here.
 
 ### REM-040 — Payroll calculation inputs can change before approval without stale-run detection
 
@@ -467,6 +493,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Serialize remittance creation by liability account (and period if relevant) or recheck under a lock inside the posting transaction. Add a two-connection PostgreSQL test.
 - **Owner/workstream:** Payroll/ledger developer
 - **Acceptance criteria:** Concurrent remittances cannot exceed the available liability balance unless an explicit overpayment policy is introduced.
+- **Resolution (branch `fix/api/p1-remediation-batch10`, not yet merged):** remittance creation takes an advisory lock per liability account and reads the owed balance AFTER it, inside the posting transaction, so two requests can no longer both pay the whole balance. Tests in `atomicity-and-amounts.test.ts` (control + mutation-checked). **Remaining:** manual journals that debit the liability outside this use case are not serialised by this lock; not run against Postgres here.
 
 ### REM-042 — Payroll remittance due list omits valid liability accounts accepted by components
 
@@ -500,6 +527,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Inject the salary-transfer repository into the reverse use case and block reversal while any live transfer exists. Require pending transfers to be cancelled and unsettled transfers to be reconciled; define a separate recovery workflow for successful/returned transfers before allowing run reversal.
 - **Owner/workstream:** Payroll + Salary Transfers developers
 - **Acceptance criteria:** A run with any live transfer cannot be reversed; tests cover PENDING, PROCESSING, UNKNOWN and SUCCESS states and verify journal/payslip/run invariants.
+- **Resolution (branch `fix/api/p1-remediation-batch6`, not yet merged) **: `ReverseRunUseCase` refuses (409 `RUN_HAS_TRANSFERS`) while any transfer of the run is PENDING, SENDING, PROCESSING, UNKNOWN or SUCCESS; early check plus a re-check inside the transaction after claiming the run (the version compare-and-set locks its row) and before the accrual is reversed. `PayRunUseCase` re-checks after claiming too. Starting and retrying transfers take the run row lock and re-read the run status in the insert transaction, so a reversal or manual payment that got there first wins. Tests: `tests/finance/payroll-transfer-guards.test.ts` (every live and non-live state, the appears-after-the-early-check race, mutation-checked). **Remaining:** a run with a SUCCESS transfer cannot be reversed at all (no recovery workflow for money that has left; define one separately); the start/retry race is covered by source checks plus the row lock, not a two-connection test (needs the real Prisma client); the lock is a raw `FOR UPDATE` not run end to end here.
 
 ### REM-045 — Transfer reconciliation is disabled together with new transfer sending
 
@@ -511,6 +539,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Separate the switch for initiating new money movement from permission to reconcile existing transfers. Permit reconciliation of already-created unsettled rows while new starts/sends/retries are disabled, subject to authentication and reconcile permission.
 - **Owner/workstream:** Salary Transfers developer
 - **Acceptance criteria:** Turning off either send switch prevents new sends but does not prevent provider verification/reconciliation of existing unsettled transfers.
+- **Resolution (branch `fix/api/p1-remediation-batch6`, not yet merged) **: `ReconcileTransfersUseCase` no longer calls `assertEnabled`, and `PaystackTransferProvider.verifyTransfer` is no longer behind the new-transfer guard (initiate and recipient creation still are). Start, send and retry keep both switches. Tests prove an existing UNKNOWN transfer is verified and settled with the platform switch off, the school switch off, and both off. **Remaining:** verification still needs the Paystack credentials to be configured; an automatic reconciliation job for transfers is a separate item.
 
 ### REM-046 — Transfer completion attributes run payment to the initiator, not the confirming actor
 
@@ -588,6 +617,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Accept typed balance only when no usable running/closing balance exists for the selected statement period. If an imported statement header has a closing balance, use it as authoritative. Require a statement covering the period or an explicitly audited manual-statement workflow. Reject a caller value that conflicts with imported evidence.
 - **Owner/workstream:** Bank Reconciliation/finance controls developer
 - **Acceptance criteria:** A test with an imported balance and a conflicting typed value cannot complete; a typed value remains supported only for the documented no-balance statement case.
+- **Resolution (branch `fix/api/p1-remediation-batch7`, not yet merged):** `position()` takes the balance from the imported running balance at month end when the statement has one; a typed value that differs is refused (409 `STATEMENT_BALANCE_CONFLICT`) on both sign-off and the summary. A typed balance is used only when the statement has no running balance, and the audit records `balanceSource` (`imported`/`typed`). Tests: `tests/finance/bank-reconciliation-races.test.ts`. **Remaining:** the statement header closing balance is still not a source (REM-054).
 
 ### REM-053 — Reconciliation sign-off and locked-date mutations have TOCTOU races
 
@@ -599,6 +629,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Serialize by ledger account and period using a shared lock/row/advisory lock. Completion must re-read balances/matches under that lock before inserting sign-off; every mutating operation must acquire the same lock and recheck `lockedThrough` inside its transaction.
 - **Owner/workstream:** Bank Reconciliation/Ledger developer
 - **Acceptance criteria:** Two-connection tests prove a completed month cannot be changed and sign-off cannot commit against stale line/match state.
+- **Resolution (branch `fix/api/p1-remediation-batch7`, not yet merged):** every import/match/unmatch/clear/create-entry/delete-statement transaction takes a shared row lock on the bank `LedgerAccount` (`FOR SHARE`) and re-checks the lock date inside it; sign-off and reopen run wholly in one transaction under the exclusive lock (`FOR NO KEY UPDATE`: waits for in-flight changes, blocks new ones, compatible with journal-line FK locks), re-reading the existing sign-off, balances and unmatched lines before the insert. Delete-statement re-checks matches under the lock. Tests (read-write lock fake with delay sweeps, unlocked control, mutation-checked): `tests/finance/bank-reconciliation-races.test.ts`. **Remaining:** postings to the book side of a signed-off month are not covered here; the lock is a raw SQL statement not run end to end against Postgres here.
 
 ### REM-054 — Imported statement closing balance is stored but ignored by summary fallback
 
@@ -698,6 +729,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** For LIMIT/QUOTA, define granted as `limitValue === null || limitValue > 0`; keep the numeric value visible if zero is useful to explain no capacity. Share one canonical interpretation between plan presentation and enforcement.
 - **Owner/workstream:** Plans/Entitlements developer
 - **Acceptance criteria:** Public plan output and entitlement checks agree for missing, zero, positive and unlimited grants.
+- **Resolution (branch `fix/api/p1-remediation-batch11`, not yet merged):** for LIMIT/QUOTA features a plan grant is `granted` only when the limit is unlimited (null) or above 0; the numeric 0 stays visible. Presentation now matches enforcement. Tests: `tests/audit/audit-date-range.test.ts`.
 
 ### REM-063 — Plan creation/clone and entitlement grants are not one atomic operation
 
@@ -731,6 +763,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Either reduce DTO/domain max to the signed 32-bit limit with a clear error, or migrate all connected plan/invoice/payment amount fields to BigInt and update provider/serialization contracts consistently.
 - **Owner/workstream:** Plans/Subscriptions developer
 - **Acceptance criteria:** Maximum accepted amount is representable in every persistence column and round-trips without database errors.
+- **Resolution (branch `fix/api/p1-remediation-batch11`, not yet merged):** the plan price DTO maximum is the signed 32-bit limit (`MAX_PLAN_KOBO` = 2,147,483,647 kobo, about N21.4 million) with a clear message, matching the Int columns. **Remaining:** moving plan/invoice/payment amounts to BigInt (if larger prices are ever needed) is a separate change. Tests: `tests/audit/audit-date-range.test.ts`.
 
 ### REM-066 — One invoice can have multiple live checkout attempts
 
@@ -742,6 +775,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Enforce one active pending checkout attempt per invoice. Reuse a still-valid pending attempt or atomically expire/abandon the previous attempt before creating another. Add a database-backed claim/partial unique index and concurrent HTTP tests.
 - **Owner/workstream:** Subscriptions/Billing developer
 - **Acceptance criteria:** Repeated/concurrent pay requests return one live checkout reference; only one provider charge can be captured for the invoice.
+- **Resolution (branch `fix/api/p1-remediation-batch5`, not yet merged) **: `startCheckout` decides under the invoice row lock and returns the one live checkout again (new `PaymentAttempt.authorizationUrl`); a simultaneous request waits for the page; a page older than 30 minutes is checked with the provider first (paid -> invoice applied, abandoned -> a new page); an attempt that never got a page for 2 minutes is closed. Backstop: partial unique index `PaymentAttempt_one_pending_checkout` on the new `checkoutKey` (only while pending, only on attempts created by the new code, so existing rows can neither conflict nor be rewritten). **Remaining:** a page for an old attempt from before this change cannot be reused (it resolves through reconciliation as before); two schools' invoices are never affected (per invoice).
 
 ### REM-067 — Billing lifecycle can overwrite a payment-confirmed subscription state
 
@@ -753,6 +787,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Serialize payment application and lifecycle transitions on the subscription/invoice rows. Recheck invoice status and subscription period/status inside the transition transaction before changing entitlements or voiding/uncollectible invoices.
 - **Owner/workstream:** Subscriptions/Billing Lifecycle developer
 - **Acceptance criteria:** Concurrent payment confirmation and past-due/lapse/cancel processing always produce a state consistent with the committed invoice status.
+- **Resolution (branch `fix/api/p1-remediation-batch5`, not yet merged) **: one lock order everywhere: Subscription row, then invoice row. The payment path takes both (`lockForInvoice`); past-due re-reads the invoice under the subscription lock and does nothing if it is no longer open and overdue; `moveToFree` (lapse, period-end cancel, scheduled downgrade) re-checks under the lock that an unpaid renewal beyond the grace period still exists / the cancellation is still due, otherwise it drops the transition (an explicit cancel by a person is unaffected). Randomised race tests with no-lock controls (`tests/subscriptions/billing-concurrency.test.ts`) and a real-PostgreSQL check (`scripts/db/verify-billing-locks.sh`). **Remaining:** steps that only touch a subscription row without an invoice (free-roll, reminders) were not changed; the Prisma raw `FOR UPDATE` calls through the real client were not run end to end here.
 
 ### REM-068 — Payments for different invoices of one subscription are not serialized on the subscription row
 
@@ -764,6 +799,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Lock the Subscription row in the same transaction before applying any invoice, then re-evaluate whether the invoice is still applicable against current subscription state. Define precedence for renewal vs upgrade and make superseded captures recoverable.
 - **Owner/workstream:** Subscriptions/Billing developer
 - **Acceptance criteria:** Concurrent successful payments for different invoices cannot produce conflicting subscription state or silently strand a captured payment.
+- **Resolution (branch `fix/api/p1-remediation-batch5`, not yet merged) **: payments for different invoices of one subscription now queue on the subscription row, and a payment is checked against newer paid invoices: an older invoice whose period a later payment already covers (for example an upgrade invoice paid after the renewal) is voided and its money recorded as a `superseded` exception, so the subscription never moves backwards and the capture is never stranded. A renewal paid after an upgrade replaced it is the existing paid-on-void path, now also recorded. Precedence rule: the invoice covering the later period wins; an upgrade that keeps the same period is applied normally.
 
 ### REM-069 — Coupon maxUses conditional increment result is ignored
 
@@ -775,6 +811,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Reserve coupon usage atomically when issuing the invoice or check the update row count during application and define a safe outcome if the coupon limit was consumed. Do not silently apply a discount beyond maxUses.
 - **Owner/workstream:** Subscriptions/Coupons developer
 - **Acceptance criteria:** Concurrent purchases cannot exceed maxUses; a coupon limit race cannot leave a discounted paid invoice without a counted use or explicit compensation.
+- **Resolution (branch `fix/api/p1-remediation-batch9`, not yet merged):** the coupon use is reserved by one conditional UPDATE (`reserveCoupon`) whose row count decides the outcome, inside the invoice-locked transaction and before anything is applied. If the limit was already reached: a captured card payment is kept as an open `CapturedPaymentException` of the new kind `coupon_exhausted` (the invoice is voided with the note "Coupon limit reached", the subscription is not changed, audit `billing.coupon_exhausted`) for a platform person to refund or honour; manual confirmation and zero-value application refuse with 400 `COUPON_INVALID` and change nothing. maxUses can no longer be exceeded. Tests: `tests/subscriptions/coupon-max-uses.test.ts` (old-behaviour control, mutation-checked), `scripts/db/verify-coupon-max-uses.sh` (real PostgreSQL). Migration `20261116100000_coupon_exhausted_exception` adds the enum value. **Remaining:** the quote still shows a discount that may not be honoured if the last use is taken before payment (no reservation at issue time, so abandoned invoices never burn uses); the platform exceptions list and the frontend must display the new kind.
 
 ### REM-070 — Captured payments that cannot be applied have no recovery workflow
 
@@ -786,6 +823,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Persist a first-class exception state for captured-but-unapplied funds, alert platform billing support, expose it in platform billing reports, and provide a refund/manual reconciliation action. Never treat a provider success with mismatched amount as an ordinary failed payment.
 - **Owner/workstream:** Subscriptions/Platform Billing developer
 - **Acceptance criteria:** paid_on_void, duplicate capture and amount mismatch create an actionable reconciliation record and cannot be silently lost.
+- **Resolution (branch `fix/api/p1-remediation-batch5`, not yet merged) **: new table `CapturedPaymentException` (kinds `paid_on_void`, `duplicate_payment`, `amount_mismatch`, `superseded`; status `open` until resolved), written in the SAME transaction as the attempt, one row per attempt (a replayed webhook adds nothing). Amount mismatch is now an exception rather than an ordinary failed payment. Platform endpoints list open items with the open count and amount and resolve them (`refunded`, `applied_manually`, `dismissed`, with a mandatory note, audited). **Remaining:** no automatic provider refund (a person refunds at the provider and records it); no alert/notification to billing support beyond the existing audit entry and the open count on the list (a follow-up if wanted); the web console for this queue is frontend work and not part of this PR.
 
 ### REM-071 — Platform invoice overdue query parses the string false as true
 
@@ -797,6 +835,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Use explicit string parsing for true/false (or a shared boolean query schema) and reject invalid values.
 - **Owner/workstream:** Subscriptions API developer
 - **Acceptance criteria:** HTTP tests prove overdue=true filters overdue, overdue=false disables the filter, and invalid strings are rejected.
+- **Resolution (branch `fix/api/p1-remediation-batch11`, not yet merged):** `overdue` is parsed from the text `true`/`false` (anything else is a validation error); `?overdue=false` no longer means true. Tests: `tests/audit/audit-date-range.test.ts`.
 
 ### REM-072 — Subscription/billing lifecycle has no dedicated automated test suite
 
@@ -831,6 +870,8 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Payments/Gateway Settlements/Ledger developer
 - **Acceptance criteria:** Only one settlement write path exists; every settlement journal has a GatewaySettlement record and itemized payment links; clearing balance equals unsettled confirmed online payments after every operation.
 
+- **Resolution (branch `fix/api/p1-remediation-batch3`, merged into `refactor/api` as PR #16):** Confirmed in source (both routes mounted; the web app does not call the legacy one), then fixed by retiring the legacy route: `POST /api/v1/payments/online/settlements` still checks `payments.settle` and then returns `410 SETTLEMENT_ENDPOINT_MOVED` pointing to `/api/v1/finance/settlements`; the controller method and container registration are removed, so there is one settlement write path. A gross/fee-only journal cannot be mapped to named payments, so delegating was not possible. **Consumers:** none found in this repository (not `apps/web`, not its git history, not `packages/contracts`, no OpenAPI); only docs mention the route. External consumers cannot be ruled out from the repo, so the retired route logs a warning with the caller's user id: check the logs for `[REM-074]` before relying on the retirement. **Remaining:** `RecordSettlementUseCase` and the tests that construct it are unreachable and should be deleted; existing clearing balances created by past legacy settlements are not reconciled automatically (use Gateway Settlements' unsettled report).
+
 ### REM-075 — Gateway Settlements has no dedicated parser/matcher/database/HTTP tests
 
 - **Module:** Gateway Settlements
@@ -863,6 +904,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Use a transactional outbox/audit event in the same tenant transaction for business mutations, then reliably relay it to the public audit store. For public/platform mutations, use an outbox in the same public transaction. Preserve best-effort request behavior while making critical audit delivery durable and idempotent.
 - **Owner/workstream:** Platform architecture/Audit
 - **Acceptance criteria:** A rolled-back business transaction produces no committed audit event; a committed mutation always has a durable outbox event that is eventually delivered to public AuditLog.
+- **Resolution (branch `fix/api/p1-remediation-batch8`, not yet merged):** audit events logged inside a school transaction are saved in a per-school `AuditOutbox` table in that same transaction (tenant migration `20261116090000_audit_outbox`), so a rolled-back change leaves no audit event and a committed one always has a durable event; an outbox failure fails the transaction. A minute-interval `audit-outbox` job relays events to the public `AuditLog` with the event's own id and `skipDuplicates` (idempotent), with row claims/leases, per-event back-off and Sentry reporting. Tests: `tests/audit/audit-outbox.test.ts` (mutation-checked), `scripts/db/verify-audit-outbox.sh` (real PostgreSQL: rollback, concurrent claims, lease). **Remaining:** platform/public-schema mutations have no outbox (no public transaction context); audit calls made after a commit stay direct best-effort writes; up to about a minute of delivery delay; the apply step of the migration to every existing school schema is a deploy action.
 
 ### REM-078 — Audit endDate filter excludes the requested calendar day after midnight
 
@@ -874,6 +916,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Use an exclusive next-day bound (`createdAt < startOfNextDay`) in a defined timezone, or normalize endDate to end-of-day. Validate startDate <= endDate.
 - **Owner/workstream:** Audit API developer
 - **Acceptance criteria:** Tests prove start/end date filters include all events on both requested calendar days and exclude the following day.
+- **Resolution (branch `fix/api/p1-remediation-batch11`, not yet merged):** a date-only `endDate` is inclusive of its calendar day (exclusive bound at the next Lagos midnight), `startDate` starts at Lagos midnight, values with a time are used exactly, and a start after the end is rejected. Tests: `tests/audit/audit-date-range.test.ts`.
 
 ### REM-079 — Audit persistence has no centralized redaction for sensitive before/after values
 
@@ -885,6 +928,8 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Define a central audit-safe serializer with per-entity allowlists and recursive redaction for credentials, tokens, secrets, bank account numbers and sensitive personal fields. Review every caller and migrate old unsafe records where feasible.
 - **Owner/workstream:** Security/Audit + module owners
 - **Acceptance criteria:** Automated tests prove secret fields are removed before persistence for auth, users, students, guardians, finance, payroll and platform billing events.
+
+- **Resolution (branch `fix/api/p1-remediation-batch2`, not yet merged):** Confirmed, then fixed (safety net). `AuditService.log` passes `oldValue`, `newValue` and `metadata` through `redactAuditValue` (`audit-redaction.ts`): credential-named keys (password/hash, OTP/PIN, token, secret, API/private key, authorization, cookie, signature, CVV) are replaced with `[REDACTED]` at any depth, bank/card/identity numbers keep only the last four characters, and bigint/Date become JSON-safe. Keys are matched as whole words, so `shipping`, `mapping`, `hasPassword`, `tokenType` are untouched. **Remaining:** per-entity allowlists and the caller inventory stay with each module owner, and already-stored unsafe records are not migrated.
 
 ### REM-080 — Audit read/query behavior lacks school/platform isolation and enrichment tests
 
@@ -907,6 +952,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Apply a shared safeWebUrl schema that permits only HTTPS (or HTTP where explicitly required) and rejects credentials/unsafe protocols. Prefer HTTPS for public legal and asset links.
 - **Owner/workstream:** Platform Settings/security
 - **Acceptance criteria:** DTO tests reject javascript:, data:, ftp: and other non-web protocols while accepting valid HTTPS URLs.
+- **Resolution (branch `fix/api/p1-remediation-batch11`, not yet merged):** verified already fixed in the current code: terms/privacy links use the shared https-only `nullableHttpsUrl` (no credentials, length-capped) and the logo can only be set through the upload endpoint (`logoUrl: z.never`). Source-level test added. Tests: `tests/audit/audit-date-range.test.ts`.
 
 ### REM-082 — Platform settings changes are not audited
 
@@ -929,6 +975,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Enforce one singleton row with a fixed unique key or database constraint and use atomic upsert/seed initialization. Avoid creating state as a side effect of public GET where possible.
 - **Owner/workstream:** Platform Settings developer
 - **Acceptance criteria:** Concurrent first reads leave exactly one row and every subsequent read/update targets that row.
+- **Resolution (branch `fix/api/p1-remediation-batch11`, not yet merged):** migration `20261116110000_platform_settings_singleton` keeps the most recently updated row and adds a one-row unique index; `find()` recovers from a lost create race (P2002). Real-PostgreSQL proof: `scripts/db/verify-settings-singleton.sh`. **Remaining:** the public GET can still create the first row (now safe). Tests: `tests/audit/audit-date-range.test.ts`.
 
 ### REM-084 — SchoolSettings singleton can create duplicate rows on concurrent first updates
 
@@ -940,6 +987,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Add a fixed singleton key/unique constraint in the tenant schema and use an atomic upsert. Include duplicate-row cleanup in migration preflight.
 - **Owner/workstream:** School Settings developer
 - **Acceptance criteria:** Concurrent first updates in a tenant produce one canonical settings row and all later reads return it.
+- **Resolution (branch `fix/api/p1-remediation-batch11`, not yet merged):** tenant migration `20261116110000_school_settings_singleton` does the same for SchoolSettings; `upsert` updates the winner's row when it loses the create race. Same script. **Deploy:** run the tenant migration on every school schema (it deletes extra rows, keeping the latest). Tests: `tests/audit/audit-date-range.test.ts`.
 
 ### REM-085 — Replacing school stamp/signature leaves old public storage objects orphaned
 
@@ -1040,6 +1088,8 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Notifications/Platform developer
 - **Acceptance criteria:** IN_APP, EMAIL and SMS each reach the requested channel; recipient rows become SENT/FAILED/READ appropriately; parent state reflects actual completion.
 
+- **Resolution (branch `fix/api/p1-remediation-batch1`, not yet merged):** Confirmed, then fixed. Email/SMS recipients are now queued as platform jobs and delivered by the existing `deliverPlatformRecipient` worker path, which records SENT/FAILED per row; in-app rows are SENT at creation. The parent is PROCESSING while anything is waiting and is COMPLETED only when no row is PENDING/QUEUED (immediately for in-app-only sends). If the queue is down the rows stay PENDING and the parent stays QUEUED. **Retry window fixed in the integration review:** a failed try that the queue will repeat keeps the row QUEUED and the parent open (the worker passes `finalAttempt`); only the last try marks FAILED and settles. **Remaining:** there is no PARTIAL/FAILED parent state (needs an enum migration; failures are visible per recipient), and no stale-row requeue for platform recipients yet (the school-side `requeueStale` has no platform equivalent).
+
 ### REM-094 — School announcement with no channel-deliverable recipients dereferences an empty notification ID
 
 - **Module:** Notifications / School Announcements
@@ -1050,17 +1100,20 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** After building messages, reject when the array is empty with a stable NO_DELIVERABLE_RECIPIENTS error and return counts for recipients omitted due to missing contact.
 - **Owner/workstream:** Notifications developer
 - **Acceptance criteria:** Email-only/SMS-only announcement with no usable contact returns a clear 4xx and creates no notification rows.
+- **Resolution (branch `fix/api/p1-remediation-batch12`, not yet merged):** the send use case refuses an announcement with no reachable recipient (400 `NO_DELIVERABLE_RECIPIENTS`, with counts) before dispatching, guards against an empty dispatch result, and reports `skippedNoContact` in the response and audit. Tests: `tests/notifications/batch12-dispatch.test.ts` (mutation-checked).
 
 ### REM-095 — Explicit empty platform schoolIds is treated as a broadcast to all schools
 
 - **Module:** Notifications / Platform Announcements
 - **Priority:** P1 — unintended mass communication
-- **Status:** Confirmed DTO/use-case behavior
+- **Status:** **Mitigated / deferred — NOT fully resolved.** The empty-list broadcast is fixed; the implicit "all schools" shape is still accepted (compatibility switch) until the web composer sends `broadcastAll: true` and `PLATFORM_BROADCAST_STRICT=true` is enabled
 - **Evidence:** DTO comment says schoolIds null means all schools. SendPlatformNotificationUseCase initializes schoolIds to [] and uses the all-active-schools query whenever schoolIds.length===0, including when the client explicitly submits an empty array.
 - **Risk:** A UI that submits an empty selection can unintentionally broadcast a message to every active school.
 - **Recommended action:** Distinguish omitted/null broadcast from an explicitly empty array. Reject empty arrays with a validation error; preferably require an explicit broadcastAll=true confirmation and separate permission/confirmation UX.
 - **Owner/workstream:** Platform Notifications developer
 - **Acceptance criteria:** Omitted/null target can broadcast only through explicit broadcast intent; schoolIds=[] never broadcasts.
+- **Mitigation (branches `fix/api/p1-remediation-batch1` and `batch2`, not yet merged):** The reported bug is fixed: `schoolIds: []` is a 400 (DTO and use case, before anything is saved); `broadcastAll: true` is the explicit broadcast; contradictory combinations are 400. **Legacy path, now behind a switch:** the web composer sends "All schools" as no fields at all (`schoolIds: undefined`, no `broadcastAll`), so omitting both is still accepted, but it is logged and marked `metadata.implicitBroadcast`. `PLATFORM_BROADCAST_STRICT=true` refuses it with a 400 before anything is saved. Switch it on after the web composer sends `broadcastAll: true` (exact change in `docs/backend/modules/notifications.md`).
+- **Closure condition:** mark Resolved only when (1) the web composer sends `broadcastAll: true` for "All schools", (2) `PLATFORM_BROADCAST_STRICT=true` is set in every environment, and (3) the env check is replaced by a DTO rule that requires one of `schoolIds` / `broadcastAll`.
 
 ### REM-096 — Platform notification sends are not audited
 
@@ -1084,6 +1137,8 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Notifications/Platform developer
 - **Acceptance criteria:** A partially failed broadcast can resume without duplicating completed deliveries; repeated API requests with the same idempotency key return the original broadcast.
 
+- **Resolution (branch `fix/api/p1-remediation-batch2`, not yet merged):** Confirmed, then fixed without a migration. The request may carry `idempotencyKey` (body or `Idempotency-Key` header). The notification id is derived from (operator, key), so the primary key makes a repeated or concurrent send one broadcast; a retry returns the original and resumes it. Recipient rows are created only if missing (`@@unique([notificationId, schoolId, channel])`, `skipDuplicates`), rows already SENT are never touched, and PENDING/QUEUED rows are handed to the queue again (job id = row id, so the queue drops repeats). The notification stores a request fingerprint (title, message, type, channels, audience, metadata); the same key with a different fingerprint is a 400 before any row is touched. **Remaining (see notifications guide, "Known limitations"):** FAILED rows are not re-driven by a resend (the failed job is retained under the same id); no background requeue of platform rows that were never queued or whose job was lost; a send without a key cannot be resumed, and the web composer does not send an `idempotencyKey` yet (so no browser retry is protected today); no per-recipient lease or summary field.
+
 ### REM-098 — School dispatch notification header and recipient chunks are not atomic
 
 - **Module:** Notifications / School Dispatch
@@ -1094,6 +1149,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Use one tenant transaction for header plus all recipient rows where feasible. For very large audiences, persist a dispatch batch with expected recipient count and resumable chunk cursor, then mark complete only when all recipients are accounted for.
 - **Owner/workstream:** Notifications developer
 - **Acceptance criteria:** Injected chunk failure either rolls back the complete dispatch or leaves a resumable batch with accurate counts and no duplicate recipients.
+- **Resolution (branch `fix/api/p1-remediation-batch12`, not yet merged):** the dispatcher writes the notification header and all its recipient rows in one tenant transaction and queues after the commit; a failure leaves nothing behind. Tests include an old-behaviour control (header and partial audience remain). **Remaining:** one long transaction for a very large audience; the transaction is a fake in tests, real `withTenantTransaction` is not run here.
 
 ### REM-099 — External notification delivery is at-least-once without provider idempotency
 
@@ -1127,6 +1183,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Apply a post-render subject length/one-line validation after placeholder substitution. Use a safe deterministic truncation or fail the recipient with a clear template-render error.
 - **Owner/workstream:** Message Templates/Notifications developer
 - **Acceptance criteria:** Long placeholder values cannot produce invalid outbound email subjects; tests cover multi-placeholder expansion and control characters.
+- **Resolution (branch `fix/api/p1-remediation-batch12`, not yet merged):** `finishSubject` makes every rendered subject one line and at most 120 characters (cut on character boundaries with an ellipsis), applied to email subjects and plain titles. Tests in `batch12-dispatch.test.ts` (mutation-checked, header-injection and emoji cases).
 
 ### REM-102 — Concurrent duplicate webhook deliveries can both claim an in-progress event
 
@@ -1138,6 +1195,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Add a distinct PROCESSING state plus claim token/lease owner and expiry. Claim only FAILED or stale PROCESSING rows with compare-and-swap; a fresh PROCESSING/RECEIVED event must return duplicate/in-progress.
 - **Owner/workstream:** Webhooks/Platform developer
 - **Acceptance criteria:** Two concurrent requests for one event produce exactly one handler invocation; a crashed processor becomes reclaimable only after lease expiry.
+- **Resolution (branch `fix/api/p1-remediation-batch4`, not yet merged):** migration `20261115100000_webhook_event_lease` adds the `processing` state and `claimToken`/`claimExpiresAt`. `begin` creates events as `processing` with a 5-minute lease; a redelivery claims only a `failed` event or one whose lease expired (single conditional update, so one winner), and a live lease answers `409 WEBHOOK_IN_PROGRESS` so the provider retries later. `finish` needs the current token, so a processor that lost its lease cannot overwrite the new owner. The console retry uses the same claim. Tests: `webhook-lease.test.ts` (with a no-lease control and a mutation check) and real-PostgreSQL `scripts/db/verify-webhook-lease.sh`. **Remaining:** a processor slower than the lease can overlap its successor, so handlers must stay idempotent (they are: fee payments, subscriptions, transfers); no automatic retry of failed events (REM-103); run `prisma generate` after pulling (new enum value and columns).
 
 ### REM-103 — Failed webhook events have no automatic retry path
 
@@ -1149,6 +1207,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Add bounded exponential-backoff retries using a durable queue/worker, with a dead-letter state and alert after the retry limit. If manual-only is deliberate, add monitoring/alerts and an operational response-time target.
 - **Owner/workstream:** Webhooks/Platform Operations
 - **Acceptance criteria:** Failed events are automatically retried within a bounded window or trigger an actionable alert; no failed payment event can remain unnoticed.
+- **Resolution (branch `fix/api/p1-remediation-batch12`, not yet merged):** `AutoRetryWebhooksUseCase` + a minute-interval `webhook-retry` job: back-off 2^attempts minutes (cap 6 h), 6 attempts in all, lease-protected, one `webhook.dead` audit event and a Sentry alert at the limit; ignored is final. Tests: `tests/webhooks/webhook-auto-retry.test.ts` (mutation-checked). **Remaining:** a permanently failing event is retried for about an hour before it is declared dead; handlers must stay idempotent per event key (they are, per REM-102).
 
 ### REM-104 — Webhook tests do not cover real HTTP signature/raw-body and concurrent DB claims
 
@@ -1248,6 +1307,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Mount requestContext as the first app middleware, before CORS/webhook/global limiter/optional auth. Ensure the webhook path also receives a context if it is expected to have correlation IDs. Configure proxy trust separately before relying on req.ip.
 - **Owner/workstream:** API Infrastructure/Audit
 - **Acceptance criteria:** HTTP integration test confirms x-request-id response header, RequestContext fields in audit, and actor/impersonation enrichment after authenticate.
+- **Resolution (branch `fix/api/p1-remediation-batch1`, not yet merged):** Confirmed, then fixed. `requestContext` is the first `app.use` (before helmet, CORS, the webhook entry, the global limiter and optional auth); `x-request-id` is exposed through CORS. Covered by middleware, wiring and audit-enrichment tests. `req.ip` still depends on `TRUST_PROXY` being set correctly (REM-115).
 
 ### REM-113 — Query and route-parameter Zod parse results are discarded
 
@@ -1259,6 +1319,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Store parsed data in a typed request-local field (e.g. res.locals.validatedQuery/validatedParams) and require controllers to consume it, or parse in the controller and pass parsed values. Do not reassign Express's getter-only req.query directly.
 - **Owner/workstream:** API Infrastructure
 - **Acceptance criteria:** Tests prove numeric/boolean coercion, defaults, transforms and unknown-key stripping are reflected in controller/use-case inputs for query and params.
+- **Resolution (branch `fix/api/request-validation-errors`, 2026-11-21):** `validate` now stores the parsed result: body to `req.body`, params to `req.params`, query to `res.locals.validated.query` (read with `validated(res, part, raw)`). Only five query routes use the middleware (feedback list, four notification lists); the feedback list controller now reads the parsed query, so page/limit are numbers with defaults and the 100 cap. About 79 other controllers already `parse(req.query)` themselves and are unchanged. Tests: `tests/infrastructure/validate.middleware.test.ts`.
 
 ### REM-114 — Validation, 404 and rate-limit errors do not share one response envelope
 
@@ -1270,6 +1331,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Centralize validation errors through the global handler or a shared serializer; give 404 ROUTE_NOT_FOUND and 429 RATE_LIMITED; standardize errors as a stable field map with documented value type.
 - **Owner/workstream:** API Infrastructure
 - **Acceptance criteria:** Contract tests assert one common error envelope for Zod, AppError, unknown route, CORS and rate-limit responses.
+- **Resolution (branch `fix/api/request-validation-errors`, 2026-11-21):** Validation failures now go through the global handler (`VALIDATION_ERROR`, field map of strings); the 404 handler returns `ROUTE_NOT_FOUND`; the six rate limiters return `RATE_LIMITED`. The webhook limiter is left as is (provider-facing). The old middleware's per-field arrays are gone: the frontend should read `errors[field]` as a string.
 
 ### REM-115 — Rate limiting is not configured for reverse proxies or multiple API instances
 
@@ -1281,6 +1343,8 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Configure trust proxy to the exact trusted proxy chain/hop count for deployment, never blindly trust all forwarded headers. Use a shared Redis-backed rate-limit store for multi-instance deployments. Verify health/static/API behavior and per-user/IP policies.
 - **Owner/workstream:** API Infrastructure/DevOps
 - **Acceptance criteria:** Production-like tests prove distinct client IPs receive distinct limits behind the trusted proxy and all replicas share one limit state.
+
+- **Resolution (branch `fix/api/p1-remediation-batch2`, not yet merged):** Partly pre-existing, now complete in code. `TRUST_PROXY` (explicit trusted hops, never trust-everyone) was already merged. Added an opt-in Redis store (`RATE_LIMIT_STORE=redis`) with one atomic script per hit, per-limiter key prefixes, and fail-open on Redis errors; the Lua was verified against a real Redis (20 parallel hits counted exactly 1..20). **Remaining:** set `RATE_LIMIT_STORE=redis` and the right `TRUST_PROXY` in each multi-replica deployment; the production-like multi-replica test is a DevOps check, and the global 100/15-minute limit still runs before auth.
 
 ### REM-116 — Entitlement warn-mode decisions are not exposed to clients
 

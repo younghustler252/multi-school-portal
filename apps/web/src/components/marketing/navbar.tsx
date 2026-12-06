@@ -1,42 +1,41 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Menu, LayoutDashboard } from "lucide-react";
 import { Logo } from "@/components/layout/logo";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { COMPANY } from "@/config/company";
+import { PlatformName } from "@/components/layout/platform-name";
 import { getLastPortal } from "@/lib/last-portal-storage";
 import { buildSubdomainUrl } from "@/lib/subdomain-url";
+import { ROUTES } from "@/lib/routes";
 
 const NAV_LINKS = [
 	{ href: "/", label: "Home" },
-	{ href: "/pricing", label: "Pricing" },
+	{ href: ROUTES.public.pricing, label: "Pricing" },
 ];
+
+const subscribeToPortal = () => () => {};
+const getDashboardHref = () => {
+	const portal = getLastPortal();
+	if (!portal) return null;
+	return portal.type === "super_admin"
+		? buildSubdomainUrl("admin", "/dashboard")
+		: buildSubdomainUrl(portal.subdomain, ROUTES.school.dashboard);
+};
+const getServerDashboardHref = (): string | null => null;
 
 export function Navbar() {
 	const [menuOpen, setMenuOpen] = useState(false);
-	const [dashboardHref, setDashboardHref] = useState<string | null>(null);
-
-	// Reads from localStorage — must run client-side after mount, not during
-	// SSR, so this intentionally starts null and fills in on mount.
-	useEffect(() => {
-		const portal = getLastPortal();
-		if (!portal) return;
-		setDashboardHref(
-			portal.type === "super_admin"
-				? buildSubdomainUrl("admin", "/dashboard")
-				: buildSubdomainUrl(portal.subdomain, "/school-admin/dashboard")
-		);
-	}, []);
+	const dashboardHref = useSyncExternalStore(subscribeToPortal, getDashboardHref, getServerDashboardHref);
 
 	return (
 		<header className="sticky top-0 z-50 border-b border-border bg-background/80 backdrop-blur">
 			<div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:px-6">
-				<Link href="/" className="flex items-center gap-2">
+				<Link href={ROUTES.public.landing} className="flex items-center gap-2">
 					<Logo size={28} />
-					<span className="font-semibold tracking-tight">{COMPANY.name}</span>
+					<span className="font-semibold tracking-tight"><PlatformName /></span>
 				</Link>
 
 				<nav className="hidden items-center gap-8 text-sm font-medium md:flex">
@@ -54,8 +53,8 @@ export function Navbar() {
 						} />
 					) : (
 						<>
-							<Button variant="ghost" size="sm" className="hidden sm:inline-flex" nativeButton={false} render={<Link href="/login">Log in</Link>} />
-							<Button size="sm" nativeButton={false} render={<Link href="/register">Get started</Link>} />
+							<Button variant="ghost" size="sm" className="hidden sm:inline-flex" nativeButton={false} render={<Link href={ROUTES.auth.login}>Log in</Link>} />
+							<Button size="sm" nativeButton={false} render={<Link href={ROUTES.auth.register}>Get started</Link>} />
 						</>
 					)}
 
@@ -80,7 +79,7 @@ export function Navbar() {
 						))}
 						{!dashboardHref && (
 							<Link
-								href="/login"
+								href={ROUTES.auth.login}
 								onClick={() => setMenuOpen(false)}
 								className="rounded-md px-3 py-2.5 text-sm font-medium hover:bg-muted sm:hidden"
 							>

@@ -2,9 +2,9 @@ import { Request, Response, NextFunction } from "express";
 import { ListStaffUseCase, GetStaffUseCase, GetMyStaffProfileUseCase, ExportStaffUseCase } from "../usecases/staff-queries.usecases";
 import { CreateStaffUseCase } from "../usecases/create-staff.usecase";
 import { UpdateStaffUseCase } from "../usecases/update-staff.usecase";
-import { SetStaffBranchesUseCase } from "../usecases/staff-branches.usecase";
+import { SetStaffBranchesUseCase, ListAssignableBranchesUseCase } from "../usecases/staff-branches.usecase";
 import { DeactivateStaffUseCase, ReactivateStaffUseCase } from "../usecases/staff-status.usecases";
-import { InviteStaffUseCase, ChangeStaffRolesUseCase } from "../usecases/staff-portal.usecases";
+import { InviteStaffUseCase, ChangeStaffRolesUseCase, ListAssignableStaffRolesUseCase } from "../usecases/staff-portal.usecases";
 import { GetMyClassesUseCase, GetStaffAssignmentsUseCase } from "../usecases/staff-assignments.usecases";
 import { sendSuccess, sendCreated } from "../../../shared/utils/api-response";
 import { getAccess } from "../../../infrastructure/middleware/rbac.middleware";
@@ -15,8 +15,8 @@ import { StaffActor } from "../domain/staff.types";
 interface Dependencies {
     listStaffUseCase: ListStaffUseCase; getStaffUseCase: GetStaffUseCase; getMyStaffProfileUseCase: GetMyStaffProfileUseCase;
     exportStaffUseCase: ExportStaffUseCase; createStaffUseCase: CreateStaffUseCase; updateStaffUseCase: UpdateStaffUseCase;
-    setStaffBranchesUseCase: SetStaffBranchesUseCase; deactivateStaffUseCase: DeactivateStaffUseCase; reactivateStaffUseCase: ReactivateStaffUseCase;
-    inviteStaffUseCase: InviteStaffUseCase; changeStaffRolesUseCase: ChangeStaffRolesUseCase;
+    setStaffBranchesUseCase: SetStaffBranchesUseCase; listAssignableBranchesUseCase: ListAssignableBranchesUseCase; deactivateStaffUseCase: DeactivateStaffUseCase; reactivateStaffUseCase: ReactivateStaffUseCase;
+    inviteStaffUseCase: InviteStaffUseCase; changeStaffRolesUseCase: ChangeStaffRolesUseCase; listAssignableStaffRolesUseCase: ListAssignableStaffRolesUseCase;
     getMyClassesUseCase: GetMyClassesUseCase; getStaffAssignmentsUseCase: GetStaffAssignmentsUseCase;
 }
 
@@ -63,11 +63,13 @@ export class StaffController {
     me   = async (req: Request, res: Response, next: NextFunction) => { try { sendSuccess(res, await this.d.getMyStaffProfileUseCase.execute(schoolIdOf(req), getAccess(req)), "Profile retrieved successfully"); } catch (e) { next(e); } };
     create = async (req: Request, res: Response, next: NextFunction) => { try { sendCreated(res, await this.d.createStaffUseCase.execute(schoolIdOf(req), req.body, actorOf(req)), "Staff member created successfully"); } catch (e) { next(e); } };
     update = async (req: Request, res: Response, next: NextFunction) => { try { sendSuccess(res, await this.d.updateStaffUseCase.execute(schoolIdOf(req), idOf(req), req.body, actorOf(req)), "Staff member updated successfully"); } catch (e) { next(e); } };
+    assignableBranches = async (req: Request, res: Response, next: NextFunction) => { try { sendSuccess(res, await this.d.listAssignableBranchesUseCase.execute(actorOf(req)), "Assignable branches retrieved successfully"); } catch (e) { next(e); } };
     setBranches = async (req: Request, res: Response, next: NextFunction) => { try { sendSuccess(res, await this.d.setStaffBranchesUseCase.execute(schoolIdOf(req), idOf(req), req.body, actorOf(req)), "Branches updated successfully"); } catch (e) { next(e); } };
     deactivate = async (req: Request, res: Response, next: NextFunction) => { try { sendSuccess(res, await this.d.deactivateStaffUseCase.execute(schoolIdOf(req), idOf(req), req.body ?? {}, actorOf(req)), "Staff member deactivated successfully"); } catch (e) { next(e); } };
     reactivate = async (req: Request, res: Response, next: NextFunction) => { try { sendSuccess(res, await this.d.reactivateStaffUseCase.execute(schoolIdOf(req), idOf(req), actorOf(req)), "Staff member reactivated successfully"); } catch (e) { next(e); } };
     invite = async (req: Request, res: Response, next: NextFunction) => { try { sendCreated(res, await this.d.inviteStaffUseCase.execute(schoolIdOf(req), idOf(req), req.body, actorOf(req)), "Invitation sent"); } catch (e) { next(e); } };
     changeRoles = async (req: Request, res: Response, next: NextFunction) => { try { sendSuccess(res, await this.d.changeStaffRolesUseCase.execute(schoolIdOf(req), idOf(req), req.body, actorOf(req)), "Roles updated successfully"); } catch (e) { next(e); } };
+    assignableRoles = async (req: Request, res: Response, next: NextFunction) => { try { sendSuccess(res, await this.d.listAssignableStaffRolesUseCase.execute(actorOf(req)), "Assignable roles retrieved successfully"); } catch (e) { next(e); } };
     myClasses = async (req: Request, res: Response, next: NextFunction) => { try { sendSuccess(res, await this.d.getMyClassesUseCase.execute(getAccess(req)), "Classes retrieved successfully"); } catch (e) { next(e); } };
     assignments = async (req: Request, res: Response, next: NextFunction) => { try { sendSuccess(res, await this.d.getStaffAssignmentsUseCase.execute(idOf(req), getAccess(req)), "Assignments retrieved successfully"); } catch (e) { next(e); } };
 }

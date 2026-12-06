@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, ArrowRight } from "lucide-react";
@@ -13,18 +12,12 @@ import { LoginSelection } from "@/features/auth/components/login-selection";
 import { usePublicSchoolInfo } from "@/features/school/hooks/use-school";
 import { loginSchema, LoginFormValues } from "@/features/auth/schemas/login.schema";
 import { saveLastPortal } from "@/lib/last-portal-storage";
+import { useCurrentSubdomain } from "@/lib/use-current-subdomain";
+import { currentDeployment } from "@/lib/deployment";
+import { ROUTES } from "@/lib/routes";
 
 export default function PortalLoginPage() {
-	const [subdomain, setSubdomain] = useState<string | null>(null);
-
-	useEffect(() => {
-		const hostname = window.location.hostname;
-		const parts = hostname.split(".");
-		const isLocalhostSub = hostname.endsWith(".localhost");
-		if (isLocalhostSub ? parts.length > 1 : parts.length > 2) {
-			setSubdomain(parts[0]);
-		}
-	}, []);
+	const subdomain = useCurrentSubdomain();
 
 	const { data: schoolInfo, isLoading: schoolLoading, isError: schoolNotFound } = usePublicSchoolInfo(subdomain ?? "");
 
@@ -55,12 +48,12 @@ export default function PortalLoginPage() {
 					<div className="mx-auto grid size-14 place-items-center rounded-2xl bg-muted text-muted-foreground">
 						<span className="text-xl font-bold">?</span>
 					</div>
-					<h1 className="mt-5 text-xl font-semibold tracking-tight">We couldn't find this school</h1>
+					<h1 className="mt-5 text-xl font-semibold tracking-tight">We couldn&apos;t find this school</h1>
 					<p className="mt-2 text-sm text-muted-foreground">
-						There's no school portal at <span className="font-medium text-foreground">{subdomain}</span>. Check the link, or head back home.
+						There&apos;s no school portal at <span className="font-medium text-foreground">{subdomain}</span>. Check the link, or head back home.
 					</p>
-					<a href="/" className="mt-6 inline-block text-sm font-medium text-primary hover:underline">
-						Go to schoolos.app →
+					<a href={ROUTES.public.landing} className="mt-6 inline-block text-sm font-medium text-primary hover:underline">
+						Go to {currentDeployment().baseDomain} →
 					</a>
 				</div>
 			</div>
@@ -121,7 +114,7 @@ export default function PortalLoginPage() {
 					<div className="space-y-1.5">
 						<div className="flex items-center justify-between">
 							<Label htmlFor="password">Password</Label>
-							<a href="/forgot-password" className="text-xs text-muted-foreground hover:text-primary">
+							<a href={ROUTES.auth.forgotPassword} className="text-xs text-muted-foreground hover:text-primary">
 								Forgot password?
 							</a>
 						</div>

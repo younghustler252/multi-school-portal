@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { ArrowRight, Check, PartyPopper, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRouter } from "next/navigation";
@@ -42,13 +42,11 @@ export default function SchoolSetupWizardPage() {
 	const progress = useOnboardingProgress();
 	const { data: school } = useMySchool();
 	const router = useRouter();
-	const [visitedStep, setVisitedStep] = useState<OnboardingStepKey | null>(null);
-
-	useEffect(() => {
-		if (!progress.isLoading) {
-			setVisitedStep(progress.currentStep);
-		}
-	}, [progress.currentStep, progress.isLoading]);
+	// The step the person opened. It follows the saved progress whenever that moves (and waits while it loads).
+	const [visitedStep, setVisitedStep] = useKeyedState<OnboardingStepKey | null>(
+		[progress.isLoading, progress.currentStep],
+		() => (progress.isLoading ? null : progress.currentStep),
+	);
 
 	const activeStep = visitedStep ?? progress.currentStep;
 	const isDocumentsVerified = progress.completed.documents;

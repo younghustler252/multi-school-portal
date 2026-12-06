@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useRef } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Loader2, ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/layout/page-header";
@@ -35,11 +36,9 @@ export default function PlatformSettingsPage() {
 	const removeLogo = useRemovePlatformLogo();
 	const fileInput = useRef<HTMLInputElement>(null);
 
-	const [form, setForm] = useState<UpdatePlatformSettingsDto>({});
-
-	useEffect(() => {
-		if (!settings) return;
-		setForm({
+	// The form starts from the saved settings and starts over whenever fresh settings arrive (for example after saving).
+	const [form, setForm] = useKeyedState<UpdatePlatformSettingsDto>([settings], () =>
+		settings ? {
 			platformName: settings.platformName,
 			supportEmail: settings.supportEmail,
 			supportPhone: settings.supportPhone ?? "",
@@ -52,8 +51,8 @@ export default function PlatformSettingsPage() {
 			maintenanceMode: settings.maintenanceMode,
 			maintenanceMessage: settings.maintenanceMessage ?? "",
 			announcementBanner: settings.announcementBanner ?? "",
-		});
-	}, [settings]);
+		} : {},
+	);
 
 	function update<K extends keyof UpdatePlatformSettingsDto>(key: K, value: UpdatePlatformSettingsDto[K]) {
 		setForm((prev) => ({ ...prev, [key]: value }));
@@ -110,7 +109,7 @@ export default function PlatformSettingsPage() {
 	if (isLoading) {
 		return (
 			<>
-				<PageHeader title="Platform settings" description="Configure global settings for the SchoolOS platform." />
+				<PageHeader title="Platform settings" description="Configure global settings for the platform." />
 				<div className="space-y-4">
 					<Skeleton className="h-48 rounded-xl" />
 					<Skeleton className="h-48 rounded-xl" />
@@ -124,7 +123,7 @@ export default function PlatformSettingsPage() {
 		<>
 			<PageHeader
 				title="Platform settings"
-				description="Configure global settings for the SchoolOS platform."
+				description="Configure global settings for the platform."
 				actions={
 					<Button onClick={handleSave} className="w-full sm:w-auto" disabled={updateSettings.isPending}>
 						{updateSettings.isPending && <Loader2 className="size-4 animate-spin" />}

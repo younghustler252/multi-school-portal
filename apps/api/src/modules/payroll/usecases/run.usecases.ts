@@ -62,9 +62,17 @@ export class CreateRunUseCase extends Base {
         if (await d.payrollRunRepository.existsForMonth(dto.periodYear, dto.periodMonth)) throw payrollErrors.runExists(dto.periodYear, dto.periodMonth);
 
         const number = runNumber(String(dto.periodYear), await d.numberSequenceService.next("payroll_run", String(dto.periodYear)));
-        const run = await d.payrollRunRepository.create({
-            runNumber: number, periodYear: dto.periodYear, periodMonth: dto.periodMonth, payDate: parseDay(dto.payDate), notes: dto.notes ?? null, createdById: actorUserId,
-        });
+        // The check above is only a friendly early answer; the partial unique index PayrollRun_one_live_per_month is what stops two
+        // simultaneous requests both creating a live run (REM-037).
+        let run;
+        try {
+            run = await d.payrollRunRepository.create({
+                runNumber: number, periodYear: dto.periodYear, periodMonth: dto.periodMonth, payDate: parseDay(dto.payDate), notes: dto.notes ?? null, createdById: actorUserId,
+            });
+        } catch (e) {
+            if ((e as { code?: string })?.code === "P2002") throw payrollErrors.runExists(dto.periodYear, dto.periodMonth);
+            throw e;
+        }
         await d.auditService.log({ userId: actorUserId, schoolId, action: "payroll.run.created", entity: "PayrollRun", entityId: run.id, newValue: { runNumber: number, period: monthLabel(dto.periodYear, dto.periodMonth) } });
         return respond(d, run);
     }
@@ -151,7 +159,7 @@ export class ApproveRunUseCase extends Base {
         if (run.createdById === actorUserId && !settings.allowSelfApproval) throw payrollErrors.selfApproval();
 
         // Above the school's second approval amount two different people approve: the first only records who, the second posts the run
-        const steps = approvalsRequired(run.grossKobo + run.employerCostKobo, settings);
+        const steps = approvalsRequired(run.employerCostKobo, settings)   // the amount of the run is its total cost to the school (gross + employer contributions), counted once (REM-038);
         if (steps === 2) {
             if (!run.firstApprovedById) {
                 if (!(await d.payrollRunRepository.transition(id, ["PENDING_APPROVAL"], run.version, { firstApprovedById: actorUserId, firstApprovedAt: this.now() }))) throw payrollErrors.runChanged();
@@ -244,13 +252,18 @@ export class ReverseRunUseCase extends Base {
         if (run.status !== "APPROVED") throw payrollErrors.runState(run.status, "reversed");
         const reason = dto.reason.trim();
         if (!reason) throw payrollErrors.reasonRequired();
+        // Cheap early answer; the check that counts is the one inside the transaction below (REM-044).
+        if (await d.salaryTransferRepository?.hasLiveTransfers(id)) throw payrollErrors.hasTransfersReverse();
 
         await this.transaction(async () => {
+            // Claim the run first (compare-and-set locks its row): a transfer start that is queued behind this sees CANCELLED and is refused,
+            // and one that got in first is seen here, so the accrual is never reversed under a transfer that is moving or has paid.
+            const ok = await d.payrollRunRepository.transition(id, ["APPROVED"], run.version, { status: "CANCELLED", cancelledAt: this.now(), cancelledById: actorUserId, cancelReason: reason });
+            if (!ok) throw payrollErrors.runChanged();
+            if (await d.salaryTransferRepository?.hasLiveTransfers(id)) throw payrollErrors.hasTransfersReverse();
             await d.postingService.reverse(run.accrualJournalId!, { reason, entryDate: dto.entryDate, actorUserId });
             await d.loanRepository.reverseRepayments(run.payslips.map(p => p.id), this.now());
             await d.payrollRunRepository.markPayslipsVoid(id);
-            const ok = await d.payrollRunRepository.transition(id, ["APPROVED"], run.version, { status: "CANCELLED", cancelledAt: this.now(), cancelledById: actorUserId, cancelReason: reason });
-            if (!ok) throw payrollErrors.runChanged();
         });
         await d.auditService.log({ userId: actorUserId, schoolId, action: "payroll.run.reversed", entity: "PayrollRun", entityId: id, oldValue: { status: "APPROVED" }, newValue: { status: "CANCELLED", reason } });
         return respond(d, await loadRun(d, id));
@@ -281,6 +294,8 @@ export class PayRunUseCase extends Base {
                 status: "PAID", paidAt: this.now(), paidById: actorUserId, paidOn: parseDay(paidOn), paidFromAccountId: account.id, paymentReference: dto.reference ?? null, paymentJournalId: posted.journal.id,
             });
             if (!ok) throw payrollErrors.runChanged();
+            // A transfer started after the early check above would be paid twice (bank and books): look again with the run claimed (REM-044)
+            if (await d.salaryTransferRepository?.hasLiveTransfers(id)) throw payrollErrors.hasTransfers();
             await d.payrollRunRepository.markPayslipsPaid(id, this.now(), dto.reference ?? null);
         });
         await d.auditService.log({

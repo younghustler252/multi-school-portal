@@ -1,5 +1,6 @@
 "use client";
 
+import { currentDeployment, schoolHostLabel } from "@/lib/deployment";
 import { useState } from "react";
 import { useParams, useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -9,10 +10,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { DocumentReviewPanel } from "@/features/super-admin/components/document-review-panel";
 import { ImpersonateButton } from "@/features/super-admin/components/impersonate-button";
-import { SchoolBillingHistory } from "@/features/super-admin/components/school-billing-history";
+import { SchoolBillingPanel } from "@/features/super-admin/components/school-billing-panel";
 import { SchoolActivityFeed } from "@/features/super-admin/components/school-activity-feed";
-import { ChangePlanDialog } from "@/features/super-admin/components/change-plan-dialog";
-import { usePlans } from "@/features/plans/hooks/use-plans";
+import { useAccess } from "@/lib/use-access";
 import { ResetAdminPasswordButton } from "@/features/super-admin/components/reset-admin-password-button";
 import { useAdminSchool, useSuspendSchool, useActivateSchool } from "@/features/super-admin/hooks/use-school-management";
 import { formatNaira } from "@/lib/format-money";
@@ -25,7 +25,7 @@ export default function AdminSchoolDetailPage() {
 	const router = useRouter();
 
 	const { data: school, isLoading } = useAdminSchool(params.id);
-	const { data: plans } = usePlans();
+	const canChangePlan = useAccess().can("platform.subscriptions.manage");
 
 	const suspendSchool = useSuspendSchool();
 	const activateSchool = useActivateSchool();
@@ -69,12 +69,12 @@ export default function AdminSchoolDetailPage() {
 				<div>
 					<h1 className="text-2xl font-semibold tracking-tight">{school.name}</h1>
 					<p className="mt-1 text-sm text-muted-foreground">
-						{school.subdomain}.schoolos.app · {school.planName ?? "No plan"} plan · joined {new Date(school.createdAt).toLocaleDateString()}
+						{schoolHostLabel(currentDeployment(), school.subdomain)} · {school.planName ?? "No plan"} plan · joined {new Date(school.createdAt).toLocaleDateString()}
 					</p>
 				</div>
 				<div className="flex flex-wrap gap-2">
 					<ResetAdminPasswordButton schoolId={school.id} />
-					<Button nativeButton={false} variant="outline" onClick={() => setChangePlanOpen(true)}>Change plan</Button>
+					{canChangePlan && <Button nativeButton={false} variant="outline" onClick={() => setChangePlanOpen(true)}>Change plan</Button>}
 					{school.status === "active" ? (
 						<Button nativeButton={false} variant="outline" onClick={() => setConfirmSuspend(true)}>
 							<Ban className="size-4" /> Suspend
@@ -122,7 +122,7 @@ export default function AdminSchoolDetailPage() {
 					<div className="mb-4 font-medium">School profile</div>
 					<dl className="space-y-3 text-sm">
 						{[
-							["Subdomain", `${school.subdomain}.schoolos.app`],
+							["Subdomain", `${schoolHostLabel(currentDeployment(), school.subdomain)}`],
 							["Email", school.email],
 							["Phone", school.phone ?? "—"],
 							["Category", school.schoolCategory.replace("_", " + ")],
@@ -141,21 +141,12 @@ export default function AdminSchoolDetailPage() {
 					</dl>
 				</div>
 
-				<SchoolBillingHistory schoolId={params.id} />
+				<SchoolBillingPanel schoolId={params.id} changePlanOpen={changePlanOpen} onChangePlanOpenChange={setChangePlanOpen} />
 			</div>
 
 			<div className="mt-6">
 				<SchoolActivityFeed schoolId={params.id} />
 			</div>
-
-			{/* plans prop still needs a real source — see note below */}
-			<ChangePlanDialog
-				schoolId={school.id}
-				currentPlanId={null}
-				plans={plans ?? []}
-				open={changePlanOpen}
-				onOpenChange={setChangePlanOpen}
-			/>
 
 			<ConfirmDialog
 				open={confirmSuspend}

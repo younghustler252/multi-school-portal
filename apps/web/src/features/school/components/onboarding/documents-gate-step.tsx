@@ -1,5 +1,6 @@
 "use client";
 
+import { buildSubdomainUrl } from "@/lib/subdomain-url";
 import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Clock, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -7,7 +8,7 @@ import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { FileDrop } from "@/components/ui/file-drop";
-import { COMPANY } from "@/config/company";
+import { PlatformName } from "@/components/layout/platform-name";
 import { useMyDocuments } from "@/features/school/hooks/use-school-document";
 import { schoolApi } from "@/features/school/services/school.api";
 import type { SchoolDocumentType, UploadDocumentExtraFields } from "@/features/school/types/school-document.types";
@@ -16,6 +17,7 @@ import { queryClient } from "@/lib/api/query-client";
 import { getSavedSubdomain, clearSavedSubdomain } from "@/lib/onboarding-storage";
 
 import { ProprietorIdDialog } from "./proprietor-id-dialog";
+import { ROUTES } from "@/lib/routes";
 
 interface DocumentsGateStepProps {
 	isVerified: boolean;
@@ -39,11 +41,7 @@ export function DocumentsGateStep({ isVerified, onVerified, schoolCategory }: Do
 		hasRedirected.current = true;
 		clearSavedSubdomain();
 
-		const isLocal = window.location.hostname.endsWith(".localhost");
-		const target = isLocal
-			? `http://${subdomain}.localhost:3000/login?verified=true`
-			: `https://${subdomain}.schoolos.app/login?verified=true`;
-		window.location.href = target;
+		window.location.href = buildSubdomainUrl(subdomain, `${ROUTES.auth.login}?verified=true`);
 	}, [isVerified]);
 
 	async function handleUpload(file: File, type: SchoolDocumentType, extra?: UploadDocumentExtraFields) {
@@ -123,14 +121,14 @@ export function DocumentsGateStep({ isVerified, onVerified, schoolCategory }: Do
 					<div>
 						<div className="text-sm font-medium">Why we ask for this</div>
 						<p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-							Verification protects parents and confirms your school is a real, registered institution before you start collecting fees through {COMPANY.name}. Documents are reviewed privately and never shared.
+							Verification protects parents and confirms your school is a real, registered institution before you start collecting fees through <PlatformName />. Documents are reviewed privately and never shared.
 						</p>
 					</div>
 				</div>
 			</div>
 
 			<div className="text-xs text-muted-foreground">
-				Showing the documents required for your school type — you can also add supporting documents if you'd like.
+				Showing the documents required for your school type — you can also add supporting documents if you&apos;d like.
 			</div>
 
 			<div className="space-y-6">

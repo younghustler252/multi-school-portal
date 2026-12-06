@@ -20,6 +20,7 @@ const defaultTransaction = async <T>(fn: () => Promise<T>): Promise<T> => {
     return withTenantTransaction(async () => fn());
 };
 
+const BANK_TRANSFERS = "bank transfers";   // the reference the run and payslips get when transfers paid them
 const NOT_YET_CONFIRMED: TransferStatus[] = ["PENDING", "SENDING", "PROCESSING", "UNKNOWN"];
 
 /*
@@ -28,6 +29,9 @@ const NOT_YET_CONFIRMED: TransferStatus[] = ["PENDING", "SENDING", "PROCESSING",
 |             when every salary of the run is paid, marks the run and its payslips PAID.
 |   failed    marks the transfer FAILED with the reason. Nothing is booked.
 |   reversed  the bank returned the money: the booking is reversed through the posting service. If the success was never seen, it is booked first.
+|             If the run had been marked PAID because of its transfers, it goes back to APPROVED and this person's payslip back to FINAL, in the
+|             same transaction (REM-049): the run is only PAID while every salary is paid. A retry that succeeds pays the run again. A run paid
+|             by hand (not "bank transfers") is not touched.
 | Repeats are harmless (same status = no change). A contradiction (a failure for a transfer already paid) changes nothing and is audited.
 */
 export class TransferOutcomeService {
@@ -78,9 +82,27 @@ export class TransferOutcomeService {
             const posted = await d.postingService.reverse(current.journalId!, { reason: info.reason ?? "The bank returned this salary transfer", actorUserId: info.actorUserId });
             const ok = await d.salaryTransferRepository.update(t.id, ["SUCCESS"], { status: "REVERSED", reversalJournalId: posted.journal.id, failureReason: info.reason ?? "Returned by the bank" });
             if (!ok) throw transferErrors.changed();
+            await this.reopenAfterReturn(t);
         });
         await audit("payroll.transfer.reversed", { amountKobo: t.amountKobo.toString(), status: "REVERSED" });
         return { result: "applied", status: "REVERSED" };
+    }
+
+    /*
+    | A returned salary makes the payslip (and, if it was PAID, the run) unpaid again. Runs inside the reversal's transaction.
+    | The run is only reopened while it is PAID by transfers. The payslip is judged on its OWN reference ("bank transfers"), not the run's: after
+    | the first return clears the run's reference, a later return from the same run must still reopen its own payslip. Anything paid by hand is left alone.
+    */
+    private async reopenAfterReturn(t: SalaryTransferEntity): Promise<void> {
+        const d = this.d;
+        const run = await d.payrollRunRepository.findById(t.runId);
+        if (!run) return;
+        if (run.status === "PAID") {
+            if (run.paymentReference !== BANK_TRANSFERS) return;   // paid by hand: not touched
+            const ok = await d.payrollRunRepository.transition(run.id, ["PAID"], run.version, { status: "APPROVED", paidAt: null, paidById: null, paidOn: null, paidFromAccountId: null, paymentReference: null });
+            if (!ok) throw transferErrors.changed();
+        }
+        await d.payrollRunRepository.markPayslipUnpaid(t.payslipId, BANK_TRANSFERS);
     }
 
     /* Books the payment and marks the transfer SUCCESS in one transaction. The journal's key is the transfer id, so a repeat never books twice. */
@@ -112,8 +134,8 @@ export class TransferOutcomeService {
         const today = todayInFinanceZone(this.now());
         const accounts = new Set((await d.salaryTransferRepository.listByRun(runId)).filter(x => x.status === "SUCCESS").map(x => x.fromAccountId));
         const ok = await d.payrollRunRepository.transition(runId, ["APPROVED"], run.version, {
-            status: "PAID", paidAt: this.now(), paidById, paidOn: parseDay(today), paidFromAccountId: accounts.size === 1 ? [...accounts][0] : null, paymentReference: "bank transfers",
+            status: "PAID", paidAt: this.now(), paidById, paidOn: parseDay(today), paidFromAccountId: accounts.size === 1 ? [...accounts][0] : null, paymentReference: BANK_TRANSFERS,
         });
-        if (ok) await d.payrollRunRepository.markPayslipsPaid(runId, this.now(), "bank transfers");
+        if (ok) await d.payrollRunRepository.markPayslipsPaid(runId, this.now(), BANK_TRANSFERS);
     }
 }

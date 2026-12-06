@@ -16,7 +16,7 @@ interface DefaultTeacherCardProps {
 
 export function DefaultTeacherCard({ subjectId, defaultTeacherId }: DefaultTeacherCardProps) {
 	const setDefaultTeacher = useSetSubjectDefaultTeacher();
-	const { data: staffData } = useStaffList({ limit: 200 });
+	const { data: staffData } = useStaffList({ category: "teaching", limit: 100 });
 	const [staffId, setStaffId] = useState(defaultTeacherId ?? "");
 	const [editing, setEditing] = useState(false);
 
@@ -55,7 +55,7 @@ export function DefaultTeacherCard({ subjectId, defaultTeacherId }: DefaultTeach
 				<div>
 					<h3 className="font-medium">Default teacher</h3>
 					<p className="mt-0.5 text-xs text-muted-foreground">
-						This subject will always default to this teacher in every class, regardless of your school's teaching model.
+						This subject will always default to this teacher in every class, regardless of your school&apos;s teaching model.
 					</p>
 				</div>
 			</div>

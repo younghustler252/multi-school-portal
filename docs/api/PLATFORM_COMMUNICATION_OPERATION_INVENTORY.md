@@ -7,19 +7,19 @@
 | Area | Route files | Operations |
 |---|---:|---:|
 | Authentication and invitations | 1 | 17 |
-| User profile, access and platform account support | 1 | 13 |
-| School profile and platform school administration | 2 | 24 |
+| User profile, access and platform account support | 1 | 14 |
+| School profile and platform school administration | 2 | 26 |
 | Public plans and platform plan administration | 2 | 10 |
-| School billing and platform subscription administration | 2 | 22 |
+| School billing and platform subscription administration | 2 | 23 |
 | School and platform audit | 2 | 2 |
 | Notifications | 1 | 9 |
 | Message templates | 1 | 5 |
 | Automation | 1 | 6 |
 | Platform settings | 1 | 2 |
-| School settings | 1 | 6 |
+| School settings | 1 | 7 |
 | Webhook provider ingress and platform console | 1 | 5 |
 | Feedback | 1 | 7 |
-| **Total** | **17** | **128** |
+| **Total** | **17** | **133** |
 
 Counts are route declarations, not unique URL strings. The provider webhook ingress is a separate exported router in the webhook route file and is counted in addition to the four platform-console declarations.
 
@@ -59,7 +59,7 @@ Mount: `/auth`.
 
 Important auth semantics: login uses per-(email + IP) attempt tracking in addition to the route IP limiter; generic invalid-credential responses avoid revealing account membership. Invite acceptance supports existing and new global accounts, claims the invite atomically, and compensates on failure across public and tenant data stores. Persona switching is tenant-bound. Impersonation-token exchange is separate from the platform school impersonation initiation endpoint.
 
-## Users — 13 operations
+## Users — 14 operations
 
 Mount: `/users`.
 
@@ -75,13 +75,14 @@ Mount: `/users`.
 | GET | `/me/sessions` | Authenticated; tenant ownership validation |
 | DELETE | `/me/sessions/:id` | Authenticated; tenant ownership validation |
 | POST | `/schools/:schoolId/admin/reset-password` | Platform permission `platform.users.manage`; `ResetAdminPasswordDto` |
-| GET | `/:id` | Platform permission `platform.users.manage` |
+| GET | `/` | Platform permission `platform.users.view`; query `ListPlatformUsersQuery` (paginated list) |
+| GET | `/:id` | Platform permission `platform.users.view` |
 | POST | `/:id/deactivate` | Platform permission `platform.users.manage`; `DeactivateUserDto` |
 | POST | `/:id/reactivate` | Platform permission `platform.users.manage` |
 
 The `/me` routes are current-account operations. The last four are platform support/account administration and must not be exposed as ordinary school-user profile routes.
 
-## School profile and platform school administration — 24 operations
+## School profile and platform school administration — 26 operations
 
 ### School self-service — mount `/schools`
 
@@ -94,6 +95,8 @@ The `/me` routes are current-account operations. The last four are platform supp
 | GET | `/documents` | `school.documents.manage` |
 | POST | `/documents` | `school.documents.manage`; multipart `document`, 5 MB maximum; `UploadDocumentDto` |
 | POST | `/payment-setup` | `school.payments.manage`; requires verified school; `SetupPaymentDto` |
+| GET | `/banks` | `school.payments.manage`; requires verified school; per-user limit 60/min |
+| POST | `/payment-setup/verify` | `school.payments.manage`; requires verified school; `VerifyBankAccountDto`; per-user limit 20/min |
 | GET | `/dashboard` | `school.dashboard.view` |
 | GET | `/setup-checklist` | `school.update` |
 
@@ -141,7 +144,7 @@ Platform school provisioning, verification, suspension and impersonation are pri
 | PUT | `/:id/reactivate` | `platform.plans.manage` |
 | POST | `/:id/clone` | `platform.plans.manage`; `ClonePlanDto` |
 
-## Subscriptions and billing — 22 operations
+## Subscriptions and billing — 23 operations
 
 ### School subscription — mount `/subscriptions`
 
@@ -171,6 +174,7 @@ The route file composes shared `view` and `manage` middleware arrays; resolve th
 | GET | `/` | `platform.subscriptions.view` |
 | GET | `/stats` | `platform.subscriptions.view` |
 | GET | `/invoices` | `platform.subscriptions.view` |
+| GET | `/schools/:schoolId/invoices` | `platform.subscriptions.view`; one school's invoices, newest due date first |
 | PUT | `/invoices/:id/void` | `platform.subscriptions.manage`; `VoidInvoiceDto` |
 | PUT | `/invoices/:id/mark-paid` | `platform.subscriptions.manage`; `MarkInvoicePaidDto` |
 | GET | `/:schoolId` | `platform.subscriptions.view` |
@@ -242,7 +246,7 @@ Mount: `/platform/settings`.
 
 Existing remediation items REM-081 and REM-082 cover unsafe URL protocol validation and missing audit logging for platform setting changes. Do not duplicate those findings in a new handoff.
 
-## School settings — 6 operations
+## School settings — 7 operations
 
 Mount: `/school-settings`. All routes use authenticated school tenant guards.
 
@@ -254,6 +258,7 @@ Mount: `/school-settings`. All routes use authenticated school tenant guards.
 | PUT | `/preferences` | `school_settings.manage`; `UpdateSchoolPreferencesDto` |
 | POST | `/stamp` | `school_settings.manage`; multipart upload field `stamp`; tenant context re-established |
 | POST | `/signature` | `school_settings.manage`; multipart upload field `signature`; tenant context re-established |
+| POST | `/letterhead` | `school_settings.manage` + plan feature `report_cards.letterhead`; multipart upload field `letterhead`, 5 MB; tenant context re-established |
 
 Both uploads use in-memory Multer storage, a one-file limit and `BRANDING_IMAGE_MAX_BYTES`; the domain route comment specifies PNG, JPEG or WebP up to 2 MB. The controller rejects missing files and delegates image validation/storage to `UploadStampUseCase`.
 

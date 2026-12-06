@@ -16,12 +16,14 @@ import {
 } from "@/components/ui/select";
 import { Logo } from "@/components/layout/logo";
 import { COMPANY } from "@/config/company";
+import { PlatformName } from "@/components/layout/platform-name";
 import { useAuthStore } from "@/stores/auth.store";
 import { useRegisterForm } from "@/features/auth/hooks/use-register-form";
 import { RegisterStepper } from "@/components/marketing/register-stepper";
 import { ApiErrorResponse } from "@/types/api-response";
 import { saveSubdomain } from "@/lib/onboarding-storage";
 import { cn } from "@/lib/utils";
+import { ROUTES } from "@/lib/routes";
 
 export default function RegisterPage() {
 	const router = useRouter();
@@ -79,7 +81,7 @@ export default function RegisterPage() {
 			const result = await registerSchoolAdmin(values);
 			console.log("auth result",result)
 			saveSubdomain(result.subdomain);
-			router.push(`/verify-email?email=${encodeURIComponent(values.email)}`);
+			router.push(`${ROUTES.auth.verifyEmail}?email=${encodeURIComponent(values.email)}`);
 		} catch (err) {
 			const apiErr = err as ApiErrorResponse;
 			setServerError(apiErr.message || "Registration failed — please check your details and try again.");
@@ -90,13 +92,13 @@ export default function RegisterPage() {
 	return (
 		<div className="min-h-screen bg-hero-radial">
 			<div className="mx-auto max-w-2xl px-6 py-10">
-				<Link href="/" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+				<Link href={ROUTES.public.landing} className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
 					<ArrowLeft className="size-4" /> Back to home
 				</Link>
 
 				<div className="mt-8 flex items-center gap-2">
 					<Logo size={36} />
-					<span className="font-semibold tracking-tight">{COMPANY.name}</span>
+					<span className="font-semibold tracking-tight"><PlatformName /></span>
 				</div>
 
 				<h1 className="mt-8 text-3xl font-semibold tracking-tight">Register your school</h1>
@@ -322,8 +324,8 @@ export default function RegisterPage() {
 				</div>
 
 				<p className="mt-6 text-center text-sm text-muted-foreground">
-					Already have a school on {COMPANY.name}?{" "}
-					<Link href="/login" className="font-medium text-primary hover:underline">
+					Already have a school on <PlatformName />?{" "}
+					<Link href={ROUTES.auth.login} className="font-medium text-primary hover:underline">
 						Log in
 					</Link>
 				</p>
