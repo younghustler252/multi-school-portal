@@ -218,3 +218,92 @@ describe("salary transfers: odd events and the books", () => {
         assert.equal(sums.d, sums.c);
     });
 });
+
+describe("salary transfers: a returned salary is not 'paid' (REM-049)", () => {
+    const slip = (t: any, runId: string, staffId: string) => t.w.runs.get(runId).payslips.find((p: any) => p.staffId === staffId);
+    async function paidRun() {
+        const t = transfersWorld(); const run = await t.approvedRun(); await t.startRun(run.id);
+        t.provider.script.push({ state: "success" }, { state: "success" });
+        await t.sendRun(run.id);
+        assert.equal(t.w.runs.get(run.id).status, "PAID");
+        return { t, run, [Symbol.iterator]: null };
+    }
+
+    it("a returned transfer puts the run back to APPROVED and only that person's payslip back to FINAL", async () => {
+        const { t, run } = await paidRun();
+        const a = [...t.transfers.values()][0];
+        await t.events.execute("school-1", "transfer.reversed", { reference: a.reference, reason: "Account closed" });
+        const r = t.w.runs.get(run.id);
+        assert.equal(r.status, "APPROVED");
+        assert.deepEqual([r.paidAt, r.paidById, r.paidOn, r.paidFromAccountId, r.paymentReference], [null, null, null, null, null]);
+        const returned = slip(t, run.id, a.staffId), other = t.w.runs.get(run.id).payslips.find((p: any) => p.id !== a.payslipId && p.status !== "VOID");
+        assert.deepEqual([returned.status, returned.paidAt, returned.paymentReference], ["FINAL", null, null]);
+        assert.equal(other.status, "PAID");
+    });
+
+    it("two returns in the same run, one after the other: each reopens its own payslip (issue #87)", async () => {
+        const { t, run } = await paidRun();
+        const [a, b] = [...t.transfers.values()];
+        await t.events.execute("school-1", "transfer.reversed", { reference: a.reference });
+        let r = t.w.runs.get(run.id);
+        assert.equal(r.status, "APPROVED"); assert.equal(r.paymentReference, null);   // the run's reference is already cleared here
+        assert.equal(slip(t, run.id, a.staffId).status, "FINAL");
+        assert.equal(slip(t, run.id, b.staffId).status, "PAID");                       // the other transfer is still good
+        await t.events.execute("school-1", "transfer.reversed", { reference: b.reference });
+        r = t.w.runs.get(run.id);
+        assert.equal(r.status, "APPROVED");
+        const [ra, rb] = [slip(t, run.id, a.staffId), slip(t, run.id, b.staffId)];
+        assert.deepEqual([ra.status, ra.paidAt, ra.paymentReference, rb.status, rb.paidAt, rb.paymentReference], ["FINAL", null, null, "FINAL", null, null]);
+        assert.deepEqual([t.transfers.get(a.id).status, t.transfers.get(b.id).status], ["REVERSED", "REVERSED"]);
+        assert.equal(t.w.balance("a-bank"), 0n);                                       // both returns are back in the books
+    });
+
+    it("a payslip paid another way is not reopened by a later return, and a successful payslip stays PAID", async () => {
+        const { t, run } = await paidRun();
+        const [a, b] = [...t.transfers.values()];
+        await t.events.execute("school-1", "transfer.reversed", { reference: a.reference });
+        slip(t, run.id, b.staffId).paymentReference = "CHQ-9";                          // b's payslip now carries a hand-paid reference
+        await t.events.execute("school-1", "transfer.reversed", { reference: b.reference });
+        assert.equal(slip(t, run.id, b.staffId).status, "PAID");
+        assert.equal(slip(t, run.id, a.staffId).status, "FINAL");
+    });
+
+    it("a retry that succeeds makes the run and the payslip PAID again", async () => {
+        const { t, run } = await paidRun();
+        const a = [...t.transfers.values()][0];
+        await t.events.execute("school-1", "transfer.reversed", { reference: a.reference });
+        t.provider.script.push({ state: "success" });
+        await t.retry.execute(a.id, "school-1", "bursar-1", {});
+        await t.sendRun(run.id);
+        assert.equal(t.w.runs.get(run.id).status, "PAID");
+        assert.equal(slip(t, run.id, a.staffId).status, "PAID");
+        assert.equal(t.w.runs.get(run.id).paymentReference, "bank transfers");
+    });
+
+    it("a return before the run was complete changes nothing on the run or payslips", async () => {
+        const t = transfersWorld(); const run = await t.approvedRun(); await t.startRun(run.id);
+        t.provider.script.push({ state: "success" }, { state: "pending" });
+        await t.sendRun(run.id);
+        const a = [...t.transfers.values()].find(x => x.status === "SUCCESS")!;
+        await t.events.execute("school-1", "transfer.reversed", { reference: a.reference });
+        assert.equal(t.w.runs.get(run.id).status, "APPROVED");
+        assert.ok(t.w.runs.get(run.id).payslips.every((p: any) => p.status === "FINAL"));
+    });
+
+    it("a run paid by hand (not by transfers) is left alone", async () => {
+        const { t, run } = await paidRun();
+        t.w.runs.get(run.id).paymentReference = "CHQ-77";
+        const a = [...t.transfers.values()][0];
+        await t.events.execute("school-1", "transfer.reversed", { reference: a.reference });
+        assert.equal(t.w.runs.get(run.id).status, "PAID");
+        assert.equal(slip(t, run.id, a.staffId).status, "PAID");
+    });
+
+    it("the books still reverse: the returned money is back and the transfer is REVERSED", async () => {
+        const { t } = await paidRun();
+        const [a, b] = [...t.transfers.values()];
+        await t.events.execute("school-1", "transfer.reversed", { reference: a.reference });
+        assert.equal(t.transfers.get(a.id).status, "REVERSED");
+        assert.equal(t.w.balance("a-bank"), -b.amountKobo);
+    });
+});

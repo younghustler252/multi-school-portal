@@ -5,6 +5,7 @@ import { IFeeInvoiceRepository } from "../../fees/repositories/fee-invoice.repos
 import { ILedgerAccountRepository } from "../../ledger/repositories/ledger-account.repository";
 import { PaymentConfirmationService } from "../services/payment-confirmation.service";
 import { PostingService } from "../../ledger/services/posting.service";
+import { koboOut } from "../../ledger/mappers/kobo";
 import { PaymentMapper } from "../mappers/payment.mapper";
 import { AuditService } from "../../audit/services/audit.service";
 import { ActorType } from "../../audit/domain/audit.enums";
@@ -140,6 +141,10 @@ export class ConfirmOnlinePaymentUseCase {
 }
 
 /*
+| DEPRECATED (REM-074): no HTTP route reaches this any more and it is no longer registered in the container. It posted a gross/fee journal with
+| no settlement record, so the same payments could be settled again in Gateway Settlements. Settle through that module. The class stays only for
+| the tests that still build it; remove it with them.
+|
 | RECORD A SETTLEMENT (brief rule 4): the gateway paid the school's bank. Dr bank (what arrived), Dr bank and gateway charges (the fee),
 | Cr online payments clearing (the gross). When every settlement is recorded, the clearing account is back to nothing.
 | The same gateway settlement reference never posts twice.
@@ -173,6 +178,6 @@ export class RecordSettlementUseCase {
             userId: actorUserId, schoolId, action: "payments.online.settled", entity: "JournalEntry", entityId: posted.journal.id,
             newValue: { grossKobo: dto.grossKobo.toString(), feeKobo: dto.feeKobo.toString(), accountId: bank.id, settledOn: on, reference: dto.reference ?? null },
         });
-        return { journalId: posted.journal.id, journalNumber: posted.journal.number, receivedKobo: Number(received), feeKobo: Number(dto.feeKobo), grossKobo: Number(dto.grossKobo) };
+        return { journalId: posted.journal.id, journalNumber: posted.journal.number, receivedKobo: koboOut(received), feeKobo: koboOut(dto.feeKobo), grossKobo: koboOut(dto.grossKobo) };
     }
 }

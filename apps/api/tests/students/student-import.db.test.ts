@@ -1,11 +1,9 @@
 /*
 | STUDENT IMPORT against a real database (a throwaway school with every tenant migration applied).
 | Runs only when TEST_DATABASE_URL is set (the database name must contain "test"). Tests share one seeded school and run in order.
-| (The plan-limit guard loads the app container, so Redis must be running.)
 */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { asValue } from "awilix";
 import { createTestSchool, dbTestsEnabled, skipReason, TestSchool } from "../helpers/test-database";
 import { mainBranchId } from "../helpers/test-database";
 import { PreviewStudentImportUseCase, ImportStudentsUseCase } from "../../src/modules/students/usecases/student-import.usecases";
@@ -18,19 +16,19 @@ const HEAD = "firstName,lastName,dateOfBirth,gender,admissionNumber,className,gu
 const csv = (...lines: string[]) => Buffer.from([HEAD, ...lines].join("\r\n") + "\r\n", "utf8");
 
 describe("student import (real database)", { skip: dbTestsEnabled ? false : skipReason }, () => {
-    let school: TestSchool; const audits: any[] = []; let S: any;
+    let school: TestSchool; const audits: any[] = []; let S: any; let entitlementsService: any;
     const actor = { userId: "user-admin" } as any;
     const db = () => (require("../../src/infrastructure/database/prisma/prisma.client") as any).getTenantClient();
-    const preview = (b: Buffer) => new PreviewStudentImportUseCase({ studentRepository: studentRepository() }).execute(school.schoolId, { buffer: b, name: "students.csv" });
+    const preview = (b: Buffer) => new PreviewStudentImportUseCase({ studentRepository: studentRepository(), entitlementsService }).execute(school.schoolId, { buffer: b, name: "students.csv" });
     const studentRepository = () => new StudentRepositoryImpl({ studentMapper: new StudentMapper() } as any);
-    const run = (b: Buffer) => new ImportStudentsUseCase({ studentRepository: studentRepository(), numberSequenceService: new NumberSequenceService(), auditService: { log: async (p: any) => { audits.push(p); } } } as any).execute(school.schoolId, { buffer: b, name: "students.csv" }, actor);
+    const run = (b: Buffer) => new ImportStudentsUseCase({ studentRepository: studentRepository(), numberSequenceService: new NumberSequenceService(), auditService: { log: async (p: any) => { audits.push(p); } }, entitlementsService } as any).execute(school.schoolId, { buffer: b, name: "students.csv" }, actor);
     const counts = async () => ({ students: await db().student.count(), enrolments: await db().enrolment.count(), guardians: await db().guardian.count(), links: await db().studentGuardian.count() });
     const limit = async (max: number | null) => {
-        const { container } = await import("../../src/container"); const { tenantMeters } = await import("../../src/foundation/foundation.container");
-        container.register({ entitlementsService: asValue({ checkLimit: async (_s: string, _k: string, adding: number) => {
+        const { tenantMeters } = await import("../../src/foundation/foundation.container");
+        entitlementsService = { checkLimit: async (_s: string, _k: string, adding: number) => {
             const current = await tenantMeters()["students.active"]();
             return max === null || current + adding <= max ? { allowed: true } : { allowed: false, reason: "limit_reached", limit: max, current };
-        } }) });
+        } };
     };
 
     before(async () => {
