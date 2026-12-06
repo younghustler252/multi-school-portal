@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { useMounted } from "@/lib/use-mounted";
 import { useTheme } from "next-themes";
 import { Menu, Search, Sun, Moon, UserCircle, Settings, LogOut, MessageSquarePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,7 @@ import { NotificationBell } from "./notification-bell";
 import { FeedbackDialog } from "@/features/feedback/components/feedback-dialog";
 import { notificationsPath } from "@/lib/nav-model";
 import { useAuthStore } from "@/stores/auth.store";
+import { ROUTES } from "@/lib/routes";
 
 interface TopbarProps {
 	onMenuClick: () => void;
@@ -20,18 +22,17 @@ interface TopbarProps {
 
 export function Topbar({ onMenuClick, searchPlaceholder = "Search…" }: TopbarProps) {
 	const { theme, setTheme } = useTheme();
-	const [mounted, setMounted] = useState(false);
+	const mounted = useMounted();
 	const [feedbackOpen, setFeedbackOpen] = useState(false);
 	const router = useRouter();
 	const logout = useAuthStore((s) => s.logout);
 	const user = useAuthStore((s) => s.user);
+	const persona = useAuthStore((s) => s.permissions?.persona ?? null);
 
 	async function handleLogout() {
 		await logout();
-		router.replace("/login");
+		router.replace(ROUTES.auth.login);
 	}
-
-	useEffect(() => { setMounted(true); }, []);
 
 	return (
 		<header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border bg-background/80 px-4 backdrop-blur md:px-6">
@@ -50,7 +51,7 @@ export function Topbar({ onMenuClick, searchPlaceholder = "Search…" }: TopbarP
 				{mounted && theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
 			</Button>
 
-			<NotificationBell inboxPath={notificationsPath("school")} />
+			<NotificationBell inboxPath={notificationsPath("school", persona)} />
 
 			<DropdownMenu>
 				<DropdownMenuTrigger
@@ -62,7 +63,7 @@ export function Topbar({ onMenuClick, searchPlaceholder = "Search…" }: TopbarP
 					}
 				/>
 				<DropdownMenuContent align="end" className="w-[min(20rem,calc(100vw-2rem))]">
-					<DropdownMenuItem onClick={() => router.push("/settings")}>
+					<DropdownMenuItem onClick={() => router.push(ROUTES.settings)}>
 						<Settings className="size-4" /> Account settings
 					</DropdownMenuItem>
 					<DropdownMenuItem onClick={() => setFeedbackOpen(true)}>

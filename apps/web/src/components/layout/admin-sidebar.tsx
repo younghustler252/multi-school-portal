@@ -10,7 +10,8 @@ import { cn } from "@/lib/utils";
 import { NAV_ICONS } from "@/lib/nav-config";
 import { visibleNav } from "@/lib/nav-model";
 import { useAuthStore } from "@/stores/auth.store";
-import { COMPANY } from "@/config/company";
+import { PlatformName } from "@/components/layout/platform-name";
+import { ROUTES } from "@/lib/routes";
 
 interface AdminSidebarProps {
 	isOpen: boolean;
@@ -25,9 +26,9 @@ function AdminSidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 	return (
 		<div className="flex h-full flex-col bg-sidebar/95 backdrop-blur-md text-sidebar-foreground">
 			<Link href="/dashboard" className="flex h-16 items-center gap-2 border-b border-sidebar-border px-5">
-				<Logo size={32} name={COMPANY.name} />
+				<Logo size={32} />
 				<div className="leading-tight">
-					<div className="font-semibold text-sidebar-foreground">{COMPANY.name}</div>
+					<div className="font-semibold text-sidebar-foreground"><PlatformName /></div>
 					<div className="text-[11px] text-muted-foreground">Platform Admin</div>
 				</div>
 			</Link>
@@ -56,7 +57,7 @@ function AdminSidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 			<Separator className="bg-sidebar-border" />
 
 			<div className="p-3">
-				<Link href="/" className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent/60">
+				<Link href={ROUTES.public.landing} className="flex items-center gap-2 rounded-md px-3 py-2 text-sm text-muted-foreground hover:bg-sidebar-accent/60">
 					<LogOut className="size-4" />
 					Back to landing
 				</Link>

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useKeyedState } from "@/lib/use-keyed-state";
 import { Loader2, Plus, School, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 
@@ -72,7 +73,8 @@ export function StructureStep({
 	onNext,
 	onBack,
 }: StructureStepProps) {
-	const [classes, setClasses] = useState<string[]>([]);
+	// Classes start from the preset for the school category and start over if the category changes.
+	const [classes, setClasses] = useKeyedState<string[]>([schoolCategory], () => classesForCategory(schoolCategory));
 	const [subjects, setSubjects] = useState<string[]>([]);
 	const [sections, setSections] = useState<string[]>([]);
 
@@ -86,12 +88,6 @@ export function StructureStep({
 	const createSubject = useCreateSubject();
 
 	const presetClasses = classesForCategory(schoolCategory);
-
-	// Automatically apply the appropriate Nigerian school preset
-	// when the school category is already known.
-	useEffect(() => {
-		setClasses(presetClasses);
-	}, [schoolCategory]);
 
 	function applyPreset() {
 		setClasses(presetClasses);

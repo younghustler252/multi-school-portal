@@ -16,18 +16,6 @@ export interface PaymentResponseData {
 	createdAt: string;
 }
 
-export interface InitializePaymentDto {
-	invoiceId: string;
-	callbackUrl?: string;
-	amountKobo?: number;
-}
-
-export interface InitializePaymentResponseData {
-	authorizationUrl: string;
-	accessCode: string;
-	reference: string;
-}
-
 export interface ListPaymentsParams {
 	page?: number;
 	limit?: number;
@@ -50,8 +38,8 @@ export interface VerifyBankAccountParams {
 	bankCode: string;
 }
 
+/* POST /schools/payment-setup/verify: the account number is never echoed back. */
 export interface VerifyBankAccountResponse {
-	accountNumber: string;
-	bankCode: string;
 	accountName: string;
+	accountNameMatchesSchool: boolean;
 }

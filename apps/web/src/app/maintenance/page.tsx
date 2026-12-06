@@ -11,7 +11,7 @@ export default function MaintenancePage() {
 			<div className="grid size-14 place-items-center rounded-full bg-muted">
 				<Wrench className="size-6 text-muted-foreground" />
 			</div>
-			<h1 className="text-xl font-semibold">We'll be back shortly</h1>
+			<h1 className="text-xl font-semibold">We&apos;ll be back shortly</h1>
 			<p className="max-w-sm text-sm text-muted-foreground">
 				{settings?.maintenanceMessage || "The platform is undergoing scheduled maintenance. Please check back soon."}
 			</p>

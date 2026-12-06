@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { Menu, Search, Sun, Moon, UserCircle, LogOut } from "lucide-react";
@@ -9,19 +9,23 @@ import {
 	DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuthStore } from "@/stores/auth.store";
+import { ROUTES } from "@/lib/routes";
+
+const subscribe = () => () => {};
+const getSnapshot = () => true;
+const getServerSnapshot = () => false;
 
 export function AdminTopbar({ onMenuClick }: { onMenuClick: () => void }) {
 	const { theme, setTheme } = useTheme();
-	const [mounted, setMounted] = useState(false);
+	const mounted = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 	const router = useRouter();
 	const logout = useAuthStore((s) => s.logout);
 	const user = useAuthStore((s) => s.user);
 
-	useEffect(() => { setMounted(true); }, []);
 
 	async function handleLogout() {
 		await logout();
-		router.replace("/login");
+		router.replace(ROUTES.auth.login);
 	}
 
 	return (

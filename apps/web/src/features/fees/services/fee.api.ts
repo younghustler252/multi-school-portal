@@ -41,9 +41,6 @@ export const feeApi = {
 	): Promise<ApiResponse<EnrichedInvoice>> =>
 		API.get(`/fees/invoices/${id}`),
 
-	getMyChildrenInvoices: (): Promise<ApiResponse<EnrichedInvoice[]>> =>
-		API.get("/fees/invoices/my-children"),
-
 	createInvoice: (
 		data: CreateInvoiceDto,
 	): Promise<ApiResponse<EnrichedInvoice>> =>
