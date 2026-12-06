@@ -12,6 +12,9 @@ function me(keys: string[], realm: "school" | "platform" = "school"): MyPermissi
 		realm, persona: realm === "school" ? "STAFF" : null, roles: [], holdsEverything: false,
 		permissions: keys.map((key) => ({ key, scope: "ALL" as const })),
 		branches: { all: [], assigned: [], schoolHasSeveral: false },
+		// Plan entitlements exist only in a school session; a platform session carries null (see MyPermissions in @schoolos/contracts).
+		entitlements: realm === "school" ? {} : null,
+		entitlementsNotReady: realm === "school" ? [] : null,
 	};
 }
 
