@@ -4,6 +4,9 @@ on:
     branches: [main, refactor/modules]
   pull_request:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -11,38 +14,68 @@ concurrency:
 jobs:
   api:
     runs-on: ubuntu-latest
-    timeout-minutes: 20                   # a hung test run must fail visibly, not sit for the 6 hour default
+    timeout-minutes: 30
     services:
-      redis:                              # some tests reach BullMQ; without Redis ioredis retries forever and `npm test` never exits
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: schoolos_ci
+          POSTGRES_PASSWORD: schoolos_ci
+          POSTGRES_DB: schoolos_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U schoolos_ci -d schoolos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
         image: redis:7
         ports: ["6379:6379"]
         options: >-
-          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      TEST_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      PUBLIC_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      TENANT_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: npm }
+        with:
+          node-version-file: .nvmrc
+          cache: npm
       - run: npm ci
-      # Regenerate the Prisma clients from the schemas so the typecheck below compares the code with the CURRENT schema,
-      # then make sure the copies committed in the repo are the same (if this step fails: run `npm run prisma:generate -w apps/api` and commit apps/api/src/generated).
-      - run: npm run prisma:generate -w apps/api
-        env:
-          PUBLIC_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
-          TENANT_DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      - name: Verify disposable PostgreSQL test database is configured
+        run: |
+          node -e "const u = new URL(process.env.TEST_DATABASE_URL); if (!/test/i.test(u.pathname)) process.exit(1); console.log('Dedicated test database configured:', u.pathname.slice(1));"
+          node -e "if (!process.env.PUBLIC_DATABASE_URL || !process.env.TENANT_DATABASE_URL) process.exit(1)"
+      - name: Generate Prisma clients
+        run: npm run prisma:generate -w apps/api
       - name: Committed Prisma clients are up to date
         run: git diff --exit-code -- apps/api/src/generated
-      - run: npm run typecheck -w apps/api
-      - run: npm test -w apps/api          # database tests are skipped unless TEST_DATABASE_URL is set; read the skips
+      - name: Apply public database migrations
+        run: npm run prisma:migrate:deploy:public -w apps/api
+      - name: API typecheck
+        run: npm run typecheck -w apps/api
+      - name: API tests (including PostgreSQL-backed suites)
+        run: npm test -w apps/api
 
   web:
     runs-on: ubuntu-latest
-    continue-on-error: true               # report only until the web app is brought up to date with the API; then remove this line
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: npm }
+        with:
+          node-version-file: .nvmrc
+          cache: npm
       - run: npm ci
-      # Tests first: they must stay green while the typecheck below is still red (a failing step stops the job).
       - run: npm run test -w apps/web
       - run: npm run typecheck -w apps/web
       - run: npm run lint -w apps/web
@@ -52,9 +85,12 @@ jobs:
 
   audit:
     runs-on: ubuntu-latest
-    continue-on-error: true               # report only for now; make it blocking once the baseline is clean
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version-file: .nvmrc, cache: npm }
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
