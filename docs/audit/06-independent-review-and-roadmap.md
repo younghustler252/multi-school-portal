@@ -373,3 +373,44 @@ Separate continuous engineering foundations from final production proof. Do not 
 ### 10.6 Updated roadmap status
 
 The roadmap now includes the backend scalability findings and explicitly retains deferred work. Start with R0.3/R0.4, then R0.5–R0.7 and API contract reconciliation. Continue product implementation in the agreed order. Final build/migration proof, capacity testing and operational rehearsals remain late gates after feature/schema freeze. The backend audit remains source-level in places: no multi-school load test, connection-exhaustion test or full 117-item register reconciliation has yet been demonstrated.
+
+
+## 11. Accepted sequencing decision — staged frontend/API reconciliation
+
+**This section supersedes the placement of comprehensive frontend/API reconciliation in sections 5 and 10.3.** The accepted decision is to move the full reconciliation until after the planned backend feature work, including Analytics. This avoids treating a moving API surface as though it were final and then repeating the same broad audit after every feature release.
+
+### Stage A — Continuous contract checks (start immediately; not a full reconciliation)
+
+Every feature work package must define and verify the contracts it introduces or changes:
+- Agree route, HTTP method, request/response DTO, validation, authorization/permission and error semantics before or alongside implementation.
+- Update the relevant frontend caller and backend contract documentation/tests as part of that feature's acceptance.
+- Record known legacy mismatches that do not block the current work; do not expand each feature PR into a repository-wide route cleanup.
+- Add or improve automated contract/drift checks incrementally where practical.
+
+**Acceptance:** no feature is considered integrated if its own frontend callers rely on an obsolete route or incompatible payload. Existing unrelated mismatches remain tracked for the final pass.
+
+### Stage B — Comprehensive frontend/API reconciliation (late; after Analytics and planned backend changes)
+
+Perform one deliberate, repository-wide reconciliation after Report Cards, Finance, Authentication, Analytics and other planned backend route/DTO changes have landed:
+- Enumerate all frontend API call sites and all backend routes.
+- Reconcile methods, paths, query parameters, request/response DTOs, validation, error handling, permissions, role/branch/tenant scopes and pagination.
+- Remove obsolete callers and dead contracts; identify backend endpoints with no intended frontend consumer.
+- Verify end-to-end workflows with API/browser integration tests and document intentional exceptions.
+
+**Acceptance:** every active frontend API call has a verified matching backend contract; intentional backend-only routes are documented; no unexplained route/DTO mismatch remains; critical workflows pass integration tests.
+
+### Updated order
+
+1. PostgreSQL-backed CI and merge safeguards.
+2. Bounded tenant connection management.
+3. Worker lifecycle and bounded background-job orchestration.
+4. Report Cards.
+5. Finance integrity and database testing.
+6. Authentication and Google identity architecture.
+7. Analytics.
+8. Comprehensive frontend/API reconciliation (Stage B).
+9. UI/UX and Teacher Handover integration, using the now-stable contracts.
+10. Final operational hardening and production verification.
+11. Controlled pilot and staged onboarding.
+
+This does not block feature-specific frontend work before Stage B. It requires only that each feature maintain its own contract correctness as it is built. The comprehensive pass is deliberately late so it is performed against the substantially complete API surface.
