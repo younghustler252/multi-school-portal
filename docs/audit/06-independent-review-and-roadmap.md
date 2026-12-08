@@ -283,3 +283,93 @@ Do not onboard a first school with live academic/financial data until all are tr
 ---
 
 **Roadmap status:** ready for task decomposition, with the first four work packages (R0.1–R0.4) as the recommended starting sprint. This is not a declaration that all backend modules or runtime checks have passed.
+
+
+## 10. Backend scalability audit — revised priorities and deferred backlog
+
+**This section supersedes the original "Recommended order and dependencies" table and the original roadmap-status sentence above.** It incorporates the source-level findings in PR #99. It does not claim that load tests or runtime verification have passed.
+
+### 10.1 Sequencing principle
+
+Separate continuous engineering foundations from final production proof. Do not delay all release engineering until the end: database-backed CI and merge safeguards must exist before feature work expands. Conversely, do not treat a build or migration replay performed before the remaining feature/schema work as final proof. Rerun clean builds, complete migration replay/upgrade and full release checks after code and schema freeze.
+
+### 10.2 Immediate engineering foundations
+
+**R0.3 — PostgreSQL-backed CI.** Establish a disposable PostgreSQL service, run DB-gated suites and migration checks, make skips visible, and fail CI on DB regressions.
+
+**R0.4 — Merge safeguards.** Require the agreed checks and review on the integration branch; remove non-blocking CI settings only after the underlying jobs are reliable.
+
+**R0.5 — Bounded tenant database pools (new, high priority).**
+- Source finding: per-tenant Prisma pools are cached by schema in process-local maps; each tenant pool can hold up to five connections and the public pool up to 20. No bounded eviction policy was established in the source review.
+- Work: implement bounded pool lifecycle, safe idle eviction, acquisition limits and metrics. Set a deployment-wide connection budget accounting for API replicas, workers, migrations and administration. Do not solve this by increasing pool sizes.
+- Acceptance: tenant churn cannot grow pool count without bound; in-use work is not disconnected during eviction; pool count, total/idle/waiting connections, acquisition wait and errors are observable; multi-tenant tests verify isolation and safe eviction.
+- Timing: address before onboarding more than a small pilot population; design and implementation can proceed alongside contract work.
+
+**R0.6 — Bounded all-school job orchestration (new, high priority).**
+- Source finding: automation, audit-outbox and ledger-integrity jobs process schools sequentially; a slow tenant can delay later tenants.
+- Work: paginate/keyset-scan the school registry; fan out tenant-scoped jobs with stable idempotency keys; use bounded concurrency tied to the database connection budget; persist checkpoints where needed; isolate failures and apply backpressure.
+- Acceptance: a failed school does not block others; retries do not duplicate side effects; repeated scheduler ticks do not duplicate an occurrence; queue age, retries and per-school duration are observable; representative load tests prove the sweep completes within its service window.
+
+**R0.7 — Deterministic worker startup and shutdown (new, high priority).**
+- Source finding: scheduler initialization is not awaited by the worker entry point; coordinated graceful shutdown was not established.
+- Work: await scheduler registration and fail startup if required schedules cannot be registered; add idempotent SIGTERM/SIGINT shutdown to stop intake, drain or safely release in-flight work, close workers/queues/Redis/Prisma and flush telemetry within a bounded timeout.
+- Acceptance: forced scheduler-registration failure prevents false healthy startup; shutdown closes resources within its deadline; restart tests prove unfinished jobs recover according to queue policy.
+
+### 10.3 Revised implementation order
+
+| Order | Work | Priority / rationale |
+|---:|---|---|
+| 1 | R0.3 PostgreSQL-backed CI + R0.4 merge safeguards | Start immediately; every later change needs reliable verification and controlled integration. |
+| 2 | R0.5 bounded tenant pools | Address the clearest scale-sensitive resource risk before meaningful tenant growth. |
+| 3 | R0.7 worker lifecycle + R0.6 bounded job orchestration | Establish reliable worker lifecycle and distribute recurring work within the connection budget. |
+| 4 | R1.1–R1.3 API route/DTO reconciliation and drift detection | Avoid building new UI against obsolete contracts. |
+| 5 | R2.1 Report Cards product decisions and design | Approve workflow, roles, revision model and migration plan before schema work. |
+| 6 | R2.2 immutable report history + R3.1 advisory-lock reproduction | Protect academic and financial integrity. |
+| 7 | R3.2 finance DB/HTTP tests and selected verified R3.3 fixes | Prove money-moving workflows against real PostgreSQL. |
+| 8 | R2.3–R2.4 Report Desk, templates, PDF and publication | Build on approved workflow and immutable history. |
+| 9 | R4 auth integrity and Google identity design | Fix current invite/account-linking risks; Google login remains conditional on v1 scope. |
+| 10 | R5 Analytics rebase and completion | Rebase only after contract/registry changes and permission drift are resolved. |
+| 11 | R6 UI/UX and Teacher Handover | Keep separate workstreams and implement against current contracts/ownership. |
+| 12 | R7 deferred operations, documentation and capacity preparation | Track now; complete launch-critical items before pilot. |
+| 13 | Final release proof: R0.1, R0.2 and R7 capacity/security/backup gates | Repeat clean builds, migration replay/upgrade, isolation, load and recovery tests after feature/schema freeze. |
+| 14 | Controlled pilot and staged onboarding | Start with bounded tenant count; expand only against measured capacity. |
+
+### 10.4 Build and migration work: fix early when needed, prove finally
+
+- **R0.1 API/worker build:** investigate and fix the generated-client/runtime-output issue when it blocks development or deployment. The final acceptance test is a clean checkout build and successful API/worker start from clean artifacts after feature freeze.
+- **R0.2 tenant migration runner:** correct silent per-school failure handling and unsafe retry/concurrency behavior before relying on tenant migrations. The final acceptance test is complete empty-schema and existing-tenant replay/upgrade after all planned schema changes are complete.
+- Do not mark either package fully release-verified based on an early green run.
+
+### 10.5 Deferred backlog — recorded, not forgotten
+
+**Do during feature development when dependencies arise**
+- Reconcile all 117 remediation-register entries against current source. Assign exactly one disposition: resolved in baseline, open/scheduled, product decision, superseded, duplicate or runtime verification required. Do not blindly reopen stale entries.
+- Complete remaining partial backend module audits; add a dedicated Events module guide. Do not hold unrelated product work for documentation-only gaps.
+- Verify and resolve finance remediation items individually, with migration impact, owner and regression evidence.
+- Complete invitation/account-linking integrity work. Add Google OAuth only after identity design and a v1 scope decision.
+- Rebase Analytics only after conflicts, generated Prisma drift, permission/entitlement drift and DB test evidence are addressed.
+- Keep UI/UX and Teacher Handover separate until API and teaching-ownership dependencies are satisfied.
+
+**Late hardening / pre-pilot**
+- Redis authentication/TLS support and deployment configuration; shared rate limiting across API replicas; explicit limiter behavior during Redis outage and alerting.
+- Separate liveness from readiness; expose worker/scheduler heartbeat, queue lag and dependency readiness.
+- Reduce global request-body limits; use route-specific limits, explicit upload handling, timeouts and reverse-proxy limits. Preserve signed-webhook raw-body behavior.
+- Complete deployment, rollback, backup/restore, incident and migration runbooks; rehearse recovery.
+- Define realistic school-size profiles and service objectives; review high-volume pagination, N+1 patterns, indexes and query plans; use EXPLAIN (ANALYZE, BUFFERS) on representative PostgreSQL data.
+- Run multi-school load/capacity tests covering concurrent users, connection pressure, large lists/reports, PDF generation and background queue throughput.
+- Re-run tenant isolation, finance concurrency, report-card PDF isolation/recovery, clean builds and migration replay after feature/schema freeze.
+
+**Product decision: timezone scope**
+- Decide whether v1 is Nigeria-only or supports schools in multiple timezones.
+- Keep Africa/Lagos as the default. If multi-country support is required, implement one school-clock abstraction using validated IANA timezone values consistently across finance, automation, reporting and period boundaries. Until then, do not claim full multi-timezone support.
+
+**Explicit non-goals unless measured evidence or approved product demand changes the decision**
+- Microservices decomposition.
+- Database-per-school migration without demonstrated operational need.
+- Distributed caching everywhere.
+- Unbounded Promise.all or indiscriminate increases to pool/worker concurrency.
+- Arbitrary drag-and-drop report designer, bespoke grading formulas or complex competency grading in the first slice.
+
+### 10.6 Updated roadmap status
+
+The roadmap now includes the backend scalability findings and explicitly retains deferred work. Start with R0.3/R0.4, then R0.5–R0.7 and API contract reconciliation. Continue product implementation in the agreed order. Final build/migration proof, capacity testing and operational rehearsals remain late gates after feature/schema freeze. The backend audit remains source-level in places: no multi-school load test, connection-exhaustion test or full 117-item register reconciliation has yet been demonstrated.
