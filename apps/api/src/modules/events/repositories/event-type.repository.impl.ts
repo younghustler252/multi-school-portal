@@ -28,7 +28,9 @@ export class EventTypeRepositoryImpl extends BaseTenantRepository<EventTypeEntit
 
     async lockForCreate(): Promise<void> {
         // One lock per school: the tenant schema name is part of the key. Released automatically when the transaction ends.
-        await this.prisma.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('evtypes:' || current_schema()))`;
+        // $executeRaw, not $queryRaw: pg_advisory_xact_lock returns void, which the pg driver adapter cannot deserialize as a result row.
+        // Still a transaction-scoped lock on the same key, so locking semantics are unchanged.
+        await this.prisma.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('evtypes:' || current_schema()))`;
     }
 
     async create(data: NewEventType): Promise<EventTypeEntity> {

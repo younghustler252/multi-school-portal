@@ -26,7 +26,7 @@ describe("invoice payment history (real database)", { skip: dbTestsEnabled ? fal
             const G3 = await d.guardian.create({ data: { firstName: "Tolu", lastName: "Parent", email: "tolu@x.com", phone: "0800Tolu" } });
             await d.studentGuardian.create({ data: { guardianId: G3.id, studentId: S.s4.id, relation: "father", isPrimary: true } });
             const account = await d.ledgerAccount.create({ data: { code: "1000", name: "Cash", type: "ASSET", isMoneyAccount: true } });
-            const inv = (studentId: string, status: string, n: string) => d.feeInvoice.create({ data: { studentId, status, invoiceNumber: `INV-${n}`, totalKobo: 500000n, balanceKobo: 500000n } });
+            const inv = (studentId: string, status: string, n: string) => d.feeInvoice.create({ data: { studentId, status, invoiceNumber: status === "draft" ? null : `INV-${n}`, subtotalKobo: 500000n, totalKobo: 500000n, balanceKobo: 500000n } });   // total = subtotal - discount + adjustments; a draft has no number (DB constraints)
             const iA = await inv(S.s1.id, "unpaid", "A"), iB = await inv(S.s1.id, "partial", "B"), iDraft = await inv(S.s1.id, "draft", "D"), iOther = await inv(S.s4.id, "unpaid", "O");
             let n = 0;
             const pay = async (key: string, status: string, covers: [any, any, number, Date | null][]) => {

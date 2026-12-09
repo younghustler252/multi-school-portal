@@ -30,7 +30,8 @@ export class StaffRepositoryImpl extends BaseTenantRepository<StaffEntity> imple
         return this.prisma.branch.count({ where: { id: { in: ids }, ...ACTIVE_BRANCH } });
     }
 
-    listActiveBranches(ids?: string[]): Promise<ActiveBranchRow[]> {
+    // async so a missing tenant context (thrown by this.prisma) surfaces as a rejected promise, like every other Promise-returning repository method
+    async listActiveBranches(ids?: string[]): Promise<ActiveBranchRow[]> {
         return this.prisma.branch.findMany({
             where:   { ...ACTIVE_BRANCH, ...(ids ? { id: { in: ids } } : {}) },
             select:  { id: true, name: true, code: true, isMain: true },

@@ -38,7 +38,7 @@ export async function seed() {
     await db.classProgression.create({ data: { fromClassId: jss2.id, toClassId: jss3.id } });
     await db.classProgression.create({ data: { fromClassId: jss3.id, toClassId: null } });   // final class: graduates
 
-    const mk = async (firstName: string, extra: Record<string, unknown> = {}) => db.student.create({ data: { firstName, lastName: "Test", ...extra } });
+    const mk = async (firstName: string, extra: Record<string, unknown> = {}) => db.student.create({ data: { firstName, lastName: "Test", branchId, ...extra } });
     const A = await mk("Ada");                       // graduating
     const B = await mk("Bola");                      // graduating
     const C = await mk("Chidi");                     // continuing: JSS2 -> JSS3
@@ -53,5 +53,5 @@ export async function seed() {
     const G1 = await g("Gina", "g1@x.com"), G2 = await g("Gus", "g2@x.com"), G3 = await g("Gail", "g3@x.com");
     const link = (gu: { id: string }, s: { id: string }) => db.studentGuardian.create({ data: { guardianId: gu.id, studentId: s.id, relation: "mother", isPrimary: false } });
     await link(G1, A); await link(G2, B); await link(G2, C);
-    return { session, t1, t2, jss2, jss3, A, B, C, D, E, G1, G2, G3 };
+    return { session, t1, t2, branchId, jss2, jss3, A, B, C, D, E, G1, G2, G3 };
 }

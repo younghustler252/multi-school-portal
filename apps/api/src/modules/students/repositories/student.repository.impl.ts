@@ -87,7 +87,7 @@ export class StudentRepositoryImpl extends BaseTenantRepository<StudentEntity> i
     findCurrentTermRef() { return this.prisma.term.findFirst({ where: { isCurrent: true }, select: { id: true, name: true } }); }
 
     async classesWithPlaces(termId: string | null) {
-        const classes = await this.prisma.class.findMany({ select: { id: true, name: true, capacity: true } });
+        const classes = await this.prisma.class.findMany({ select: { id: true, name: true, branchId: true, capacity: true }, orderBy: [{ name: "asc" }, { id: "asc" }] });
         const grouped = termId ? await this.prisma.enrolment.groupBy({ by: ["classId"], where: { termId, status: { in: ["active", "completed"] } }, _count: { _all: true } }) : [];
         const by = new Map(grouped.map(g => [g.classId, g._count._all]));
         return classes.map(c => ({ ...c, enrolled: by.get(c.id) ?? 0 }));
