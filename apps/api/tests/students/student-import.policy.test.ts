@@ -63,6 +63,14 @@ describe("deciding every row", () => {
         assert.match(msgs({ guardianFirstName: "N", guardianLastName: "O", guardianEmail: "nope" }), /not a valid email/);
         assert.match(msgs({ guardianFirstName: "N", guardianLastName: "O", guardianEmail: "n@x.com", guardianRelation: "cousin" }), /must be one of/);
     });
+    it("a class in another branch than the one the students join is an error; a class in that branch is fine (enrolment never crosses branches)", () => {
+        const classes = new Map([["jss 1a", { id: "c1", name: "JSS 1A", capacity: null, enrolled: 0, branchId: "b-main" }], ["annex 1", { id: "c9", name: "Annex 1", capacity: null, enrolled: 0, branchId: "b-annex" }]]);
+        const c = ctx({ classes, branchId: "b-main" });
+        assert.equal(plan([row(2, { className: "JSS 1A" })], c).rows[0].status, "ok");
+        const bad = plan([row(2, { className: "Annex 1" })], c).rows[0];
+        assert.equal(bad.status, "error");
+        assert.match(bad.messages.join(" "), /different branch/);
+    });
     it("a class with no term-room problem and no capacity set takes anyone", () => assert.equal(plan([row(2, { className: "JSS 2A" })]).rows[0].status, "ok"));
     it("the same file twice adds nothing: students already in the school are SKIPPED, not errors", () => {
         const c = ctx({ existingAdmissionNumbers: new Set(["GFA/2026/001"]), existingPeople: new Set([personKey("Ada", "Obi", new Date("2014-03-25T00:00:00Z"))]) });

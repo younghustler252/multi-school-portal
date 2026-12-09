@@ -71,10 +71,11 @@ const dayText = (d: Date) => d.toISOString().slice(0, 10);
 export const personKey = (first: string, last: string, dob: Date) => `${first.trim().toLowerCase()}|${last.trim().toLowerCase()}|${dayText(dob)}`;
 
 /* ---------- deciding every row ---------- */
-export interface ClassInfo { id: string; name: string; capacity: number | null; enrolled: number }
+export interface ClassInfo { id: string; name: string; capacity: number | null; enrolled: number; branchId?: string }
 export interface ImportContext {
     now: Date;
     hasCurrentTerm: boolean;
+    branchId?: string;                              // the branch every imported student joins; a class of another branch is refused (enrolment never crosses branches)
     classes: Map<string, ClassInfo>;                // key: class name, lower case
     existingAdmissionNumbers: Set<string>;          // of the numbers typed in the file, the ones already in the school
     existingPeople: Set<string>;                    // personKey of students already in the school
@@ -128,6 +129,7 @@ export function planImportRows(rows: RawRow[], ctx: ImportContext): { rows: Plan
             cls = ctx.classes.get(className.toLowerCase());
             if (!cls) errors.push(`Class "${className}" does not exist. Check the spelling or create the class first`);
             else if (!ctx.hasCurrentTerm) errors.push("There is no current term, so a class cannot be assigned. Set the current term first");
+            else if (ctx.branchId && cls.branchId !== ctx.branchId) errors.push(`Class "${cls.name}" belongs to a different branch from the one these students are added to`);
         }
         if (errors.length) return { row: r.__row, status: "error" as const, messages: errors, name };
 

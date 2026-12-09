@@ -76,7 +76,7 @@ export class StudentController {
     previewImport = async (req: Request, res: Response, next: NextFunction) => {
         try {
             if (!req.file) throw studentErrors.importNoFile();
-            sendSuccess(res, await this.d.previewStudentImportUseCase.execute(schoolIdOf(req), { buffer: req.file.buffer, name: req.file.originalname }), "Import checked. Nothing was saved");
+            sendSuccess(res, await this.d.previewStudentImportUseCase.execute(schoolIdOf(req), { buffer: req.file.buffer, name: req.file.originalname }, actorOf(req)), "Import checked. Nothing was saved");
         } catch (e) { next(e); }
     };
     importStudents = async (req: Request, res: Response, next: NextFunction) => {

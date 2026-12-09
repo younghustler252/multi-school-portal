@@ -148,4 +148,21 @@ describe("student import (real database)", { skip: dbTestsEnabled ? false : skip
         const t = await preview(Buffer.from(IMPORT_TEMPLATE));   // its example student (Ada Obi, 25/03/2014) was imported by an earlier test, so it is "skipped", never an error
         assert.deepEqual([t.summary.total, t.summary.errors], [1, 0], "the template itself is a valid file");
     }));
+
+    it("every imported student is saved in a branch (the main one here), and a class of another branch is refused with nothing saved", () => school.run(async () => {
+        const main = await db().branch.findFirst({ where: { isMain: true }, select: { id: true } });
+        const made = await run(csv("Branch,Check,03/03/2012,male,BR/1,JSS 2A,,,,,"));
+        assert.equal(made.summary.created, 1);
+        assert.equal((await db().student.findFirst({ where: { admissionNumber: "BR/1" } })).branchId, main.id);
+
+        const annex = await db().branch.create({ data: { name: "Annex", code: "ANX" } });
+        await db().class.create({ data: { name: "Annex 1", branchId: annex.id } });
+        const file = csv("Wrong,Branch,04/04/2012,male,BR/2,Annex 1,,,,,");
+        const p = await preview(file);
+        assert.deepEqual([p.summary.errors, p.summary.willCreate], [1, 0]);
+        const before = await counts();
+        const r = await run(file);
+        assert.equal(r.summary.created, 0);
+        assert.deepEqual(await counts(), before);
+    }));
 });

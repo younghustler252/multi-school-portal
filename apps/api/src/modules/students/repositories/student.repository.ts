@@ -44,7 +44,7 @@ export interface IStudentRepository {
     /** The school's current term, if any. */
     findCurrentTermRef(): Promise<{ id: string; name: string } | null>;
     /** Every class with how many students hold a place in the term (active or completed). */
-    classesWithPlaces(termId: string | null): Promise<Array<{ id: string; name: string; capacity: number | null; enrolled: number }>>;
+    classesWithPlaces(termId: string | null): Promise<Array<{ id: string; name: string; branchId: string; capacity: number | null; enrolled: number }>>;
     /** Which of these admission numbers are already taken. */
     takenAdmissionNumbers(numbers: string[]): Promise<string[]>;
     /** Name and birth date of everyone born in the range (for duplicate detection). */
