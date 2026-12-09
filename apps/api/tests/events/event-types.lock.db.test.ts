@@ -17,11 +17,19 @@ function guarded<T>(p: Promise<T>, what: string): Promise<T> {
     const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out (possible deadlock): ${what}`)), GUARD_MS); });
     return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
-/** A promise plus the function that settles it, so the test (not the clock) decides when something proceeds. */
+/** A promise plus the function that settles it, so the test (not the clock) decides when something proceeds. open() is safe to call more than once (a promise settles only once), which the cleanup below relies on. */
 function gate() {
     let open!: () => void;
     const opened = new Promise<void>(resolve => { open = resolve; });
     return { opened, open };
+}
+
+/** Cleanup: always let held transactions finish (so no transaction stays open while the schema is dropped) and wait for them, bounded by the guard.
+    Never throws: it must not hide the failure that brought us here. */
+async function release(gateToOpen: { open: () => void }, ...running: Array<Promise<unknown> | undefined>): Promise<void> {
+    gateToOpen.open();
+    try { await guarded(Promise.allSettled(running.filter(Boolean)), "cleanup: letting the held transactions finish"); }
+    catch (e) { console.error(e); }
 }
 
 describe("event type creation lock (real database)", { skip: dbTestsEnabled ? false : skipReason }, () => {
@@ -61,44 +69,52 @@ describe("event type creation lock (real database)", { skip: dbTestsEnabled ? fa
         const r = repo();
         const log: string[] = [];
         const aHasLock = gate(), releaseA = gate();
+        let first: Promise<unknown> | undefined, second: Promise<unknown> | undefined;
+        try {
+            first = a.run(() => r.transaction(async () => {
+                await r.lockForCreate(); log.push("A:locked");
+                aHasLock.open();                 // B may start now
+                await releaseA.opened;           // A holds the lock until the test says so
+                log.push("A:done");
+            }));
+            await guarded(aHasLock.opened, "transaction A acquiring the lock");
 
-        const first = a.run(() => r.transaction(async () => {
-            await r.lockForCreate(); log.push("A:locked");
-            aHasLock.open();                 // B may start now
-            await releaseA.opened;           // A holds the lock until the test says so
-            log.push("A:done");
-        }));
-        await guarded(aHasLock.opened, "transaction A acquiring the lock");
+            second = a.run(() => r.transaction(async () => { await r.lockForCreate(); log.push("B:locked"); }));
+            await waitUntilSomeoneWaitsFor(a);   // PostgreSQL itself shows B queued behind A
+            assert.deepEqual(log, ["A:locked"], "B must not hold the lock while A still does");
 
-        const second = a.run(() => r.transaction(async () => { await r.lockForCreate(); log.push("B:locked"); }));
-        await waitUntilSomeoneWaitsFor(a);   // PostgreSQL itself shows B queued behind A
-        assert.deepEqual(log, ["A:locked"], "B must not hold the lock while A still does");
-
-        releaseA.open();
-        await guarded(Promise.all([first, second]), "both transactions finishing");
-        assert.deepEqual(log, ["A:locked", "A:done", "B:locked"]);
+            releaseA.open();
+            await guarded(Promise.all([first, second]), "both transactions finishing");
+            assert.deepEqual(log, ["A:locked", "A:done", "B:locked"]);
+        } finally {
+            await release(releaseA, first, second);   // also runs when a wait or assertion above failed
+        }
     });
 
     it("a different school is not blocked (the school's schema is part of the lock key)", async () => {
         const r = repo();
         const log: string[] = [];
         const aHasLock = gate(), releaseA = gate();
+        let first: Promise<unknown> | undefined;
+        try {
+            first = a.run(() => r.transaction(async () => {
+                await r.lockForCreate();
+                aHasLock.open();
+                await releaseA.opened;
+                log.push("a:done");
+            }));
+            await guarded(aHasLock.opened, "school A acquiring the lock");
 
-        const first = a.run(() => r.transaction(async () => {
-            await r.lockForCreate();
-            aHasLock.open();
-            await releaseA.opened;
-            log.push("a:done");
-        }));
-        await guarded(aHasLock.opened, "school A acquiring the lock");
+            // School B must get its own lock and finish while A still holds school A's lock. If it were blocked, this would never settle and the guard fails the test.
+            await guarded(b.run(() => r.transaction(async () => { await r.lockForCreate(); log.push("b:locked"); })), "school B's lock request (it must not wait for school A)");
+            assert.deepEqual(log, ["b:locked"], "A is still holding its lock");
 
-        // School B must get its own lock and finish while A still holds school A's lock. If it were blocked, this would never settle and the guard fails the test.
-        await guarded(b.run(() => r.transaction(async () => { await r.lockForCreate(); log.push("b:locked"); })), "school B's lock request (it must not wait for school A)");
-        assert.deepEqual(log, ["b:locked"], "A is still holding its lock");
-
-        releaseA.open();
-        await guarded(first, "school A finishing");
-        assert.deepEqual(log, ["b:locked", "a:done"]);
+            releaseA.open();
+            await guarded(first, "school A finishing");
+            assert.deepEqual(log, ["b:locked", "a:done"]);
+        } finally {
+            await release(releaseA, first);   // also runs when a wait or assertion above failed
+        }
     });
 
     it("the lock is released when the transaction rolls back", async () => {
