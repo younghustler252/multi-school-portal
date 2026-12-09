@@ -117,16 +117,19 @@ describe("student import (real database)", { skip: dbTestsEnabled ? false : skip
 
     it("the plan limit refuses the WHOLE import (nothing saved), and the preview shows how much room there is", () => school.run(async () => {
         const current = await db().student.count({ where: { isActive: true, graduatedAt: null } });
-        await limit(current + 1);
-        const file = csv("P,One,01/02/2012,male,,JSS 2A,,,,,", "Q,Two,02/02/2012,male,,JSS 2A,,,,,");
-        const p = await preview(file);
-        assert.deepEqual([p.planLimit.allowed, p.planLimit.adding, p.planLimit.limit, p.planLimit.current], [false, 2, current + 1, current]);
-        assert.equal(p.summary.willCreate, 0);
-        const before = await counts();
-        await assert.rejects(() => run(file), (e: any) => e.code === "PLAN_LIMIT_REACHED");
-        assert.deepEqual(await counts(), before);
-        assert.equal((await run(csv("P,One,01/02/2012,male,,JSS 2A,,,,,"))).summary.created, 1, "one student fits");
-        await limit(null);
+        try {
+            await limit(current + 1);
+            const file = csv("P,One,01/02/2012,male,,JSS 2A,,,,,", "Q,Two,02/02/2012,male,,JSS 2A,,,,,");
+            const p = await preview(file);
+            assert.deepEqual([p.planLimit.allowed, p.planLimit.adding, p.planLimit.limit, p.planLimit.current], [false, 2, current + 1, current]);
+            assert.equal(p.summary.willCreate, 0);
+            const before = await counts();
+            await assert.rejects(() => run(file), (e: any) => e.code === "PLAN_LIMIT_REACHED");
+            assert.deepEqual(await counts(), before);
+            assert.equal((await run(csv("P,One,01/02/2012,male,,JSS 2A,,,,,"))).summary.created, 1, "one student fits");
+        } finally {
+            await limit(null);   // always restore the unlimited plan, even if an assertion above fails, so the next (concurrency) test is not affected
+        }
     }));
 
     it("two people importing the same new students at the same moment: nothing is doubled and a loser changes nothing", () => school.run(async () => {
