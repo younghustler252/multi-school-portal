@@ -84,3 +84,17 @@ Treat these as observed CI symptoms, not permission to assume every proposed roo
 ## Completion criteria
 
 This task is complete only when the five counted failures are resolved for valid reasons, the 30 cancelled tests execute rather than being cancelled by broken suite setup, and the full PostgreSQL-backed API CI job passes without weakening the gate.
+
+## Completion report (young-tech-01)
+
+Verification is by GitHub Actions on PR #101 (no local PostgreSQL was available). Details and evidence are in the PR description.
+
+| Failure | Confirmed cause | Fix |
+|---|---|---|
+| Events (4 failed) | `pg_advisory_xact_lock` (returns `void`) called through `$queryRaw`; adapter cannot deserialize it | `$executeRaw`, same lock and key; new `tests/events/event-types.lock.db.test.ts` |
+| Staff Branches (1 failed) | `listActiveBranches` threw synchronously (not `async`), so `assert.rejects` could not match; tenant guard itself was correct | method made `async`; test and isolation assertions unchanged |
+| Graduation (18) / Student Import (7) cancelled | fixtures created students without required `branchId` | shared fixture and inline creates now set it; schema unchanged |
+| Student Import (5 failed after fixtures) | **application defect**: `ImportStudentsUseCase` created students with no branch | import resolves the branch like single-student create, saves `branchId`, and refuses classes of another branch; policy + DB regression tests |
+| Finance Invoice Payments (5 cancelled) | fixture broke `FeeInvoice_total_adds_up` (subtotal 0) and `FeeInvoice_number_when_issued` (draft had a number) | fixture corrected; constraints untouched |
+
+Unresolved / follow-up: `payroll.repositories.impl.ts` (`lockStaff`, `lockLiability`) uses `$queryRawUnsafe` for the same `void` function and may have the Events defect; its tests run in memory, so CI does not exercise it. Not changed (out of scope).
