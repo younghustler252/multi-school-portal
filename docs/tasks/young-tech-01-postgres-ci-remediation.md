@@ -87,14 +87,19 @@ This task is complete only when the five counted failures are resolved for valid
 
 ## Completion report (young-tech-01)
 
-Verification is by GitHub Actions on PR #101 (no local PostgreSQL was available). Details and evidence are in the PR description.
+Verification is by GitHub Actions on PR #101. Where a number below says "local", it came from a PostgreSQL 16 + Redis environment I built in my own sandbox (public migrations applied with `psql` because Prisma engine downloads are blocked there); it is supporting evidence, not a CI result.
 
 | Failure | Confirmed cause | Fix |
 |---|---|---|
-| Events (4 failed) | `pg_advisory_xact_lock` (returns `void`) called through `$queryRaw`; adapter cannot deserialize it | `$executeRaw`, same lock and key; new `tests/events/event-types.lock.db.test.ts` |
-| Staff Branches (1 failed) | `listActiveBranches` threw synchronously (not `async`), so `assert.rejects` could not match; tenant guard itself was correct | method made `async`; test and isolation assertions unchanged |
-| Graduation (18) / Student Import (7) cancelled | fixtures created students without required `branchId` | shared fixture and inline creates now set it; schema unchanged |
-| Student Import (5 failed after fixtures) | **application defect**: `ImportStudentsUseCase` created students with no branch | import resolves the branch like single-student create, saves `branchId`, and refuses classes of another branch; policy + DB regression tests |
+| Events (4 failed) | `pg_advisory_xact_lock` (returns `void`) called through `$queryRaw`; adapter cannot deserialize it | `$executeRaw`, same lock and key; `tests/events/event-types.lock.db.test.ts` (deterministic: barriers + `pg_locks` observer, signed-key safe, positive and negative key coverage, `finally` cleanup) |
+| Staff Branches (1 failed) | `listActiveBranches` threw synchronously (not `async`), so `assert.rejects` could not match; the tenant guard itself was correct | method made `async`; test and isolation assertions unchanged |
+| Graduation (18) / Student Import (7) cancelled | fixtures created students without required `branchId` | shared fixture and inline creates set it; schema unchanged |
+| Student Import (5 failed after fixtures) | **application defect**: `ImportStudentsUseCase` created students with no branch | import resolves the branch like single-student create (creator's only branch, else main), saves `branchId`, refuses classes of another branch; policy + real-database tests |
 | Finance Invoice Payments (5 cancelled) | fixture broke `FeeInvoice_total_adds_up` (subtotal 0) and `FeeInvoice_number_when_issued` (draft had a number) | fixture corrected; constraints untouched |
+| Run #450 reported 2,112 tests instead of 2,136+ | **test harness**: `--test-force-exit` silently truncates a file's report under load (26 payroll tests lost; 0 failed, 0 cancelled, exit 0) | flag removed from `apps/api/package.json`; `graduation.db.test.ts` closes the shared Redis connection so it ends on its own |
 
-Unresolved / follow-up: `payroll.repositories.impl.ts` (`lockStaff`, `lockLiability`) uses `$queryRawUnsafe` for the same `void` function and may have the Events defect; its tests run in memory, so CI does not exercise it. Not changed (out of scope).
+Evidence for the harness cause (local): payroll file alone, 24 parallel runs with the flag gave 37/38/39/57 tests in 9 runs, without the flag 80 in 24 of 24; the full suite with the flag gave 2,104 and 2,122 on identical code; without it 2,138 twice with identical suites listed, then 2,140 after the final tests. All 154 test files were run individually without the flag; only `graduation.db.test.ts` failed to exit (open Redis socket, port 6379).
+
+Class names: the database enforces school-wide unique class names (`Class_name_lower_key`, migration `20261027100000_unique_names`, pinned by `tests/classes/unique-names.test.ts`), so two branches cannot both have "JSS 1" and the import can look classes up by name. The import still uses a deterministic picker (`classesByName`: target branch first, then lowest id) as defence in depth, unit-tested only because the database cannot produce that case.
+
+Unresolved / follow-up: `payroll.repositories.impl.ts` (`lockStaff`, `lockLiability`) uses `$queryRawUnsafe` for the same `void` function and may have the Events defect; its tests run in memory. Not changed (out of scope); first add a real PostgreSQL + adapter test to see whether it fails. Also consider a job `timeout-minutes` and a test-count guard in CI (not added: workflow untouched).
