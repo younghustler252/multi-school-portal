@@ -6,7 +6,7 @@
    The timeouts below are deadlock guards only (they turn a hang into a clear failure); they never decide the order. */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { Pool } from "pg";
+import { Client, Pool } from "pg";
 import { createTestSchool, dbTestsEnabled, skipReason, testDatabaseUrl, TestSchool } from "../helpers/test-database";
 
 const GUARD_MS = 15_000;
@@ -17,6 +17,20 @@ function guarded<T>(p: Promise<T>, what: string): Promise<T> {
     const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out (possible deadlock): ${what}`)), GUARD_MS); });
     return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
+
+/** How many advisory-lock rows PostgreSQL shows for a school's event-type lock key, granted or waiting. The key is the one lockForCreate() takes: hashtext('evtypes:' || schema).
+    pg_advisory_xact_lock(bigint) is recorded in pg_locks as two unsigned 32-bit halves (classid = high, objid = low, objsubid = 1). hashtext() is a SIGNED int4, so the
+    key is sign-extended to bigint (negative keys get an all-ones high half). The halves are compared separately and masked to 32 bits: no shifting into the sign bit, no overflow. */
+async function lockRows(pool: Pool, schemaName: string, granted: boolean): Promise<number> {
+    const sql = `SELECT count(*)::int AS n
+                   FROM pg_locks l, (SELECT hashtext('evtypes:' || $1::text)::bigint AS key) k
+                  WHERE l.locktype = 'advisory' AND l.objsubid = 1 AND l.granted = $2::boolean
+                    AND l.database = (SELECT oid FROM pg_database WHERE datname = current_database())
+                    AND l.classid::bigint = ((k.key >> 32) & 4294967295)
+                    AND l.objid::bigint   = (k.key & 4294967295)`;
+    return (await pool.query(sql, [schemaName, granted])).rows[0].n;
+}
+
 /** A promise plus the function that settles it, so the test (not the clock) decides when something proceeds. open() is safe to call more than once (a promise settles only once), which the cleanup below relies on. */
 function gate() {
     let open!: () => void;
@@ -41,14 +55,11 @@ describe("event type creation lock (real database)", { skip: dbTestsEnabled ? fa
         return new EventTypeRepositoryImpl({ eventTypeMapper: new EventTypeMapper() });
     };
 
-    /** Resolves once some session is WAITING (not granted) for this school's event-type advisory lock. The key is the one lockForCreate() takes: hashtext('evtypes:' || schema). */
+    /** Resolves once some session is WAITING (not granted) for this school's event-type advisory lock. */
     async function waitUntilSomeoneWaitsFor(school: TestSchool): Promise<void> {
-        const sql = `SELECT count(*)::int AS n FROM pg_locks
-                      WHERE locktype = 'advisory' AND NOT granted AND objsubid = 1
-                        AND ((classid::bigint << 32) | objid::bigint) = hashtext('evtypes:' || $1::text)::bigint`;
         await guarded((async () => {
             for (;;) {
-                if ((await observer.query(sql, [school.schemaName])).rows[0].n >= 1) return;
+                if (await lockRows(observer, school.schemaName, false) >= 1) return;
                 await new Promise(r => setImmediate(r));   // yield between looks at the database; the state we wait for is in PostgreSQL, not on a clock
             }
         })(), "waiting to see the second transaction queue for the lock");
@@ -59,6 +70,32 @@ describe("event type creation lock (real database)", { skip: dbTestsEnabled ? fa
         observer = new Pool({ connectionString: testDatabaseUrl, max: 1 });
     });
     after(async () => { await observer.end(); await a.drop(); await b.drop(); });
+
+    for (const negative of [false, true]) {
+        it(`the pg_locks observer recognises a ${negative ? "NEGATIVE" : "POSITIVE"} lock key (and only that key)`, async () => {
+            // Find school names whose real lock key has the wanted sign, so both halves of the signed range are exercised on every run (the generated test schema names are random).
+            const tag = `probe_${process.pid}_${Date.now()}`;
+            const pick = async (neg: boolean) => (await observer.query(
+                `SELECT n FROM (SELECT $1::text || '_' || g AS n FROM generate_series(1, 5000) g) s
+                  WHERE (hashtext('evtypes:' || n) < 0) = $2::boolean ORDER BY n LIMIT 1`, [tag, neg])).rows[0]?.n as string | undefined;
+            const mine = await pick(negative), other = await pick(!negative);
+            assert.ok(mine && other, "could not find probe names of both signs");
+
+            const holder = new Client({ connectionString: testDatabaseUrl });
+            await holder.connect();
+            try {
+                await holder.query("BEGIN");
+                await holder.query("SELECT pg_advisory_xact_lock(hashtext('evtypes:' || $1::text))", [mine]);   // same expression as production
+                assert.equal(await lockRows(observer, mine, true), 1, "the held key must be found, granted");
+                assert.equal(await lockRows(observer, mine, false), 0, "nothing is waiting for it");
+                assert.equal(await lockRows(observer, other, true), 0, "a key of the other sign must not match");
+            } finally {
+                await holder.query("ROLLBACK").catch(() => undefined);
+                await holder.end();
+            }
+            assert.equal(await lockRows(observer, mine, true), 0, "the lock is gone after the transaction ends");
+        });
+    }
 
     it("lockForCreate resolves inside a transaction (no void deserialization error)", async () => {
         const r = repo();
