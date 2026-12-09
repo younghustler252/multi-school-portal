@@ -7,7 +7,7 @@ import { wouldOverflow } from "../../enrolment/services/class-seats";
 import type { IStudentRepository } from "../repositories/student.repository";
 import { studentErrors } from "../domain/student.errors";
 import { StudentActor } from "../domain/student.types";
-import { ImportContext, PlannedRow, isFileProblem, parseBirthDate, parseImportCsv, personKey, planImportRows } from "../domain/student-import.policy";
+import { ImportContext, PlannedRow, classesByName, isFileProblem, parseBirthDate, parseImportCsv, personKey, planImportRows } from "../domain/student-import.policy";
 import { nextAdmissionNumber, Tx } from "./create-student.usecase";
 import { resolveNewStudentBranch } from "../services/student-branch";
 
@@ -32,7 +32,7 @@ async function analyse(repo: IStudentRepository, buffer: Buffer, now: Date, bran
     }
     const ctx: ImportContext = {
         now, hasCurrentTerm: !!term, branchId, existingAdmissionNumbers: new Set(known), existingPeople: people,
-        classes: new Map(classRows.map(c => [c.name.trim().toLowerCase(), { id: c.id, name: c.name, capacity: c.capacity, enrolled: c.enrolled, branchId: c.branchId }])),
+        classes: classesByName(classRows.map(c => ({ id: c.id, name: c.name, capacity: c.capacity, enrolled: c.enrolled, branchId: c.branchId })), branchId),
     };
     return { ...planImportRows(parsed.rows, ctx), term, ignoredColumns: parsed.ignoredColumns, classes: ctx.classes };
 }

@@ -71,6 +71,21 @@ const dayText = (d: Date) => d.toISOString().slice(0, 10);
 export const personKey = (first: string, last: string, dob: Date) => `${first.trim().toLowerCase()}|${last.trim().toLowerCase()}|${dayText(dob)}`;
 
 /* ---------- deciding every row ---------- */
+/** One class per (lower-case) name for the import. Class names are not unique across branches (two branches can both have "JSS 1"), so a plain name -> class map would let one silently
+ *  overwrite the other. The class in the branch the students join wins; with none there, the lowest id is used so the answer (a cross-branch error) never depends on query order.
+ *  Two same-named classes inside ONE branch also resolve to the lowest id. */
+export function classesByName(rows: ClassInfo[], targetBranchId: string): Map<string, ClassInfo> {
+    const chosen = new Map<string, ClassInfo>();
+    for (const c of rows) {
+        const key = c.name.trim().toLowerCase();
+        const cur = chosen.get(key);
+        if (!cur) { chosen.set(key, c); continue; }
+        const cIn = c.branchId === targetBranchId, curIn = cur.branchId === targetBranchId;
+        if (cIn !== curIn ? cIn : c.id < cur.id) chosen.set(key, c);
+    }
+    return chosen;
+}
+
 export interface ClassInfo { id: string; name: string; capacity: number | null; enrolled: number; branchId?: string }
 export interface ImportContext {
     now: Date;

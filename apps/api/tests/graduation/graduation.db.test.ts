@@ -22,7 +22,13 @@ describe("graduation (real database)", { skip: dbTestsEnabled ? false : skipReas
         deps = fx.buildDeps();
         S = await school.run(fx.seed);
     });
-    after(async () => { await school.drop(); });
+    after(async () => {
+        await school.drop();
+        // Importing the foundation container loads the BullMQ queues, which share one Redis connection that would keep this process alive forever.
+        // Close it so the file ends on its own: the test script must not depend on --test-force-exit, which can cut a file's report short.
+        const { redisConnection } = await import("../../src/infrastructure/jobs/connection");
+        redisConnection.disconnect();
+    });
 
     const meter = async () => (await import("../../src/foundation/foundation.container")).tenantMeters()["students.active"]();
     const outcomes = (rows: Array<{ student: { name: string } | null; outcome: string | null }>) => Object.fromEntries(rows.map(r => [r.student?.name, r.outcome]));

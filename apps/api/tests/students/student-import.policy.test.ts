@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parseImportCsv, isFileProblem, parseBirthDate, parseGender, planImportRows, personKey, IMPORT_TEMPLATE, MAX_IMPORT_ROWS, ImportContext, RawRow } from "../../src/modules/students/domain/student-import.policy";
+import { parseImportCsv, isFileProblem, parseBirthDate, parseGender, planImportRows, classesByName, personKey, IMPORT_TEMPLATE, MAX_IMPORT_ROWS, ImportContext, RawRow } from "../../src/modules/students/domain/student-import.policy";
 
 const NOW = new Date("2026-11-05T10:00:00Z");
 const ctx = (over: Partial<ImportContext> = {}): ImportContext => ({
@@ -71,6 +71,25 @@ describe("deciding every row", () => {
         assert.equal(bad.status, "error");
         assert.match(bad.messages.join(" "), /different branch/);
     });
+    it("classes with the SAME name in two branches: the target branch's class always wins, whatever order the rows arrive in; otherwise a stable pick and a clear cross-branch error", () => {
+        const main = { id: "c-main", name: "JSS 1", capacity: null, enrolled: 0, branchId: "b-main" };
+        const annex = { id: "c-annex", name: "JSS 1", capacity: null, enrolled: 0, branchId: "b-annex" };
+        for (const rows of [[main, annex], [annex, main]]) {
+            assert.equal(classesByName(rows, "b-main").get("jss 1")!.id, "c-main");
+            assert.equal(classesByName(rows, "b-annex").get("jss 1")!.id, "c-annex");
+            assert.equal(classesByName(rows, "b-other").get("jss 1")!.id, "c-annex", "no class in the target branch: lowest id, the same either way round");
+        }
+        // names are matched ignoring case and surrounding spaces
+        assert.equal(classesByName([{ ...annex, name: " jss 1 " }, main], "b-annex").get("jss 1")!.id, "c-annex");
+        // a valid import for the target branch is accepted (not rejected as "another branch"), a name that exists only elsewhere is refused
+        const only = { id: "c-s", name: "South Only", capacity: null, enrolled: 0, branchId: "b-south" };
+        const c = ctx({ classes: classesByName([main, annex, only], "b-annex"), branchId: "b-annex" });
+        const ok = plan([row(2, { className: "JSS 1" })], c).rows[0];
+        assert.equal(ok.status, "ok"); assert.equal(ok.classId, "c-annex");
+        const bad = plan([row(3, { className: "South Only" })], c).rows[0];
+        assert.equal(bad.status, "error"); assert.match(bad.messages.join(" "), /different branch/);
+    });
+
     it("a class with no term-room problem and no capacity set takes anyone", () => assert.equal(plan([row(2, { className: "JSS 2A" })]).rows[0].status, "ok"));
     it("the same file twice adds nothing: students already in the school are SKIPPED, not errors", () => {
         const c = ctx({ existingAdmissionNumbers: new Set(["GFA/2026/001"]), existingPeople: new Set([personKey("Ada", "Obi", new Date("2014-03-25T00:00:00Z"))]) });

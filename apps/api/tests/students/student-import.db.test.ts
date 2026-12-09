@@ -19,9 +19,9 @@ describe("student import (real database)", { skip: dbTestsEnabled ? false : skip
     let school: TestSchool; const audits: any[] = []; let S: any; let entitlementsService: any;
     const actor = { userId: "user-admin" } as any;
     const db = () => (require("../../src/infrastructure/database/prisma/prisma.client") as any).getTenantClient();
-    const preview = (b: Buffer) => new PreviewStudentImportUseCase({ studentRepository: studentRepository(), entitlementsService }).execute(school.schoolId, { buffer: b, name: "students.csv" });
+    const preview = (b: Buffer, who?: any) => new PreviewStudentImportUseCase({ studentRepository: studentRepository(), entitlementsService }).execute(school.schoolId, { buffer: b, name: "students.csv" }, who);
     const studentRepository = () => new StudentRepositoryImpl({ studentMapper: new StudentMapper() } as any);
-    const run = (b: Buffer) => new ImportStudentsUseCase({ studentRepository: studentRepository(), numberSequenceService: new NumberSequenceService(), auditService: { log: async (p: any) => { audits.push(p); } }, entitlementsService } as any).execute(school.schoolId, { buffer: b, name: "students.csv" }, actor);
+    const run = (b: Buffer, who: any = actor) => new ImportStudentsUseCase({ studentRepository: studentRepository(), numberSequenceService: new NumberSequenceService(), auditService: { log: async (p: any) => { audits.push(p); } }, entitlementsService } as any).execute(school.schoolId, { buffer: b, name: "students.csv" }, who);
     const counts = async () => ({ students: await db().student.count(), enrolments: await db().enrolment.count(), guardians: await db().guardian.count(), links: await db().studentGuardian.count() });
     const limit = async (max: number | null) => {
         const { tenantMeters } = await import("../../src/foundation/foundation.container");
@@ -167,5 +167,57 @@ describe("student import (real database)", { skip: dbTestsEnabled ? false : skip
         const r = await run(file);
         assert.equal(r.summary.created, 0);
         assert.deepEqual(await counts(), before);
+    }));
+
+    it("the branch comes from the signed-in staff member, never from the file: their only branch; several branches fall back to main; a class of another branch is refused", () => school.run(async () => {
+        const main = await db().branch.findFirst({ where: { isMain: true }, select: { id: true } });
+        const north = await db().branch.create({ data: { name: "North", code: "NTH" } });
+        const south = await db().branch.create({ data: { name: "South", code: "STH" } });
+        const mainClass = await db().class.findFirst({ where: { name: "JSS 2A", branchId: main.id } });
+        assert.ok(mainClass, "the seeded JSS 2A belongs to the main branch");
+        const northClass = await db().class.create({ data: { name: "North 2A", branchId: north.id } });
+        await db().class.create({ data: { name: "South Only", branchId: south.id } });
+        // Class names are unique across the WHOLE school (Class_name_lower_key, case and edge spaces ignored), so a same-named class in another branch cannot exist.
+        // That is why the import can look a class up by name alone; the database, not this code, guarantees it. (The pure picker is unit-tested for the day that changes.)
+        await assert.rejects(() => db().class.create({ data: { name: " jss 2a ", branchId: north.id } }), /Unique constraint/);
+        const onlyNorth = await db().staff.create({ data: { firstName: "Only", lastName: "North" } });
+        await db().staffBranch.create({ data: { staffId: onlyNorth.id, branchId: north.id, isPrimary: true } });
+        const both = await db().staff.create({ data: { firstName: "Both", lastName: "Branches" } });
+        await db().staffBranch.createMany({ data: [{ staffId: both.id, branchId: north.id, isPrimary: true }, { staffId: both.id, branchId: south.id }] });
+        const northStaff = { userId: "u-n", staffId: onlyNorth.id }, bothStaff = { userId: "u-b", staffId: both.id };
+        const placed = async (adm: string) => {
+            const st = await db().student.findFirst({ where: { admissionNumber: adm } });
+            const en = await db().enrolment.findFirst({ where: { studentId: st.id } });
+            return { branchId: st.branchId, classId: en?.classId };
+        };
+
+        // 1. staff in exactly one active branch: preview AND import use that branch and its class
+        const f1 = csv("Nora,One,05/05/2012,female,BRA/1,North 2A,,,,,");
+        const p1 = await preview(f1, northStaff);
+        assert.deepEqual([p1.summary.errors, p1.summary.willCreate], [0, 1]);
+        assert.equal((await run(f1, northStaff)).summary.created, 1);
+        assert.deepEqual(await placed("BRA/1"), { branchId: north.id, classId: northClass.id });
+
+        // 2. staff in several active branches: both fall back to the main branch and its class
+        const f2 = csv("Maya,Two,06/06/2012,female,BRA/2,JSS 2A,,,,,");
+        const p2 = await preview(f2, bothStaff);
+        assert.deepEqual([p2.summary.errors, p2.summary.willCreate], [0, 1]);
+        assert.equal((await run(f2, bothStaff)).summary.created, 1);
+        assert.deepEqual(await placed("BRA/2"), { branchId: main.id, classId: mainClass.id });
+
+        // 3. a class that belongs to ANOTHER branch is refused clearly (preview and import), with nothing saved: North's staff may not use the main branch's or South's class
+        for (const [adm, cls] of [["BRA/3", "South Only"], ["BRA/5", "JSS 2A"]]) {
+            const f = csv(`Sam,Three,07/07/2012,male,${adm},${cls},,,,,`);
+            const p = await preview(f, northStaff);
+            assert.deepEqual([p.summary.errors, p.summary.willCreate], [1, 0], cls);
+            const before = await counts();
+            assert.equal((await run(f, northStaff)).summary.created, 0, cls);
+            assert.deepEqual(await counts(), before, cls);
+        }
+
+        // 4. a branch written in the file is not read: an extra "branchId" column pointing at South does not move the student out of the staff member's branch
+        const f4 = Buffer.from([HEAD + ",branchId", `Ola,Four,08/08/2012,male,BRA/4,North 2A,,,,,,${south.id}`].join("\r\n") + "\r\n", "utf8");
+        assert.equal((await run(f4, northStaff)).summary.created, 1);
+        assert.deepEqual(await placed("BRA/4"), { branchId: north.id, classId: northClass.id });
     }));
 });
