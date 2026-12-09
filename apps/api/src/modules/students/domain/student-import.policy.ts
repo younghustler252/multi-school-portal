@@ -71,9 +71,10 @@ const dayText = (d: Date) => d.toISOString().slice(0, 10);
 export const personKey = (first: string, last: string, dob: Date) => `${first.trim().toLowerCase()}|${last.trim().toLowerCase()}|${dayText(dob)}`;
 
 /* ---------- deciding every row ---------- */
-/** One class per (lower-case) name for the import. Class names are not unique across branches (two branches can both have "JSS 1"), so a plain name -> class map would let one silently
- *  overwrite the other. The class in the branch the students join wins; with none there, the lowest id is used so the answer (a cross-branch error) never depends on query order.
- *  Two same-named classes inside ONE branch also resolve to the lowest id. */
+/** One class per (lower-case) name for the import. The current tenant schema enforces a school-wide
+ *  unique index on normalized class names, so same-named classes cannot normally coexist across branches.
+ *  Prefer the target branch when selecting defensively; otherwise use the lowest id so a cross-branch
+ *  validation error never depends on query order. */
 export function classesByName(rows: ClassInfo[], targetBranchId: string): Map<string, ClassInfo> {
     const chosen = new Map<string, ClassInfo>();
     for (const c of rows) {
