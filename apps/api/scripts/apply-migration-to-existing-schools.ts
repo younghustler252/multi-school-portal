@@ -1,6 +1,6 @@
 // scripts/apply-migration-to-existing-schools.ts
 import { env } from "../src/config/env"
-import { Pool } from "pg";
+import { createBoundedPool } from "../src/infrastructure/database/prisma/pool/unmanaged-pool";
 import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { prisma } from "../src/infrastructure/database/prisma/prisma.client";
@@ -39,7 +39,7 @@ async function main() {
         select: { id: true, name: true, schemaName: true },
     });
 
-    const pool = new Pool({ connectionString: env.DATABASE_URL });
+    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: 3 });
 
     for (const school of schools) {
         if (!school.schemaName) continue;

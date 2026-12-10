@@ -144,8 +144,9 @@ export class PoolSlot {
     private async open(): Promise<Inner> {
         if (this.closing) await this.closing;                       // never two pools for one slot
         if (this.config.bounded) await this.host.admit(this);       // may wait for room; throws TenantPoolCapacityError / ShuttingDown
+        let pool: MeteredPool | null = null;
         try {
-            const pool    = new MeteredPool(this.config.pg, this.host.counters);
+            pool = new MeteredPool(this.config.pg, this.host.counters);
             const adapter = await new PrismaPg(pool, {
                 ...(this.config.schema ? { schema: this.config.schema } : {}),
                 onPoolError: () => { this.host.counters.idleClientErrors++; },
@@ -154,6 +155,8 @@ export class PoolSlot {
             this.host.counters.poolsOpened++;
             return this.inner;
         } catch (error) {
+            // A pool object that was created but never adopted must not leak sockets or timers.
+            if (pool) await withTimeout(pool.end(), 2_000).catch(() => { this.host.counters.closeErrors++; });
             if (this.config.bounded) this.host.releaseReservation(this);
             throw error;
         }

@@ -26,17 +26,17 @@ describe("connection budget (pure arithmetic)", () => {
     });
     it("the worked example in docs/backend/DATABASE_CONNECTIONS.md gives exactly the numbers printed there", () => {
         const api = (replicas: number, maxTenantPools: number) => ({ name: "api", replicas, publicPoolMax: 20, maxTenantPools, tenantPoolMax: 5 });
-        const worker = { name: "worker", replicas: 1, publicPoolMax: 20, maxTenantPools: 16, tenantPoolMax: 5, extraConnections: 20 };
-        const migration = { name: "migration", replicas: 1, publicPoolMax: 0, maxTenantPools: 0, tenantPoolMax: 5, extraConnections: 10 };
+        const worker = { name: "worker", replicas: 1, publicPoolMax: 20, maxTenantPools: 16, tenantPoolMax: 5, extraConnections: 4 };
+        const migration = { name: "migration", replicas: 1, publicPoolMax: 0, maxTenantPools: 0, tenantPoolMax: 5, extraConnections: 3 };
         const budget = (groups: any[]) => computeConnectionBudget({ postgresMaxConnections: 300, reservedConnections: 20, groups });
         const base = budget([api(3, 10), worker, migration]);
-        assert.deepEqual(base.groups.map(g => g.totalWorstCase), [210, 120, 10]);
-        assert.equal(base.totalWorstCase, 340); assert.equal(base.available, 280); assert.equal(base.headroom, -60); assert.equal(base.withinBudget, false);
-        assert.equal(budget([api(2, 10), worker, migration]).totalWorstCase, 270);          // 2 API replicas: within budget
+        assert.deepEqual(base.groups.map(g => g.totalWorstCase), [210, 104, 3]);
+        assert.equal(base.totalWorstCase, 317); assert.equal(base.available, 280); assert.equal(base.headroom, -37); assert.equal(base.withinBudget, false);
+        assert.equal(budget([api(2, 10), worker, migration]).totalWorstCase, 247);          // 2 API replicas: within budget
         assert.equal(budget([api(2, 10), worker, migration]).withinBudget, true);
-        assert.equal(budget([api(3, 7),  worker, migration]).totalWorstCase, 295);          // 7 pools: still over
-        assert.equal(budget([api(3, 7),  worker, migration]).withinBudget, false);
-        assert.equal(budget([api(3, 5),  worker, migration]).totalWorstCase, 265);          // 5 pools: within budget
+        assert.equal(budget([api(3, 7),  worker, migration]).totalWorstCase, 272);          // 7 pools: within budget
+        assert.equal(budget([api(3, 7),  worker, migration]).withinBudget, true);
+        assert.equal(budget([api(3, 5),  worker, migration]).totalWorstCase, 242);          // 5 pools: within budget
         assert.equal(budget([api(3, 5),  worker, migration]).withinBudget, true);
     });
     it("refuses nonsense instead of computing a misleading answer", () => {
@@ -56,5 +56,26 @@ describe("pool settings", () => {
         assert.throws(() => resolvePoolSettings({ databaseUrl: "postgresql://x", maxTenantPools: 0 }), /maxTenantPools/);
         assert.throws(() => resolvePoolSettings({ databaseUrl: "postgresql://x", idleTtlMs: 1.5 }), /idleTtlMs/);
         assert.throws(() => resolvePoolSettings({ databaseUrl: "postgresql://x", maxTenantPools: 50, maxCachedClients: 10 }), /maxCachedClients/);
+    });
+});
+
+describe("connection budget is enforced at startup, not only documented", () => {
+    const url = "postgresql://x/y";
+    it("refuses settings whose worst case (public + tenant pools + extras) exceeds the process budget", () => {
+        // 20 + 10 x 5 = 70
+        assert.throws(() => resolvePoolSettings({ databaseUrl: url, processConnectionBudget: 69 }), /budget exceeded.*70.*69/i);
+        assert.doesNotThrow(() => resolvePoolSettings({ databaseUrl: url, processConnectionBudget: 70 }), "exactly at the budget is allowed");
+    });
+    it("counts connections opened outside the managed pools", () => {
+        assert.throws(() => resolvePoolSettings({ databaseUrl: url, processConnectionBudget: 70, extraConnections: 4 }), /74/);
+        assert.doesNotThrow(() => resolvePoolSettings({ databaseUrl: url, processConnectionBudget: 74, extraConnections: 4 }));
+    });
+    it("a lower tenant pool count brings a process back inside the budget; nonsense values are refused", () => {
+        assert.doesNotThrow(() => resolvePoolSettings({ databaseUrl: url, processConnectionBudget: 40, maxTenantPools: 4 }));   // 20 + 20
+        assert.throws(() => resolvePoolSettings({ databaseUrl: url, extraConnections: -1 }), /extraConnections/);
+        assert.throws(() => resolvePoolSettings({ databaseUrl: url, processConnectionBudget: 0 }), /processConnectionBudget/);
+    });
+    it("no budget set means no check (the default stays unchanged)", () => {
+        assert.doesNotThrow(() => resolvePoolSettings({ databaseUrl: url, maxTenantPools: 500, maxCachedClients: 500 }));
     });
 });

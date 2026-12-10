@@ -83,6 +83,11 @@ const envSchema = z.object({
     DB_TENANT_POOL_CAPACITY_WAIT_MS:  z.coerce.number().int().min(1).default(5_000),
     DB_POOL_CONNECTION_TIMEOUT_MS:    z.coerce.number().int().min(1).default(10_000),
     DB_APPLICATION_NAME:              z.string().min(1).default("schoolos-api"),
+    // Budget guards (R0.5). The budget is what ONE process of this kind may hold at most; startup fails if the pools below would exceed it.
+    DB_PROCESS_CONNECTION_BUDGET:     z.coerce.number().int().min(1).optional(),
+    DB_EXTRA_CONNECTIONS:             z.coerce.number().int().min(0).default(0),    // connections this process opens outside the managed pools (see unmanaged pools below)
+    DB_PROVISION_POOL_MAX:            z.coerce.number().int().min(1).default(2),    // pool of ONE schema-provisioning job (the worker runs 2 jobs at once)
+    DB_SCRIPT_POOL_MAX:               z.coerce.number().int().min(1).default(3),    // pool of a maintenance script (scripts/*.ts)
 
     //brevo 
     BREVO_API_KEY:      z.string().min(1).optional(),
@@ -140,6 +145,13 @@ export const env = {
         sweepIntervalMs:     parsed.data.DB_TENANT_POOL_SWEEP_MS,
         capacityWaitMs:      parsed.data.DB_TENANT_POOL_CAPACITY_WAIT_MS,
         connectionTimeoutMs: parsed.data.DB_POOL_CONNECTION_TIMEOUT_MS,
+        extraConnections:    parsed.data.DB_EXTRA_CONNECTIONS,
+        processConnectionBudget: parsed.data.DB_PROCESS_CONNECTION_BUDGET,
+    },
+    // Pools that are NOT part of the managed tenant pools. Each is bounded and counted in DB_EXTRA_CONNECTIONS (documented in docs/backend/DATABASE_CONNECTIONS.md).
+    unmanagedPools: {
+        provisionPoolMax: parsed.data.DB_PROVISION_POOL_MAX,
+        scriptPoolMax:    parsed.data.DB_SCRIPT_POOL_MAX,
     },
 
     // ── JWT ──────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/node";
 import { Worker, Job } from "bullmq";
-import { Pool } from "pg";
+import { createBoundedPool } from "../../database/prisma/pool/unmanaged-pool";
 import { randomUUID } from "crypto";
 import { join } from "path";
 import { redisConnection } from "../connection";
@@ -132,7 +132,7 @@ export const provisionSchemaWorker = new Worker<ProvisionSchemaJobData>(
 		// The school's stored schema name is the only name used. (Older records may hold one with hyphens: it is repaired here.)
 		const schemaName = await settledSchemaName(schoolId);
 
-		const pool = new Pool({ connectionString: env.DATABASE_URL });
+		const pool = createBoundedPool({ connectionString: env.DATABASE_URL, purpose: "provision", max: env.unmanagedPools.provisionPoolMax, applicationName: env.databasePool.applicationName });
 		const client = await pool.connect();
 		const lockKey = `provision:${schoolId}`;
 		let locked = false;

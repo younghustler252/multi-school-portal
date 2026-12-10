@@ -153,6 +153,24 @@ describe("tenant pool lifecycle (real PostgreSQL)", { skip: dbTestsEnabled ? fal
         await manager.shutdown();
     });
 
+    it("IDLE EVICTION (orphaned): a client dropped from the cache but still held by a caller reopens a pool that is STILL closed when idle, and never exceeds the bound", async () => {
+        let now = 7_000_000; const { manager, tenantApp } = makeManager({ maxTenantPools: 2, idleTtlMs: 1_000 }, () => now);
+        const held = manager.getClient(SCHEMAS[4]);
+        await whoAmI(held);
+        now += 2_000; manager.sweep(); await until(() => manager.snapshot().tenant.pools === 0, "idle pool to close");
+        manager.sweep();                                                          // client dropped from the cache: the slot is now unreachable through the cache
+        assert.equal(manager.snapshot().tenant.cachedClients, 0);
+        assert.deepEqual(await whoAmI(held), { s: SCHEMAS[4], v: SCHEMAS[4] });  // stale reference reopens a pool
+        assert.equal(manager.snapshot().tenant.pools, 1);
+        const fresh = manager.getClient(SCHEMAS[4]);                              // the same school asked for again gets a second slot: both count against the bound
+        await whoAmI(fresh);
+        assert.ok(manager.snapshot().tenant.pools <= 2, "bound holds with an orphan and a fresh pool for one school");
+        now += 5_000; manager.sweep();                                            // BOTH must be closed by idle time, orphan included
+        await until(() => manager.snapshot().tenant.pools === 0, "orphaned pool to be closed by the idle sweep");
+        await until(async () => await connectionsOf(tenantApp) === 0, "all its connections to disappear from the server");
+        await manager.shutdown();
+    });
+
     it("PRESSURE: when every slot is busy a new request waits in arrival order and fails predictably after the capacity wait", async () => {
         const { manager } = makeManager({ maxTenantPools: 1, capacityWaitMs: 400 });
         const hold = gate(), entered = gate();

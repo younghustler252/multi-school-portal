@@ -7,6 +7,8 @@
 | max_connections before changing anything. See docs/backend/DATABASE_CONNECTIONS.md.
 |--------------------------------------------------------------------------
 */
+import { processWorstCase } from "./connection-budget";
+
 export interface PoolSettings {
     databaseUrl:             string;
     /** Shown in pg_stat_activity.application_name ("<name>:public" / "<name>:tenant"), so connections can be counted per process kind. */
@@ -29,6 +31,10 @@ export interface PoolSettings {
     connectionTimeoutMs:     number;
     /** pg closes a connection idle this long (pg's own default, written down so it is visible). */
     idleConnectionTimeoutMs: number;
+    /** Connections this process opens OUTSIDE the managed pools (provisioning jobs, scripts). Counted in the budget. */
+    extraConnections:        number;
+    /** Most connections this one process may hold in total. When set, startup FAILS if the settings above could exceed it. */
+    processConnectionBudget?: number;
 }
 
 export const DEFAULT_POOL_SETTINGS: Omit<PoolSettings, "databaseUrl"> = {
@@ -42,6 +48,7 @@ export const DEFAULT_POOL_SETTINGS: Omit<PoolSettings, "databaseUrl"> = {
     capacityWaitMs:          5_000,
     connectionTimeoutMs:     10_000,
     idleConnectionTimeoutMs: 10_000,
+    extraConnections:        0,
 };
 
 const positiveInt = (name: string, value: number): void => {
@@ -53,6 +60,18 @@ export function resolvePoolSettings(overrides: Partial<PoolSettings> & { databas
     const merged: PoolSettings = { ...DEFAULT_POOL_SETTINGS, ...stripUndefined(overrides) };
     for (const key of ["publicPoolMax", "tenantPoolMax", "maxTenantPools", "maxCachedClients", "idleTtlMs", "sweepIntervalMs", "capacityWaitMs", "connectionTimeoutMs", "idleConnectionTimeoutMs"] as const) {
         positiveInt(key, merged[key]);
+    }
+    if (!Number.isInteger(merged.extraConnections) || merged.extraConnections < 0) throw new Error(`Database pool setting extraConnections must be a whole number, 0 or more (got ${merged.extraConnections}).`);
+    if (merged.processConnectionBudget !== undefined) {
+        positiveInt("processConnectionBudget", merged.processConnectionBudget);
+        const worst = processWorstCase(merged);
+        if (worst > merged.processConnectionBudget) {
+            throw new Error(
+                `Database connection budget exceeded: this process could hold ${worst} connections ` +
+                `(public ${merged.publicPoolMax} + ${merged.maxTenantPools} tenant pools x ${merged.tenantPoolMax} + ${merged.extraConnections} extra) ` +
+                `but DB_PROCESS_CONNECTION_BUDGET is ${merged.processConnectionBudget}. Lower DB_TENANT_POOL_MAX_TENANTS or the pool sizes, or raise the budget after checking max_connections.`,
+            );
+        }
     }
     if (merged.maxCachedClients < merged.maxTenantPools) {
         throw new Error(`Database pool setting maxCachedClients (${merged.maxCachedClients}) must be at least maxTenantPools (${merged.maxTenantPools}).`);

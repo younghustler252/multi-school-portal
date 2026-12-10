@@ -162,6 +162,13 @@ export class TenantPoolManager<C extends ManagedClient> implements SlotHost {
             if (slot.hasPool()) { if (slot.tryClose()) this.counters.idleEvictions++; }
             else this.dropEntry(entry);
         }
+        // A client that was dropped from the cache but is still held by a caller can reopen its pool. That pool is no longer
+        // reachable through `entries`, yet it still holds one unit of the bound: close it when idle past the TTL as well.
+        const cached = new Set<PoolSlot>([...this.entries.values()].map(e => e.slot));
+        for (const slot of [...this.live]) {
+            if (cached.has(slot) || !slot.hasPool() || !slot.isIdle() || now - slot.lastUsedAt < this.settings.idleTtlMs) continue;
+            if (slot.tryClose()) this.counters.idleEvictions++;
+        }
     }
 
     private trimCache(): void {
@@ -235,7 +242,7 @@ export class TenantPoolManager<C extends ManagedClient> implements SlotHost {
 
     /** What this process can hold at most: public pool + maxTenantPools x tenantPoolMax. The number to budget (see connection-budget.ts). */
     worstCaseConnections(): number {
-        return processWorstCase({ publicPoolMax: this.settings.publicPoolMax, maxTenantPools: this.settings.maxTenantPools, tenantPoolMax: this.settings.tenantPoolMax });
+        return processWorstCase({ publicPoolMax: this.settings.publicPoolMax, maxTenantPools: this.settings.maxTenantPools, tenantPoolMax: this.settings.tenantPoolMax, extraConnections: this.settings.extraConnections });
     }
 }
 

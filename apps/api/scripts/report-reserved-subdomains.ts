@@ -5,12 +5,12 @@
 // what to do about one (rename it, contact the school) is a decision for a person.
 //
 //   npm run report:reserved-subdomains
-import { Pool } from "pg";
+import { createBoundedPool } from "../src/infrastructure/database/prisma/pool/unmanaged-pool";
 import { env } from "../src/config/env";
 import { isReservedSubdomain } from "../src/shared/utils/subdomain";
 
 async function main() {
-    const pool = new Pool({ connectionString: env.DATABASE_URL });
+    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: 3 });
     try {
         const { rows } = await pool.query<{ id: string; name: string; subdomain: string; status: string }>(
             `SELECT id, name, subdomain, status FROM "School" ORDER BY "createdAt"`);
