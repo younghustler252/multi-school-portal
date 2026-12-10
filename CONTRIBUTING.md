@@ -4,8 +4,8 @@ One repository, three parts: `apps/api` (backend), `apps/web` (Next.js), `packag
 
 ## Every day
 1. `nvm use` (Node 22), `npm install` at the root (never inside an app folder), `npm run db:up`.
-2. Branch from `main` (or the agreed integration branch): `feature/<module>-<what>`, `fix/<what>`.
-3. Before you push: `npm run check` (API types and tests). While the web app is being brought up to date with the API, web checks are report-only: run `npm run typecheck:web` when you change the web app, and do not add new errors. CI runs the same.
+2. `refactor/modules` is the integration branch and source of truth. Create every work branch (`feature/<module>-<what>`, `fix/<what>`) from its latest commit (`git fetch origin && git switch --no-track -c fix/<what> origin/refactor/modules`), and open implementation pull requests against `refactor/modules`. `main` stays untouched until an explicit production release decision: do not branch from it, push to it or merge into it.
+3. Before you push: `npm run check` (API types and tests). If you change the web app or `packages/contracts`, also run `npm run test:web`, `npm run typecheck:web`, `npm run lint:web` and `npm run build:web`. In CI the `api`, `web` and `audit` jobs all fail the workflow when they fail (see `docs/engineering/ci-and-merge-gates.md`).
 4. Small pull requests, one module at a time. Say in the description what you ran and what you did **not** run (database tests skipped, no provider keys, and so on).
 
 ## Owning a module
@@ -34,7 +34,7 @@ Each module has one owner who reviews changes to it. Do not edit another owner's
 
 ## Dependencies and security
 - Install packages with `npm install <pkg> -w apps/api` (or `apps/web`).
-- `npm run audit:deps` shows known vulnerabilities in what ships. Dependabot opens weekly update pull requests; merge security ones quickly.
+- `npm run audit:deps` shows known vulnerabilities in what ships. Dependabot opens weekly update pull requests; handle security ones quickly. Do not merge one that targets `main`: apply the update on a work branch from `refactor/modules` instead.
 - Secrets live only in `.env.*` files that are not committed (`*.example` files list the names).
 
 ## Type check baseline
