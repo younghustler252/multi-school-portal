@@ -25,6 +25,15 @@ The audit result depends on the advisory database at the time of the run. A newl
 
 Baseline before the change (checked 2026-12-10): [push run 48436065538](https://github.com/younghustler252/multi-school-portal/actions/runs/48436065538) on `refactor/modules` at `b302df9`. All steps of `api`, `web` and `audit` succeeded: 2,140 API tests passed (0 failed, 0 skipped), 357 web tests passed, lint reported 0 errors and 62 warnings, and the audit found no high or critical advisory.
 
+Blocking behavior (checked 2026-12-10 on pull request #104, using temporary commits that were removed again):
+
+| Forced failure | Run | `api` | `web` | `audit` | Workflow |
+|---|---|---|---|---|---|
+| `web` only | [48585139744](https://github.com/younghustler252/multi-school-portal/actions/runs/48585139744) | success | failure | success | failure |
+| `audit` only | [48586040437](https://github.com/younghustler252/multi-school-portal/actions/runs/48586040437) | success | success | failure | failure |
+
+Each forced failure was an added `exit 1` step. This shows that the workflow fails, not that GitHub prevents a merge.
+
 ## Required GitHub branch rules
 
 GitHub branch protection is repository configuration; it is not activated by committing this document or workflow. As read through the GitHub REST API on 2026-12-10, neither `refactor/modules` nor `main` was protected and the repository had no rulesets, so a failing job did not prevent a merge. A repository administrator must configure and verify these rules in **Settings → Rules → Rulesets** (or the equivalent branch protection settings).
