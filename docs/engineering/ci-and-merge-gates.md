@@ -17,18 +17,25 @@ The database-backed test helper applies the tenant migration SQL to isolated `te
 
 A green API job is not proof that every production migration path is safe. Existing-school migration rollout, tenant migration runner behavior, backup/restore, and production connection settings remain separate release checks.
 
+## Web and dependency-audit CI
+
+The `web` job runs the web tests, typecheck, lint and production build. The `audit` job runs `npm audit --omit=dev --audit-level=high`. Neither job uses `continue-on-error` (removed under R0.4, issue #103), so a failure in either fails the workflow run.
+
+The audit result depends on the advisory database at the time of the run. A newly published high or critical advisory can fail a pull request that did not touch dependencies. Fix or upgrade the dependency; do not make the job advisory again.
+
+Baseline before the change (checked 2026-12-10): [push run 48436065538](https://github.com/younghustler252/multi-school-portal/actions/runs/48436065538) on `refactor/modules` at `b302df9`. All steps of `api`, `web` and `audit` succeeded: 2,140 API tests passed (0 failed, 0 skipped), 357 web tests passed, lint reported 0 errors and 62 warnings, and the audit found no high or critical advisory.
+
 ## Required GitHub branch rules
 
-GitHub branch protection is repository configuration; it is not activated by committing this document or workflow. A repository administrator must configure and verify these rules in **Settings → Rules → Rulesets** (or the equivalent branch protection settings).
+GitHub branch protection is repository configuration; it is not activated by committing this document or workflow. As read through the GitHub REST API on 2026-12-10, neither `refactor/modules` nor `main` was protected and the repository had no rulesets, so a failing job did not prevent a merge. A repository administrator must configure and verify these rules in **Settings → Rules → Rulesets** (or the equivalent branch protection settings).
 
 ### `refactor/modules` — integration branch
 
 - Require pull requests; do not allow direct pushes.
-- Require the `api` status check from the CI workflow.
+- Require the `api`, `web` and `audit` status checks from the CI workflow (`web` and `audit` once the R0.4 pull request is merged).
 - Require the branch to be up to date before merging.
 - Require conversation resolution.
 - Block force pushes and branch deletion.
-- Do not require the web or dependency-audit jobs as merge gates yet: they are explicitly advisory in the current workflow and must not be represented as passing quality gates.
 
 ### `main` — production branch
 
@@ -37,17 +44,27 @@ Apply all integration-branch rules, and additionally:
 - Dismiss stale approvals when new commits are pushed.
 - Do not allow bypass for routine contributors; keep any administrator bypass explicit and exceptional.
 
-Do not configure a required check by guessing its display name. Select the `api` job check reported by a successful run of this workflow and verify that a deliberately failing API run blocks a test PR before relying on the rule.
+Do not configure a required check by guessing its display name. Select the `api`, `web` and `audit` job checks reported by a successful run of this workflow and verify that a deliberately failing run blocks a test PR before relying on the rule.
+
+### Code owners
+
+The root `CODEOWNERS` file names `@younghustler252` as initial owner. Do not enable required Code Owner approval until an independent reviewer account is confirmed: authors cannot approve their own pull requests, and changes are commonly authored under that account.
 
 ## Operational verification after enabling rules
 
-- Open a test PR targeting `refactor/modules` and confirm the API check is required.
+- Open a test PR targeting `refactor/modules` and confirm the `api`, `web` and `audit` checks are required.
 - Confirm the database-backed suites execute (not skip) in the CI log.
-- Confirm a failing API check prevents merging.
+- Confirm a failing required check prevents merging.
 - Confirm direct pushes, force pushes, and deletion are rejected by the rules.
 - Record the ruleset name and enabled target branches in the repository's release operations notes.
 
+## Dependabot target branch
+
+`.github/dependabot.yml` sets `target-branch: refactor/modules` for npm and GitHub Actions. Two limits apply:
+
+- GitHub reads this file from the default branch (`main`). The copy on `main` had no `target-branch` on 2026-12-10, so the setting has no effect until it reaches `main`.
+- Security updates always target the default branch. Once `target-branch` is active, the settings in that ecosystem's entry (including grouping and the pull request limit) apply to version updates only. See the [Dependabot options reference](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference).
+
 ## Current limitations
 
-- Web tests/typecheck/lint/build and dependency audit remain advisory because their jobs currently use `continue-on-error`. Promote them only after their existing baselines are resolved and the checks are consistently reliable.
-- This PR updates workflow code and documents the required GitHub settings. It cannot enable repository branch protection through a Git commit. The settings step must be completed by a repository administrator.
+- Branch rules are a manual administrator step. Until they are applied and verified, failing checks are visible but do not block a merge.

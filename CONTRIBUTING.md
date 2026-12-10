@@ -5,7 +5,7 @@ One repository, three parts: `apps/api` (backend), `apps/web` (Next.js), `packag
 ## Every day
 1. `nvm use` (Node 22), `npm install` at the root (never inside an app folder), `npm run db:up`.
 2. Branch from `main` (or the agreed integration branch): `feature/<module>-<what>`, `fix/<what>`.
-3. Before you push: `npm run check` (API types and tests). While the web app is being brought up to date with the API, web checks are report-only: run `npm run typecheck:web` when you change the web app, and do not add new errors. CI runs the same.
+3. Before you push: `npm run check` (API types and tests). If you change the web app or `packages/contracts`, also run `npm run test:web`, `npm run typecheck:web`, `npm run lint:web` and `npm run build:web`. In CI the `api`, `web` and `audit` jobs all fail the workflow when they fail (see `docs/engineering/ci-and-merge-gates.md`).
 4. Small pull requests, one module at a time. Say in the description what you ran and what you did **not** run (database tests skipped, no provider keys, and so on).
 
 ## Owning a module
