@@ -8,6 +8,7 @@
 | Reviewer | Central project review |
 | Scope | Backend module inventory, architecture and module-guide coverage, route/auth/tenant evidence, data integrity, tests, finance workflows, remediation-register reconciliation |
 | Change policy | Read-only review. No application code, schema, migration or existing test changed. |
+| Update 2026-12-10 | CI and database-test statements were updated for PR #100 (merged as `b302df9`). Statements about CI and database tests that describe baseline `fadad1b` are marked **historical**; the findings themselves are otherwise unchanged. |
 
 ## 1. Executive result
 
@@ -19,10 +20,10 @@ The most important findings to carry into the roadmap are:
 
 1. **P1 — API production build is structurally expected to omit generated Prisma clients.** Prisma generates JavaScript under `apps/api/src/generated`; the API build runs plain TypeScript emit with `rootDir: src`, no `allowJs`, and no copy step. CI typechecks but does not build the API. The built server was not started in this review.
 2. **P1 — existing-school migration runner can report success after a school migration fails.** It logs per-school errors and unconditionally exits with code 0. It also has no cross-run lock. This is a source-confirmed operational defect.
-3. **P1 candidate — advisory-lock calls in Events and Payroll require a real Prisma/PostgreSQL verification.** Baseline code uses `$queryRaw` / `$queryRawUnsafe` for `SELECT pg_advisory_xact_lock(...)`, which returns PostgreSQL `void`. Dev 2's preliminary message reported Prisma adapter deserialization failures in Events and Payroll, but no final report, test artifact or PR was submitted. Treat the reported reproduction as unverified until rerun.
+3. **P1 candidate — advisory-lock calls in Events and Payroll require a real Prisma/PostgreSQL verification.** Baseline code uses `$queryRaw` / `$queryRawUnsafe` for `SELECT pg_advisory_xact_lock(...)`, which returns PostgreSQL `void`. Dev 2's preliminary message reported Prisma adapter deserialization failures in Events and Payroll, but no final report, test artifact or PR was submitted. Treat the reported reproduction as unverified until rerun. **Update 2026-12-10:** Events was reproduced by database-backed CI and fixed in PR #101 (merged into the baseline through PR #100). Payroll's `lockStaff` and `lockLiability` remain unverified.
 4. **P1 — report-card history is not revision-safe.** Unpublishing returns a card to draft and clears publication metadata; regenerating an editable card overwrites its snapshot. The previous approved/published version is not retained as a first-class revision.
 5. **P2 — frontend/backend API drift is substantial.** PR #96 and PR #95 reconcile to 38 static mismatching call sites across 37 distinct method/path pairs. Runtime behavior and request/response contracts are not yet verified.
-6. **P2 — database-backed test coverage is not part of CI.** The CI workflow provides Redis but no PostgreSQL and sets no `TEST_DATABASE_URL`. Database suites are conditionally skipped. A green CI run is not evidence that tenant migrations, database constraints or concurrency behavior work.
+6. **P2 — database-backed test coverage is not part of CI.** *(Historical, baseline `fadad1b`; resolved by PR #100.)* The CI workflow provides Redis but no PostgreSQL and sets no `TEST_DATABASE_URL`. Database suites are conditionally skipped. A green CI run is not evidence that tenant migrations, database constraints or concurrency behavior work. **Update 2026-12-10:** PR #100 added a PostgreSQL 16 service, a dedicated test database, public-migration and Prisma-drift checks, and runs the database-backed suites in CI (2,140 API tests passed, 0 failed, 0 skipped; count read from the CI log by the reviewer). Merge enforcement (branch protection) is still not enabled.
 
 No P0 finding is established by the submitted evidence.
 
@@ -114,9 +115,11 @@ The documentation directory has 35 guide files, but this is not 35 complete modu
 ### BE-03 — Advisory-lock return type and Prisma adapter compatibility
 
 - **Priority:** P1 candidate for Events and Payroll.
-- **Status:** Source-confirmed lock call shape; runtime failure reported by Dev 2 but not independently reproduced.
+- **Status (updated 2026-12-10):** **Events: reproduced and fixed** (PR #101, merged into the baseline through PR #100). **Payroll: still unverified.** At the audit baseline this was a source-confirmed lock call shape with a runtime failure reported by Dev 2 but not independently reproduced.
 - **Evidence:** `apps/api/src/modules/events/repositories/event-type.repository.impl.ts` calls `$queryRaw` for `SELECT pg_advisory_xact_lock(...)`. `apps/api/src/modules/payroll/repositories/payroll.repositories.impl.ts` calls `$queryRawUnsafe` for the same PostgreSQL void-returning lock in `lockStaff` and `lockLiability`. The lock must execute inside the transaction that owns the protected writes.
 - **Reported reproduction:** Dev 2's preliminary message reported Prisma 7.8 `@prisma/adapter-pg` failing to deserialize PostgreSQL `void` for Events and Payroll. No final report, exact command/output or PR was submitted, so this remains a reported reproduction rather than a verified result of this review.
+- **Resolution for Events:** database-backed CI reproduced the failure (four Events database tests failed) and the cause matched the source finding: `pg_advisory_xact_lock` returns `void`, which the adapter cannot deserialize through `$queryRaw`. The fix uses `$executeRaw` with the same transaction-scoped lock key. A regression test (`tests/events/event-types.lock.db.test.ts`) uses two real connections and observes `pg_locks` to prove that a second transaction in the same school waits, a different school is not blocked, and the lock is released on commit and rollback.
+- **Still open for Payroll:** the payroll tests use an in-memory world, so CI cannot show whether `lockStaff` and `lockLiability` fail. Add a real PostgreSQL + adapter test first; change the code only if the failure is reproduced.
 - **Acceptance:** reproduce on the exact lockfile toolchain with a disposable tenant schema; assert the lock is acquired and held until transaction end; assert a competing transaction blocks; verify all Events/Payroll workflows that depend on the lock. Do not treat an in-memory lock fake or source-string assertion as DB proof.
 
 ### BE-04 — Report-card revisions are not preserved
@@ -157,9 +160,10 @@ The documentation directory has 35 guide files, but this is not 35 complete modu
 
 | Area | Command / evidence | Result |
 |---|---|---|
-| API CI | `npm test -w apps/api` (CI has no PostgreSQL service and no `TEST_DATABASE_URL`) | PR #95 reports baseline CI run: 1,918 API tests passed, 0 failed. Database suites are skipped by the helper when `TEST_DATABASE_URL` is absent. |
-| API local disabled-DB run | `npm test -w apps/api` with `TEST_DATABASE_URL` unset | `POST_STABILIZATION_BACKLOG.md` records totals varying between 1,918 / 1,905 / 1,883 across runs; per-file execution was stable at 1,886 tests in 153 files. This is a test-runner/output consistency issue, not a reliable single count. |
-| API DB-enabled run | Set `TEST_DATABASE_URL` in `.env.test` to a disposable PostgreSQL database whose database name contains `test`, then run `npm test -w apps/api` | No complete, reproducible DB-enabled total was supplied in the submitted audit PRs. The backlog records DB failures/cancellations listed below. Dev 2's preliminary 2,121 total and five failing suites are unsupported by a submitted report/artifact and are not accepted as final evidence. |
+| API CI — **historical baseline `fadad1b`** | `npm test -w apps/api` (CI had no PostgreSQL service and no `TEST_DATABASE_URL`) | PR #95 reports baseline CI run: 1,918 API tests passed, 0 failed. Database suites are skipped by the helper when `TEST_DATABASE_URL` is absent. |
+| API local disabled-DB run — **historical** | `npm test -w apps/api` with `TEST_DATABASE_URL` unset | `POST_STABILIZATION_BACKLOG.md` records totals varying between 1,918 / 1,905 / 1,883 across runs; per-file execution was stable at 1,886 tests in 153 files. This is a test-runner/output consistency issue, not a reliable single count. |
+| API DB-enabled run — **historical (as submitted)** | Set `TEST_DATABASE_URL` in `.env.test` to a disposable PostgreSQL database whose database name contains `test`, then run `npm test -w apps/api` | No complete, reproducible DB-enabled total was supplied in the submitted audit PRs. The backlog records DB failures/cancellations listed below. Dev 2's preliminary 2,121 total and five failing suites are unsupported by a submitted report/artifact and are not accepted as final evidence. |
+| API CI — **current, PR #100** | `npm test -w apps/api` in the `api` job: PostgreSQL 16 + Redis, dedicated `schoolos_test` database, public migrations applied, Prisma clients generated and checked for drift, API typecheck | PR run #454 (head `22a0059`) and push run #455 (`b302df9`) concluded success. 2,140 API tests passed, 0 failed, 0 skipped (count read from the CI log by the reviewer; job conclusions confirmed through the GitHub REST API). The earlier varying totals were caused by `--test-force-exit` truncating test reports; the flag was removed in PR #101. Not shown: the 11 `scripts/db/verify-*.sh` checks, migration replay on a populated schema, an API build or process start. |
 | Web unit tests | `npm run test:web` | PR #96 reports 357 tests passing across 34 files. |
 | Web typecheck | `npm run typecheck:web` | PR #96 reports exit code 0. |
 | Web lint | `npm run lint:web` | 0 errors, 62 warnings. |
@@ -224,6 +228,6 @@ A register item is not “closed” solely because a fix branch or test file exi
 1. Complete the nine-point assessment for every module: responsibility/boundaries; routes/DTOs; permissions/personas/scopes; tenant isolation; repositories/schema/migrations; business invariants/transactions; tests and actual workflow coverage; docs/contracts; runtime verification.
 2. Add the missing Events guide and complete partial reviews for Branches, Classes, Guardians, Staff, Students, User, Roles, Sessions and School.
 3. Reconcile every REM item against the exact baseline source and migrations; explicitly identify regressions and fixes that remain only on other branches.
-4. Reproduce the Events/Payroll advisory-lock failure and establish a database-enabled baseline test report with exact commands, environment, migration state, test totals and per-suite output.
+4. ~~Reproduce the Events/Payroll advisory-lock failure and establish a database-enabled baseline test report.~~ **Partly done (2026-12-10):** the database-enabled run exists in CI (PR #100) and Events is fixed (PR #101). Still required: verify Payroll's advisory-lock calls against the real adapter; capture the per-suite output and exact commands for the final report.
 5. Add real PostgreSQL/HTTP tests for the critical finance, report-card, auth, school-provisioning and webhook flows.
 6. Do not fix application defects as part of this audit report. Fixes belong in separately scoped implementation PRs after roadmap approval.
