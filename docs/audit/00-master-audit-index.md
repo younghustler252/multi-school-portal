@@ -5,9 +5,9 @@
 | Repository | `younghustler252/multi-school-portal` |
 | Baseline | `refactor/modules` at `fadad1b` (merge of PR #94, 2026-12-06) |
 | Maintained by | Audit coordinator / master reviewer |
-| Last updated | 2026-12-08 |
+| Last updated | 2026-12-10 (synchronized with PR #98 and PR #100; see the change log) |
 | Mode | **Read-only audit.** This file and the reports under `docs/audit/` are the only changes. No application code, schema, migration or test was modified. No pull request was merged. |
-| Not in this file | The consolidated executive report and the roadmap. They are written after the individual reports have passed independent review. |
+| Not in this file | The consolidated backend synthesis and the roadmap. They are in PR #98 (`docs/audit/01-backend-audit.md` and `docs/audit/06-independent-review-and-roadmap.md`) and are linked from section 1. |
 
 **How to use this file.** It is the single place that says what has been audited, by whom, with what evidence, what is still open and what nobody owns yet. It records **status and pointers**, not new findings: each finding lives in its owner's report and is only summarised here. Nothing below invents a finding or a test result. Where a report has not been submitted the status is **Pending**.
 
@@ -16,14 +16,14 @@
 | # | Workstream | Owner | Report (common location `docs/audit/`) | Pull request / head | Status |
 |---|---|---|---|---|---|
 | 00 | Master index, coordination, repository-wide coverage | Coordinator | `00-master-audit-index.md` (this file) | this PR | Submitted for review |
-| 01 | Backend audit: all 35 modules, including authentication, academic and finance modules | Dev 2 | `01-backend-audit.md` | **none found** | **Pending.** No branch or PR exists on GitHub at the time of writing |
+| 01 | Backend audit: all 35 modules, including authentication, academic and finance modules | Dev 2 (full audit); source-level synthesis by the central reviewer | `01-backend-audit.md` | PR #98, `audit/central-review-roadmap` | **Partial.** A source-level backend synthesis has been **submitted in PR #98** (open, not merged). The full nine-point audit of every module and runtime verification are **not complete** (section 4) |
 | 02 | Frontend audit (`apps/web`) | Dev 3 | `02-frontend-audit.md` | PR #96, `audit/frontend-report`, head `ddbd293` | Submitted, open, awaiting independent review (not merged) |
 | 03 | Infrastructure and architecture: database, authentication architecture, API contracts, Analytics (PR #85) review, Report Cards implementation review | Dev 4 | `03-infrastructure-and-architecture-audit.md` | PR #95, `docs/infrastructure-audit`, head `94a68a4` | Submitted, open, awaiting independent review (not merged) |
 | 04 | CI, dependency, secrets and configuration | Coordinator | `04-ci-dependency-secrets-audit.md` | this PR | Submitted for review |
 | 05 | Documentation verification | Coordinator | `05-documentation-verification.md` | this PR | Submitted for review |
-| — | Consolidated executive report; roadmap | Central reviewer | not started (by instruction) | — | Not started, by design |
+| 06 | Independent review and development roadmap | Central reviewer | `06-independent-review-and-roadmap.md` | PR #98, `audit/central-review-roadmap` | Submitted, open (not merged); direction accepted by the reviewer, execution order and status being updated in PR #98 |
 
-**File-name convention.** `01`–`05` are reserved as above. If more reports are added, use the next free number and record them here. Reports must not overwrite each other.
+**File-name convention.** `01`–`06` are reserved as above. If more reports are added, use the next free number and record them here. Reports must not overwrite each other.
 
 **Common finding format (proposed, so findings can be merged without re-keying).** `ID | P0–P3 | confirmed/suspected/unverified | title | path:line | detail`. Existing prefixes: `F/U/W` (02), `INF/DB/AUTH/API/RC` (03), `CI/DEP/SEC/CFG` (04), `DOC/DG` (05). Proposed prefix for report 01: `BE-<MODULE>-NN`. Where a report separates the defect from its operational impact (as 03 does) the backend report should do the same.
 
@@ -36,6 +36,9 @@
 | **Partial** | Part of the area is evidenced in a submitted report; the remainder is listed as a gap. |
 | **Mapped** | The area is inventoried (it exists, its size and documents are known). Mapping is not an audit. |
 | **Source-reviewed** | Compared with source code by reading. Not run. |
+| **Guide-reviewed (synthesis)** | A module guide exists and its behavior and gaps were summarized in the PR #98 backend synthesis. This is **not** the completed nine-point audit and nothing was run. |
+| **Partial source review** | PR #98 records that the module guide itself says only part of the module (routes, repositories, schema or tests) was inspected. |
+| **Not reviewed** | No module guide and no module-level review (a single targeted finding may exist). |
 | **Runtime-verified** | Executed against a running system, with the command and environment recorded. |
 | Static test count | Number of test files that import the module (`grep` over `apps/api/tests` and `apps/web`). **Not** a measure of workflow coverage and not a run result. |
 
@@ -46,47 +49,49 @@
 
 ## 4. Backend module coverage (35 modules in `apps/api/src/modules`)
 
-Owner for every row: **Dev 2** (report 01, **Pending**). "Cross-reviews" lists other submitted reports that touch the module. "Tests (static)" = number of test files importing the module, and the main test directory. "Guide" = file in `docs/backend/modules/` (the guides state their own verification status; see report 05).
+Owner for every row: **Dev 2** (report 01). Report 01 status: **Partial** (source-level synthesis in PR #98; nine-point audit and runtime verification outstanding). "Cross-reviews" lists other submitted reports that touch the module. "Tests (static)" = number of test files importing the module, and the main test directory. "Guide" = file in `docs/backend/modules/` (the guides state their own verification status; see report 05).
 
 | Module | Group | Guide | Tests (static) | Cross-reviews in submitted reports | Audit status |
 |---|---|---|---|---|---|
-| `attendance` | Academic | `attendance.md` | 6 (`attendance`) | 02: no finding recorded | Pending |
-| `classes` | Academic | `classes.md` | 6 (`classes`) | — | Pending |
-| `enrolment` | Academic | `enrolment.md` | 7 (`graduation`, `branch-scope`) | — | Pending |
-| `events` | Academic | **none** (see 05 DG-04) | 9 (`events`) | — | Pending |
-| `grades` | Academic / results | `grades.md` | 8 (`grades`) | 03 §7 (RC-*); 02 F01 (UI) | Pending (partial evidence in 03) |
-| `guardians` | Academic | `guardians.md` | 3 (`guardians`) | — | Pending |
-| `report-cards` | Academic / results | `report-cards.md` | 8 (`report-cards`) | 03 §7 RC-01…RC-09; 02 F03 (UI) | Pending (partial evidence in 03) |
-| `sessions` | Academic | `sessions.md` | 3 (`sessions`) | 03 DB-02 (term uniqueness) | Pending |
-| `staff` | Academic / people | `staff.md` | 5 (`staff`) | — | Pending |
-| `students` | Academic | `students.md` (+ `graduation-lifecycle.md`) | 11 (`students`, `graduation`) | 02 F05 (UI) | Pending |
-| `auth` | Identity | `auth.md` | 6 (`auth`) | 03 §4 AUTH-01…AUTH-12 | Pending (partial evidence in 03) |
-| `roles` | Identity | `roles.md` | 1 (`roles`) | — | Pending |
-| `user` | Identity | `users.md` | 5 (`user`) | 02 F11 (observation) | Pending |
-| `school` | Platform | `school.md` | 9 (`school`, `automation`) | 03 §3 (provisioning, migrations) | Pending |
-| `school-settings` | Platform | `school-settings.md` | 4 (`settings`) | 02 F05 (letterhead call) | Pending |
-| `platform-settings` | Platform | `platform-settings.md` | 3 (`settings`, `audit`, `security`) | — | Pending |
-| `plans` | Platform billing | `plans.md` | 1 (`audit`) | — | Pending |
-| `subscriptions` | Platform billing | `subscriptions.md` | 6 (`subscriptions`) | — | Pending |
-| `webhooks` | Platform / integrations | `webhooks.md` | 4 (`webhooks`) | — | Pending |
-| `branches` | Platform | `branches.md` | 1 (`branches`) | — | Pending |
-| `audit` | Platform | `audit.md` | 5 (`audit`) | — | Pending |
-| `feedback` | Platform | `feedback.md` | 2 (`feedback`) | 02 F04 (UI) | Pending |
-| `automation` | Communication | `automation.md` | 3 (`automation`) | — | Pending |
-| `message-templates` | Communication | `message-templates.md` | 6 (`automation`, `settings`) | — | Pending |
-| `notifications` | Communication | `notifications.md` | 9 (`notifications`) | 02 F05 (UI) | Pending |
-| `fees` | Finance | `fees.md` | 8 (`finance`) | 02 F02 (UI) | Pending |
-| `payments` | Finance | `payments.md` | 8 (`finance`, `webhooks`) | — | Pending |
-| `gateway-settlements` | Finance | `gateway-settlements.md` | 1 (`finance`) | — | Pending |
-| `bank-reconciliation` | Finance | `bank-reconciliation.md` | 2 (`finance`) | — | Pending |
-| `finance-settings` | Finance | `finance-settings.md` | 2 (`finance`) | — | Pending |
-| `finance-reports` | Finance | `finance-reports.md` | 2 (`finance`) | — | Pending |
-| `ledger` | Finance | `ledger.md` | 13 (`finance`) | — | Pending |
-| `expenses` | Finance | `expenses.md` | 3 (`finance`) | — | Pending |
-| `payroll` | Finance | `payroll.md` | 4 (`finance`) | — | Pending |
-| `payroll-transfers` | Finance | `payroll-transfers.md` | 3 (`finance`, `webhooks`) | — | Pending |
+| `attendance` | Academic | `attendance.md` | 6 (`attendance`) | 02: no finding recorded | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `classes` | Academic | `classes.md` | 6 (`classes`) | — | Partial source review (PR #98 §3); runtime and nine-point audit outstanding |
+| `enrolment` | Academic | `enrolment.md` | 7 (`graduation`, `branch-scope`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `events` | Academic | **none** (see 05 DG-04) | 9 (`events`) | — | Not reviewed: no guide; only the advisory-lock finding (BE-03) is recorded, and Events is now fixed (PR #101 via #100) |
+| `grades` | Academic / results | `grades.md` | 8 (`grades`) | 03 §7 (RC-*); 02 F01 (UI) | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding (also partial evidence in 03) |
+| `guardians` | Academic | `guardians.md` | 3 (`guardians`) | — | Partial source review (PR #98 §3); runtime and nine-point audit outstanding |
+| `report-cards` | Academic / results | `report-cards.md` | 8 (`report-cards`) | 03 §7 RC-01…RC-09; 02 F03 (UI) | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding (also partial evidence in 03) |
+| `sessions` | Academic | `sessions.md` | 3 (`sessions`) | 03 DB-02 (term uniqueness) | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `staff` | Academic / people | `staff.md` | 5 (`staff`) | — | Partial source review (PR #98 §3); runtime and nine-point audit outstanding |
+| `students` | Academic | `students.md` (+ `graduation-lifecycle.md`) | 11 (`students`, `graduation`) | 02 F05 (UI) | Partial source review (PR #98 §3); runtime and nine-point audit outstanding |
+| `auth` | Identity | `auth.md` | 6 (`auth`) | 03 §4 AUTH-01…AUTH-12 | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding (also partial evidence in 03) |
+| `roles` | Identity | `roles.md` | 1 (`roles`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `user` | Identity | `users.md` | 5 (`user`) | 02 F11 (observation) | Partial source review (PR #98 §3); runtime and nine-point audit outstanding |
+| `school` | Platform | `school.md` | 9 (`school`, `automation`) | 03 §3 (provisioning, migrations) | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `school-settings` | Platform | `school-settings.md` | 4 (`settings`) | 02 F05 (letterhead call) | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `platform-settings` | Platform | `platform-settings.md` | 3 (`settings`, `audit`, `security`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `plans` | Platform billing | `plans.md` | 1 (`audit`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `subscriptions` | Platform billing | `subscriptions.md` | 6 (`subscriptions`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `webhooks` | Platform / integrations | `webhooks.md` | 4 (`webhooks`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `branches` | Platform | `branches.md` | 1 (`branches`) | — | Partial source review (PR #98 §3); runtime and nine-point audit outstanding |
+| `audit` | Platform | `audit.md` | 5 (`audit`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `feedback` | Platform | `feedback.md` | 2 (`feedback`) | 02 F04 (UI) | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `automation` | Communication | `automation.md` | 3 (`automation`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `message-templates` | Communication | `message-templates.md` | 6 (`automation`, `settings`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `notifications` | Communication | `notifications.md` | 9 (`notifications`) | 02 F05 (UI) | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `fees` | Finance | `fees.md` | 8 (`finance`) | 02 F02 (UI) | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `payments` | Finance | `payments.md` | 8 (`finance`, `webhooks`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `gateway-settlements` | Finance | `gateway-settlements.md` | 1 (`finance`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `bank-reconciliation` | Finance | `bank-reconciliation.md` | 2 (`finance`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `finance-settings` | Finance | `finance-settings.md` | 2 (`finance`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `finance-reports` | Finance | `finance-reports.md` | 2 (`finance`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `ledger` | Finance | `ledger.md` | 13 (`finance`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `expenses` | Finance | `expenses.md` | 3 (`finance`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `payroll` | Finance | `payroll.md` | 4 (`finance`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
+| `payroll-transfers` | Finance | `payroll-transfers.md` | 3 (`finance`, `webhooks`) | — | Guide-reviewed (synthesis, PR #98 §3); nine-point audit and runtime outstanding |
 
 **Backend scope reminders for report 01** (from the instructions to Dev 2): the nine-point or twelve-point assessment for every module; reconcile the module count against this inventory (the repository has **35**; see 05 section 3.1); document exact test commands and results for database-disabled and database-enabled runs; explain test-count differences; document each failing suite individually; cross-reference every finding against `docs/backend/BACKEND_REMEDIATION_REGISTER.md` and flag regressions; separate confirmed vulnerabilities, defects, risks and unverified observations; document actual finance workflow coverage rather than file counts; do not fix anything.
+
+**Coverage after PR #98:** 28 modules guide-reviewed (synthesis), 6 partial source review (branches, classes, guardians, staff, students, user), 1 not reviewed (`events`), **0 runtime-verified, 0 complete nine-point audits**. "Guide-reviewed" does not mean audited. Source for the classification: `docs/audit/01-backend-audit.md` §3 on PR #98.
 
 ## 5. Frontend coverage (`apps/web`; 18 features and 6 route groups)
 
@@ -130,7 +135,7 @@ Owner: **Dev 3** (report 02, **Submitted**). Method of report 02 (from its secti
 | API contracts, `packages/contracts`, OpenAPI, drift detection | Dev 4 | 03 §5 API-01…API-04 | Submitted |
 | Analytics: PR #85 vs the baseline | Dev 4 | 03 §6. No analytics code exists on the baseline | Submitted; PR #85 is not merged and not to be merged |
 | Report Cards: implementation weaknesses | Dev 4 | 03 §7.2–7.3 (RC-01…RC-09) | Submitted |
-| **Report Cards: comparison with the "Academic Reporting & Results Management" proposal** | Dev 4 / central reviewer | 03 RC-00; 02 §11 out of scope | **Pending independent review.** The proposal was not available to any workstream (see section 10) |
+| **Report Cards: comparison with the "Academic Reporting & Results Management" proposal** | Dev 4 / central reviewer | 03 RC-00; 02 §11 out of scope | **Compared in PR #98** (`06-independent-review-and-roadmap.md` §3, open, not merged). The proposal was not available to workstreams 01–05. The related product decisions remain **open** (roadmap §7); none is assumed |
 | `apps/api/src/foundation` (access, entitlements, permission and role registries, sync) | Dev 4 or Dev 2 (to be confirmed) | Not evidenced beyond auth context | **Gap** (G-04) |
 | `apps/api/src/infrastructure/*`: `database`, `middleware`, `jobs`, `pdf` | Dev 4 | 03: DB-04, AUTH-01, INF-08, INF-10, RC-06, RC-07 | Partial |
 | `apps/api/src/infrastructure/*`: `mail`, `sms`, `storage`, `payments` (provider), `monitoring`, `notifications`, `verification`, `repository`, `docs` | Dev 4 | Not evidenced | **Gap** (G-04) |
@@ -158,8 +163,8 @@ Only findings that are **confirmed** in the owning report are listed, with a poi
 | RC-01 | P1 | 03 | Report cards have no revision history; unpublish or regenerate destroys what a family saw | Confirmed by reading code |
 | API-01 | P2 | 03 | 38 web call sites (37 distinct pairs) match no API route | Static only. Same set as 02 F01–F05 (39 flagged, 1 false positive) |
 | F01–F05 | P2 | 02 | Grades, fees, report cards, platform admin and student/notification calls use removed routes or wrong methods | Static confirmed; runtime unverified; release impact for the owner to decide |
-| INF-02 / CI-02 | P2 | 03 / 04 | 27 database test suites are skipped in CI | **Corroborated** (27 describe-level skips) |
-| INF-03 / CI-01 | P2 | 03 / 04 | No branch protection on `main` or `refactor/modules` | **Corroborated** (REST `protected: false`) |
+| INF-02 / CI-02 | P2 | 03 / 04 | 27 database test suites are skipped in CI | **Corroborated** (27 describe-level skips) — **Historical (baseline `fadad1b`). Resolved by PR #100** (`b302df9`): CI now runs PostgreSQL 16 + Redis and the database-backed suites (2,140 API tests passed, 0 skipped; count from the CI log read by the reviewer). |
+| INF-03 / CI-01 | P2 | 03 / 04 | No branch protection on `main` or `refactor/modules` | **Corroborated** (REST `protected: false`) — **Re-checked 2026-12-10 through the REST API: still `protected: false` on `main` and `refactor/modules`; rulesets list empty. Still outstanding (R0.4); do not treat the merge gate as enforced until the GitHub settings are enabled and re-verified.** |
 | INF-05 / CI-04 / F06 | P2 | 03 / 04 / 02 | Web and dependency-audit CI jobs are non-blocking | **Corroborated** |
 | DB-02 | P2 | 03 | Term name uniqueness was dropped by a later migration; the code's duplicate fallback can no longer fire | Defect confirmed; impact suspected |
 | AUTH-01…AUTH-06 | P2 | 03 | Global IP rate limit, lock reveals correct password, shared OTP limiter, invites not bound to record email, non-atomic invite acceptance, no MFA | Defect confirmed; impacts suspected. **Code-level confirmation belongs to report 01** |
@@ -176,8 +181,8 @@ Only findings that are **confirmed** in the owning report are listed, with a poi
 | R-01 | **P0 definition differs from the brief** | The brief's P0 includes "production-blocking issue". Reports 02 and 03 use the remediation register's P0 (confirmed cross-tenant exposure, privilege escalation, data corruption or production outage). 03 placed INF-01 (build omits Prisma clients, server not expected to start) at P1 and states that is an extension of the register wording; it lowered it from P0 because nothing is deployed. 02 states that F01/F02 could be raised to P1 if the owner treats them as launch blockers. | The reviewer should decide which scale governs the final report. Under the brief's wording INF-01 is arguably P0. The coordinator has **not** changed any owner's severity. |
 | R-02 | Duplicate findings | CI/branch protection (INF-03 = CI-01), database tests skipped (INF-02 = CI-02), non-blocking jobs (INF-05 = CI-04 = F06), `.env.example` (INF-11 = CFG-02), unused dependencies (INF-13 = DEP-04), report-card family calls (RC-05 ⊂ API-01 = F03), `apps/web/README.md` (F14 = DG-06). | Keep the owner's ID as canonical; later IDs cross-reference it. Do not count twice in totals. |
 | R-03 | Counts that reconcile | API-01 "38 call sites, 37 distinct pairs" (03) equals "39 flagged, 1 false positive" (02). Web tests 357 in 34 files appear in 02, 03, CI and the static count. | None needed |
-| R-04 | **Test counts that do not reconcile yet** | CI log per 03: 1,918 API tests passed (database tests skipped). `POST_STABILIZATION_BACKLOG.md` §7.3: reported total varied 1,918 / 1,905 / 1,883 between runs; per-file run gave 1,886 tests in 153 files. Static count of `it(`/`test(` lines: 1,761 in 153 files. **Totals of "1,906" and "2,121" and "five failing suites" were mentioned to the coordinator but appear in no report or repository document**; the backlog (§7.2) lists **seven** failing database suites. | Report 01 must state the exact command, environment, database and migration state for each total, and explain the differences. The coordinator did not run any test and cannot reproduce them. |
-| R-05 | Advisory-lock failures | Mentioned to the coordinator as reproduced findings. Not present in any report. Advisory locks exist in `payroll`, `events`, `payments` and `provision-schema.worker.ts` (source search); the remediation register mentions them in connection with fixes that were not run against PostgreSQL ("not run against Postgres here"). | Record as **unverified claim** until report 01 documents the reproduction with command and environment. Do not fix here. |
+| R-04 | **Test counts that do not reconcile yet** | CI log per 03: 1,918 API tests passed (database tests skipped). `POST_STABILIZATION_BACKLOG.md` §7.3: reported total varied 1,918 / 1,905 / 1,883 between runs; per-file run gave 1,886 tests in 153 files. Static count of `it(`/`test(` lines: 1,761 in 153 files. **Totals of "1,906" and "2,121" and "five failing suites" were mentioned to the coordinator but appear in no report or repository document**; the backlog (§7.2) lists **seven** failing database suites. | Report 01 must state the exact command, environment, database and migration state for each total, and explain the differences. The coordinator did not run any test and cannot reproduce them. **Update 2026-12-10:** the varying totals were traced to `--test-force-exit` truncating test reports (a test-runner defect; the flag was removed in PR #101). Current CI evidence (PR #100, runs #454/#455): 2,140 passed, 0 failed, 0 skipped. |
+| R-05 | Advisory-lock failures | Mentioned to the coordinator as reproduced findings. Not present in any report. Advisory locks exist in `payroll`, `events`, `payments` and `provision-schema.worker.ts` (source search); the remediation register mentions them in connection with fixes that were not run against PostgreSQL ("not run against Postgres here"). | Record as **unverified claim** until report 01 documents the reproduction with command and environment. Do not fix here. **Update 2026-12-10:** Events was reproduced by database-backed CI and fixed (PR #101, in the baseline through #100). Payroll's `lockStaff`/`lockLiability` remain unverified (roadmap R3.1). |
 | R-06 | Module count | 35 modules, 35 guides (33 same name, `events` has no guide, `user` ↔ `users.md`, `graduation-lifecycle.md` has no module). `DOCUMENTATION_MIGRATION_MAP.md` says 34. "36" is not supported by the baseline. | Report 01 should reconcile and state what it counted (05 §3.1). |
 | R-07 | Different ways of showing evidence | 02 uses CONFIRMED/SUSPECTED/UNVERIFIED with separate static and runtime columns. 03 uses Confirmed/Suspected/Unverified with a separate "operational impact" column. | Use the 03 layout (defect and impact separately) for report 01. |
 | R-08 | Authentication is covered twice | 03 §4 reviews auth architecture; 01 will review the `auth`, `user` and `roles` code. | Report 01 should confirm or correct AUTH-01…AUTH-12 by ID rather than raise new IDs for the same behaviour. |
@@ -190,15 +195,16 @@ Every row says who ran it and where. "Reported" means taken from another report 
 
 | Check | Command or source | Result | Real database | Migrations applied | External providers | Who / where |
 |---|---|---|---|---|---|---|
-| CI on baseline `fadad1b` | GitHub Actions run (read through REST) | `api`, `web`, `audit` jobs: success | No PostgreSQL service (Redis only) | No | None called | Coordinator read the result. 03 reports run `47679363032`: API 1,918 passed, 0 failed |
-| API tests, database-disabled | `npm test -w apps/api` (CI) | Pass, with 27 database suites skipped (static count) | No | No | n/a | Reported (CI). Skipped count per run is not printed in CI (03 INF-02) |
-| API tests, **database-enabled** | `TEST_DATABASE_URL=… npm test -w apps/api` | **No result in any submitted report.** Backlog §7.2 records seven failing suites from an earlier local run | — | — | — | **Outstanding** (report 01) |
+| CI on baseline `fadad1b` — **historical** | GitHub Actions run (read through REST) | `api`, `web`, `audit` jobs: success | No PostgreSQL service (Redis only) | No | None called | Coordinator read the result. 03 reports run `47679363032`: API 1,918 passed, 0 failed |
+| API tests, database-disabled — **historical** | `npm test -w apps/api` (CI) | Pass, with 27 database suites skipped (static count) | No | No | n/a | Reported (CI). Skipped count per run is not printed in CI (03 INF-02) |
+| API tests, database-enabled — **historical (as of the audit)** | `TEST_DATABASE_URL=… npm test -w apps/api` | No result in any submitted report. Backlog §7.2 recorded seven failing suites from an earlier local run | — | — | — | Superseded by the row above |
+| API tests, **current CI (PR #100)** | `npm test -w apps/api` in the `api` job: PostgreSQL 16 + Redis, dedicated `schoolos_test` database, public migrations, Prisma generation and drift check, API typecheck | PR run #454 (head `22a0059`) and push run #455 (`b302df9`): success. **2,140 passed, 0 failed, 0 skipped** (count read from the CI log by the reviewer; job conclusions confirmed through REST) | Yes (disposable CI service) | Public migrations applied by CI; tenant schemas created by the tests | Mocks/fakes only | Reported by the reviewer (PR #98 review, 2026-12-10); job results checked via REST |
 | Migration replay | Applied all 26 public and 47 tenant migrations to empty PostgreSQL 16 | 36 and 86 tables; no drift in tables, columns, enums, declared indexes | Yes (disposable) | Yes | n/a | Reported by 03 |
 | Web typecheck, tests, lint, build | `npm run typecheck/test/lint -w apps/web`; CI build | 0 type errors; 357/357 pass; lint 0 errors, 62 warnings; CI build success | No (unit tests with mocks) | No | None | Reported by 02 and CI |
 | Web endpoint comparison | `tools/audit-web-endpoints.py` | 209 call sites, 469 routes, 40 flagged (39 confirmed by 02) | n/a | n/a | n/a | Run by 02 and 03 |
 | Secrets scan | pattern search of tracked files and `git log -G` | None found | n/a | n/a | n/a | Coordinator (04 §5) |
 | Lockfile analysis | read-only parse of `package-lock.json` | HTTPS npm registry only, all integrity hashes, 10 install-script packages | n/a | n/a | n/a | Coordinator (04 §4) |
-| Branch protection, Dependabot alerts | GitHub REST | Not protected; alerts disabled | n/a | n/a | n/a | Coordinator (04 §3) |
+| Branch protection, Dependabot alerts | GitHub REST | Not protected; alerts disabled. **Branch protection re-read 2026-12-10: `protected: false` on `main` and `refactor/modules`, rulesets list empty — still outstanding** | n/a | n/a | n/a | Coordinator (04 §3); re-checked by the PR #98/#97 update |
 | Static test inventory | `find`, `grep` | 153 API test files, 1,761 `it(`/`test(` lines; 34 web files, 357 cases; 27 describe-level database skips; no `.only` | n/a | n/a | n/a | Coordinator (04 §7). **Static counts, not run results** |
 | `npm audit` | not run by the coordinator | One low advisory (`minimatch`) per 03 INF-12 | n/a | n/a | n/a | Reported by 03; development dependencies not audited anywhere |
 | API server start, HTTP, load, security tests | not run by anyone | **Unverified** | — | — | — | Outstanding |
@@ -208,17 +214,17 @@ Every row says who ran it and where. "Reported" means taken from another report 
 
 ### Outstanding verification requirements
 
-| # | Requirement | Needed environment | Owner (proposed) |
-|---|---|---|---|
-| V-01 | API test run with a disposable PostgreSQL and migrations applied, with per-suite results for all failing suites, and exact commands | Network, PostgreSQL 16, `npm ci` | Dev 2 (report 01) |
-| V-02 | Same run with the database disabled, with the skip count printed | `npm ci` | Dev 2 |
-| V-03 | Explanation of differing totals (R-04) | as above | Dev 2 |
-| V-04 | Reproduction of the advisory-lock failures reported to the coordinator (R-05) | PostgreSQL | Dev 2 |
-| V-05 | Run of the 11 `scripts/db/verify-*.sh` scripts | PostgreSQL | Dev 2 or Dev 4 |
-| V-06 | Built API server start (INF-01 impact) and a request smoke test against a disposable database | Network, PostgreSQL | Dev 4 |
-| V-07 | Runtime check of the 38 mismatching web calls and of path-matched contracts (F10) | Running API | Dev 3 |
-| V-08 | Second-opinion `npm audit` including development dependencies | Registry access | Coordinator or Dev 4 |
-| V-09 | Provider integration checks in sandbox mode | Provider sandbox accounts | Product owner decision |
+| # | Requirement | Needed environment | Owner (proposed) | Status 2026-12-10 |
+|---|---|---|---|---|
+| V-01 | API test run with a disposable PostgreSQL and migrations applied, with per-suite results for all failing suites, and exact commands | Network, PostgreSQL 16, `npm ci` | Dev 2 (report 01) | **Met in CI by PR #100** (PostgreSQL 16, migrations, exact totals). Per-suite output is in the CI log. |
+| V-02 | Same run with the database disabled, with the skip count printed | `npm ci` | Dev 2 | **Met:** the current CI run reports 0 skipped. (The old skip count is historical.) |
+| V-03 | Explanation of differing totals (R-04) | as above | Dev 2 | **Explained:** `--test-force-exit` truncated test reports (removed in PR #101). |
+| V-04 | Reproduction of the advisory-lock failures reported to the coordinator (R-05) | PostgreSQL | Dev 2 | **Partly met:** Events reproduced and fixed (PR #101); Payroll still unverified (roadmap R3.1). |
+| V-05 | Run of the 11 `scripts/db/verify-*.sh` scripts | PostgreSQL | Dev 2 or Dev 4 | **Outstanding:** the 11 `scripts/db/verify-*.sh` checks are not run in CI. |
+| V-06 | Built API server start (INF-01 impact) and a request smoke test against a disposable database | Network, PostgreSQL | Dev 4 | **Outstanding** (roadmap R0.1). |
+| V-07 | Runtime check of the 38 mismatching web calls and of path-matched contracts (F10) | Running API | Dev 3 | **Outstanding.** |
+| V-08 | Second-opinion `npm audit` including development dependencies | Registry access | Coordinator or Dev 4 | **Outstanding.** |
+| V-09 | Provider integration checks in sandbox mode | Provider sandbox accounts | Product owner decision | **Outstanding.** |
 
 ## 10. Coverage gaps and unassigned areas
 
@@ -233,7 +239,7 @@ Every row says who ran it and where. "Reported" means taken from another report 
 | G-07 | `docs/api-testing` Postman collections and environment accuracy | Used by `npm run test:local` | Coordinator, next pass |
 | G-08 | `apps/api/public` static content and what is served | Not inspected | Coordinator, next pass |
 | G-09 | Separate repository `multi-school-portal-ui` (see below) | Possible stale copy with unique content | Dev 3 |
-| G-10 | **Report Cards proposal comparison** | The proposal has not reached any workstream (below) | Central reviewer to supply; Dev 4 to compare |
+| G-10 | **Report Cards proposal comparison** | The proposal has not reached any workstream (below) | Central reviewer to supply; Dev 4 to compare **Update 2026-12-10:** the comparison is in PR #98 (roadmap §3); the underlying product decisions remain open. |
 | G-11 | Path-matched web endpoints: request/response/pagination/permission contracts (02 F10) | 02 covers path existence only | Dev 3 with a running API |
 | G-12 | Per-feature component and hook review for the 18 web features | 02 covers endpoints and consumers | Dev 3 |
 | G-13 | Cross-reference of every finding with `BACKEND_REMEDIATION_REGISTER.md`, and regression detection | Required of report 01; reports 02 and 03 cite the register's definitions only | Dev 2 |
@@ -257,7 +263,7 @@ Facts from comparing `multi-school-portal-ui/web/src` (branch `main`, last commi
 
 1. Which severity scale governs the final report (R-01)?
 2. Should "36 modules" and the other figures quoted to the coordinator (R-04, R-06) be traced to their author before report 01 is accepted?
-3. Where should the Report Cards proposal be placed so it can be compared (G-10)?
+3. ~~Where should the Report Cards proposal be placed so it can be compared (G-10)?~~ Answered by PR #98 (roadmap §3); the product decisions it lists stay open.
 4. Is the `multi-school-portal-ui` repository to be archived, mined for unique files or ignored (G-09)?
 5. Is `foundation` plus the remaining infrastructure folders in Dev 4's scope (G-04)?
 
@@ -266,5 +272,6 @@ Facts from comparing `multi-school-portal-ui/web/src` (branch `main`, last commi
 | Date | Change |
 |---|---|
 | 2026-12-08 | Initial index, reports 04 and 05 added. 02 and 03 recorded as submitted. 01 recorded as pending. |
+| 2026-12-10 | Synchronized with PR #98 and PR #100. Report 01 changed from Pending to **Partial** (source-level synthesis in PR #98; nine-point audit and runtime verification outstanding); report 06 registered; the 35-module table now distinguishes guide-reviewed (28), partial (6) and not reviewed (1), with 0 runtime-verified; baseline CI and database-test statements kept as **historical** and linked to the PR #100 evidence (2,140 API tests passed, 0 skipped); branch protection re-checked and still outstanding; verification requirements V-01 to V-09 given a status. |
 
 Update rule: when a report is submitted, change its row in section 1, update the affected rows in sections 4–6, move or add findings in section 7, and re-run the reconciliation in section 8. Do not edit another workstream's report.

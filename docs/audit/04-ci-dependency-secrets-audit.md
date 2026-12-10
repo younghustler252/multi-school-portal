@@ -42,12 +42,14 @@ Assigned gaps: (a) CI and dependency audit, (b) committed-secrets scan, (c) conf
 ## 2. Summary
 
 - **No committed secret was found** in the current tree or in the history reachable from `refactor/modules` (section 5). Every credential-shaped match is a placeholder or local development default.
-- **CI is green at the baseline** (`api`, `web`, `audit` jobs all succeeded on `fadad1b`), but green does not cover what the user cares about most: the API test job has no PostgreSQL service, so 27 database-backed suites are skipped (corroborates INF-02), and the API build is never exercised (INF-01).
+- **CI is green at the baseline** (`api`, `web`, `audit` jobs all succeeded on `fadad1b`), but green does not cover what the user cares about most: the API test job has no PostgreSQL service, so 27 database-backed suites are skipped (corroborates INF-02), and the API build is never exercised (INF-01). *(Historical, baseline `fadad1b`: the database-test gap was closed by PR #100; branch protection is still outstanding. See the update note in section 3.)*
 - **Nothing enforces CI.** Neither `main` nor `refactor/modules` is protected, and Dependabot security alerts are disabled (new: DEP-01).
 - **New dependency findings** are minor but real: a web component imports an unrelated npm package named `cn` instead of the project's own helper (DEP-02); `overrides` in a workspace manifest is not where npm reads them (DEP-03).
 - **Dev-only compose file** publishes PostgreSQL and Redis on all interfaces with default credentials (CFG-01).
 
 ## 3. CI review
+
+> **Update 2026-12-10.** Sections 3.2 and 3.3 describe baseline `fadad1b` and are kept as **historical evidence**. PR #100 (merged into `refactor/modules` as `b302df9`) changed the CI described here: the `api` job now has PostgreSQL 16 and Redis services, a dedicated disposable `schoolos_test` database, public-migration and Prisma-drift checks, `timeout-minutes: 30`, and it runs the database-backed suites. **CI-02 is resolved:** 2,140 API tests passed, 0 failed, 0 skipped (PR run #454, push run #455; count read from the CI log by the reviewer, job conclusions confirmed through the REST API). **Still open:** CI-01 (branch protection; re-read 2026-12-10: `protected: false` on `main` and `refactor/modules`, rulesets list empty) and CI-04 (`web` and `audit` still have `continue-on-error: true`). CI-07 is only partly addressed (CI uses PostgreSQL 16; the development compose file was not re-checked in this update).
 
 ### 3.1 What the workflow does (read from `.github/workflows/ci.yml`)
 
@@ -162,6 +164,8 @@ Packages with a direct import found: `@sentry/node` (13 files), `@supabase/supab
 
 ## 7. Test gating and static test inventory (static counts, not run results)
 
+> **Update 2026-12-10.** The counts below are static counts at baseline `fadad1b`, kept as history. The 27 describe-level skips and the failing suites listed in section 7.2 of the backlog no longer apply to the current CI: PR #100 runs them against PostgreSQL 16 (2,140 passed, 0 skipped). The four Events failures, the Staff Branches failure and the Student Import, Graduation and Finance fixture and application defects were fixed in PR #101. The varying totals came from `--test-force-exit` truncating test reports (removed). Not covered by CI: the 11 `scripts/db/verify-*.sh` checks.
+
 | Measure | Value | Method |
 |---|---|---|
 | API test files (`*.test.ts` under `apps/api/tests`) | 153 | `find` |
@@ -184,8 +188,8 @@ Anything the audit reports about database-enabled runs must come from the backen
 
 ## 8. Recommended next actions (proposals, nothing started)
 
-1. Turn on branch protection for `refactor/modules` and `main` with required checks (`api`, and `web` once `continue-on-error` is removed). (CI-01, CI-04)
-2. Add a PostgreSQL service and `TEST_DATABASE_URL` to the `api` job so the 27 suites run, and print the skip count prominently. Do this only after the backend audit establishes the current database-enabled results, so the job does not go red unexpectedly. (CI-02)
+1. Turn on branch protection for `refactor/modules` and `main` with required checks (`api`, and `web` once `continue-on-error` is removed). (CI-01, CI-04) **Status 2026-12-10: still outstanding** (the setting is manual; verified `protected: false` today).
+2. Add a PostgreSQL service and `TEST_DATABASE_URL` to the `api` job so the 27 suites run, and print the skip count prominently. Do this only after the backend audit establishes the current database-enabled results, so the job does not go red unexpectedly. (CI-02) **Status 2026-12-10: done by PR #100.**
 3. Add an API build step (after INF-01 is fixed), a contracts typecheck and the endpoint-audit script. (CI-03)
 4. Enable Dependabot alerts and GitHub secret scanning; set `target-branch` for Dependabot. (DEP-01, SEC-01)
 5. Add a `permissions:` block and pin actions by SHA. (CI-05)
