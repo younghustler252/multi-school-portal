@@ -1,0 +1,109 @@
+# Database connections: bounded tenant pools
+
+Status: implemented in R0.5. **The default values below are starting values. None of them has been measured under load, and nothing in this document claims a scale improvement.** What is proved is behavior (bounds, safety, shutdown) against a real PostgreSQL; see "Evidence".
+
+## 1. The problem this solves
+
+Each school has its own PostgreSQL schema and its own Prisma client with its own connection pool (`search_path` is set when the connection is created, so a school's connections can only resolve names in that school's schema plus `public`). Before R0.5 every school's client and pool was cached in a process-wide map **until shutdown**, with up to 5 connections each and no bound on the number of pools. A process that touched many schools could therefore hold an unbounded number of pools, and a burst across many schools could open `schools x 5` connections.
+
+## 2. Design
+
+```
+getTenantClient()  ->  stable Prisma client  ->  ManagedAdapter  ->  PoolSlot  ->  one pg.Pool (opened on demand, closed when idle)
+   (synchronous, unchanged)                      (counts every operation)           (admission control)
+```
+
+**Why the boundary is below the Prisma client.** `getTenantClient()` is synchronous and has 68 call sites; callers keep the client across awaits (`const db = getTenantClient()`), and several `TenantContext.run()` callbacks return before their async work finishes (`() => { work().then(resolve, reject); }`). Nothing above the client can say when it is "finished with", so reference counting or scope-based eviction would be guesses, and a wrong guess kills a live query. The adapter is the one place where every database operation starts and ends, so the accounting there is exact. `getTenantClient()` stays synchronous and no call site changed.
+
+Rules (all enforced in `apps/api/src/infrastructure/database/prisma/pool/`):
+
+1. **Bound.** At most `maxTenantPools` tenant pools exist in a process (open, being opened, or being closed). A pool being closed counts until it has fully ended, so the bound is on real sockets.
+2. **Never evict active work.** A pool is closed only when nothing is running on it, no connection is checked out, nobody waits for a connection, and it is not being opened. An interactive transaction counts from `startTransaction` until commit or rollback. The check and the detach are one synchronous step.
+3. **Admission.** A request that needs a new pool when all slots are taken waits in a first-in-first-out queue. A slot is freed by closing the least recently used *idle* pool. If nothing frees up within `capacityWaitMs` the request fails with `TenantPoolCapacityError` (code `TENANT_POOL_CAPACITY`), which the API returns as HTTP 503 with `Retry-After`.
+4. **Bounded connection wait.** `connectionTimeoutMs` (default 10 s) limits how long a query waits for a connection inside one pool. pg's own default is to wait forever.
+5. **Idle eviction.** A pool idle for `idleTtlMs` is closed and its client dropped from the cache. Cached clients are also capped softly by `maxCachedClients` (busy ones are never dropped).
+6. **Stale references are safe.** A client that someone still holds after its pool was closed reopens a pool through the same admission control on its next query. It can never exceed the bound.
+7. **Shutdown.** `disconnectPrisma()` stops admitting new pools, lets running work finish (up to `drainTimeoutMs`, default 10 s, shared), then closes every tenant pool and the public pool, with at most 4 closing at a time. If work outlives the drain time the pool is detached and returns after a 2 s guard; its last connections close when that work ends (counted as `forcedCloses`). Afterwards the manager is usable again (tests and scripts call disconnect and carry on).
+8. **Isolation unchanged.** One pool per schema, each created with `-c search_path="<schema>",public`. Nothing sets `search_path` on a shared connection.
+
+## 3. Settings
+
+| Environment variable | Default | Meaning |
+|---|---|---|
+| `DB_PUBLIC_POOL_MAX` | 20 | Connections of the public-schema pool (unchanged from before). |
+| `DB_TENANT_POOL_CONNECTIONS` | 5 | Connections per tenant pool (unchanged from before). Lower it, do not raise it. |
+| `DB_TENANT_POOL_MAX_TENANTS` | 10 | Tenant pools one process may hold at once. |
+| `DB_TENANT_CLIENT_CACHE_MAX` | 100 | Soft limit on cached tenant clients (no connections; cheap). Must be at least `DB_TENANT_POOL_MAX_TENANTS`. |
+| `DB_TENANT_POOL_IDLE_TTL_MS` | 60000 | Idle time before a tenant pool is closed. |
+| `DB_TENANT_POOL_SWEEP_MS` | 15000 | How often idle pools are looked for. |
+| `DB_TENANT_POOL_CAPACITY_WAIT_MS` | 5000 | How long a request waits for a new-pool slot. |
+| `DB_POOL_CONNECTION_TIMEOUT_MS` | 10000 | How long a query waits for a connection inside a pool. |
+| `DB_APPLICATION_NAME` | `schoolos-api` | `application_name` in `pg_stat_activity` (`<name>:public` / `<name>:tenant`). Give the worker its own value so its connections can be counted separately. |
+
+Bad values stop startup with a message naming the setting.
+
+## 4. Connection budget
+
+```
+worst case of one process  = DB_PUBLIC_POOL_MAX + DB_TENANT_POOL_MAX_TENANTS x DB_TENANT_POOL_CONNECTIONS + extra connections
+deployment worst case      = sum over every kind of process of (replicas x worst case of one process)
+available                  = PostgreSQL max_connections - connections kept back
+requirement                = deployment worst case <= available
+```
+
+This is a **ceiling, not a forecast**: connections open only when there is work, and idle ones close after 10 s. It is the number that cannot be exceeded, which is why it is the one to budget. `connection-budget.ts` implements the arithmetic (`computeConnectionBudget`, `maxTenantPoolsWithinBudget`); it is unit-tested and has no side effects. Each process logs its own worst case at startup (outside tests).
+
+**Count every kind of process that opens connections:**
+
+| Process | Opens | Notes |
+|---|---|---|
+| API (`npm start`, `server.ts`) | public pool + tenant pools, via the manager | Replicas x worst case. During a rolling deploy count old and new replicas together. |
+| Worker (`npm run start:worker`, `worker.ts`) | public pool + tenant pools, via the manager | The worker has 10 BullMQ workers with a combined concurrency of 15 (notification 5, provisioning 2, eight others 1 each), so up to 15 jobs can touch different schools at once. Set its `DB_TENANT_POOL_MAX_TENANTS` to at least 15, otherwise jobs queue for pool slots (and fail after the capacity wait, then retry). |
+| Schema provisioning (inside the worker) | **its own `new Pool({ connectionString })` per job, not managed** | pg's default max of 10, concurrency 2, so count **extra 20** on the worker. |
+| Migration and maintenance scripts (`migrate:apply-to-existing-schools`, `sync-school-roles`, `repair-schema-names`, ...) | **their own `new Pool({ connectionString })`, not managed** | pg's default max of 10 each. Count one such job at a time as extra 10 (more if you run several at once). |
+
+**Worked example** (arithmetic you can check with `computeConnectionBudget`): PostgreSQL `max_connections = 300`, 20 kept back, so 280 available.
+
+| Group | Replicas | Per process | Total |
+|---|---:|---|---:|
+| API: public 20 + 10 tenant pools x 5 | 3 | 70 | 210 |
+| Worker: public 20 + 16 tenant pools x 5 + 20 provisioning pools | 1 | 120 | 120 |
+| Migration job: its own pool | 1 | 10 | 10 |
+| **Total worst case** | | | **340** |
+
+340 is over 280 by 60, so this deployment is **not** within budget. Options, in order of preference: raise PostgreSQL `max_connections` (check memory first), put a connection pooler in front, run 2 API replicas (140, total 270, within budget), or lower `DB_TENANT_POOL_MAX_TENANTS` on the API (7 pools gives 55 per replica, 165, total 295: still over; 5 pools gives 45 per replica, 135, total 265, within). Do not fix a shortfall by raising pool sizes.
+
+## 5. Metrics
+
+`getDatabasePoolMetrics()` (exported from `prisma.client.ts`) returns a snapshot; the health endpoint `GET /api/v1/health` includes the aggregate part (no school names) as `databasePools`.
+
+| Field | Meaning |
+|---|---|
+| `tenant.pools` / `maxPools` | Pools holding one unit of the bound (open + opening + closing) and the bound. |
+| `tenant.openPools`, `closingPools`, `cachedClients` | Breakdown. |
+| `tenant.capacityWaiters` | Requests waiting for a new-pool slot right now. |
+| `tenant.connections.total / idle / active / waiting` | Sum over tenant pools; `waiting` = queries queued for a connection inside a pool. `worstCase` = bound x connections per pool. |
+| `tenant.acquisition` | Connection acquisition: `count`, `avgMs`, `maxMs`, `timeouts`, `connectionErrors`. |
+| `tenant.counters` | `poolsOpened/Closed`, `idleEvictions`, `capacityEvictions`, `clientsDropped`, `capacityWaits`, `capacityWaitMsTotal/Max`, `capacityTimeouts`, `acquisitionTimeouts`, `connectionErrors`, `idleClientErrors`, `closeErrors`, `forcedCloses`. |
+| `public.*` | Same idea for the public pool. |
+
+Suggested alerts (starting points, to be tuned from real data): `capacityWaiters > 0` for more than a minute; any `capacityTimeouts` or `acquisitionTimeouts`; `connections.active` close to `worstCase`; `connectionErrors` rising.
+
+## 6. Known limitations
+
+- **Per process, not per cluster.** Bounds apply to one Node process. Cross-process limits come from the budget above, not from coordination.
+- **Unmanaged pools remain.** The provisioning worker and the maintenance scripts open their own pools (see section 4). They are budgeted as extras but not bounded by the manager. Bringing them under the same limits is a separate change.
+- **Isolation is by routing, not by privilege.** Each school's pool resolves unqualified names in its own schema. A query that writes a fully qualified `"school_other".table` still works, because all schemas share one database role. This change does not add per-school roles.
+- **Capacity waits are at query time, not at `getTenantClient()`.** The accessor never waits or throws for capacity. A request that cannot get a slot fails when it runs its first query. Interactive transactions also have Prisma's own `maxWait` (5 s in `withTenantTransaction`), which is the same as the default capacity wait; a transaction can therefore report Prisma's start timeout instead of the capacity error under pressure.
+- **A forced shutdown can cut work.** After the drain time, work still running on a detached pool is not guaranteed to finish.
+- **No measurements.** Defaults were chosen to keep today's pool sizes and add bounds, not from load tests. Choose real values from production metrics.
+
+## 7. Evidence
+
+PostgreSQL-backed tests: `apps/api/tests/infrastructure/tenant-pool-manager.db.test.ts` (11 tests). Pure tests: `connection-budget.test.ts`, `error-handler-pool.test.ts`.
+
+```
+cd apps/api
+TEST_DATABASE_URL=postgresql://... npx tsx --import ./tests/setup/env.ts --test --test-reporter=spec tests/infrastructure/tenant-pool-manager.db.test.ts
+npm test        # the full API suite, as CI runs it
+```

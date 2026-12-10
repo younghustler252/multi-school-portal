@@ -1,0 +1,264 @@
+/* R0.5 — bounded tenant pool lifecycle, proved against a real PostgreSQL.
+   Each acceptance criterion has its own test. Ordering is decided by gates and an injectable clock, never by sleeping:
+   the only timers are the ones under test (capacity wait, connection timeout) and deadlock guards. */
+import { describe, it, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { Pool } from "pg";
+import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-database";
+import { PrismaClient as TenantPrismaClient } from "../../src/generated/tenant/client";
+import { TenantPoolManager } from "../../src/infrastructure/database/prisma/pool/tenant-pool-manager";
+import { PoolSettings, resolvePoolSettings } from "../../src/infrastructure/database/prisma/pool/pool.settings";
+
+const RUN = `${process.pid}_${Date.now() % 100000}`;
+const schemaOf = (n: number) => `school_pooltest_${RUN}_${n}`;
+const SCHEMAS = Array.from({ length: 12 }, (_, i) => schemaOf(i));
+
+let admin: Pool;
+let appCounter = 0;
+const managers: Array<TenantPoolManager<TenantPrismaClient>> = [];
+
+function makeManager(over: Partial<PoolSettings> = {}, clock?: () => number) {
+    const applicationName = `pooltest-${RUN}-${appCounter++}`;
+    const manager = new TenantPoolManager<TenantPrismaClient>(
+        resolvePoolSettings({ databaseUrl: testDatabaseUrl!, applicationName, sweepIntervalMs: 3_600_000, capacityWaitMs: 20_000, ...over }),
+        (adapter) => new TenantPrismaClient({ adapter }), clock);
+    managers.push(manager);
+    return { manager, tenantApp: `${applicationName}:tenant`, publicApp: `${applicationName}:public` };
+}
+const connectionsOf = async (app: string) => (await admin.query(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE application_name = $1 AND datname = current_database()`, [app])).rows[0].n as number;
+const whoAmI = (c: TenantPrismaClient) => c.$queryRawUnsafe<Array<{ s: string; v: string }>>(`SELECT current_schema() AS s, (SELECT v FROM marker WHERE v LIKE 'school_%' LIMIT 1) AS v`).then(r => r[0]);
+/** Prisma queries are lazy: they start only when awaited or then()-ed. Use this to start one and keep the promise. */
+// NOTE: never select a void column (pg_sleep(), pg_advisory_xact_lock()) through $queryRaw; use FROM pg_sleep(n) or $executeRaw.
+const start = <T>(query: PromiseLike<T>): Promise<T> => Promise.resolve(query);
+const gate = () => { let open!: () => void; const opened = new Promise<void>(r => { open = r; }); return { opened, open }; };
+const guarded = <T>(p: Promise<T>, what: string, ms = 20_000): Promise<T> => {
+    let t: NodeJS.Timeout;
+    return Promise.race([p, new Promise<never>((_, rej) => { t = setTimeout(() => rej(new Error(`timed out: ${what}`)), ms); })]).finally(() => clearTimeout(t));
+};
+/** Runs `count` jobs with at most `limit` running at once. */
+async function runLimited(count: number, limit: number, job: (i: number) => Promise<void>) {
+    let next = 0;
+    await Promise.all(Array.from({ length: limit }, async () => { while (next < count) { const i = next++; await job(i); } }));
+}
+/** Waits (by looking at the manager's own state) until `predicate` holds. */
+async function until(predicate: () => boolean | Promise<boolean>, what: string) {
+    await guarded((async () => { while (!(await predicate())) await new Promise(r => setImmediate(r)); })(), what);
+}
+
+describe("tenant pool lifecycle (real PostgreSQL)", { skip: dbTestsEnabled ? false : skipReason }, () => {
+    before(async () => {
+        admin = new Pool({ connectionString: testDatabaseUrl, max: 2 });
+        for (const [i, s] of SCHEMAS.entries()) {
+            await admin.query(`CREATE SCHEMA "${s}"; CREATE TABLE "${s}".marker(v text); INSERT INTO "${s}".marker VALUES ('${s}');`);
+            await admin.query(`CREATE TABLE "${s}".only_here_${i}(id int)`);
+        }
+    });
+    after(async () => {
+        for (const m of managers) await m.shutdown({ drainTimeoutMs: 2_000 }).catch(() => undefined);
+        for (const s of SCHEMAS) await admin.query(`DROP SCHEMA IF EXISTS "${s}" CASCADE`);
+        await admin.end();
+    });
+
+    it("ISOLATION: under concurrent, interleaved access every client sees only its own schema; another schema's tables are not reachable by name", async () => {
+        const { manager } = makeManager({ maxTenantPools: 4 });
+        await runLimited(240, 16, async (i) => {
+            const s = SCHEMAS[i % 8];
+            const me = await whoAmI(manager.getClient(s));
+            assert.deepEqual(me, { s, v: s });                                                   // right schema, right data, every time
+        });
+        // search_path is the routing: a table that exists only in schema 5 must not resolve from schema 0 (or after pools were recycled)
+        await assert.rejects(manager.getClient(SCHEMAS[0]).$queryRawUnsafe(`SELECT * FROM only_here_5`), /only_here_5|does not exist/i);
+        assert.equal((await manager.getClient(SCHEMAS[5]).$queryRawUnsafe<any[]>(`SELECT count(*)::int AS n FROM only_here_5`))[0].n, 0);
+        // honest limit, pinned so nobody assumes more: a fully qualified name is a different matter (same database user); isolation here is by routing, not by privilege
+        assert.equal((await manager.getClient(SCHEMAS[0]).$queryRawUnsafe<any[]>(`SELECT count(*)::int AS n FROM "${SCHEMAS[5]}".only_here_5`))[0].n, 0);
+        await manager.shutdown();
+    });
+
+    it("BOUND: under tenant churn the pool count never exceeds the configured bound, and neither do real server connections", async () => {
+        const MAX = 3, PER_POOL = 2;
+        const { manager, tenantApp } = makeManager({ maxTenantPools: MAX, tenantPoolMax: PER_POOL });
+        let peakPools = 0, peakConnections = 0, peakAllowed = 0, sampling = true;
+        const sample = async () => {
+            const before = manager.snapshot().tenant.pools;
+            const connections = await connectionsOf(tenantApp);
+            const after = manager.snapshot().tenant.pools;
+            peakPools = Math.max(peakPools, before, after); peakConnections = Math.max(peakConnections, connections);
+            peakAllowed = Math.max(peakAllowed, Math.max(before, after) * PER_POOL);
+            assert.ok(before <= MAX && after <= MAX, `pools ${before}/${after} exceeded bound ${MAX}`);
+            assert.ok(connections <= Math.max(before, after) * PER_POOL, `${connections} server connections for ${Math.max(before, after)} pools of ${PER_POOL}`);
+        };
+        const sampler = (async () => { while (sampling) { await sample(); await new Promise(r => setTimeout(r, 4)); } })();
+        let seed = 7; const rnd = (n: number) => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) % n;
+        await runLimited(400, 12, async () => {
+            const s = SCHEMAS[rnd(12)];
+            assert.equal((await whoAmI(manager.getClient(s))).s, s);                              // every request succeeds (waits for a slot rather than failing)
+            await sample();
+        });
+        sampling = false; await sampler;
+        const snap = manager.snapshot().tenant;
+        assert.equal(peakPools, MAX, "the test must actually reach the bound");
+        assert.ok(peakConnections > 0 && peakConnections <= MAX * PER_POOL);
+        assert.ok(snap.counters.poolsOpened > MAX && snap.counters.capacityEvictions > 0, "12 tenants over 3 slots must have churned");
+        assert.equal(snap.counters.capacityTimeouts, 0);
+        await manager.shutdown();
+    });
+
+    it("SAFE EVICTION: a query that is running is never cut off; only an idle pool is evicted to make room", async () => {
+        const { manager } = makeManager({ maxTenantPools: 2 });
+        const a = manager.getClient(SCHEMAS[0]), b = manager.getClient(SCHEMAS[1]), c = manager.getClient(SCHEMAS[2]);
+        const aRunning = start(a.$queryRawUnsafe<any[]>(`SELECT 'a-finished' AS v FROM pg_sleep(1.2)`));        // in flight on A
+        await until(() => manager.snapshot().tenant.connections.active >= 1, "A's query to be running");
+        await whoAmI(b);                                                                             // B takes the second slot, then goes idle
+        const cResult = await guarded(whoAmI(c), "C's query (must evict idle B, not busy A)");      // needs a slot: B is the only idle pool
+        assert.equal(cResult.s, SCHEMAS[2]);
+        assert.equal((await aRunning)[0].v, "a-finished");                                           // A was untouched
+        assert.ok(manager.snapshot().tenant.counters.capacityEvictions >= 1);
+        await manager.shutdown();
+    });
+
+    it("SAFE EVICTION: an open transaction is not evicted, by idle sweep or by capacity pressure, and commits its work", async () => {
+        let now = 1_000_000; const { manager } = makeManager({ maxTenantPools: 1, idleTtlMs: 1_000, capacityWaitMs: 20_000 }, () => now);
+        const a = manager.getClient(SCHEMAS[0]), b = manager.getClient(SCHEMAS[1]);
+        const hold = gate(), entered = gate();
+        const tx = a.$transaction(async (t) => {
+            await t.$executeRawUnsafe(`INSERT INTO marker VALUES ('written-in-tx')`);
+            entered.open(); await hold.opened;                                                        // the transaction stays open until the test says so
+            return (await t.$queryRawUnsafe<any[]>(`SELECT count(*)::int AS n FROM marker`))[0].n;
+        });
+        await guarded(entered.opened, "transaction to start");
+        now += 10 * 60_000; manager.sweep(); manager.sweep();                                        // long past the TTL
+        assert.equal(manager.snapshot().tenant.openPools, 1, "sweep must not close the pool of an open transaction");
+        const bQuery = whoAmI(b);                                                                    // needs the only slot -> queues behind the transaction
+        await until(() => manager.snapshot().tenant.capacityWaiters === 1, "B to queue for a slot");
+        assert.equal(manager.snapshot().tenant.openPools, 1, "capacity pressure must not close the pool of an open transaction");
+        hold.open();
+        assert.equal(await guarded(tx, "transaction"), 2);                                           // committed with both rows visible inside it
+        assert.equal((await guarded(bQuery, "B after the transaction")).s, SCHEMAS[1]);              // and only then did B get the slot
+        assert.equal((await admin.query(`SELECT count(*)::int AS n FROM "${SCHEMAS[0]}".marker WHERE v = 'written-in-tx'`)).rows[0].n, 1);
+        await manager.shutdown();
+    });
+
+    it("IDLE EVICTION: an idle pool is closed after the TTL and its client dropped; a client someone still holds keeps working", async () => {
+        let now = 5_000_000; const { manager, tenantApp } = makeManager({ maxTenantPools: 3, idleTtlMs: 1_000 }, () => now);
+        const held = manager.getClient(SCHEMAS[3]);
+        await whoAmI(held);
+        assert.ok(manager.snapshot().tenant.openPools === 1 && await connectionsOf(tenantApp) >= 1);
+        now += 500;  manager.sweep();  assert.equal(manager.snapshot().tenant.openPools, 1, "not idle long enough");
+        now += 2_000; manager.sweep(); await until(() => manager.snapshot().tenant.pools === 0, "idle pool to be closed");
+        await until(async () => await connectionsOf(tenantApp) === 0, "its connections to disappear from the server");
+        manager.sweep();                                                                             // drops the now pool-less client from the cache
+        assert.equal(manager.snapshot().tenant.cachedClients, 0);
+        assert.deepEqual(await whoAmI(held), { s: SCHEMAS[3], v: SCHEMAS[3] });                      // stale reference: reopens through admission, still the right schema
+        assert.equal(manager.snapshot().tenant.pools, 1);
+        await manager.shutdown();
+    });
+
+    it("PRESSURE: when every slot is busy a new request waits in arrival order and fails predictably after the capacity wait", async () => {
+        const { manager } = makeManager({ maxTenantPools: 1, capacityWaitMs: 400 });
+        const hold = gate(), entered = gate();
+        const busy = manager.getClient(SCHEMAS[0]).$transaction(async (t) => { await t.$queryRawUnsafe(`SELECT 1`); entered.open(); await hold.opened; });
+        await guarded(entered.opened, "A's transaction to start");
+        const started = Date.now();
+        const refused = await manager.getClient(SCHEMAS[1]).$queryRawUnsafe(`SELECT 1`).then(() => null, (e) => e);
+        const waited = Date.now() - started;
+        assert.ok(refused, "the request must fail, not hang");
+        assert.match(String(refused.message ?? refused), /tenant database pools are busy|TENANT_POOL_CAPACITY/i);
+        assert.ok(waited >= 350 && waited < 5_000, `waited ${waited} ms, expected about the configured 400`);
+        assert.equal(manager.snapshot().tenant.counters.capacityTimeouts, 1);
+        assert.equal(manager.snapshot().tenant.capacityWaiters, 0, "a timed-out waiter must leave the queue");
+        hold.open(); await guarded(busy, "A's transaction");
+        assert.equal((await whoAmI(manager.getClient(SCHEMAS[1]))).s, SCHEMAS[1]);                  // the slot is usable again afterwards
+        await manager.shutdown();
+    });
+
+    it("PRESSURE: waiters are served first-in, first-out as slots free up", async () => {
+        const { manager } = makeManager({ maxTenantPools: 1, capacityWaitMs: 20_000 });
+        const hold = gate(), entered = gate(), order: number[] = [];
+        const busy = manager.getClient(SCHEMAS[0]).$transaction(async (t) => { await t.$queryRawUnsafe(`SELECT 1`); entered.open(); await hold.opened; });
+        await guarded(entered.opened, "A's transaction to start");
+        const waiting: Array<Promise<void>> = [];
+        for (const n of [1, 2, 3]) {
+            waiting.push(whoAmI(manager.getClient(SCHEMAS[n])).then(() => { order.push(n); }));
+            await until(() => manager.snapshot().tenant.capacityWaiters === n, `waiter ${n} to queue`);   // queue them one at a time so arrival order is known
+        }
+        hold.open(); await guarded(busy, "A"); await guarded(Promise.all(waiting), "the waiters");
+        assert.deepEqual(order, [1, 2, 3]);
+        assert.ok(manager.snapshot().tenant.counters.capacityWaits >= 3);
+        await manager.shutdown();
+    });
+
+    it("PRESSURE: a query that cannot get a connection inside its pool fails after the connection timeout instead of waiting forever", async () => {
+        const { manager } = makeManager({ maxTenantPools: 2, tenantPoolMax: 1, connectionTimeoutMs: 300 });
+        const client = manager.getClient(SCHEMAS[0]);
+        const hold = gate(), entered = gate();
+        const busy = client.$transaction(async (t) => { await t.$queryRawUnsafe(`SELECT 1`); entered.open(); await hold.opened; });   // holds the pool's only connection
+        await guarded(entered.opened, "transaction to start");
+        const started = Date.now();
+        const failed = await client.$queryRawUnsafe(`SELECT 1`).then(() => null, (e) => e);
+        const waited = Date.now() - started;
+        assert.ok(failed, "must fail, not hang");
+        assert.match(String(failed.message ?? failed), /timeout exceeded when trying to connect/i);
+        assert.ok(waited >= 250 && waited < 5_000, `waited ${waited} ms, expected about the configured 300`);
+        const m = manager.snapshot().tenant;
+        assert.equal(m.counters.acquisitionTimeouts, 1);
+        assert.ok(m.acquisition.maxMs >= 250, "the acquisition wait must be measured");
+        hold.open(); await guarded(busy, "the holding transaction");
+        await manager.shutdown();
+    });
+
+    it("SHUTDOWN: running work finishes first, then every pool and connection is closed, and the manager is usable again", async () => {
+        const { manager, tenantApp, publicApp } = makeManager({ maxTenantPools: 4 });
+        for (const s of SCHEMAS.slice(0, 4)) await whoAmI(manager.getClient(s));
+        const pub = manager.createPublicClient((adapter) => new TenantPrismaClient({ adapter }));    // a client on the public pool, so it is part of the shutdown too
+        await pub.$queryRawUnsafe(`SELECT 1`);
+        assert.ok(await connectionsOf(tenantApp) >= 1 && await connectionsOf(publicApp) >= 1);
+
+        const running = start(manager.getClient(SCHEMAS[0]).$queryRawUnsafe<any[]>(`SELECT 'finished' AS v FROM pg_sleep(0.8)`));
+        await until(() => manager.snapshot().tenant.connections.active >= 1, "the query to be running");
+        await guarded(manager.shutdown({ drainTimeoutMs: 10_000 }), "shutdown");
+        assert.equal((await running)[0].v, "finished", "shutdown must let running work finish");
+        const s = manager.snapshot();
+        assert.deepEqual([s.tenant.pools, s.tenant.openPools, s.tenant.cachedClients, s.tenant.connections.total, s.public.open], [0, 0, 0, 0, false]);
+        await until(async () => await connectionsOf(tenantApp) === 0 && await connectionsOf(publicApp) === 0, "the server to report no connections");
+
+        assert.equal((await whoAmI(manager.getClient(SCHEMAS[1]))).s, SCHEMAS[1]);                  // usable again
+        await guarded(manager.shutdown(), "second shutdown");
+        await until(async () => await connectionsOf(tenantApp) === 0, "connections gone again");
+    });
+
+    it("SHUTDOWN: work that will not finish within the drain time does not block shutdown; the pool is detached and its connections close when that work ends", async () => {
+        const { manager, tenantApp } = makeManager({ maxTenantPools: 2 });
+        const slow = start(manager.getClient(SCHEMAS[0]).$queryRawUnsafe(`SELECT 1 AS one FROM pg_sleep(3)`)).then(() => "finished", () => "failed");
+        await until(() => manager.snapshot().tenant.connections.active >= 1, "the slow query to be running");
+        const started = Date.now();
+        await guarded(manager.shutdown({ drainTimeoutMs: 150 }), "shutdown with a tiny drain time", 15_000);
+        assert.ok(Date.now() - started < 2_900, "shutdown must return after the drain time plus a short guard, not wait for the query");
+        assert.equal(manager.snapshot().tenant.pools, 0);
+        assert.equal(manager.snapshot().tenant.counters.forcedCloses, 1);
+        await slow;                                                                                 // outcome of work that outlived the drain time is not promised (it may finish or fail)
+        await until(async () => await connectionsOf(tenantApp) === 0, "the server to report no connections once that work ended");
+    });
+
+    it("METRICS: counts pools, connections, acquisition waits and connection errors", async () => {
+        const { manager } = makeManager({ maxTenantPools: 2 });
+        await whoAmI(manager.getClient(SCHEMAS[0])); await whoAmI(manager.getClient(SCHEMAS[1]));
+        const t = manager.snapshot().tenant;
+        assert.equal(t.pools, 2); assert.equal(t.maxPools, 2); assert.equal(t.connections.maxPerPool, 5);
+        assert.ok(t.connections.total >= 2 && t.connections.total === t.connections.idle + t.connections.active);
+        assert.ok(t.acquisition.count >= 2 && t.acquisition.avgMs >= 0 && t.acquisition.maxMs >= t.acquisition.avgMs);
+        assert.equal(t.counters.poolsOpened, 2);
+        assert.equal(t.connections.worstCase, 2 * 5);
+        await manager.shutdown();
+
+        // a database that cannot be reached is a connection error, counted, and it does not leak a pool slot
+        const dead = new TenantPoolManager<TenantPrismaClient>(
+            resolvePoolSettings({ databaseUrl: "postgresql://nobody:none@127.0.0.1:1/none", maxTenantPools: 1, connectionTimeoutMs: 500 }),
+            (adapter) => new TenantPrismaClient({ adapter }));
+        managers.push(dead);
+        await assert.rejects(dead.getClient(SCHEMAS[0]).$queryRawUnsafe(`SELECT 1`));
+        assert.ok(dead.snapshot().tenant.counters.connectionErrors >= 1);
+        assert.ok(dead.snapshot().tenant.acquisition.connectionErrors >= 1);
+        await dead.shutdown();
+        assert.equal(dead.snapshot().tenant.pools, 0);
+    });
+});

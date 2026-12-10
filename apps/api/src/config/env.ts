@@ -72,6 +72,18 @@ const envSchema = z.object({
     REDIS_HOST: z.string().default("localhost"),
     REDIS_PORT: z.string().default("6379"),
 
+    // ── Database connection pools (see docs/backend/DATABASE_CONNECTIONS.md) ─────────────────────────────────
+    // Defaults keep today's pool sizes (public 20, tenant 5) and add bounds. Check changes with connection-budget.ts.
+    DB_PUBLIC_POOL_MAX:               z.coerce.number().int().min(1).default(20),
+    DB_TENANT_POOL_CONNECTIONS:       z.coerce.number().int().min(1).default(5),    // per tenant pool: lower it, do not raise it
+    DB_TENANT_POOL_MAX_TENANTS:       z.coerce.number().int().min(1).default(10),   // tenant pools one process may hold at once
+    DB_TENANT_CLIENT_CACHE_MAX:       z.coerce.number().int().min(1).default(100),
+    DB_TENANT_POOL_IDLE_TTL_MS:       z.coerce.number().int().min(1).default(60_000),
+    DB_TENANT_POOL_SWEEP_MS:          z.coerce.number().int().min(1).default(15_000),
+    DB_TENANT_POOL_CAPACITY_WAIT_MS:  z.coerce.number().int().min(1).default(5_000),
+    DB_POOL_CONNECTION_TIMEOUT_MS:    z.coerce.number().int().min(1).default(10_000),
+    DB_APPLICATION_NAME:              z.string().min(1).default("schoolos-api"),
+
     //brevo 
     BREVO_API_KEY:      z.string().min(1).optional(),
     BREVO_SENDER_EMAIL: z.string().email().optional(),
@@ -118,6 +130,17 @@ export const env = {
 
     // ── Database ─────────────────────────────────────────────────────────
     DATABASE_URL:    parsed.data.DATABASE_URL,
+    databasePool: {
+        applicationName:     parsed.data.DB_APPLICATION_NAME,
+        publicPoolMax:       parsed.data.DB_PUBLIC_POOL_MAX,
+        tenantPoolMax:       parsed.data.DB_TENANT_POOL_CONNECTIONS,
+        maxTenantPools:      parsed.data.DB_TENANT_POOL_MAX_TENANTS,
+        maxCachedClients:    parsed.data.DB_TENANT_CLIENT_CACHE_MAX,
+        idleTtlMs:           parsed.data.DB_TENANT_POOL_IDLE_TTL_MS,
+        sweepIntervalMs:     parsed.data.DB_TENANT_POOL_SWEEP_MS,
+        capacityWaitMs:      parsed.data.DB_TENANT_POOL_CAPACITY_WAIT_MS,
+        connectionTimeoutMs: parsed.data.DB_POOL_CONNECTION_TIMEOUT_MS,
+    },
 
     // ── JWT ──────────────────────────────────────────────────────────────
     jwt: {

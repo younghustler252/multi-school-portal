@@ -19,6 +19,13 @@ const PRISMA_CLIENT_ERRORS: Record<string, { status: number; code: string; messa
     P2003: { status: 400, code: "INVALID_REFERENCE", message: "Related record not found" },
 };
 
+// Database pool pressure (see docs/backend/DATABASE_CONNECTIONS.md). Raised by the pool manager and kept as `code` by Prisma.
+// These are server-side overload or restart conditions, so they stay visible to Sentry (not in the client-error list) and are retryable.
+const POOL_ERRORS: Record<string, { code: string; message: string }> = {
+    TENANT_POOL_CAPACITY:      { code: "SERVICE_BUSY",        message: "The service is busy right now. Please try again in a moment." },
+    TENANT_POOL_SHUTTING_DOWN: { code: "SERVICE_UNAVAILABLE", message: "The service is restarting. Please try again in a moment." },
+};
+
 const isClientError = (err: any): boolean =>
     err?.name === "ZodError" ||
     err?.name === "JsonWebTokenError" ||
@@ -66,6 +73,13 @@ export const errorHandler = (
             ...(err.details && { details: err.details }),
             ...(err instanceof ValidationError && err.fields && { errors: err.fields }),
         });
+    }
+
+    // ── Database pool pressure ───────────────────────────────────────────
+    const poolError = POOL_ERRORS[err?.code];
+    if (poolError) {
+        res.setHeader("Retry-After", "2");
+        return res.status(503).json({ success: false, message: poolError.message, code: poolError.code });
     }
 
     // ── Prisma ───────────────────────────────────────────────────────────
