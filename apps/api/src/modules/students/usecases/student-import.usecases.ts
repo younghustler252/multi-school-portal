@@ -7,13 +7,14 @@ import { wouldOverflow } from "../../enrolment/services/class-seats";
 import type { IStudentRepository } from "../repositories/student.repository";
 import { studentErrors } from "../domain/student.errors";
 import { StudentActor } from "../domain/student.types";
-import { ImportContext, PlannedRow, isFileProblem, parseBirthDate, parseImportCsv, personKey, planImportRows } from "../domain/student-import.policy";
+import { ImportContext, PlannedRow, classesByName, isFileProblem, parseBirthDate, parseImportCsv, personKey, planImportRows } from "../domain/student-import.policy";
 import { nextAdmissionNumber, Tx } from "./create-student.usecase";
+import { resolveNewStudentBranch } from "../services/student-branch";
 
 interface Dependencies { numberSequenceService: NumberSequenceService; auditService: AuditService; studentRepository: IStudentRepository; entitlementsService: EntitlementsService }
 
 /* Reads the file, looks up what already exists in the school, and decides every row (the SAME for preview and import). */
-async function analyse(repo: IStudentRepository, buffer: Buffer, now: Date) {
+async function analyse(repo: IStudentRepository, buffer: Buffer, now: Date, branchId: string) {
     const parsed = parseImportCsv(buffer);
     if (isFileProblem(parsed)) throw studentErrors.importFile(parsed.message, parsed.code, parsed.missing);
 
@@ -30,8 +31,8 @@ async function analyse(repo: IStudentRepository, buffer: Buffer, now: Date) {
         for (const s of await repo.peopleBornBetween(from, to)) if (s.dateOfBirth) people.add(personKey(s.firstName, s.lastName, s.dateOfBirth));
     }
     const ctx: ImportContext = {
-        now, hasCurrentTerm: !!term, existingAdmissionNumbers: new Set(known), existingPeople: people,
-        classes: new Map(classRows.map(c => [c.name.trim().toLowerCase(), { id: c.id, name: c.name, capacity: c.capacity, enrolled: c.enrolled }])),
+        now, hasCurrentTerm: !!term, branchId, existingAdmissionNumbers: new Set(known), existingPeople: people,
+        classes: classesByName(classRows.map(c => ({ id: c.id, name: c.name, capacity: c.capacity, enrolled: c.enrolled, branchId: c.branchId })), branchId),
     };
     return { ...planImportRows(parsed.rows, ctx), term, ignoredColumns: parsed.ignoredColumns, classes: ctx.classes };
 }
@@ -47,8 +48,9 @@ const rowView = (r: PlannedRow, created?: { id: string; name: string; admissionN
 export class PreviewStudentImportUseCase {
     constructor(private readonly d: { studentRepository: IStudentRepository; entitlementsService: EntitlementsService }) {}
 
-    async execute(schoolId: string, file: { buffer: Buffer; name: string }) {
-        const a = await analyse(this.d.studentRepository, file.buffer, new Date());
+    async execute(schoolId: string, file: { buffer: Buffer; name: string }, actor?: StudentActor) {
+        const branch = await resolveNewStudentBranch(undefined, actor?.staffId);   // the same branch the import would use
+        const a = await analyse(this.d.studentRepository, file.buffer, new Date(), branch.id);
         let planLimit: { allowed: boolean; adding: number; limit?: number; current?: number } = { allowed: true, adding: a.summary.ok };
         if (a.summary.ok > 0) {
             try { await assertWithinPlanLimit(this.d.entitlementsService, schoolId, "student", a.summary.ok); }
@@ -72,7 +74,9 @@ export class ImportStudentsUseCase {
 
     async execute(schoolId: string, file: { buffer: Buffer; name: string }, actor: StudentActor) {
         const now = new Date();
-        const a = await analyse(this.d.studentRepository, file.buffer, now);
+        // Every student belongs to a branch. Same rule as adding one student: the creator's own branch (when they work in exactly one), else the main branch.
+        const branch = await resolveNewStudentBranch(undefined, actor.staffId);
+        const a = await analyse(this.d.studentRepository, file.buffer, now, branch.id);
         const ok = a.rows.filter(r => r.status === "ok");
         const created = new Map<number, { id: string; name: string; admissionNumber: string | null }>();
         let guardiansCreated = 0, guardiansLinked = 0;
@@ -92,7 +96,7 @@ export class ImportStudentsUseCase {
                     for (const r of ok) {
                         const s = r.student!;
                         const row = await tx.createStudent(
-                            { admissionNumber: s.admissionNumber ?? undefined, firstName: s.firstName, lastName: s.lastName, middleName: s.middleName, dateOfBirth: s.dateOfBirth, gender: s.gender, admittedAt: now, isActive: true },
+                            { admissionNumber: s.admissionNumber ?? undefined, firstName: s.firstName, lastName: s.lastName, middleName: s.middleName, dateOfBirth: s.dateOfBirth, gender: s.gender, admittedAt: now, isActive: true, branchId: branch.id },
                             raw => nextAdmissionNumber(this.d.numberSequenceService, raw as Tx, now));
                         if (r.classId) await tx.enrol(row.id, r.classId, termId!);
                         if (r.guardian) {

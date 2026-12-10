@@ -85,14 +85,13 @@ Found with `tools/audit-web-endpoints.py` on the integrated tree (209 web calls,
 - `super-admin/services/school-management.api.ts`: `GET /super-admin/schools/{}/activity`, `POST /super-admin/schools/{}/impersonate`, `POST /super-admin/schools/{}/reset-admin-password`
 - `super-admin/services/super-admin.api.ts`: `DELETE /super-admin/users/{}`, `GET /super-admin/stats`, `GET /super-admin/stats/mrr-trend`, `GET /super-admin/users`, `POST /super-admin/schools/{}/impersonate`
 
-### 7.2 Database-backed API tests that already fail on the source branches
-Run against a local PostgreSQL 16.15 with `TEST_DATABASE_URL` set (GitHub CI does not run them). The same files fail with the same counts on unmodified `refactor/api`; `refactor/modules` has the first three. Causes were not diagnosed, and some may depend on the local setup.
-- `tests/events/event-types.db.test.ts` (4 fail), `tests/graduation/graduation.db.test.ts` (18 cancelled), `tests/students/student-import.db.test.ts` (7 cancelled)
-- `tests/finance/invoice-payments.db.test.ts` (5 cancelled; check constraint `FeeInvoice_total_adds_up` violated), `tests/staff/staff-branches.db.test.ts` (1 fail; "No tenant context found"), `tests/subscriptions/school-invoice-history.db.test.ts` (5 cancelled), `tests/user/list-platform-users.db.test.ts` (6 cancelled; Prisma error)
+### 7.2 Database-backed API tests that failed on the source branches — RESOLVED on `dev/young-tech-01/postgres-ci-remediation` (PR #101)
+These were diagnosed and fixed; see the completion report in `docs/tasks/young-tech-01-postgres-ci-remediation.md`. In short: Events (`pg_advisory_xact_lock` called through `$queryRaw`), Staff Branches (`listActiveBranches` threw instead of rejecting), Graduation/Student Import/Finance (fixtures that broke required `branchId` and invoice check constraints), and a real defect in the student import (students were created without a branch). `tests/subscriptions/school-invoice-history.db.test.ts` and `tests/user/list-platform-users.db.test.ts` also passed in the full runs on this branch with 0 cancelled, so they needed no change here.
 
 ### 7.3 Test-infrastructure and tooling notes
-- `npm test -w apps/api` runs with `--test-force-exit`; on the integrated tree the reported total varied between runs (1918, 1905, 1883, all with 0 failures) because some output is lost. Running each test file on its own gave a stable result (153 files, 1886 tests). A fix belongs in a separate test-infrastructure change.
-- CI does not run the database-backed tests (they skip without `TEST_DATABASE_URL`).
+- **Fixed in PR #101:** `npm test -w apps/api` used `--test-force-exit`, which made the runner exit while a test file still had unreported groups. The file was shown as passed with 0 failed and 0 cancelled, so reported totals varied from run to run (observed here: 2,104 and 2,122 on the same code; CI run #450 lost 26 payroll tests). The flag is removed. The only file that needed it to end (`graduation.db.test.ts`, which left the shared Redis connection open) now closes it. Every test file was checked to exit on its own.
+- Open risk: any new test that leaves a connection or timer open now hangs the job instead of being cut off. Consider a job-level `timeout-minutes` in CI and, as a guard against silent loss, a check that the reported test count does not drop unexpectedly.
+- CI now runs the database-backed tests against a PostgreSQL service (the earlier note that it did not is out of date).
 - Two tenant migration pairs share a timestamp (`20261027090000_*`, `20261031090000_*`); they predate the reconciliation and apply in name order.
 - CI warns that Node.js 20 actions are deprecated (`actions/checkout@v4`, `actions/setup-node@v4`).
 - `apps/web` lint reports 62 warnings and 0 errors.
