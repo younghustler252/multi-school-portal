@@ -34,3 +34,17 @@ export function createBoundedPool(options: BoundedPoolOptions): pg.Pool {
     pool.on("error", (error) => console.error(`⚠️  Idle database connection error in pool "${options.purpose}": ${error.message}`));
     return pool;
 }
+
+/**
+ * pool.connect() that cleans up after itself: when the first connection attempt fails (database down, bad password,
+ * connection timeout) the pool is ended before the error is rethrown, so a failed job never leaves a pool object behind.
+ * On success the caller owns the client AND the pool: release the client, then end() the pool, in a finally block.
+ */
+export async function acquireClientOrEnd(pool: pg.Pool): Promise<pg.PoolClient> {
+    try {
+        return await pool.connect();
+    } catch (error) {
+        await pool.end().catch(() => undefined);
+        throw error;
+    }
+}

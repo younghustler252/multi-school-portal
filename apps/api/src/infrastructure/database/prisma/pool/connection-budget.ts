@@ -72,3 +72,62 @@ export function maxTenantPoolsWithinBudget(args: {
     if (args.processes < 1 || args.tenantPoolMax < 1) throw new Error("processes and tenantPoolMax must be at least 1");
     return Math.max(0, Math.floor(room / (args.processes * args.tenantPoolMax)));
 }
+
+/*
+|--------------------------------------------------------------------------
+| DEPLOYMENT-WIDE BUDGET (the gate)
+| The deployment manifest (config/db-connection-budget.json) lists every kind of process that opens connections, how
+| many run at once (including the extra replicas of a rolling deploy) and the per-process ceiling each is deployed
+| with as DB_PROCESS_CONNECTION_BUDGET. Every process refuses to start above its own ceiling (pool.settings.ts), and
+| production refuses to start without one (config/env.ts). This function checks that the CEILINGS, summed over every
+| process that can run at the same time, fit inside what PostgreSQL can give. Because each process cannot exceed its
+| ceiling, the sum cannot be exceeded at runtime either. What the app cannot know is how many replicas an operator
+| actually starts: the manifest is the declared number and the gate fails when the declaration does not fit.
+|--------------------------------------------------------------------------
+*/
+export interface ManifestGroup extends ProcessGroup {
+    kind:             "api" | "worker" | "maintenance-script" | "migration-job";
+    /** Extra replicas that run at the same time as the normal ones during a rolling deploy (old + new overlap). */
+    rollingSurge:     number;
+    /** The value this kind of process is deployed with as DB_PROCESS_CONNECTION_BUDGET. */
+    processBudget:    number;
+}
+export interface DeploymentManifest {
+    postgresMaxConnections: number;
+    /** Connections kept back from the application: every part must be declared so an admin task cannot eat the headroom. */
+    reserved: { superuser: number; backupAndRestore: number; adminSessions: number; monitoring: number };
+    groups:   ManifestGroup[];
+}
+export interface DeploymentBudgetReport {
+    ok:        boolean;
+    errors:    string[];
+    available: number;
+    reserved:  number;
+    /** Sum over groups of (replicas + rollingSurge) x processBudget. */
+    committed: number;
+    headroom:  number;
+    groups:    Array<{ name: string; kind: string; concurrent: number; configuredWorstCase: number; processBudget: number; committed: number }>;
+}
+
+export function evaluateDeploymentBudget(m: DeploymentManifest): DeploymentBudgetReport {
+    const errors: string[] = [];
+    const reserved = Object.values(m.reserved).reduce((a, b) => a + b, 0);
+    for (const key of ["superuser", "backupAndRestore", "adminSessions", "monitoring"] as const) {
+        if (!Number.isInteger(m.reserved?.[key]) || m.reserved[key] < 1) errors.push(`reserved.${key} must be declared as a whole number of at least 1 (backup, restore and admin sessions must be represented).`);
+    }
+    const names = new Set<string>();
+    const groups = m.groups.map(g => {
+        if (names.has(g.name)) errors.push(`group "${g.name}" is listed twice`);
+        names.add(g.name);
+        for (const f of ["replicas", "rollingSurge"] as const) if (!Number.isInteger(g[f]) || g[f] < 0) errors.push(`${g.name}.${f} must be a whole number, 0 or more`);
+        if (!Number.isInteger(g.processBudget) || g.processBudget < 1) errors.push(`${g.name}.processBudget must be a whole number of at least 1 (it is the value deployed as DB_PROCESS_CONNECTION_BUDGET)`);
+        const configuredWorstCase = processWorstCase(g);
+        if (configuredWorstCase > g.processBudget) errors.push(`${g.name}: configured pools allow ${configuredWorstCase} connections per process but its processBudget is ${g.processBudget}`);
+        const concurrent = g.replicas + g.rollingSurge;
+        return { name: g.name, kind: g.kind, concurrent, configuredWorstCase, processBudget: g.processBudget, committed: concurrent * g.processBudget };
+    });
+    const committed = groups.reduce((a, g) => a + g.committed, 0);
+    const available = m.postgresMaxConnections - reserved;
+    if (committed > available) errors.push(`committed ceilings total ${committed} (rolling-deploy overlap included) but only ${available} connections are available (${m.postgresMaxConnections} max_connections - ${reserved} reserved)`);
+    return { ok: errors.length === 0, errors, available, reserved, committed, headroom: available - committed, groups };
+}

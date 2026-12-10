@@ -1,6 +1,6 @@
 import * as Sentry from "@sentry/node";
 import { Worker, Job } from "bullmq";
-import { createBoundedPool } from "../../database/prisma/pool/unmanaged-pool";
+import { acquireClientOrEnd, createBoundedPool } from "../../database/prisma/pool/unmanaged-pool";
 import { randomUUID } from "crypto";
 import { join } from "path";
 import { redisConnection } from "../connection";
@@ -133,7 +133,7 @@ export const provisionSchemaWorker = new Worker<ProvisionSchemaJobData>(
 		const schemaName = await settledSchemaName(schoolId);
 
 		const pool = createBoundedPool({ connectionString: env.DATABASE_URL, purpose: "provision", max: env.unmanagedPools.provisionPoolMax, applicationName: env.databasePool.applicationName });
-		const client = await pool.connect();
+		const client = await acquireClientOrEnd(pool);      // a failed first connection ends the pool here, before the try/finally below exists
 		const lockKey = `provision:${schoolId}`;
 		let locked = false;
 

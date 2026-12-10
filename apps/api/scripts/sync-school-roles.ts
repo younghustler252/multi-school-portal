@@ -17,7 +17,7 @@ async function main() {
         select: { name: true, schemaName: true },
     });
 
-    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: 3 });
+    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: env.unmanagedPools.scriptPoolMax });
     let failed = 0;
     const customised: string[] = [];
     const pending: string[] = [];          // customised roles that still hold a revoked permission: a decision per school

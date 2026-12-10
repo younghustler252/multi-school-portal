@@ -31,6 +31,8 @@ export interface PoolSettings {
     connectionTimeoutMs:     number;
     /** pg closes a connection idle this long (pg's own default, written down so it is visible). */
     idleConnectionTimeoutMs: number;
+    /** How long a caller waits for a closing pool to finish. A close that takes longer keeps its slot counted until it REALLY ends (never released on a timeout). */
+    closeGuardMs:            number;
     /** Connections this process opens OUTSIDE the managed pools (provisioning jobs, scripts). Counted in the budget. */
     extraConnections:        number;
     /** Most connections this one process may hold in total. When set, startup FAILS if the settings above could exceed it. */
@@ -48,6 +50,7 @@ export const DEFAULT_POOL_SETTINGS: Omit<PoolSettings, "databaseUrl"> = {
     capacityWaitMs:          5_000,
     connectionTimeoutMs:     10_000,
     idleConnectionTimeoutMs: 10_000,
+    closeGuardMs:            10_000,
     extraConnections:        0,
 };
 
@@ -58,7 +61,7 @@ const positiveInt = (name: string, value: number): void => {
 /** Fills in defaults and refuses nonsense, so a bad value stops startup with a clear message instead of misbehaving later. */
 export function resolvePoolSettings(overrides: Partial<PoolSettings> & { databaseUrl: string }): PoolSettings {
     const merged: PoolSettings = { ...DEFAULT_POOL_SETTINGS, ...stripUndefined(overrides) };
-    for (const key of ["publicPoolMax", "tenantPoolMax", "maxTenantPools", "maxCachedClients", "idleTtlMs", "sweepIntervalMs", "capacityWaitMs", "connectionTimeoutMs", "idleConnectionTimeoutMs"] as const) {
+    for (const key of ["publicPoolMax", "tenantPoolMax", "maxTenantPools", "maxCachedClients", "idleTtlMs", "sweepIntervalMs", "capacityWaitMs", "connectionTimeoutMs", "idleConnectionTimeoutMs", "closeGuardMs"] as const) {
         positiveInt(key, merged[key]);
     }
     if (!Number.isInteger(merged.extraConnections) || merged.extraConnections < 0) throw new Error(`Database pool setting extraConnections must be a whole number, 0 or more (got ${merged.extraConnections}).`);

@@ -13,7 +13,7 @@ import { platformLogoPathOf } from "../src/modules/platform-settings/usecases/pl
 import { isHttpsUrl } from "../src/shared/utils/safe-url";
 
 async function main() {
-    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: 3 });
+    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: env.unmanagedPools.scriptPoolMax });
     try {
         const { rows } = await pool.query<{ id: string; logoUrl: string | null; termsUrl: string | null; privacyPolicyUrl: string | null }>(
             `SELECT id, "logoUrl", "termsUrl", "privacyPolicyUrl" FROM "PlatformSettings"`);

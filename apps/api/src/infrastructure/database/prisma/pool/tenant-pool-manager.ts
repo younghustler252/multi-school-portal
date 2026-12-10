@@ -67,6 +67,9 @@ export class TenantPoolManager<C extends ManagedClient> implements SlotHost {
     ) {}
 
     now(): number { return this.clock(); }
+    get closeGuardMs(): number    { return this.settings.closeGuardMs; }
+    get capacityWaitMs(): number  { return this.settings.capacityWaitMs; }
+    get maxTenantPools(): number  { return this.settings.maxTenantPools; }
 
     // ───────────────────────── clients ─────────────────────────
 
@@ -95,7 +98,7 @@ export class TenantPoolManager<C extends ManagedClient> implements SlotHost {
             pg: { connectionString: this.settings.databaseUrl, max: this.settings.publicPoolMax,
                   connectionTimeoutMillis: this.settings.connectionTimeoutMs, idleTimeoutMillis: this.settings.idleConnectionTimeoutMs,
                   application_name: `${this.settings.applicationName}:public` },
-        }, new PublicHost(this.publicCounters, this.clock));
+        }, new PublicHost(this.publicCounters, this.clock, this.settings));
         return create(managedAdapterFactory(this.publicSlot, 10_000));
     }
 
@@ -253,8 +256,11 @@ const acquisitionOf = (c: PoolCounters) => ({
 
 /** The public pool is not part of the tenant bound: admission is immediate and nothing evicts it. */
 class PublicHost implements SlotHost {
-    constructor(readonly counters: PoolCounters, private readonly clock: () => number) {}
+    constructor(readonly counters: PoolCounters, private readonly clock: () => number, private readonly settings: PoolSettings) {}
     now() { return this.clock(); }
+    get closeGuardMs()   { return this.settings.closeGuardMs; }
+    get capacityWaitMs() { return this.settings.capacityWaitMs; }
+    get maxTenantPools() { return this.settings.maxTenantPools; }
     admit(): Promise<void> { return Promise.resolve(); }
     releaseReservation(): void {}
     poolClosed(): void {}

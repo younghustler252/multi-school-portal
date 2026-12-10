@@ -1,6 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { computeConnectionBudget, maxTenantPoolsWithinBudget, processWorstCase } from "../../src/infrastructure/database/prisma/pool/connection-budget";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { evaluateDeploymentBudget, DeploymentManifest, computeConnectionBudget, maxTenantPoolsWithinBudget, processWorstCase } from "../../src/infrastructure/database/prisma/pool/connection-budget";
 import { DEFAULT_POOL_SETTINGS, resolvePoolSettings } from "../../src/infrastructure/database/prisma/pool/pool.settings";
 
 describe("connection budget (pure arithmetic)", () => {
@@ -77,5 +80,61 @@ describe("connection budget is enforced at startup, not only documented", () => 
     });
     it("no budget set means no check (the default stays unchanged)", () => {
         assert.doesNotThrow(() => resolvePoolSettings({ databaseUrl: url, maxTenantPools: 500, maxCachedClients: 500 }));
+    });
+});
+
+describe("deployment-wide budget gate (config/db-connection-budget.json)", () => {
+    const manifest = JSON.parse(readFileSync(join(process.cwd(), "config", "db-connection-budget.json"), "utf8")) as DeploymentManifest;
+    const d = DEFAULT_POOL_SETTINGS;
+    const group = (over: Record<string, unknown> = {}) => ({ name: "api", kind: "api" as const, replicas: 2, rollingSurge: 1, publicPoolMax: 20, maxTenantPools: 10, tenantPoolMax: 5, extraConnections: 0, processBudget: 70, ...over });
+    const reserved = { superuser: 3, backupAndRestore: 10, adminSessions: 10, monitoring: 5 };
+
+    it("the committed manifest satisfies the budget (this is what CI and the deploy gate run)", () => {
+        const report = evaluateDeploymentBudget(manifest);
+        assert.deepEqual(report.errors, []);
+        assert.ok(report.headroom >= 0);
+    });
+    it("counts the rolling-deploy overlap: the same replicas fit without a surge and fail with one", () => {
+        const base = { postgresMaxConnections: 300, reserved, groups: [group({ replicas: 3, rollingSurge: 0 })] };      // 3 x 70 = 210 <= 272
+        assert.equal(evaluateDeploymentBudget(base).ok, true);
+        const surged = { ...base, groups: [group({ replicas: 3, rollingSurge: 2 })] };                                  // 5 x 70 = 350 > 272
+        const r = evaluateDeploymentBudget(surged);
+        assert.equal(r.ok, false); assert.equal(r.committed, 350); assert.match(r.errors.join(), /350.*272/);
+    });
+    it("fails when a group's configured pools exceed the ceiling it is deployed with", () => {
+        const r = evaluateDeploymentBudget({ postgresMaxConnections: 1000, reserved, groups: [group({ maxTenantPools: 12 })] });   // 20 + 60 = 80 > 70
+        assert.equal(r.ok, false); assert.match(r.errors.join(), /80.*processBudget is 70/);
+    });
+    it("makes backup/restore and admin sessions part of the reserve: every part must be declared", () => {
+        const r = evaluateDeploymentBudget({ postgresMaxConnections: 300, reserved: { ...reserved, backupAndRestore: 0 }, groups: [group()] });
+        assert.equal(r.ok, false); assert.match(r.errors.join(), /backupAndRestore/);
+        assert.equal(evaluateDeploymentBudget({ postgresMaxConnections: 300, reserved, groups: [group(), group()] }).ok, false, "a duplicated group is refused");
+    });
+    it("the manifest matches what the code actually does, so a default cannot change without the gate noticing", () => {
+        const byKind = (k: string) => manifest.groups.find(g => g.kind === k)!;
+        assert.equal(byKind("api").publicPoolMax, d.publicPoolMax);  assert.equal(byKind("api").tenantPoolMax, d.tenantPoolMax);
+        assert.equal(byKind("api").maxTenantPools, d.maxTenantPools);
+        assert.equal(byKind("worker").extraConnections, 2 * 2, "provisioning concurrency 2 x DB_PROVISION_POOL_MAX default 2");
+        assert.equal(byKind("maintenance-script").extraConnections, 3, "DB_SCRIPT_POOL_MAX default");
+        assert.ok(byKind("maintenance-script").publicPoolMax >= d.publicPoolMax, "scripts import the public Prisma client (pool max 20), so they are classified with it");
+    });
+    it("every maintenance script that imports the Prisma client is covered by that classification, and uses DB_SCRIPT_POOL_MAX (no literal)", () => {
+        const dir = join(process.cwd(), "scripts");
+        for (const f of readdirSync(dir).filter(n => n.endsWith(".ts"))) {
+            const text = readFileSync(join(dir, f), "utf8");
+            if (!text.includes("createBoundedPool")) continue;
+            if (f === "check-connection-budget.ts") continue;               // its pool is the one-connection budget check
+            assert.match(text, /purpose: "script", max: env\.unmanagedPools\.scriptPoolMax/, `${f} must size its pool from DB_SCRIPT_POOL_MAX`);
+            assert.doesNotMatch(text, /createBoundedPool\([^)]*max: \d/, `${f} has a literal pool size`);
+        }
+    });
+    it("production refuses to start without DB_PROCESS_CONNECTION_BUDGET, and starts with it", () => {
+        const run = (extra: Record<string, string>) => spawnSync(process.execPath,
+            ["--import", "tsx", "--import", "./tests/setup/env.ts", "--import", "./tests/helpers/force-production-env.ts", "-e", "import('./src/config/env').then(m => console.log('BUDGET=' + m.env.databasePool.processConnectionBudget))"],
+            { cwd: process.cwd(), env: { ...process.env, ...extra }, encoding: "utf8", timeout: 60_000 });
+        const missing = run({});
+        assert.notEqual(missing.status, 0); assert.match(missing.stderr, /DB_PROCESS_CONNECTION_BUDGET is required in production/);
+        const present = run({ TEST_KEEP_BUDGET: "1", DB_PROCESS_CONNECTION_BUDGET: "70" });
+        assert.equal(present.status, 0, present.stderr); assert.match(present.stdout, /BUDGET=70/);
     });
 });

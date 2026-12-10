@@ -63,6 +63,8 @@ jobs:
         run: npm run prisma:migrate:deploy:public -w apps/api
       - name: API typecheck
         run: npm run typecheck -w apps/api
+      - name: Deployment connection budget (manifest fits max_connections, including rolling-deploy overlap)
+        run: npm run check:db-budget -w apps/api -- --live
       - name: API tests (including PostgreSQL-backed suites)
         run: npm test -w apps/api
 

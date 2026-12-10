@@ -15,7 +15,7 @@ const DRY_RUN = process.argv.includes("--dry-run");
 const q = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
 
 async function main() {
-    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: 3 });
+    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: env.unmanagedPools.scriptPoolMax });
     const client = await pool.connect();
     let fixed = 0, skipped = 0;
     try {

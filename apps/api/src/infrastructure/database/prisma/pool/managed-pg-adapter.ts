@@ -53,6 +53,7 @@ export class PoolCounters {
     connectionErrors = 0;        // could not get a connection for any other reason (unreachable server, auth, ...)
     idleClientErrors = 0;        // an idle connection broke (server restart, network drop)
     closeErrors = 0;
+    closeTimeouts = 0;          // a close took longer than closeGuardMs: callers stopped waiting, the slot STAYS counted until the pool really ends
     forcedCloses = 0;           // shutdown closed a pool whose work had not finished within the drain time
 
     recordAcquire(ms: number, error: Error | null): void {
@@ -87,6 +88,11 @@ export class MeteredPool extends pg.Pool {
 export interface SlotHost {
     readonly counters: PoolCounters;
     now(): number;
+    /** How long a caller waits for a closing pool before giving up on waiting (the slot stays counted either way). */
+    readonly closeGuardMs: number;
+    /** What a request waiting for a closing slot waits, and the bound it is reported against. */
+    readonly capacityWaitMs: number;
+    readonly maxTenantPools: number;
     /** Reserve room for one more open pool. Resolves when there is room; rejects after the capacity wait or during shutdown. */
     admit(slot: PoolSlot): Promise<void>;
     /** The pool was not created after all (connection setup failed); give the room back. */
@@ -142,7 +148,12 @@ export class PoolSlot {
     }
 
     private async open(): Promise<Inner> {
-        if (this.closing) await this.closing;                       // never two pools for one slot
+        if (this.closing) {                                         // never two pools for one slot: wait for the old one to REALLY close
+            if (!(await this.waitFor(this.closing, this.host.capacityWaitMs))) {
+                this.host.counters.capacityTimeouts++;
+                throw new TenantPoolCapacityError(this.host.capacityWaitMs, this.host.maxTenantPools);
+            }
+        }
         if (this.config.bounded) await this.host.admit(this);       // may wait for room; throws TenantPoolCapacityError / ShuttingDown
         let pool: MeteredPool | null = null;
         try {
@@ -191,18 +202,30 @@ export class PoolSlot {
         return this.detach();
     }
 
-    private detach(endGuardMs = 10_000): Promise<void> {
+    /**
+     * Detaches the pool and closes it in the background. The slot's reservation is released ONLY when the pool has really
+     * closed (adapter.dispose() and pool.end() both finished): a close that hangs or is slow keeps counting against the bound,
+     * so a replacement pool can never push the live pool count over it. Callers wait at most `guardMs` for the result.
+     */
+    private detach(guardMs: number = this.host.closeGuardMs): Promise<void> {
         const { pool, adapter } = this.inner!;
         this.inner = null;
-        this.closing = (async () => {
+        const reallyClosed = (async () => {
             try { await adapter.dispose(); } catch { this.host.counters.closeErrors++; }
-            try { await withTimeout(pool.end(), endGuardMs); } catch { this.host.counters.closeErrors++; }
-        })().finally(() => {
+            try { if (!pool.ending) await pool.end(); } catch { this.host.counters.closeErrors++; }
+        })();
+        this.closing = reallyClosed.finally(() => {
             this.closing = null;
             this.host.counters.poolsClosed++;
             if (this.config.bounded) this.host.poolClosed(this);
         });
-        return this.closing;
+        return this.waitFor(this.closing, guardMs).then(() => undefined);
+    }
+
+    /** Waits for `promise` up to `ms`. Returns false when time ran out (and counts it); the promise itself keeps running. */
+    private async waitFor(promise: Promise<void>, ms: number): Promise<boolean> {
+        try { await withTimeout(promise, ms); return true; }
+        catch { this.host.counters.closeTimeouts++; return false; }
     }
 
     /** Waits for running work to end (up to drainTimeoutMs), then closes the pool whether or not it ended. Used by shutdown only. */
@@ -211,10 +234,10 @@ export class PoolSlot {
         while ((this.inflight > 0 || this.opening) && this.host.now() < deadline) await sleep(15);
         const forced = this.inflight > 0;                      // work is still running after the drain time
         if (this.opening) await this.opening.catch(() => undefined);
-        if (this.closing) await this.closing;
+        if (this.closing) await this.waitFor(this.closing, this.host.closeGuardMs);
         // pool.end() lets a checked-out connection finish and then closes it. When we are forcing, do not wait long for that:
         // the pool is detached and ending, and its last connections close as soon as their query ends.
-        if (this.inner) await this.detach(forced ? 2_000 : 10_000);
+        if (this.inner) await this.detach(forced ? Math.min(2_000, this.host.closeGuardMs) : this.host.closeGuardMs);
         if (forced) this.host.counters.forcedCloses++;
     }
 }

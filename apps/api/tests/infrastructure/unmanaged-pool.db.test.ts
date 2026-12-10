@@ -3,7 +3,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { Pool } from "pg";
 import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-database";
-import { createBoundedPool } from "../../src/infrastructure/database/prisma/pool/unmanaged-pool";
+import { acquireClientOrEnd, createBoundedPool } from "../../src/infrastructure/database/prisma/pool/unmanaged-pool";
 
 describe("bounded plain pg pool (real PostgreSQL)", { skip: dbTestsEnabled ? false : skipReason }, () => {
     it("never holds more connections than max, even with many concurrent queries; they are named; end() leaves none", async () => {
@@ -31,5 +31,18 @@ describe("bounded plain pg pool (real PostgreSQL)", { skip: dbTestsEnabled ? fal
     it("refuses a missing or invalid max (no hidden default)", () => {
         assert.throws(() => createBoundedPool({ connectionString: "postgresql://x/y", purpose: "t", max: 0 }), /max must be/);
         assert.throws(() => createBoundedPool({ connectionString: "postgresql://x/y", purpose: "t", max: undefined as unknown as number }), /max must be/);
+    });
+    it("acquireClientOrEnd: a failed first connection ends the pool before the error is rethrown (no pool left behind)", async () => {
+        const pool = createBoundedPool({ connectionString: "postgresql://nobody:x@127.0.0.1:1/none", purpose: "provision", max: 2, connectionTimeoutMs: 300 });
+        assert.equal(pool.ended, false);
+        await assert.rejects(acquireClientOrEnd(pool));
+        assert.equal(pool.ended, true, "pool.end() ran in the failure path");
+        assert.equal(pool.totalCount, 0);
+    });
+    it("acquireClientOrEnd: on success the caller gets a usable client and ends the pool itself", async () => {
+        const pool = createBoundedPool({ connectionString: testDatabaseUrl!, purpose: "provision", max: 2 });
+        const client = await acquireClientOrEnd(pool);
+        try { assert.equal((await client.query("SELECT 1 AS n")).rows[0].n, 1); } finally { client.release(); await pool.end(); }
+        assert.equal(pool.ended, true);
     });
 });

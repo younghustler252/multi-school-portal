@@ -39,7 +39,7 @@ async function main() {
         select: { id: true, name: true, schemaName: true },
     });
 
-    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: 3 });
+    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: env.unmanagedPools.scriptPoolMax });
 
     for (const school of schools) {
         if (!school.schemaName) continue;

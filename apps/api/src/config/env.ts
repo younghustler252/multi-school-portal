@@ -82,6 +82,7 @@ const envSchema = z.object({
     DB_TENANT_POOL_SWEEP_MS:          z.coerce.number().int().min(1).default(15_000),
     DB_TENANT_POOL_CAPACITY_WAIT_MS:  z.coerce.number().int().min(1).default(5_000),
     DB_POOL_CONNECTION_TIMEOUT_MS:    z.coerce.number().int().min(1).default(10_000),
+    DB_POOL_CLOSE_GUARD_MS:           z.coerce.number().int().min(1).default(10_000), // how long callers wait for a closing pool; the slot stays counted until it really closes
     DB_APPLICATION_NAME:              z.string().min(1).default("schoolos-api"),
     // Budget guards (R0.5). The budget is what ONE process of this kind may hold at most; startup fails if the pools below would exceed it.
     DB_PROCESS_CONNECTION_BUDGET:     z.coerce.number().int().min(1).optional(),
@@ -116,6 +117,12 @@ if (!parsed.success) {
     process.exit(1);
 }
 
+// Production must run with a hard per-process connection ceiling (docs/backend/DATABASE_CONNECTIONS.md, section 4). Fail closed.
+if (parsed.data.NODE_ENV === "production" && parsed.data.DB_PROCESS_CONNECTION_BUDGET === undefined) {
+    console.error("❌ DB_PROCESS_CONNECTION_BUDGET is required in production (the most database connections one process of this kind may hold). See docs/backend/DATABASE_CONNECTIONS.md.");
+    process.exit(1);
+}
+
 /*
 |--------------------------------------------------------------------------
 | EXPORT
@@ -145,6 +152,7 @@ export const env = {
         sweepIntervalMs:     parsed.data.DB_TENANT_POOL_SWEEP_MS,
         capacityWaitMs:      parsed.data.DB_TENANT_POOL_CAPACITY_WAIT_MS,
         connectionTimeoutMs: parsed.data.DB_POOL_CONNECTION_TIMEOUT_MS,
+        closeGuardMs:        parsed.data.DB_POOL_CLOSE_GUARD_MS,
         extraConnections:    parsed.data.DB_EXTRA_CONNECTIONS,
         processConnectionBudget: parsed.data.DB_PROCESS_CONNECTION_BUDGET,
     },

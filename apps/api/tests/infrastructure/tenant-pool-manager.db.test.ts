@@ -3,7 +3,7 @@
    the only timers are the ones under test (capacity wait, connection timeout) and deadlock guards. */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { Pool } from "pg";
+import pg, { Pool } from "pg";
 import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-database";
 import { PrismaClient as TenantPrismaClient } from "../../src/generated/tenant/client";
 import { TenantPoolManager } from "../../src/infrastructure/database/prisma/pool/tenant-pool-manager";
@@ -171,6 +171,67 @@ describe("tenant pool lifecycle (real PostgreSQL)", { skip: dbTestsEnabled ? fal
         await manager.shutdown();
     });
 
+    it("CLOSE LIFECYCLE (slow close): a close that outlasts the guard keeps its slot counted; a replacement pool cannot push real connections over the bound", async () => {
+        const PER_POOL = 2;
+        const { manager, tenantApp } = makeManager({ maxTenantPools: 1, tenantPoolMax: PER_POOL, closeGuardMs: 200 });
+        const original = pg.Pool.prototype.end;
+        pg.Pool.prototype.end = function (this: any, ...args: any[]) {                      // only this manager's pools close slowly: 1.5 s, far past the 200 ms guard
+            if (this.options?.application_name !== tenantApp) return (original as any).apply(this, args);
+            return new Promise(r => setTimeout(r, 1_500)).then(() => (original as any).apply(this, args));
+        } as any;
+        try {
+            const a = manager.getClient(SCHEMAS[0]);
+            await Promise.all([a.$queryRawUnsafe(`SELECT 1 AS n FROM pg_sleep(0.3)`), a.$queryRawUnsafe(`SELECT 1 AS n FROM pg_sleep(0.3)`)]);
+            assert.equal(await connectionsOf(tenantApp), PER_POOL, "A holds its full set of connections");
+            let peakConnections = 0, peakPools = 0, sawClosing = false, sampling = true;
+            const sampler = (async () => { while (sampling) {
+                peakConnections = Math.max(peakConnections, await connectionsOf(tenantApp));
+                const t = manager.snapshot().tenant; peakPools = Math.max(peakPools, t.pools); sawClosing ||= t.closingPools > 0;
+                await new Promise(r => setTimeout(r, 10)); } })();
+            const started = Date.now();
+            const me = await whoAmI(manager.getClient(SCHEMAS[1]));                          // needs A's slot: must wait for A to REALLY close
+            const waited = Date.now() - started;
+            sampling = false; await sampler;
+            assert.equal(me.s, SCHEMAS[1]);
+            assert.ok(waited >= 1_300, `the replacement waited for the real close (${waited} ms), not for the 200 ms guard`);
+            assert.ok(sawClosing, "the closing pool was counted while it closed");
+            assert.ok(peakPools <= 1, `live pools peaked at ${peakPools}`);
+            assert.ok(peakConnections <= PER_POOL, `real server connections peaked at ${peakConnections}; the bound is ${PER_POOL}`);
+            assert.ok(manager.snapshot().tenant.counters.closeTimeouts >= 1, "the guard did expire (callers stopped waiting) but the slot stayed counted");
+        } finally { pg.Pool.prototype.end = original; await manager.shutdown({ drainTimeoutMs: 2_000 }); }
+    });
+
+    it("CLOSE LIFECYCLE (hung close): a pool that never finishes closing keeps its slot, new work fails with a retryable capacity error instead of hanging, and shutdown still returns", async () => {
+        const { manager, tenantApp } = makeManager({ maxTenantPools: 1, tenantPoolMax: 2, closeGuardMs: 200, capacityWaitMs: 400 });
+        const original = pg.Pool.prototype.end;
+        const hung: Array<() => void> = [];
+        pg.Pool.prototype.end = function (this: any, ...args: any[]) {                      // never finishes until the test releases it (dispose() calls end(), so this hangs the whole disposal)
+            if (this.options?.application_name !== tenantApp) return (original as any).apply(this, args);
+            return new Promise<void>(resolve => hung.push(() => (original as any).apply(this, args).then(resolve)));
+        } as any;
+        try {
+            const a = manager.getClient(SCHEMAS[0]);
+            await whoAmI(a);
+            const connectionsBefore = await connectionsOf(tenantApp);
+            const started = Date.now();
+            const refused = await manager.getClient(SCHEMAS[1]).$queryRawUnsafe(`SELECT 1`).then(() => null, (e) => e);
+            assert.equal(refused?.code, "TENANT_POOL_CAPACITY", "a replacement is refused, retryably, while the old pool is still closing");
+            assert.ok(Date.now() - started < 3_000, "and it does not hang");
+            const stale = await a.$queryRawUnsafe(`SELECT 1`).then(() => null, (e) => e);     // the same school again: its slot is still closing
+            assert.equal(stale?.code, "TENANT_POOL_CAPACITY");
+            const t = manager.snapshot().tenant;
+            assert.equal(t.pools, 1, "the hung pool still counts against the bound"); assert.equal(t.closingPools, 1);
+            assert.ok(await connectionsOf(tenantApp) <= connectionsBefore, "no new connection was opened while the old pool was not closed");
+            const t0 = Date.now(); await manager.shutdown({ drainTimeoutMs: 300 });
+            assert.ok(Date.now() - t0 < 3_000, "shutdown is bounded even though a pool will not close");
+        } finally {
+            pg.Pool.prototype.end = original;
+            hung.forEach(release => release());                                                // let the test's own connections go
+            await until(async () => await connectionsOf(tenantApp) === 0, "the released pool to close");
+            await manager.shutdown({ drainTimeoutMs: 2_000 });
+        }
+    });
+
     it("PRESSURE: when every slot is busy a new request waits in arrival order and fails predictably after the capacity wait", async () => {
         const { manager } = makeManager({ maxTenantPools: 1, capacityWaitMs: 400 });
         const hold = gate(), entered = gate();
@@ -251,10 +312,12 @@ describe("tenant pool lifecycle (real PostgreSQL)", { skip: dbTestsEnabled ? fal
         const started = Date.now();
         await guarded(manager.shutdown({ drainTimeoutMs: 150 }), "shutdown with a tiny drain time", 15_000);
         assert.ok(Date.now() - started < 2_900, "shutdown must return after the drain time plus a short guard, not wait for the query");
-        assert.equal(manager.snapshot().tenant.pools, 0);
+        // the pool is detached but NOT yet closed (its query is still running), so it keeps counting against the bound
+        assert.equal(manager.snapshot().tenant.pools, 1); assert.equal(manager.snapshot().tenant.closingPools, 1);
         assert.equal(manager.snapshot().tenant.counters.forcedCloses, 1);
         await slow;                                                                                 // outcome of work that outlived the drain time is not promised (it may finish or fail)
         await until(async () => await connectionsOf(tenantApp) === 0, "the server to report no connections once that work ended");
+        await until(() => manager.snapshot().tenant.pools === 0, "the slot to be released only after the pool really closed");
     });
 
     it("METRICS: counts pools, connections, acquisition waits and connection errors", async () => {
