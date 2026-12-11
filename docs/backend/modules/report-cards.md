@@ -1,6 +1,8 @@
 # Report Cards Module
 
 > **Source snapshot:** `refactor/modules`, reviewed 2026-11-06. This guide documents source behavior; no report-card tests, migrations, typecheck, build or runtime requests were executed during this review.
+>
+> **Corrected 2026-12-11 (R2.1)** against `refactor/modules` at `2ceb3b4`: BRANCH view scope, the `report_cards.publish_incomplete` permission, the test inventory, the generated-client state of REM-014 and the audit path were out of date and are fixed below. The `api` CI job (which runs this module's tests, including the PostgreSQL-backed `class-branch.db.test.ts`) passed on `2ceb3b4`. The proposed revision, approval, template-versioning and release design is in [`../REPORT_CARDS_PHASE0_DESIGN.md`](../REPORT_CARDS_PHASE0_DESIGN.md) (awaiting approval; not implemented).
 
 ## Responsibility and boundaries
 
@@ -97,12 +99,13 @@ The `allowMissing` bypass is an explicit request flag gated by `report_cards.pub
 
 | Permission | Declared scopes/personas | Effective behavior |
 |---|---|---|
-| `report_cards.view` | ALL, ASSIGNED, OWN; staff, student, guardian | ALL sees all; ASSIGNED staff sees cards for classes they lead; OWN student/guardian sees only published/sent own/linked-child cards |
+| `report_cards.view` | ALL, BRANCH, ASSIGNED, OWN; staff, student, guardian | ALL sees all; BRANCH staff sees cards of classes whose `branchId` is in their branch scope; ASSIGNED staff sees cards for classes they lead; OWN student/guardian sees only published/sent own/linked-child cards |
 | `report_cards.generate` | ALL, ASSIGNED; staff | ALL or the class teacher may generate and write teacher remarks |
 | `report_cards.principal_remark` | ALL; staff | Writes principal remark |
 | `report_cards.publish` | ALL; staff; sensitive | Publishes or unpublishes cards |
+| `report_cards.publish_incomplete` | ALL; staff; sensitive | Together with `report_cards.publish`, allows `allowMissing=true` |
 
-BRANCH and unsupported scope/persona combinations resolve to no records. Students and guardians do not receive draft cards, stale metadata or staff capability flags. The class overview is staff-only in the use case and requires ALL or the class teacher. Whole-class PDF generation is also restricted to staff with class visibility.
+BRANCH applies to viewing only (`cardsViewWhere`, `mayViewClass` in `services/report-card-scope.ts`); a class's own branch decides and an unknown branch fails closed. Unsupported scope/persona combinations resolve to no records. Students and guardians do not receive draft cards, stale metadata or staff capability flags. The class overview is staff-only in the use case and requires ALL, BRANCH (the class's branch) or the class teacher. Whole-class PDF generation is also restricted to staff with the same class visibility.
 
 The individual PDF/preview endpoints use the same card visibility predicate as the card detail. Families always use the school's configured template; only staff can request a different template. The template catalog and sample preview use cases explicitly reject family access.
 
@@ -121,7 +124,7 @@ The individual PDF/preview endpoints use the same card visibility predicate as t
 
 Tenant model: `ReportCard`, related to Student, Term and optionally Class. The report-card migration `20261105090000_report_cards` adds `classId`, JSONB `snapshot`, generator/publisher identity and publication/unpublish metadata. Existing published/sent cards without snapshots are returned to draft; records are retained for regeneration rather than deleted. The class foreign key uses SET NULL so deleting a class does not delete historical cards.
 
-The repository currently uses a hand-typed `CardTable` adapter for columns introduced by that migration. Its source comment says this was used to compile against the generated Prisma client available at the time; after Prisma client regeneration it can be replaced with the generated delegate types. This is a maintainability and schema-drift watch item, not proof of a runtime defect.
+The repository currently uses a hand-typed `CardTable` adapter for columns introduced by that migration. The committed generated tenant client (`src/generated/tenant/index.d.ts`) now carries those columns, so the adapter is no longer needed for compilation, but it still declares its own types with `Record<string, unknown>` arguments and is not checked against the generated delegate (REM-014). This is a maintainability and schema-drift watch item, not proof of a runtime defect.
 
 ## Tests and verification status
 
@@ -133,20 +136,22 @@ Test source inspected:
 - `apps/api/tests/report-cards/read-scope.test.ts`
 - `apps/api/tests/report-cards/render.test.ts`
 - `apps/api/tests/report-cards/helpers.ts`
+- `apps/api/tests/report-cards/class-branch.db.test.ts` (real repository on PostgreSQL: class lookup and overview under BRANCH scope)
+- `apps/api/tests/contracts/parity.test.ts` (DTO parity with `packages/contracts`, not routing)
 
-The suite covers calculation, average/ranking, missing subjects, stale fingerprints, visibility scopes, generation, remarks, publishing/unpublishing, notification failure, templates, PDF caching and class-PDF queue behavior. The tests use policy tests and in-memory fake repositories/queue/cache. No report-card-specific database migration test or HTTP router test was found in the inspected test tree.
+The suite covers calculation, average/ranking, missing subjects, stale fingerprints, visibility scopes (including BRANCH), generation, remarks, publishing/unpublishing, the `publish_incomplete` override and its audit, notification failure, templates, PDF caching and class-PDF queue behavior. Apart from `class-branch.db.test.ts`, the tests use policy tests and in-memory fake repositories/queue/cache. No report-card database migration test or HTTP router test exists.
 
-**Not executed in this review:** tests, typecheck, build, Prisma generation, migration execution, PDF provider/storage calls, worker processing against Redis, or live HTTP requests.
+**Verification status (2026-12-11):** the `api` CI job, which runs this suite against PostgreSQL, passed on `2ceb3b4`. Still not exercised: migration execution on a populated schema, PDF provider/storage calls, worker processing against Redis, or live HTTP requests.
 
 ## Open implementation and verification items
 
 1. **Cross-school class-PDF job ID collision risk:** the queue uses a global BullMQ queue and the job ID is the content hash. The hash covers rendered data/template/branding version but not school ID or tenant schema; the storage folder is school-specific. Two schools with identical render payloads can therefore produce the same job ID. If one job is already queued/completed and retained, the second school's enqueue may deduplicate against the first job while its own cache remains empty. Include tenant identity in the queue job ID (while keeping the PDF content hash for cache addressing) and add a two-school collision test.
 2. **Publication can race with grade-sheet changes:** the use case checks the current fingerprint, then updates cards to published without locking the relevant sheets or rechecking the fingerprint in the same transaction. A sheet could be reopened/republished after the fingerprint check and before the card update. Confirm whether the product requires strict snapshot consistency; if so, recheck/lock sheet publication state transactionally before publishing.
 3. **Class-PDF status is keyed only by a content hash:** the status use case checks the shared queue by job ID and does not bind the poll to school/class ownership. It returns only a four-state status, not file contents, but cross-tenant job-existence disclosure and job-ID scoping should be reviewed.
-4. **`allowMissing` is caller-controlled:** decide whether the override is an intentional per-publication choice, a school setting, or a separate sensitive permission. Add an authorization and audit test for the selected policy.
-5. **No report-card HTTP tests or DB migration tests were found in the inspected suite.** Add router-level coverage and populated-schema migration coverage; current tests largely use in-memory fake repositories.
-6. **CardTable uses hand-written delegate types.** Regenerate Prisma client and replace/verify the adapter types so migration/schema changes are caught by compile-time checks.
-7. **Audit writes occur after card writes.** Generation, remark updates and publish/unpublish operations commit domain changes before calling audit. Align failure semantics with the shared audit policy (see remediation register).
+4. **`allowMissing` override — resolved (REM-012, 2026-11-20).** Gated by the separate sensitive permission `report_cards.publish_incomplete`, audited with the missing subjects, and tested in `publish.test.ts`.
+5. **No report-card HTTP tests or DB migration tests.** One PostgreSQL-backed test exists (`class-branch.db.test.ts`); add router-level coverage and populated-schema migration coverage (REM-013).
+6. **CardTable uses hand-written delegate types.** The generated client already has the columns; replace the adapter with generated delegate types (REM-014).
+7. **Audit calls are made outside the write transaction.** `AuditService.log` writes to the tenant audit outbox only when called inside a tenant transaction (REM-077). Generation, remark updates and publish/unpublish call it after their writes, so they use the best-effort public-log path. Move the calls inside the transactions when these use cases are reworked (R2.2).
 8. **Run the full report-card policy/use-case/render tests, typecheck and build** and verify the class-PDF worker with a disposable Redis/storage environment.
 
 ## Source paths reviewed
@@ -166,3 +171,4 @@ The suite covers calculation, average/ranking, missing subjects, stale fingerpri
 - `apps/api/prisma/tenant-migrations/20261105090000_report_cards/migration.sql`
 - `apps/api/src/infrastructure/jobs/queues/class-pdf.queue.ts`
 - `apps/api/tests/report-cards/`
+- `apps/api/src/modules/audit/services/audit.service.ts` and `apps/api/src/generated/tenant/index.d.ts` (2026-12-11 correction)
