@@ -1,10 +1,10 @@
 import * as Sentry from "@sentry/node";
-import { Worker } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 import { container } from "../../../container";
 import { RunSchoolLifecycleUseCase } from "../../../modules/school/usecases/platform/run-school-lifecycle.usecase";
 
-export const schoolLifecycleWorker = new Worker(
+export const schoolLifecycleWorker = createWorker(
     "school-lifecycle",
     async () => {
         // Scoped registrations need a scope when resolved outside a request

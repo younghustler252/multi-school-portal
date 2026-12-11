@@ -1,4 +1,4 @@
-import { Queue } from "bullmq";
+import { createQueue } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 
 /*
@@ -7,7 +7,7 @@ import { redisConnection } from "../connection";
 | Call scheduleBilling() once when the workers start (it updates the schedule, it never duplicates it).
 | Needs BullMQ 5.16 or newer (upsertJobScheduler).
 */
-export const billingQueue = new Queue("billing", { connection: redisConnection });
+export const billingQueue = createQueue("billing", { connection: redisConnection });
 
 export async function scheduleBilling(): Promise<void> {
     await billingQueue.upsertJobScheduler(

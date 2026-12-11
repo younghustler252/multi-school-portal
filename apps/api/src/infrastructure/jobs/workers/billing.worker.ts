@@ -1,9 +1,9 @@
 import * as Sentry from "@sentry/node";
-import { Worker } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 import { container } from "../../../container";
 import { BillingLifecycleService } from "../../../modules/subscriptions/services/billing-lifecycle.service";
-export const billingWorker = new Worker(
+export const billingWorker = createWorker(
     "billing",
     async () => {
         const lifecycle = container.createScope().resolve<BillingLifecycleService>("billingLifecycleService");

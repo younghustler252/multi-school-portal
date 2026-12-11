@@ -1,4 +1,4 @@
-import { Queue }            from "bullmq";
+import { createQueue } from "../lifecycle/resource-registry";
 import { redisConnection }  from "../connection";
 
 /*
@@ -17,7 +17,7 @@ export interface NotificationDeliveryJob {
     tenantSchema: string;
 }
 
-export const notificationQueue = new Queue<NotificationDeliveryJob>(
+export const notificationQueue = createQueue<NotificationDeliveryJob>(
     "notification",
     { connection: redisConnection },
 );

@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/node";
-import { Worker, Job } from "bullmq";
+import type { Job } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import { acquireClientOrEnd, createBoundedPool, PROVISION_JOB_CONCURRENCY } from "../../database/prisma/pool/unmanaged-pool";
 import { assertExtraConnectionsDeclared, requiredExtraConnections } from "../../database/prisma/pool/connection-budget";
 import { randomUUID } from "crypto";
@@ -133,7 +134,7 @@ assertExtraConnectionsDeclared({
     what:             "the schema-provisioning jobs",
 });
 
-export const provisionSchemaWorker = new Worker<ProvisionSchemaJobData>(
+export const provisionSchemaWorker = createWorker<ProvisionSchemaJobData>(
 	"provision-schema",
 
 	async (job: Job<ProvisionSchemaJobData>) => {

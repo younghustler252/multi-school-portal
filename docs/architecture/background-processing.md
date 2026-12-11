@@ -19,6 +19,59 @@ Background work uses Redis and BullMQ. Worker registration is located at:
 
 The API and worker have separate startup responsibilities. Do not assume starting the API also starts the worker.
 
+## Worker lifecycle (R0.7)
+
+Source: `apps/api/src/infrastructure/jobs/lifecycle/` (`resource-registry.ts`, `worker-lifecycle.ts`) and `apps/api/src/worker.ts`.
+
+### Resource registry
+
+Every BullMQ `Queue` and `Worker` is created through `createQueue()` / `createWorker()` from `resource-registry.ts`, never with `new Queue` / `new Worker`. The registry records each one when it is created, so shutdown can close all of them, including queues that are created late (for example by a dynamic import inside a job that is still draining). `tests/infrastructure/job-resource-guard.test.ts` fails the build if `new Queue(` / `new Worker(` / `new QueueEvents(` / `new FlowProducer(` appears anywhere else in `src/`. Inventory at R0.7: 14 queues and 13 workers (one of the queues, `subscription-expiry`, exists only so its retired scheduler can be removed at start-up). `createWorker` wraps the processor only to count running jobs; the job, token and abort signal are passed through unchanged and the processor's declared arity is kept. Queue names, worker options (concurrency, lock settings) and scheduler definitions are unchanged.
+
+New queue or worker: use the factory, add the worker file to `initWorkers()` in `jobs/index.ts`. Once shutdown has begun, creating a queue or worker throws, because nothing would close it.
+
+### Start-up
+
+`worker.ts` runs `lifecycle.start()`: create the workers, wait until each is connected to Redis, then `await initSchedulers()`. "Worker process started" is logged only after all of that has finished. Start-up is bounded by `WORKER_STARTUP_TIMEOUT_MS` (default 30 s; Redis being unreachable would otherwise wait forever). If any step fails or times out, everything already created (workers, queues, the Redis connection, database pools) is closed, the original error is rethrown into the `startWorker().catch(...)` handler in `worker.ts`, which logs "Worker process failed to start" and exits 1. Scheduler registrations that succeeded before the failure stay in Redis; they are upserts, so the next start replaces them.
+
+### Shutdown (SIGTERM, SIGINT)
+
+One idempotent coordinator. Repeated signals or calls return the same shutdown and never run cleanup twice. Order, where each step waits for the previous one so nothing is closed while jobs still use it:
+
+1. Stop accepting work: every worker is paused (no new job is fetched).
+2. Drain: wait for running jobs for at most `WORKER_DRAIN_TIMEOUT_MS`.
+3. Close workers (normal close if the drain finished; **forced close** if the deadline passed, see below).
+4. Close queues (`queue.close()` only; recurring scheduler definitions are **not** removed).
+5. Close the shared Redis connection (QUIT, waits for the socket to end; drops the socket if that hangs).
+6. `disconnectPrisma()` (public pool and every tenant pool).
+7. `Sentry.flush()` with the remaining budget.
+8. Exit.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `WORKER_SHUTDOWN_TIMEOUT_MS` | 25000 | Whole budget, signal to exit (2000 to 120000). A watchdog exits 1 if it is exceeded. **Keep it below the platform's kill timeout** (Kubernetes `terminationGracePeriodSeconds` defaults to 30 s; docker stop to 10 s, so set `stop_grace_period` or lower these values there). |
+| `WORKER_DRAIN_TIMEOUT_MS` | 15000 | Part of that budget in which running jobs may finish. Must leave at least 2000 ms of the total for closing connections; the worker refuses to start with a value that does not. |
+| `WORKER_STARTUP_TIMEOUT_MS` | 30000 | Start-up deadline (1000 to 300000). |
+
+Exit codes: **0** = every job finished and everything closed cleanly. **1** = jobs were abandoned at the drain deadline, a close failed or timed out, or the budget ran out (also start-up failure). A non-zero exit after SIGTERM is expected in the forced case; read the log lines "Drain deadline ... passed with N job(s) unfinished" (worker name, job id, running time) to see what was abandoned.
+
+### Drain deadline expired: recovery
+
+Node cannot cancel a running async job, so after the drain deadline the unfinished jobs are abandoned, not killed cleanly. The coordinator logs them, then closes the workers with `force`: BullMQ stops renewing their locks and does not wait. Nothing moves the jobs itself. They stay `active` and locked by the dead worker, so no other worker can start them while this process might still be running them. When the lock expires (`lockDuration`, BullMQ default 30 s), the stalled-job check of any running worker (every `stalledInterval`, default 30 s) moves them back to `waiting`, and they run again. Existing policy applies unchanged: recovery takes up to about `lockDuration + stalledInterval` (about 60 s with the defaults) after the exit; a stalled recovery does not consume a retry `attempt`; but a job that stalls more than `maxStalledCount` times (BullMQ default 1) is **failed** with "job stalled more than allowable limit" instead of retried.
+
+Because an abandoned job may have done part of its work, every job must be safe to run twice. The existing jobs document this (idempotent upserts, per-row leases, one-expense-per-template-per-day constraint). Check this before adding a job.
+
+Proof: `worker-lifecycle.redis.test.ts` ("DRAIN TIMEOUT ...") forces the deadline with a real BullMQ job on real Redis, then shows a second worker completing it after the lock expires. Those tests use a 1 s lock so they run in seconds; the production workers keep BullMQ's defaults.
+
+### Failure and recovery from a hard kill
+
+SIGKILL, an out-of-memory kill or a crash skips all of this. Jobs recover through the same stalled-job path; database connections close when the process dies. Process-level `uncaughtException` / `unhandledRejection` handlers are not part of the worker (Node's default for an unhandled rejection is to crash).
+
+### Operations checklist
+
+- Deploy the worker with a grace period longer than `WORKER_SHUTDOWN_TIMEOUT_MS`.
+- Watch for "Drain deadline ... passed" and for exit code 1 after a deploy: it means jobs were abandoned and will be re-run after the lock expires. If it happens routinely, the longest job is longer than the drain; raise the drain and the grace period together (do not raise concurrency to compensate).
+- Rolling deploys: the old worker keeps its recurring schedulers in Redis; the new one upserts the same definitions, so nothing is duplicated.
+
 ## Current worker areas
 
 The current worker set includes jobs for:
@@ -33,6 +86,7 @@ The current worker set includes jobs for:
 - Ledger integrity.
 - Recurring expenses.
 - Class PDF work.
+- Audit outbox relay and webhook auto-retry.
 
 This is a high-level inventory, not a complete queue/job contract. Inspect the job registration and implementation for exact queue names, payloads, retry policy, concurrency, idempotency and failure handling.
 

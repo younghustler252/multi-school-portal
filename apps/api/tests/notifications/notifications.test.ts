@@ -202,7 +202,7 @@ describe("notifications: permissions and wiring", () => {
     });
     it("the worker listens on the notification queue (it used to be a copy of the payment worker)", () => {
         const src = readFileSync("src/infrastructure/jobs/workers/notification.worker.ts", "utf8");
-        assert.match(src, /new Worker<NotificationDeliveryJob>\(\s*"notification"/);
+        assert.match(src, /createWorker<NotificationDeliveryJob>\(\s*"notification"/);
         assert.ok(!/payment/i.test(src.replace(/payment worker|payment reconciliation worker/gi, "")));
     });
 });

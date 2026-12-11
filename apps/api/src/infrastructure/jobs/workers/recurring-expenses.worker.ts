@@ -1,10 +1,10 @@
 import * as Sentry from "@sentry/node";
-import { Worker } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 import { container } from "../../../container";
 import { RunRecurringForAllSchoolsUseCase } from "../../../modules/expenses/usecases/recurring.usecases";
 
-export const recurringExpensesWorker = new Worker(
+export const recurringExpensesWorker = createWorker(
     "recurring-expenses",
     async () => {
         const useCase = container.createScope().resolve<RunRecurringForAllSchoolsUseCase>("runRecurringForAllSchoolsUseCase");

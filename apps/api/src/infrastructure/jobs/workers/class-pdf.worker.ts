@@ -1,4 +1,5 @@
-import { Worker, Job } from "bullmq";
+import type { Job } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import * as Sentry from "@sentry/node";
 import { redisConnection } from "../connection";
 import { ClassPdfJob } from "../queues/class-pdf.queue";
@@ -18,7 +19,7 @@ import type { ClassPdfJobRunner } from "../../../modules/report-cards/usecases/r
 | so there is no benefit — and a real cost in memory — to several of these running at the same time.
 |--------------------------------------------------------------------------
 */
-export const classPdfWorker = new Worker<ClassPdfJob>(
+export const classPdfWorker = createWorker<ClassPdfJob>(
     "report-card-class-pdf",
     async (job: Job<ClassPdfJob>) => {
         const { schoolId, tenantSchema, termId, classId, template, include } = job.data;

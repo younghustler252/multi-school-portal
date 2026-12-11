@@ -1,4 +1,4 @@
-import { Queue } from "bullmq";
+import { createQueue } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 
 /*
@@ -6,7 +6,7 @@ import { redisConnection } from "../connection";
 | Call scheduleSchoolLifecycle() once at worker start-up (it is safe to call on every start:
 | the scheduler is upserted, not duplicated). Needs BullMQ 5.16 or newer (upsertJobScheduler).
 */
-export const schoolLifecycleQueue = new Queue("school-lifecycle", { connection: redisConnection });
+export const schoolLifecycleQueue = createQueue("school-lifecycle", { connection: redisConnection });
 
 export async function scheduleSchoolLifecycle(): Promise<void> {
     await schoolLifecycleQueue.upsertJobScheduler(

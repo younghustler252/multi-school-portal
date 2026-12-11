@@ -1,10 +1,10 @@
 import * as Sentry from "@sentry/node";
-import { Worker } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 import { container } from "../../../container";
 import { RunEventRemindersForAllSchoolsUseCase } from "../../../modules/events/usecases/event-reminders.usecases";
 
-export const eventRemindersWorker = new Worker(
+export const eventRemindersWorker = createWorker(
     "event-reminders",
     async () => {
         const summary = await container.createScope().resolve<RunEventRemindersForAllSchoolsUseCase>("runEventRemindersForAllSchoolsUseCase").execute();
