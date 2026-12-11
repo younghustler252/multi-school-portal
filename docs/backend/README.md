@@ -13,6 +13,7 @@ This section documents the backend implementation for developers building and ma
 7. [Error handling](error-handling.md) — error classes, status/code mapping and response envelopes.
 8. [Backend remediation register](BACKEND_REMEDIATION_REGISTER.md) — cumulative developer handoff of confirmed findings, potential risks and verification tasks.
 9. [API contract documentation](../api/README.md) and [OpenAPI migration plan](../api/OPENAPI_MIGRATION_PLAN.md) — contract readiness and implementation sequence.
+10. [Database connections](DATABASE_CONNECTIONS.md) — bounded tenant pool lifecycle, settings, connection budget, metrics and limits.
 
 ## Module guides
 

@@ -1,7 +1,7 @@
 // scripts/sync-school-roles.ts
 // Usage: npm run sync:school-roles [-- --dry-run] [-- --prune]
 import { env } from "../src/config/env";
-import { Pool } from "pg";
+import { createBoundedPool } from "../src/infrastructure/database/prisma/pool/unmanaged-pool";
 import { prisma } from "../src/infrastructure/database/prisma/prisma.client";
 import { loadTemplateViews, syncSchoolRoles } from "../src/foundation/sync-school-roles";
 
@@ -17,7 +17,7 @@ async function main() {
         select: { name: true, schemaName: true },
     });
 
-    const pool = new Pool({ connectionString: env.DATABASE_URL });
+    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: env.unmanagedPools.scriptPoolMax });
     let failed = 0;
     const customised: string[] = [];
     const pending: string[] = [];          // customised roles that still hold a revoked permission: a decision per school

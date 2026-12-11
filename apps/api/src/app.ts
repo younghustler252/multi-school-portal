@@ -4,7 +4,8 @@ import helmet                                        from "helmet";
 import morgan                                        from "morgan";
 import cookieParser                                  from "cookie-parser";
 import { env }                                       from "./config/env";
-import { prisma }                                         from "./infrastructure/database/prisma/prisma.client";
+import { prisma, getDatabasePoolMetrics } from "./infrastructure/database/prisma/prisma.client";
+import { summarizePoolMetrics } from "./infrastructure/database/prisma/pool/pool-health";
 import { redisConnection }                               from "./infrastructure/jobs/connection";
 import { requestContext }                              from "./infrastructure/middleware/request-context.middleware";
 import { errorHandler }                              from "./infrastructure/middleware/error-handler.middleware";
@@ -91,10 +92,12 @@ app.get("/api/v1/health", async (req: Request, res: Response) => {
     } catch { checks.redis = false; }
 
     const healthy = Object.values(checks).every(Boolean);
+    const pools   = getDatabasePoolMetrics();      // aggregate numbers only: no school names
 
     res.status(healthy ? 200 : 503).json({
         success:     healthy,
         checks,
+        databasePools: summarizePoolMetrics(pools),
         environment: env.NODE_ENV,
         timestamp:   new Date().toISOString(),
     });

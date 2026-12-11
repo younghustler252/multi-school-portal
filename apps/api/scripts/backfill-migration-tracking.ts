@@ -1,5 +1,6 @@
 // scripts/backfill-migration-tracking.ts
-import { Pool } from "pg";
+import { env } from "../src/config/env";
+import { createBoundedPool } from "../src/infrastructure/database/prisma/pool/unmanaged-pool";
 import { readdirSync } from "fs";
 import { join } from "path";
 import { prisma } from "../src/infrastructure/database/prisma/prisma.client";
@@ -28,7 +29,7 @@ async function main() {
         select: { id: true, name: true, schemaName: true },
     });
 
-    const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+    const pool = createBoundedPool({ connectionString: process.env.DATABASE_URL as string, purpose: "script", max: env.unmanagedPools.scriptPoolMax });
 
     for (const school of schools) {
         if (!school.schemaName) continue;

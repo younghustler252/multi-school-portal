@@ -7,7 +7,7 @@
 //
 //   npm run repair:schema-names:dry-run     shows what would change
 //   npm run repair:schema-names             does it (then restart the API so cached connections drop the old name)
-import { Pool } from "pg";
+import { createBoundedPool } from "../src/infrastructure/database/prisma/pool/unmanaged-pool";
 import { env } from "../src/config/env";
 import { isValidSchemaName, schemaNameFor } from "../src/shared/utils/schema-name";
 
@@ -15,7 +15,7 @@ const DRY_RUN = process.argv.includes("--dry-run");
 const q = (ident: string) => `"${ident.replace(/"/g, '""')}"`;
 
 async function main() {
-    const pool = new Pool({ connectionString: env.DATABASE_URL });
+    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: env.unmanagedPools.scriptPoolMax });
     const client = await pool.connect();
     let fixed = 0, skipped = 0;
     try {

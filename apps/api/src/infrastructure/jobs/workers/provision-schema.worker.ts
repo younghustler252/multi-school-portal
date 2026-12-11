@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/node";
 import { Worker, Job } from "bullmq";
-import { Pool } from "pg";
+import { acquireClientOrEnd, createBoundedPool, PROVISION_JOB_CONCURRENCY } from "../../database/prisma/pool/unmanaged-pool";
+import { assertExtraConnectionsDeclared, requiredExtraConnections } from "../../database/prisma/pool/connection-budget";
 import { randomUUID } from "crypto";
 import { join } from "path";
 import { redisConnection } from "../connection";
@@ -123,6 +124,15 @@ const membershipService = new MembershipService({
 	urlService: new UrlService(),
 });
 
+// The worker opens up to PROVISION_JOB_CONCURRENCY plain pools next to the managed ones: its budget must count them (R0.5).
+// Runs when this module loads, BEFORE the Worker exists: a worker that is under-declared never takes a job.
+assertExtraConnectionsDeclared({
+    budgetConfigured: env.databasePool.processConnectionBudget !== undefined,
+    declared:         env.databasePool.extraConnections,
+    required:         requiredExtraConnections({ jobConcurrency: PROVISION_JOB_CONCURRENCY, poolMaxPerJob: env.unmanagedPools.provisionPoolMax }),
+    what:             "the schema-provisioning jobs",
+});
+
 export const provisionSchemaWorker = new Worker<ProvisionSchemaJobData>(
 	"provision-schema",
 
@@ -132,8 +142,8 @@ export const provisionSchemaWorker = new Worker<ProvisionSchemaJobData>(
 		// The school's stored schema name is the only name used. (Older records may hold one with hyphens: it is repaired here.)
 		const schemaName = await settledSchemaName(schoolId);
 
-		const pool = new Pool({ connectionString: env.DATABASE_URL });
-		const client = await pool.connect();
+		const pool = createBoundedPool({ connectionString: env.DATABASE_URL, purpose: "provision", max: env.unmanagedPools.provisionPoolMax, applicationName: env.databasePool.applicationName });
+		const client = await acquireClientOrEnd(pool);      // a failed first connection ends the pool here, before the try/finally below exists
 		const lockKey = `provision:${schoolId}`;
 		let locked = false;
 
@@ -298,7 +308,7 @@ export const provisionSchemaWorker = new Worker<ProvisionSchemaJobData>(
 		}
 	},
 
-	{ connection: redisConnection, concurrency: 2 },
+	{ connection: redisConnection, concurrency: PROVISION_JOB_CONCURRENCY },
 );
 
 provisionSchemaWorker.on("completed", (job) => {

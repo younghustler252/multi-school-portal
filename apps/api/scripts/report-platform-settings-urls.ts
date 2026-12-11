@@ -7,13 +7,13 @@
 // It changes nothing: what to do about a value (fix it, re-upload, clear it) is a decision for a person.
 //
 //   npm run report:platform-settings-urls
-import { Pool } from "pg";
+import { createBoundedPool } from "../src/infrastructure/database/prisma/pool/unmanaged-pool";
 import { env } from "../src/config/env";
 import { platformLogoPathOf } from "../src/modules/platform-settings/usecases/platform-logo.usecases";
 import { isHttpsUrl } from "../src/shared/utils/safe-url";
 
 async function main() {
-    const pool = new Pool({ connectionString: env.DATABASE_URL });
+    const pool = createBoundedPool({ connectionString: env.DATABASE_URL as string, purpose: "script", max: env.unmanagedPools.scriptPoolMax });
     try {
         const { rows } = await pool.query<{ id: string; logoUrl: string | null; termsUrl: string | null; privacyPolicyUrl: string | null }>(
             `SELECT id, "logoUrl", "termsUrl", "privacyPolicyUrl" FROM "PlatformSettings"`);

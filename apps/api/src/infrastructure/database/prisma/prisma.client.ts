@@ -4,9 +4,9 @@ import { env } from "../../../config/env";
 import { PrismaClient as PublicPrismaClient } from "../../../generated/public/client";
 import { PrismaClient as TenantPrismaClient } from "../../../generated/tenant/client";
 import type { Prisma as TenantPrisma } from "../../../generated/tenant";
-import { PrismaPg }      from "@prisma/adapter-pg";
 import { TenantContext, TenantTransactionClient } from "./tenant.context";
-import pg                from "pg";
+import { TenantPoolManager } from "./pool/tenant-pool-manager";
+import { resolvePoolSettings } from "./pool/pool.settings";
 
 const databaseUrl = env.DATABASE_URL;
 if (!databaseUrl) {
@@ -15,23 +15,34 @@ if (!databaseUrl) {
 
 /*
 |--------------------------------------------------------------------------
-| PUBLIC CLIENT (School, User, Plan, Subscription, AuditLog, ...)
+| CONNECTION POOLS (bounded; see docs/backend/DATABASE_CONNECTIONS.md)
 |--------------------------------------------------------------------------
-| Long-lived singleton. Always resolves against the database's default
-| "public" Postgres schema — no per-request search_path juggling needed,
-| since these tables genuinely live in one place platform-wide.
+| PUBLIC client (School, User, Plan, Subscription, AuditLog, ...): one pool (max 20), resolves against the
+| database's default "public" schema.
+|
+| TENANT clients: one per school schema, each with its OWN pool whose connections are created with
+| `-c search_path="<schema>",public` (schema isolation is by connection, never by switching search_path on a
+| shared connection). At most `maxTenantPools` tenant pools exist per process; idle ones are closed; the Prisma
+| client objects are cheap and stable, so getTenantClient() stays synchronous. Why that is safe:
+| pool/managed-pg-adapter.ts.
 */
-const publicPool = new pg.Pool({
-    connectionString: databaseUrl,
-    max:              20,
-});
+const poolSettings = resolvePoolSettings({ databaseUrl, ...env.databasePool });
 
-const publicAdapter = new PrismaPg(publicPool);
-export const prisma = new PublicPrismaClient({ adapter: publicAdapter });
+export const tenantPoolManager = new TenantPoolManager<TenantPrismaClient>(
+    poolSettings,
+    (adapter) => new TenantPrismaClient({ adapter }),
+);
+export const prisma = tenantPoolManager.createPublicClient((adapter) => new PublicPrismaClient({ adapter }));
 
-const tenantClients = new Map<string, TenantPrismaClient>();
-const tenantPools   = new Map<string, pg.Pool>();
+if (env.NODE_ENV !== "test") {
+    console.log(
+        `🗄️  Database pools: public max ${poolSettings.publicPoolMax}, up to ${poolSettings.maxTenantPools} tenant pools x ${poolSettings.tenantPoolMax} ` +
+        `= at most ${tenantPoolManager.worstCaseConnections()} connections from this process (budget it across replicas and workers).`,
+    );
+}
 
+/** Pool counts, connections, acquisition waits and errors. Aggregate numbers only (no school names). */
+export const getDatabasePoolMetrics = () => tenantPoolManager.snapshot();
 
 /*
 |--------------------------------------------------------------------------
@@ -83,25 +94,11 @@ export const getTenantClient = (): TenantPrismaClient => {
         );
     }
 
-    const cached = tenantClients.get(schema);
-    if (cached) return cached;
-
     if (!isValidSchemaName(schema)) {
         throw new Error(`Invalid tenant schema name: ${schema}`);
     }
 
-    const tenantPool = new pg.Pool({
-        connectionString: databaseUrl,
-        options:          `-c search_path="${schema}",public`,
-        max:              5,
-    });
-
-    const tenantAdapter = new PrismaPg(tenantPool, { schema });
-    const client = new TenantPrismaClient({ adapter: tenantAdapter });
-
-    tenantClients.set(schema, client);
-    tenantPools.set(schema, tenantPool);
-    return client;
+    return tenantPoolManager.getClient(schema);
 };
 
 /*
@@ -119,7 +116,7 @@ export const getTenantClient = (): TenantPrismaClient => {
 |
 | Rules:
 |  - Calling it inside another withTenantTransaction joins that one (no second transaction, no nesting error).
-|  - Keep it short. It holds one of the school's 5 database connections until it ends.
+|  - Keep it short. It holds one of the school's database connections (5 per tenant pool) until it ends.
 |  - Do NOT send emails, SMS, queue jobs or call Paystack inside it: those cannot be rolled back. Do them
 |    after it returns.
 |  - Do not start work inside it that you do not await (fire and forget): when the transaction ends, that
@@ -158,16 +155,11 @@ export const withTenantTransaction = async <T>(
 | DISCONNECT
 |--------------------------------------------------------------------------
 */
-export const disconnectPrisma = async (): Promise<void> => {
+/**
+ * Lets running queries finish (up to drainTimeoutMs, default 10 s), then closes every pool this process holds: the public
+ * pool and all tenant pools. Safe to call more than once, and the clients can be used again afterwards (the next query opens a pool).
+ */
+export const disconnectPrisma = async (options: { drainTimeoutMs?: number } = {}): Promise<void> => {
+    await tenantPoolManager.shutdown(options);
     await prisma.$disconnect();
-
-    for (const client of tenantClients.values()) {
-        await client.$disconnect();
-    }
-    tenantClients.clear();
-
-    for (const pool of tenantPools.values()) {
-        await pool.end();
-    }
-    tenantPools.clear();
 };

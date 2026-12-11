@@ -1,0 +1,11 @@
+{
+  "_comment": "Deployment-wide database connection budget (R0.5). Edit this file when replicas, pool sizes or PostgreSQL max_connections change. `npm run check:db-budget -w apps/api` must pass before deploy (CI runs it). Each group's processBudget is deployed as DB_PROCESS_CONNECTION_BUDGET for that kind of process.",
+  "postgresMaxConnections": 500,
+  "reserved": { "superuser": 3, "backupAndRestore": 10, "adminSessions": 10, "monitoring": 5 },
+  "groups": [
+    { "name": "api",               "kind": "api",                "replicas": 2, "rollingSurge": 1, "publicPoolMax": 20, "maxTenantPools": 10, "tenantPoolMax": 5, "extraConnections": 0, "processBudget": 70 },
+    { "name": "worker",            "kind": "worker",             "replicas": 1, "rollingSurge": 1, "publicPoolMax": 20, "maxTenantPools": 16, "tenantPoolMax": 5, "extraConnections": 4, "processBudget": 104 },
+    { "name": "maintenance-script","kind": "maintenance-script", "replicas": 1, "rollingSurge": 0, "publicPoolMax": 20, "maxTenantPools": 1,  "tenantPoolMax": 5, "extraConnections": 3, "processBudget": 28 },
+    { "name": "migration-job",     "kind": "migration-job",      "replicas": 1, "rollingSurge": 0, "publicPoolMax": 1,  "maxTenantPools": 0,  "tenantPoolMax": 5, "extraConnections": 1, "processBudget": 2 }
+  ]
+}
