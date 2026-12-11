@@ -187,6 +187,49 @@ describe("report card revision integrity", { skip: dbTestsEnabled ? false : skip
 		await rejects(`DELETE FROM "ReportCard" WHERE id = $1`, [cid], "23503");
 	});
 
+	it("leaving draft freezes content in the same UPDATE: only the contentHash may be stamped", async () => {
+		for (const to of ["submitted", "released", "discarded"]) {
+			const cid = await card(); const r = await revision(cid, 1);
+			for (const set of [`snapshot = '{"sneaked":true}'`, `"teacherRemark" = 'sneaked'`, `"principalRemark" = 'x'`, `"totalScore" = 99`, `"averageScore" = 99`, `position = 1`, `"totalStudents" = 9`, `"sourceFingerprint" = ARRAY['x']`, `"templateVersionId" = 't'`, `"brandingSnapshotId" = 'b'`, `"incompleteOverride" = true`, `"missingSubjects" = '[]'`, `"amendmentReason" = 'x'`]) {
+				await rejects(`UPDATE "ReportCardRevision" SET status = '${to}', ${set} WHERE id = $1`, [r], "23001");
+			}
+			assert.equal((await q(`SELECT status, "teacherRemark" t FROM "ReportCardRevision" WHERE id=$1`, [r])).rows[0].t, "first");
+		}
+		const cid = await card(); const r = await revision(cid, 1);
+		await q(`UPDATE "ReportCardRevision" SET status = 'submitted', "submittedAt" = now(), "contentHash" = 'abc' WHERE id = $1`, [r]);
+		assert.equal((await q(`SELECT "contentHash" h FROM "ReportCardRevision" WHERE id=$1`, [r])).rows[0].h, "abc");
+		await rejects(`UPDATE "ReportCardRevision" SET "contentHash" = 'other' WHERE id = $1`, [r], "23001");
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'under_review', "contentHash" = 'other' WHERE id = $1`, [r], "23001");
+	});
+
+	it("a draft moving on may stamp only its own status columns", async () => {
+		const cid = await card(); const r = await revision(cid, 1);
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'submitted', "releasedAt" = now() WHERE id = $1`, [r], "23001");
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'submitted', "withdrawnAt" = now() WHERE id = $1`, [r], "23001");
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'approved' WHERE id = $1`, [r], "23514");
+	});
+
+	it("basedOnRevisionId must name a revision of the same card", async () => {
+		const a = await card(); const b = await card(); const ra = await revision(a, 1, "released", { origin: "backfill" }); const rb = await revision(b, 1);
+		await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot,"basedOnRevisionId") VALUES ($1,$2,2,'draft','amendment','{}',$3)`, [randomUUID(), a, rb], "23503");
+		const draftCard = await card(); const draft = await revision(draftCard, 1);
+		await rejects(`UPDATE "ReportCardRevision" SET "basedOnRevisionId" = $2 WHERE id = $1`, [draft, rb], "23001");     // fixed at creation, even on a draft
+		const self = randomUUID();
+		await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot,"basedOnRevisionId") VALUES ($1,$2,2,'draft','amendment','{}',$1)`, [self, await card()], "23514");
+		void ra;
+		const own = await card(); const r1 = await revision(own, 1, "released", { origin: "backfill" });
+		await q(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot,"basedOnRevisionId") VALUES ($1,$2,2,'draft','amendment','{}',$3)`, [randomUUID(), own, r1]);
+		await rejects(`DELETE FROM "ReportCard" WHERE id = $1`, [own], "23503");
+	});
+
+	it("a release record's policy can only be all_required", async () => {
+		const ok = randomUUID();
+		await q(`INSERT INTO "ReportRelease"(id,"classId","termId",policy) VALUES ($1,'c',$2,'all_required')`, [ok, randomUUID()]);
+		for (const policy of ["partial_cards", "partial_class", "anything"]) {
+			await rejects(`INSERT INTO "ReportRelease"(id,"classId","termId",policy) VALUES ($1,'c',$2,$3)`, [randomUUID(), randomUUID(), policy], "23514");
+		}
+	});
+
 	it("the PD-10 school setting defaults to flag_outdated and accepts only its two values", async () => {
 		await q(`INSERT INTO "SchoolSettings"(id,"updatedAt") VALUES ('s1', now())`);
 		assert.equal((await q(`SELECT "reportReopenPolicy" p FROM "SchoolSettings" WHERE id='s1'`)).rows[0].p, "flag_outdated");

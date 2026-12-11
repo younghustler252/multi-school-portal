@@ -168052,7 +168052,6 @@ export namespace Prisma {
 
   export type ReportCardRevisionUncheckedCreateWithoutBasedOnInput = {
     id?: string
-    reportCardId: string
     revisionNumber: number
     status?: string
     origin: string
@@ -191831,7 +191830,6 @@ export namespace Prisma {
 
   export type ReportCardRevisionCreateManyBasedOnInput = {
     id?: string
-    reportCardId: string
     revisionNumber: number
     status?: string
     origin: string
@@ -191971,7 +191969,6 @@ export namespace Prisma {
 
   export type ReportCardRevisionUncheckedUpdateWithoutBasedOnInput = {
     id?: StringFieldUpdateOperationsInput | string
-    reportCardId?: StringFieldUpdateOperationsInput | string
     revisionNumber?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     origin?: StringFieldUpdateOperationsInput | string
@@ -192011,7 +192008,6 @@ export namespace Prisma {
 
   export type ReportCardRevisionUncheckedUpdateManyWithoutBasedOnInput = {
     id?: StringFieldUpdateOperationsInput | string
-    reportCardId?: StringFieldUpdateOperationsInput | string
     revisionNumber?: IntFieldUpdateOperationsInput | number
     status?: StringFieldUpdateOperationsInput | string
     origin?: StringFieldUpdateOperationsInput | string

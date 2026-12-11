@@ -19,7 +19,8 @@ CREATE TABLE "ReportRelease" (
     "createdAt"    TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT "ReportRelease_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "ReportRelease_mode_check" CHECK ("mode" IN ('manual', 'scheduled')),
-    CONSTRAINT "ReportRelease_policy_check" CHECK ("policy" IN ('all_required', 'partial_cards', 'partial_class'))
+    -- PD-3: a first release of a class always includes every student's card; partial release is not allowed
+    CONSTRAINT "ReportRelease_policy_check" CHECK ("policy" = 'all_required')
 );
 CREATE INDEX "ReportRelease_classId_termId_idx" ON "ReportRelease"("classId", "termId");
 ALTER TABLE "ReportRelease" ADD CONSTRAINT "ReportRelease_termId_fkey" FOREIGN KEY ("termId") REFERENCES "Term"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -63,7 +64,8 @@ CREATE TABLE "ReportCardRevision" (
     CONSTRAINT "ReportCardRevision_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "ReportCardRevision_revisionNumber_check" CHECK ("revisionNumber" >= 1),
     CONSTRAINT "ReportCardRevision_status_check" CHECK ("status" IN ('draft', 'submitted', 'under_review', 'returned', 'approved', 'released', 'superseded', 'withdrawn', 'replaced', 'discarded')),
-    CONSTRAINT "ReportCardRevision_origin_check" CHECK ("origin" IN ('generated', 'correction', 'amendment', 'backfill'))
+    CONSTRAINT "ReportCardRevision_origin_check" CHECK ("origin" IN ('generated', 'correction', 'amendment', 'backfill')),
+    CONSTRAINT "ReportCardRevision_basedOn_not_self_check" CHECK ("basedOnRevisionId" IS NULL OR "basedOnRevisionId" <> "id")
 );
 CREATE UNIQUE INDEX "ReportCardRevision_reportCardId_revisionNumber_key" ON "ReportCardRevision"("reportCardId", "revisionNumber");
 -- (reportCardId, id) is unique so ReportCard's pointers and ReportCardAction can reference a revision OF THE SAME CARD
@@ -74,7 +76,8 @@ CREATE UNIQUE INDEX "ReportCardRevision_one_released_per_card" ON "ReportCardRev
 CREATE UNIQUE INDEX "ReportCardRevision_one_open_per_card" ON "ReportCardRevision"("reportCardId") WHERE "status" IN ('draft', 'submitted', 'under_review', 'approved');
 
 ALTER TABLE "ReportCardRevision" ADD CONSTRAINT "ReportCardRevision_reportCardId_fkey" FOREIGN KEY ("reportCardId") REFERENCES "ReportCard"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "ReportCardRevision" ADD CONSTRAINT "ReportCardRevision_basedOnRevisionId_fkey" FOREIGN KEY ("basedOnRevisionId") REFERENCES "ReportCardRevision"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+-- the revision an amendment is based on belongs to the same card (MATCH SIMPLE: a null basedOnRevisionId is not checked)
+ALTER TABLE "ReportCardRevision" ADD CONSTRAINT "ReportCardRevision_basedOn_fkey" FOREIGN KEY ("reportCardId", "basedOnRevisionId") REFERENCES "ReportCardRevision"("reportCardId", "id") ON DELETE RESTRICT ON UPDATE NO ACTION;
 ALTER TABLE "ReportCardRevision" ADD CONSTRAINT "ReportCardRevision_releaseId_fkey" FOREIGN KEY ("releaseId") REFERENCES "ReportRelease"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- ReportCardAction ------------------------------------------------------------------------------------------------------------
@@ -138,11 +141,18 @@ BEGIN
 
     moved := NEW."status" <> OLD."status";
 
-    IF OLD."status" = 'draft' THEN
-        IF moved AND NEW."status" NOT IN ('submitted', 'released', 'discarded') THEN
-            RAISE EXCEPTION 'report card revision %: % -> % is not allowed', OLD."id", OLD."status", NEW."status" USING ERRCODE = 'check_violation';
-        END IF;
+    IF OLD."status" = 'draft' AND NOT moved THEN
         RETURN NEW;
+    END IF;
+
+    IF OLD."status" = 'draft' AND NEW."status" NOT IN ('submitted', 'released', 'discarded') THEN
+        RAISE EXCEPTION 'report card revision %: % -> % is not allowed', OLD."id", OLD."status", NEW."status" USING ERRCODE = 'check_violation';
+    END IF;
+
+    -- Content is frozen by the UPDATE that leaves draft, not after it: that UPDATE may stamp the contentHash (computed on freezing)
+    -- but cannot change anything else, otherwise a draft could be edited and submitted in the same statement.
+    IF OLD."status" <> 'draft' AND NEW."contentHash" IS DISTINCT FROM OLD."contentHash" THEN
+        RAISE EXCEPTION 'report card revision % is % and its content cannot change', OLD."id", OLD."status" USING ERRCODE = 'restrict_violation';
     END IF;
 
     IF NEW."snapshot" IS DISTINCT FROM OLD."snapshot" OR NEW."sourceFingerprint" IS DISTINCT FROM OLD."sourceFingerprint"
@@ -150,12 +160,12 @@ BEGIN
        OR NEW."totalScore" IS DISTINCT FROM OLD."totalScore" OR NEW."averageScore" IS DISTINCT FROM OLD."averageScore"
        OR NEW."position" IS DISTINCT FROM OLD."position" OR NEW."totalStudents" IS DISTINCT FROM OLD."totalStudents"
        OR NEW."templateVersionId" IS DISTINCT FROM OLD."templateVersionId" OR NEW."brandingSnapshotId" IS DISTINCT FROM OLD."brandingSnapshotId"
-       OR NEW."contentHash" IS DISTINCT FROM OLD."contentHash" OR NEW."incompleteOverride" IS DISTINCT FROM OLD."incompleteOverride"
+       OR NEW."incompleteOverride" IS DISTINCT FROM OLD."incompleteOverride"
        OR NEW."missingSubjects" IS DISTINCT FROM OLD."missingSubjects" OR NEW."amendmentReason" IS DISTINCT FROM OLD."amendmentReason" THEN
         RAISE EXCEPTION 'report card revision % is % and its content cannot change', OLD."id", OLD."status" USING ERRCODE = 'restrict_violation';
     END IF;
 
-    IF moved AND (OLD."status", NEW."status") NOT IN (
+    IF moved AND OLD."status" <> 'draft' AND (OLD."status", NEW."status") NOT IN (
         ('submitted', 'under_review'), ('submitted', 'returned'), ('submitted', 'draft'),
         ('under_review', 'returned'), ('under_review', 'approved'),
         ('approved', 'released'), ('approved', 'replaced'),

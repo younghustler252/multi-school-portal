@@ -679,7 +679,7 @@ model ReportCardRevision {
   withdrawnAt        DateTime?
 
   reportCard   ReportCard           @relation("CardRevisions", fields: [reportCardId], references: [id], onDelete: Restrict)
-  basedOn      ReportCardRevision?  @relation("RevisionBasedOn", fields: [basedOnRevisionId], references: [id], onDelete: Restrict)
+  basedOn      ReportCardRevision?  @relation("RevisionBasedOn", fields: [reportCardId, basedOnRevisionId], references: [reportCardId, id], onDelete: Restrict, onUpdate: NoAction, map: "ReportCardRevision_basedOn_fkey")
   followedBy   ReportCardRevision[] @relation("RevisionBasedOn")
   release      ReportRelease?       @relation(fields: [releaseId], references: [id], onDelete: Restrict)
   releasedFor  ReportCard[]         @relation("CardReleasedRevision")
@@ -724,7 +724,7 @@ model ReportRelease {
   termId       String
   mode         String    @default("manual")       // manual, scheduled
   scheduledFor DateTime?
-  policy       String                              // all_required, partial_cards, partial_class
+  policy       String                              // all_required only (PD-3); a CHECK constraint enforces it
   readiness    Json?
   actorId      String?
   createdAt    DateTime  @default(now())
