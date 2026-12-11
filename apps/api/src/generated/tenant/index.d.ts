@@ -124,6 +124,21 @@ export type GradingConfig = $Result.DefaultSelection<Prisma.$GradingConfigPayloa
  */
 export type ReportCard = $Result.DefaultSelection<Prisma.$ReportCardPayload>
 /**
+ * Model ReportCardRevision
+ * 
+ */
+export type ReportCardRevision = $Result.DefaultSelection<Prisma.$ReportCardRevisionPayload>
+/**
+ * Model ReportCardAction
+ * 
+ */
+export type ReportCardAction = $Result.DefaultSelection<Prisma.$ReportCardActionPayload>
+/**
+ * Model ReportRelease
+ * 
+ */
+export type ReportRelease = $Result.DefaultSelection<Prisma.$ReportReleasePayload>
+/**
  * Model FeeType
  * 
  */
@@ -1582,6 +1597,36 @@ export class PrismaClient<
   get reportCard(): Prisma.ReportCardDelegate<ExtArgs, ClientOptions>;
 
   /**
+   * `prisma.reportCardRevision`: Exposes CRUD operations for the **ReportCardRevision** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ReportCardRevisions
+    * const reportCardRevisions = await prisma.reportCardRevision.findMany()
+    * ```
+    */
+  get reportCardRevision(): Prisma.ReportCardRevisionDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.reportCardAction`: Exposes CRUD operations for the **ReportCardAction** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ReportCardActions
+    * const reportCardActions = await prisma.reportCardAction.findMany()
+    * ```
+    */
+  get reportCardAction(): Prisma.ReportCardActionDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.reportRelease`: Exposes CRUD operations for the **ReportRelease** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more ReportReleases
+    * const reportReleases = await prisma.reportRelease.findMany()
+    * ```
+    */
+  get reportRelease(): Prisma.ReportReleaseDelegate<ExtArgs, ClientOptions>;
+
+  /**
    * `prisma.feeType`: Exposes CRUD operations for the **FeeType** model.
     * Example usage:
     * ```ts
@@ -2689,6 +2734,9 @@ export namespace Prisma {
     Grade: 'Grade',
     GradingConfig: 'GradingConfig',
     ReportCard: 'ReportCard',
+    ReportCardRevision: 'ReportCardRevision',
+    ReportCardAction: 'ReportCardAction',
+    ReportRelease: 'ReportRelease',
     FeeType: 'FeeType',
     FeeStructure: 'FeeStructure',
     FeeStructureItem: 'FeeStructureItem',
@@ -2768,7 +2816,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "staff" | "student" | "studentBranchTransfer" | "guardian" | "studentGuardian" | "calendarEvent" | "calendarEventType" | "calendarEventBranch" | "calendarEventClass" | "calendarEventReminder" | "session" | "term" | "class" | "subject" | "classSubject" | "enrolment" | "classProgression" | "schoolSettings" | "attendance" | "grade" | "gradingConfig" | "reportCard" | "feeType" | "feeStructure" | "feeStructureItem" | "feeInvoice" | "feeInvoiceItem" | "feeInvoiceDiscount" | "feeDiscountRule" | "studentDiscount" | "invoiceAdjustment" | "instalmentPlan" | "instalmentLine" | "payment" | "paymentAllocation" | "refund" | "receipt" | "schoolRole" | "schoolRolePermission" | "membership" | "membershipRole" | "branch" | "staffBranch" | "schoolSettingValue" | "automationRule" | "automationRunLog" | "schoolMessageTemplate" | "numberSequence" | "attachment" | "schoolNotification" | "schoolNotificationRecipient" | "ledgerAccount" | "financePeriod" | "journalEntry" | "journalLine" | "vendor" | "expense" | "expenseLine" | "expensePayment" | "recurringExpense" | "budget" | "budgetLine" | "payComponent" | "staffPayProfile" | "staffPayComponent" | "payrollRun" | "payslip" | "payslipLine" | "staffLoan" | "staffLoanRepayment" | "payrollRemittance" | "bankStatement" | "bankStatementLine" | "bankMatchGroup" | "bankMatchedJournalLine" | "bankReconciliation" | "gatewaySettlement" | "gatewaySettlementItem" | "salaryTransfer" | "gradingScale" | "gradingBand" | "assessmentScheme" | "assessmentComponent" | "resultSheet" | "gradeScore" | "auditOutbox"
+      modelProps: "staff" | "student" | "studentBranchTransfer" | "guardian" | "studentGuardian" | "calendarEvent" | "calendarEventType" | "calendarEventBranch" | "calendarEventClass" | "calendarEventReminder" | "session" | "term" | "class" | "subject" | "classSubject" | "enrolment" | "classProgression" | "schoolSettings" | "attendance" | "grade" | "gradingConfig" | "reportCard" | "reportCardRevision" | "reportCardAction" | "reportRelease" | "feeType" | "feeStructure" | "feeStructureItem" | "feeInvoice" | "feeInvoiceItem" | "feeInvoiceDiscount" | "feeDiscountRule" | "studentDiscount" | "invoiceAdjustment" | "instalmentPlan" | "instalmentLine" | "payment" | "paymentAllocation" | "refund" | "receipt" | "schoolRole" | "schoolRolePermission" | "membership" | "membershipRole" | "branch" | "staffBranch" | "schoolSettingValue" | "automationRule" | "automationRunLog" | "schoolMessageTemplate" | "numberSequence" | "attachment" | "schoolNotification" | "schoolNotificationRecipient" | "ledgerAccount" | "financePeriod" | "journalEntry" | "journalLine" | "vendor" | "expense" | "expenseLine" | "expensePayment" | "recurringExpense" | "budget" | "budgetLine" | "payComponent" | "staffPayProfile" | "staffPayComponent" | "payrollRun" | "payslip" | "payslipLine" | "staffLoan" | "staffLoanRepayment" | "payrollRemittance" | "bankStatement" | "bankStatementLine" | "bankMatchGroup" | "bankMatchedJournalLine" | "bankReconciliation" | "gatewaySettlement" | "gatewaySettlementItem" | "salaryTransfer" | "gradingScale" | "gradingBand" | "assessmentScheme" | "assessmentComponent" | "resultSheet" | "gradeScore" | "auditOutbox"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -4397,6 +4445,228 @@ export namespace Prisma {
           count: {
             args: Prisma.ReportCardCountArgs<ExtArgs>
             result: $Utils.Optional<ReportCardCountAggregateOutputType> | number
+          }
+        }
+      }
+      ReportCardRevision: {
+        payload: Prisma.$ReportCardRevisionPayload<ExtArgs>
+        fields: Prisma.ReportCardRevisionFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ReportCardRevisionFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardRevisionPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ReportCardRevisionFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardRevisionPayload>
+          }
+          findFirst: {
+            args: Prisma.ReportCardRevisionFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardRevisionPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ReportCardRevisionFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardRevisionPayload>
+          }
+          findMany: {
+            args: Prisma.ReportCardRevisionFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardRevisionPayload>[]
+          }
+          create: {
+            args: Prisma.ReportCardRevisionCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardRevisionPayload>
+          }
+          createMany: {
+            args: Prisma.ReportCardRevisionCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ReportCardRevisionCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardRevisionPayload>[]
+          }
+          delete: {
+            args: Prisma.ReportCardRevisionDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardRevisionPayload>
+          }
+          update: {
+            args: Prisma.ReportCardRevisionUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardRevisionPayload>
+          }
+          deleteMany: {
+            args: Prisma.ReportCardRevisionDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ReportCardRevisionUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.ReportCardRevisionUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardRevisionPayload>[]
+          }
+          upsert: {
+            args: Prisma.ReportCardRevisionUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardRevisionPayload>
+          }
+          aggregate: {
+            args: Prisma.ReportCardRevisionAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateReportCardRevision>
+          }
+          groupBy: {
+            args: Prisma.ReportCardRevisionGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ReportCardRevisionGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ReportCardRevisionCountArgs<ExtArgs>
+            result: $Utils.Optional<ReportCardRevisionCountAggregateOutputType> | number
+          }
+        }
+      }
+      ReportCardAction: {
+        payload: Prisma.$ReportCardActionPayload<ExtArgs>
+        fields: Prisma.ReportCardActionFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ReportCardActionFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardActionPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ReportCardActionFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardActionPayload>
+          }
+          findFirst: {
+            args: Prisma.ReportCardActionFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardActionPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ReportCardActionFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardActionPayload>
+          }
+          findMany: {
+            args: Prisma.ReportCardActionFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardActionPayload>[]
+          }
+          create: {
+            args: Prisma.ReportCardActionCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardActionPayload>
+          }
+          createMany: {
+            args: Prisma.ReportCardActionCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ReportCardActionCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardActionPayload>[]
+          }
+          delete: {
+            args: Prisma.ReportCardActionDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardActionPayload>
+          }
+          update: {
+            args: Prisma.ReportCardActionUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardActionPayload>
+          }
+          deleteMany: {
+            args: Prisma.ReportCardActionDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ReportCardActionUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.ReportCardActionUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardActionPayload>[]
+          }
+          upsert: {
+            args: Prisma.ReportCardActionUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportCardActionPayload>
+          }
+          aggregate: {
+            args: Prisma.ReportCardActionAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateReportCardAction>
+          }
+          groupBy: {
+            args: Prisma.ReportCardActionGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ReportCardActionGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ReportCardActionCountArgs<ExtArgs>
+            result: $Utils.Optional<ReportCardActionCountAggregateOutputType> | number
+          }
+        }
+      }
+      ReportRelease: {
+        payload: Prisma.$ReportReleasePayload<ExtArgs>
+        fields: Prisma.ReportReleaseFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.ReportReleaseFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportReleasePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.ReportReleaseFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportReleasePayload>
+          }
+          findFirst: {
+            args: Prisma.ReportReleaseFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportReleasePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.ReportReleaseFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportReleasePayload>
+          }
+          findMany: {
+            args: Prisma.ReportReleaseFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportReleasePayload>[]
+          }
+          create: {
+            args: Prisma.ReportReleaseCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportReleasePayload>
+          }
+          createMany: {
+            args: Prisma.ReportReleaseCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.ReportReleaseCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportReleasePayload>[]
+          }
+          delete: {
+            args: Prisma.ReportReleaseDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportReleasePayload>
+          }
+          update: {
+            args: Prisma.ReportReleaseUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportReleasePayload>
+          }
+          deleteMany: {
+            args: Prisma.ReportReleaseDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.ReportReleaseUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.ReportReleaseUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportReleasePayload>[]
+          }
+          upsert: {
+            args: Prisma.ReportReleaseUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$ReportReleasePayload>
+          }
+          aggregate: {
+            args: Prisma.ReportReleaseAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateReportRelease>
+          }
+          groupBy: {
+            args: Prisma.ReportReleaseGroupByArgs<ExtArgs>
+            result: $Utils.Optional<ReportReleaseGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.ReportReleaseCountArgs<ExtArgs>
+            result: $Utils.Optional<ReportReleaseCountAggregateOutputType> | number
           }
         }
       }
@@ -9281,6 +9551,9 @@ export namespace Prisma {
     grade?: GradeOmit
     gradingConfig?: GradingConfigOmit
     reportCard?: ReportCardOmit
+    reportCardRevision?: ReportCardRevisionOmit
+    reportCardAction?: ReportCardActionOmit
+    reportRelease?: ReportReleaseOmit
     feeType?: FeeTypeOmit
     feeStructure?: FeeStructureOmit
     feeStructureItem?: FeeStructureItemOmit
@@ -9798,6 +10071,7 @@ export namespace Prisma {
     feeInvoices: number
     enrolments: number
     reportCards: number
+    reportReleases: number
     journalEntries: number
     feeStructures: number
   }
@@ -9810,6 +10084,7 @@ export namespace Prisma {
     feeInvoices?: boolean | TermCountOutputTypeCountFeeInvoicesArgs
     enrolments?: boolean | TermCountOutputTypeCountEnrolmentsArgs
     reportCards?: boolean | TermCountOutputTypeCountReportCardsArgs
+    reportReleases?: boolean | TermCountOutputTypeCountReportReleasesArgs
     journalEntries?: boolean | TermCountOutputTypeCountJournalEntriesArgs
     feeStructures?: boolean | TermCountOutputTypeCountFeeStructuresArgs
   }
@@ -9872,6 +10147,13 @@ export namespace Prisma {
    */
   export type TermCountOutputTypeCountReportCardsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: ReportCardWhereInput
+  }
+
+  /**
+   * TermCountOutputType without action
+   */
+  export type TermCountOutputTypeCountReportReleasesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportReleaseWhereInput
   }
 
   /**
@@ -10082,6 +10364,175 @@ export namespace Prisma {
    */
   export type GradeCountOutputTypeCountScoresArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: GradeScoreWhereInput
+  }
+
+
+  /**
+   * Count Type ReportCardCountOutputType
+   */
+
+  export type ReportCardCountOutputType = {
+    revisions: number
+    actions: number
+  }
+
+  export type ReportCardCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    revisions?: boolean | ReportCardCountOutputTypeCountRevisionsArgs
+    actions?: boolean | ReportCardCountOutputTypeCountActionsArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * ReportCardCountOutputType without action
+   */
+  export type ReportCardCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardCountOutputType
+     */
+    select?: ReportCardCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * ReportCardCountOutputType without action
+   */
+  export type ReportCardCountOutputTypeCountRevisionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportCardRevisionWhereInput
+  }
+
+  /**
+   * ReportCardCountOutputType without action
+   */
+  export type ReportCardCountOutputTypeCountActionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportCardActionWhereInput
+  }
+
+
+  /**
+   * Count Type ReportCardRevisionCountOutputType
+   */
+
+  export type ReportCardRevisionCountOutputType = {
+    followedBy: number
+    releasedFor: number
+    openFor: number
+    actions: number
+  }
+
+  export type ReportCardRevisionCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    followedBy?: boolean | ReportCardRevisionCountOutputTypeCountFollowedByArgs
+    releasedFor?: boolean | ReportCardRevisionCountOutputTypeCountReleasedForArgs
+    openFor?: boolean | ReportCardRevisionCountOutputTypeCountOpenForArgs
+    actions?: boolean | ReportCardRevisionCountOutputTypeCountActionsArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * ReportCardRevisionCountOutputType without action
+   */
+  export type ReportCardRevisionCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevisionCountOutputType
+     */
+    select?: ReportCardRevisionCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * ReportCardRevisionCountOutputType without action
+   */
+  export type ReportCardRevisionCountOutputTypeCountFollowedByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportCardRevisionWhereInput
+  }
+
+  /**
+   * ReportCardRevisionCountOutputType without action
+   */
+  export type ReportCardRevisionCountOutputTypeCountReleasedForArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportCardWhereInput
+  }
+
+  /**
+   * ReportCardRevisionCountOutputType without action
+   */
+  export type ReportCardRevisionCountOutputTypeCountOpenForArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportCardWhereInput
+  }
+
+  /**
+   * ReportCardRevisionCountOutputType without action
+   */
+  export type ReportCardRevisionCountOutputTypeCountActionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportCardActionWhereInput
+  }
+
+
+  /**
+   * Count Type ReportCardActionCountOutputType
+   */
+
+  export type ReportCardActionCountOutputType = {
+    referredBy: number
+  }
+
+  export type ReportCardActionCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    referredBy?: boolean | ReportCardActionCountOutputTypeCountReferredByArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * ReportCardActionCountOutputType without action
+   */
+  export type ReportCardActionCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardActionCountOutputType
+     */
+    select?: ReportCardActionCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * ReportCardActionCountOutputType without action
+   */
+  export type ReportCardActionCountOutputTypeCountReferredByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportCardActionWhereInput
+  }
+
+
+  /**
+   * Count Type ReportReleaseCountOutputType
+   */
+
+  export type ReportReleaseCountOutputType = {
+    revisions: number
+    actions: number
+  }
+
+  export type ReportReleaseCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    revisions?: boolean | ReportReleaseCountOutputTypeCountRevisionsArgs
+    actions?: boolean | ReportReleaseCountOutputTypeCountActionsArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * ReportReleaseCountOutputType without action
+   */
+  export type ReportReleaseCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportReleaseCountOutputType
+     */
+    select?: ReportReleaseCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * ReportReleaseCountOutputType without action
+   */
+  export type ReportReleaseCountOutputTypeCountRevisionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportCardRevisionWhereInput
+  }
+
+  /**
+   * ReportReleaseCountOutputType without action
+   */
+  export type ReportReleaseCountOutputTypeCountActionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportCardActionWhereInput
   }
 
 
@@ -25227,6 +25678,7 @@ export namespace Prisma {
     feeInvoices?: boolean | Term$feeInvoicesArgs<ExtArgs>
     enrolments?: boolean | Term$enrolmentsArgs<ExtArgs>
     reportCards?: boolean | Term$reportCardsArgs<ExtArgs>
+    reportReleases?: boolean | Term$reportReleasesArgs<ExtArgs>
     journalEntries?: boolean | Term$journalEntriesArgs<ExtArgs>
     feeStructures?: boolean | Term$feeStructuresArgs<ExtArgs>
     _count?: boolean | TermCountOutputTypeDefaultArgs<ExtArgs>
@@ -25277,6 +25729,7 @@ export namespace Prisma {
     feeInvoices?: boolean | Term$feeInvoicesArgs<ExtArgs>
     enrolments?: boolean | Term$enrolmentsArgs<ExtArgs>
     reportCards?: boolean | Term$reportCardsArgs<ExtArgs>
+    reportReleases?: boolean | Term$reportReleasesArgs<ExtArgs>
     journalEntries?: boolean | Term$journalEntriesArgs<ExtArgs>
     feeStructures?: boolean | Term$feeStructuresArgs<ExtArgs>
     _count?: boolean | TermCountOutputTypeDefaultArgs<ExtArgs>
@@ -25299,6 +25752,7 @@ export namespace Prisma {
       feeInvoices: Prisma.$FeeInvoicePayload<ExtArgs>[]
       enrolments: Prisma.$EnrolmentPayload<ExtArgs>[]
       reportCards: Prisma.$ReportCardPayload<ExtArgs>[]
+      reportReleases: Prisma.$ReportReleasePayload<ExtArgs>[]
       journalEntries: Prisma.$JournalEntryPayload<ExtArgs>[]
       feeStructures: Prisma.$FeeStructurePayload<ExtArgs>[]
     }
@@ -25713,6 +26167,7 @@ export namespace Prisma {
     feeInvoices<T extends Term$feeInvoicesArgs<ExtArgs> = {}>(args?: Subset<T, Term$feeInvoicesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$FeeInvoicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     enrolments<T extends Term$enrolmentsArgs<ExtArgs> = {}>(args?: Subset<T, Term$enrolmentsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$EnrolmentPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     reportCards<T extends Term$reportCardsArgs<ExtArgs> = {}>(args?: Subset<T, Term$reportCardsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    reportReleases<T extends Term$reportReleasesArgs<ExtArgs> = {}>(args?: Subset<T, Term$reportReleasesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     journalEntries<T extends Term$journalEntriesArgs<ExtArgs> = {}>(args?: Subset<T, Term$journalEntriesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$JournalEntryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     feeStructures<T extends Term$feeStructuresArgs<ExtArgs> = {}>(args?: Subset<T, Term$feeStructuresArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$FeeStructurePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
@@ -26318,6 +26773,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: ReportCardScalarFieldEnum | ReportCardScalarFieldEnum[]
+  }
+
+  /**
+   * Term.reportReleases
+   */
+  export type Term$reportReleasesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    where?: ReportReleaseWhereInput
+    orderBy?: ReportReleaseOrderByWithRelationInput | ReportReleaseOrderByWithRelationInput[]
+    cursor?: ReportReleaseWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ReportReleaseScalarFieldEnum | ReportReleaseScalarFieldEnum[]
   }
 
   /**
@@ -32360,6 +32839,7 @@ export namespace Prisma {
     createdAt: Date | null
     updatedAt: Date | null
     teachingModel: $Enums.TeachingModel | null
+    reportReopenPolicy: string | null
   }
 
   export type SchoolSettingsMaxAggregateOutputType = {
@@ -32382,6 +32862,7 @@ export namespace Prisma {
     createdAt: Date | null
     updatedAt: Date | null
     teachingModel: $Enums.TeachingModel | null
+    reportReopenPolicy: string | null
   }
 
   export type SchoolSettingsCountAggregateOutputType = {
@@ -32404,6 +32885,7 @@ export namespace Prisma {
     createdAt: number
     updatedAt: number
     teachingModel: number
+    reportReopenPolicy: number
     _all: number
   }
 
@@ -32440,6 +32922,7 @@ export namespace Prisma {
     createdAt?: true
     updatedAt?: true
     teachingModel?: true
+    reportReopenPolicy?: true
   }
 
   export type SchoolSettingsMaxAggregateInputType = {
@@ -32462,6 +32945,7 @@ export namespace Prisma {
     createdAt?: true
     updatedAt?: true
     teachingModel?: true
+    reportReopenPolicy?: true
   }
 
   export type SchoolSettingsCountAggregateInputType = {
@@ -32484,6 +32968,7 @@ export namespace Prisma {
     createdAt?: true
     updatedAt?: true
     teachingModel?: true
+    reportReopenPolicy?: true
     _all?: true
   }
 
@@ -32593,6 +33078,7 @@ export namespace Prisma {
     createdAt: Date
     updatedAt: Date
     teachingModel: $Enums.TeachingModel | null
+    reportReopenPolicy: string
     _count: SchoolSettingsCountAggregateOutputType | null
     _avg: SchoolSettingsAvgAggregateOutputType | null
     _sum: SchoolSettingsSumAggregateOutputType | null
@@ -32634,6 +33120,7 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     teachingModel?: boolean
+    reportReopenPolicy?: boolean
   }, ExtArgs["result"]["schoolSettings"]>
 
   export type SchoolSettingsSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -32656,6 +33143,7 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     teachingModel?: boolean
+    reportReopenPolicy?: boolean
   }, ExtArgs["result"]["schoolSettings"]>
 
   export type SchoolSettingsSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -32678,6 +33166,7 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     teachingModel?: boolean
+    reportReopenPolicy?: boolean
   }, ExtArgs["result"]["schoolSettings"]>
 
   export type SchoolSettingsSelectScalar = {
@@ -32700,9 +33189,10 @@ export namespace Prisma {
     createdAt?: boolean
     updatedAt?: boolean
     teachingModel?: boolean
+    reportReopenPolicy?: boolean
   }
 
-  export type SchoolSettingsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "logoUrl" | "primaryColor" | "secondaryColor" | "motto" | "address" | "website" | "foundedYear" | "principalName" | "stamp" | "reportCardTemplate" | "reportCardLetterheadUrl" | "letterheadContentTopMm" | "letterheadContentBottomMm" | "allowStudentLogin" | "signature" | "createdAt" | "updatedAt" | "teachingModel", ExtArgs["result"]["schoolSettings"]>
+  export type SchoolSettingsOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "logoUrl" | "primaryColor" | "secondaryColor" | "motto" | "address" | "website" | "foundedYear" | "principalName" | "stamp" | "reportCardTemplate" | "reportCardLetterheadUrl" | "letterheadContentTopMm" | "letterheadContentBottomMm" | "allowStudentLogin" | "signature" | "createdAt" | "updatedAt" | "teachingModel" | "reportReopenPolicy", ExtArgs["result"]["schoolSettings"]>
 
   export type $SchoolSettingsPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     name: "SchoolSettings"
@@ -32727,6 +33217,7 @@ export namespace Prisma {
       createdAt: Date
       updatedAt: Date
       teachingModel: $Enums.TeachingModel | null
+      reportReopenPolicy: string
     }, ExtArgs["result"]["schoolSettings"]>
     composites: {}
   }
@@ -33169,6 +33660,7 @@ export namespace Prisma {
     readonly createdAt: FieldRef<"SchoolSettings", 'DateTime'>
     readonly updatedAt: FieldRef<"SchoolSettings", 'DateTime'>
     readonly teachingModel: FieldRef<"SchoolSettings", 'TeachingModel'>
+    readonly reportReopenPolicy: FieldRef<"SchoolSettings", 'String'>
   }
     
 
@@ -37125,6 +37617,8 @@ export namespace Prisma {
     unpublishReason: string | null
     createdAt: Date | null
     updatedAt: Date | null
+    releasedRevisionId: string | null
+    openRevisionId: string | null
   }
 
   export type ReportCardMaxAggregateOutputType = {
@@ -37149,6 +37643,8 @@ export namespace Prisma {
     unpublishReason: string | null
     createdAt: Date | null
     updatedAt: Date | null
+    releasedRevisionId: string | null
+    openRevisionId: string | null
   }
 
   export type ReportCardCountAggregateOutputType = {
@@ -37174,6 +37670,8 @@ export namespace Prisma {
     unpublishReason: number
     createdAt: number
     updatedAt: number
+    releasedRevisionId: number
+    openRevisionId: number
     _all: number
   }
 
@@ -37214,6 +37712,8 @@ export namespace Prisma {
     unpublishReason?: true
     createdAt?: true
     updatedAt?: true
+    releasedRevisionId?: true
+    openRevisionId?: true
   }
 
   export type ReportCardMaxAggregateInputType = {
@@ -37238,6 +37738,8 @@ export namespace Prisma {
     unpublishReason?: true
     createdAt?: true
     updatedAt?: true
+    releasedRevisionId?: true
+    openRevisionId?: true
   }
 
   export type ReportCardCountAggregateInputType = {
@@ -37263,6 +37765,8 @@ export namespace Prisma {
     unpublishReason?: true
     createdAt?: true
     updatedAt?: true
+    releasedRevisionId?: true
+    openRevisionId?: true
     _all?: true
   }
 
@@ -37375,6 +37879,8 @@ export namespace Prisma {
     unpublishReason: string | null
     createdAt: Date
     updatedAt: Date
+    releasedRevisionId: string | null
+    openRevisionId: string | null
     _count: ReportCardCountAggregateOutputType | null
     _avg: ReportCardAvgAggregateOutputType | null
     _sum: ReportCardSumAggregateOutputType | null
@@ -37419,9 +37925,16 @@ export namespace Prisma {
     unpublishReason?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    releasedRevisionId?: boolean
+    openRevisionId?: boolean
     student?: boolean | StudentDefaultArgs<ExtArgs>
     term?: boolean | TermDefaultArgs<ExtArgs>
     class?: boolean | ReportCard$classArgs<ExtArgs>
+    revisions?: boolean | ReportCard$revisionsArgs<ExtArgs>
+    releasedRevision?: boolean | ReportCard$releasedRevisionArgs<ExtArgs>
+    openRevision?: boolean | ReportCard$openRevisionArgs<ExtArgs>
+    actions?: boolean | ReportCard$actionsArgs<ExtArgs>
+    _count?: boolean | ReportCardCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["reportCard"]>
 
   export type ReportCardSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -37447,9 +37960,13 @@ export namespace Prisma {
     unpublishReason?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    releasedRevisionId?: boolean
+    openRevisionId?: boolean
     student?: boolean | StudentDefaultArgs<ExtArgs>
     term?: boolean | TermDefaultArgs<ExtArgs>
     class?: boolean | ReportCard$classArgs<ExtArgs>
+    releasedRevision?: boolean | ReportCard$releasedRevisionArgs<ExtArgs>
+    openRevision?: boolean | ReportCard$openRevisionArgs<ExtArgs>
   }, ExtArgs["result"]["reportCard"]>
 
   export type ReportCardSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
@@ -37475,9 +37992,13 @@ export namespace Prisma {
     unpublishReason?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    releasedRevisionId?: boolean
+    openRevisionId?: boolean
     student?: boolean | StudentDefaultArgs<ExtArgs>
     term?: boolean | TermDefaultArgs<ExtArgs>
     class?: boolean | ReportCard$classArgs<ExtArgs>
+    releasedRevision?: boolean | ReportCard$releasedRevisionArgs<ExtArgs>
+    openRevision?: boolean | ReportCard$openRevisionArgs<ExtArgs>
   }, ExtArgs["result"]["reportCard"]>
 
   export type ReportCardSelectScalar = {
@@ -37503,23 +38024,34 @@ export namespace Prisma {
     unpublishReason?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    releasedRevisionId?: boolean
+    openRevisionId?: boolean
   }
 
-  export type ReportCardOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "studentId" | "termId" | "status" | "teacherRemark" | "principalRemark" | "totalScore" | "averageScore" | "position" | "totalStudents" | "pdfUrl" | "emailSentAt" | "smsSentAt" | "generatedAt" | "classId" | "snapshot" | "generatedById" | "publishedAt" | "publishedById" | "unpublishReason" | "createdAt" | "updatedAt", ExtArgs["result"]["reportCard"]>
+  export type ReportCardOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "studentId" | "termId" | "status" | "teacherRemark" | "principalRemark" | "totalScore" | "averageScore" | "position" | "totalStudents" | "pdfUrl" | "emailSentAt" | "smsSentAt" | "generatedAt" | "classId" | "snapshot" | "generatedById" | "publishedAt" | "publishedById" | "unpublishReason" | "createdAt" | "updatedAt" | "releasedRevisionId" | "openRevisionId", ExtArgs["result"]["reportCard"]>
   export type ReportCardInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     student?: boolean | StudentDefaultArgs<ExtArgs>
     term?: boolean | TermDefaultArgs<ExtArgs>
     class?: boolean | ReportCard$classArgs<ExtArgs>
+    revisions?: boolean | ReportCard$revisionsArgs<ExtArgs>
+    releasedRevision?: boolean | ReportCard$releasedRevisionArgs<ExtArgs>
+    openRevision?: boolean | ReportCard$openRevisionArgs<ExtArgs>
+    actions?: boolean | ReportCard$actionsArgs<ExtArgs>
+    _count?: boolean | ReportCardCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type ReportCardIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     student?: boolean | StudentDefaultArgs<ExtArgs>
     term?: boolean | TermDefaultArgs<ExtArgs>
     class?: boolean | ReportCard$classArgs<ExtArgs>
+    releasedRevision?: boolean | ReportCard$releasedRevisionArgs<ExtArgs>
+    openRevision?: boolean | ReportCard$openRevisionArgs<ExtArgs>
   }
   export type ReportCardIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     student?: boolean | StudentDefaultArgs<ExtArgs>
     term?: boolean | TermDefaultArgs<ExtArgs>
     class?: boolean | ReportCard$classArgs<ExtArgs>
+    releasedRevision?: boolean | ReportCard$releasedRevisionArgs<ExtArgs>
+    openRevision?: boolean | ReportCard$openRevisionArgs<ExtArgs>
   }
 
   export type $ReportCardPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -37528,6 +38060,10 @@ export namespace Prisma {
       student: Prisma.$StudentPayload<ExtArgs>
       term: Prisma.$TermPayload<ExtArgs>
       class: Prisma.$ClassPayload<ExtArgs> | null
+      revisions: Prisma.$ReportCardRevisionPayload<ExtArgs>[]
+      releasedRevision: Prisma.$ReportCardRevisionPayload<ExtArgs> | null
+      openRevision: Prisma.$ReportCardRevisionPayload<ExtArgs> | null
+      actions: Prisma.$ReportCardActionPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -37552,6 +38088,8 @@ export namespace Prisma {
       unpublishReason: string | null
       createdAt: Date
       updatedAt: Date
+      releasedRevisionId: string | null
+      openRevisionId: string | null
     }, ExtArgs["result"]["reportCard"]>
     composites: {}
   }
@@ -37949,6 +38487,10 @@ export namespace Prisma {
     student<T extends StudentDefaultArgs<ExtArgs> = {}>(args?: Subset<T, StudentDefaultArgs<ExtArgs>>): Prisma__StudentClient<$Result.GetResult<Prisma.$StudentPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
     term<T extends TermDefaultArgs<ExtArgs> = {}>(args?: Subset<T, TermDefaultArgs<ExtArgs>>): Prisma__TermClient<$Result.GetResult<Prisma.$TermPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
     class<T extends ReportCard$classArgs<ExtArgs> = {}>(args?: Subset<T, ReportCard$classArgs<ExtArgs>>): Prisma__ClassClient<$Result.GetResult<Prisma.$ClassPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    revisions<T extends ReportCard$revisionsArgs<ExtArgs> = {}>(args?: Subset<T, ReportCard$revisionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    releasedRevision<T extends ReportCard$releasedRevisionArgs<ExtArgs> = {}>(args?: Subset<T, ReportCard$releasedRevisionArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    openRevision<T extends ReportCard$openRevisionArgs<ExtArgs> = {}>(args?: Subset<T, ReportCard$openRevisionArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    actions<T extends ReportCard$actionsArgs<ExtArgs> = {}>(args?: Subset<T, ReportCard$actionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -38000,6 +38542,8 @@ export namespace Prisma {
     readonly unpublishReason: FieldRef<"ReportCard", 'String'>
     readonly createdAt: FieldRef<"ReportCard", 'DateTime'>
     readonly updatedAt: FieldRef<"ReportCard", 'DateTime'>
+    readonly releasedRevisionId: FieldRef<"ReportCard", 'String'>
+    readonly openRevisionId: FieldRef<"ReportCard", 'String'>
   }
     
 
@@ -38420,6 +38964,92 @@ export namespace Prisma {
   }
 
   /**
+   * ReportCard.revisions
+   */
+  export type ReportCard$revisionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    where?: ReportCardRevisionWhereInput
+    orderBy?: ReportCardRevisionOrderByWithRelationInput | ReportCardRevisionOrderByWithRelationInput[]
+    cursor?: ReportCardRevisionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ReportCardRevisionScalarFieldEnum | ReportCardRevisionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCard.releasedRevision
+   */
+  export type ReportCard$releasedRevisionArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    where?: ReportCardRevisionWhereInput
+  }
+
+  /**
+   * ReportCard.openRevision
+   */
+  export type ReportCard$openRevisionArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    where?: ReportCardRevisionWhereInput
+  }
+
+  /**
+   * ReportCard.actions
+   */
+  export type ReportCard$actionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    where?: ReportCardActionWhereInput
+    orderBy?: ReportCardActionOrderByWithRelationInput | ReportCardActionOrderByWithRelationInput[]
+    cursor?: ReportCardActionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ReportCardActionScalarFieldEnum | ReportCardActionScalarFieldEnum[]
+  }
+
+  /**
    * ReportCard without action
    */
   export type ReportCardDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -38435,6 +39065,4080 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: ReportCardInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model ReportCardRevision
+   */
+
+  export type AggregateReportCardRevision = {
+    _count: ReportCardRevisionCountAggregateOutputType | null
+    _avg: ReportCardRevisionAvgAggregateOutputType | null
+    _sum: ReportCardRevisionSumAggregateOutputType | null
+    _min: ReportCardRevisionMinAggregateOutputType | null
+    _max: ReportCardRevisionMaxAggregateOutputType | null
+  }
+
+  export type ReportCardRevisionAvgAggregateOutputType = {
+    revisionNumber: number | null
+    totalScore: number | null
+    averageScore: number | null
+    position: number | null
+    totalStudents: number | null
+  }
+
+  export type ReportCardRevisionSumAggregateOutputType = {
+    revisionNumber: number | null
+    totalScore: number | null
+    averageScore: number | null
+    position: number | null
+    totalStudents: number | null
+  }
+
+  export type ReportCardRevisionMinAggregateOutputType = {
+    id: string | null
+    reportCardId: string | null
+    revisionNumber: number | null
+    status: string | null
+    origin: string | null
+    basedOnRevisionId: string | null
+    teacherRemark: string | null
+    principalRemark: string | null
+    totalScore: number | null
+    averageScore: number | null
+    position: number | null
+    totalStudents: number | null
+    templateVersionId: string | null
+    brandingSnapshotId: string | null
+    contentHash: string | null
+    incompleteOverride: boolean | null
+    amendmentReason: string | null
+    withdrawReason: string | null
+    releaseId: string | null
+    createdById: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+    submittedById: string | null
+    submittedAt: Date | null
+    approvedById: string | null
+    approvedAt: Date | null
+    releasedById: string | null
+    releasedAt: Date | null
+    supersededAt: Date | null
+    withdrawnById: string | null
+    withdrawnAt: Date | null
+  }
+
+  export type ReportCardRevisionMaxAggregateOutputType = {
+    id: string | null
+    reportCardId: string | null
+    revisionNumber: number | null
+    status: string | null
+    origin: string | null
+    basedOnRevisionId: string | null
+    teacherRemark: string | null
+    principalRemark: string | null
+    totalScore: number | null
+    averageScore: number | null
+    position: number | null
+    totalStudents: number | null
+    templateVersionId: string | null
+    brandingSnapshotId: string | null
+    contentHash: string | null
+    incompleteOverride: boolean | null
+    amendmentReason: string | null
+    withdrawReason: string | null
+    releaseId: string | null
+    createdById: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+    submittedById: string | null
+    submittedAt: Date | null
+    approvedById: string | null
+    approvedAt: Date | null
+    releasedById: string | null
+    releasedAt: Date | null
+    supersededAt: Date | null
+    withdrawnById: string | null
+    withdrawnAt: Date | null
+  }
+
+  export type ReportCardRevisionCountAggregateOutputType = {
+    id: number
+    reportCardId: number
+    revisionNumber: number
+    status: number
+    origin: number
+    basedOnRevisionId: number
+    snapshot: number
+    sourceFingerprint: number
+    teacherRemark: number
+    principalRemark: number
+    totalScore: number
+    averageScore: number
+    position: number
+    totalStudents: number
+    templateVersionId: number
+    brandingSnapshotId: number
+    contentHash: number
+    incompleteOverride: number
+    missingSubjects: number
+    amendmentReason: number
+    withdrawReason: number
+    releaseId: number
+    createdById: number
+    createdAt: number
+    updatedAt: number
+    submittedById: number
+    submittedAt: number
+    approvedById: number
+    approvedAt: number
+    releasedById: number
+    releasedAt: number
+    supersededAt: number
+    withdrawnById: number
+    withdrawnAt: number
+    _all: number
+  }
+
+
+  export type ReportCardRevisionAvgAggregateInputType = {
+    revisionNumber?: true
+    totalScore?: true
+    averageScore?: true
+    position?: true
+    totalStudents?: true
+  }
+
+  export type ReportCardRevisionSumAggregateInputType = {
+    revisionNumber?: true
+    totalScore?: true
+    averageScore?: true
+    position?: true
+    totalStudents?: true
+  }
+
+  export type ReportCardRevisionMinAggregateInputType = {
+    id?: true
+    reportCardId?: true
+    revisionNumber?: true
+    status?: true
+    origin?: true
+    basedOnRevisionId?: true
+    teacherRemark?: true
+    principalRemark?: true
+    totalScore?: true
+    averageScore?: true
+    position?: true
+    totalStudents?: true
+    templateVersionId?: true
+    brandingSnapshotId?: true
+    contentHash?: true
+    incompleteOverride?: true
+    amendmentReason?: true
+    withdrawReason?: true
+    releaseId?: true
+    createdById?: true
+    createdAt?: true
+    updatedAt?: true
+    submittedById?: true
+    submittedAt?: true
+    approvedById?: true
+    approvedAt?: true
+    releasedById?: true
+    releasedAt?: true
+    supersededAt?: true
+    withdrawnById?: true
+    withdrawnAt?: true
+  }
+
+  export type ReportCardRevisionMaxAggregateInputType = {
+    id?: true
+    reportCardId?: true
+    revisionNumber?: true
+    status?: true
+    origin?: true
+    basedOnRevisionId?: true
+    teacherRemark?: true
+    principalRemark?: true
+    totalScore?: true
+    averageScore?: true
+    position?: true
+    totalStudents?: true
+    templateVersionId?: true
+    brandingSnapshotId?: true
+    contentHash?: true
+    incompleteOverride?: true
+    amendmentReason?: true
+    withdrawReason?: true
+    releaseId?: true
+    createdById?: true
+    createdAt?: true
+    updatedAt?: true
+    submittedById?: true
+    submittedAt?: true
+    approvedById?: true
+    approvedAt?: true
+    releasedById?: true
+    releasedAt?: true
+    supersededAt?: true
+    withdrawnById?: true
+    withdrawnAt?: true
+  }
+
+  export type ReportCardRevisionCountAggregateInputType = {
+    id?: true
+    reportCardId?: true
+    revisionNumber?: true
+    status?: true
+    origin?: true
+    basedOnRevisionId?: true
+    snapshot?: true
+    sourceFingerprint?: true
+    teacherRemark?: true
+    principalRemark?: true
+    totalScore?: true
+    averageScore?: true
+    position?: true
+    totalStudents?: true
+    templateVersionId?: true
+    brandingSnapshotId?: true
+    contentHash?: true
+    incompleteOverride?: true
+    missingSubjects?: true
+    amendmentReason?: true
+    withdrawReason?: true
+    releaseId?: true
+    createdById?: true
+    createdAt?: true
+    updatedAt?: true
+    submittedById?: true
+    submittedAt?: true
+    approvedById?: true
+    approvedAt?: true
+    releasedById?: true
+    releasedAt?: true
+    supersededAt?: true
+    withdrawnById?: true
+    withdrawnAt?: true
+    _all?: true
+  }
+
+  export type ReportCardRevisionAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ReportCardRevision to aggregate.
+     */
+    where?: ReportCardRevisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportCardRevisions to fetch.
+     */
+    orderBy?: ReportCardRevisionOrderByWithRelationInput | ReportCardRevisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ReportCardRevisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportCardRevisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportCardRevisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ReportCardRevisions
+    **/
+    _count?: true | ReportCardRevisionCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: ReportCardRevisionAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: ReportCardRevisionSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ReportCardRevisionMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ReportCardRevisionMaxAggregateInputType
+  }
+
+  export type GetReportCardRevisionAggregateType<T extends ReportCardRevisionAggregateArgs> = {
+        [P in keyof T & keyof AggregateReportCardRevision]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateReportCardRevision[P]>
+      : GetScalarType<T[P], AggregateReportCardRevision[P]>
+  }
+
+
+
+
+  export type ReportCardRevisionGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportCardRevisionWhereInput
+    orderBy?: ReportCardRevisionOrderByWithAggregationInput | ReportCardRevisionOrderByWithAggregationInput[]
+    by: ReportCardRevisionScalarFieldEnum[] | ReportCardRevisionScalarFieldEnum
+    having?: ReportCardRevisionScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ReportCardRevisionCountAggregateInputType | true
+    _avg?: ReportCardRevisionAvgAggregateInputType
+    _sum?: ReportCardRevisionSumAggregateInputType
+    _min?: ReportCardRevisionMinAggregateInputType
+    _max?: ReportCardRevisionMaxAggregateInputType
+  }
+
+  export type ReportCardRevisionGroupByOutputType = {
+    id: string
+    reportCardId: string
+    revisionNumber: number
+    status: string
+    origin: string
+    basedOnRevisionId: string | null
+    snapshot: JsonValue
+    sourceFingerprint: string[]
+    teacherRemark: string | null
+    principalRemark: string | null
+    totalScore: number | null
+    averageScore: number | null
+    position: number | null
+    totalStudents: number | null
+    templateVersionId: string | null
+    brandingSnapshotId: string | null
+    contentHash: string | null
+    incompleteOverride: boolean
+    missingSubjects: JsonValue | null
+    amendmentReason: string | null
+    withdrawReason: string | null
+    releaseId: string | null
+    createdById: string | null
+    createdAt: Date
+    updatedAt: Date
+    submittedById: string | null
+    submittedAt: Date | null
+    approvedById: string | null
+    approvedAt: Date | null
+    releasedById: string | null
+    releasedAt: Date | null
+    supersededAt: Date | null
+    withdrawnById: string | null
+    withdrawnAt: Date | null
+    _count: ReportCardRevisionCountAggregateOutputType | null
+    _avg: ReportCardRevisionAvgAggregateOutputType | null
+    _sum: ReportCardRevisionSumAggregateOutputType | null
+    _min: ReportCardRevisionMinAggregateOutputType | null
+    _max: ReportCardRevisionMaxAggregateOutputType | null
+  }
+
+  type GetReportCardRevisionGroupByPayload<T extends ReportCardRevisionGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ReportCardRevisionGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ReportCardRevisionGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ReportCardRevisionGroupByOutputType[P]>
+            : GetScalarType<T[P], ReportCardRevisionGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ReportCardRevisionSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    reportCardId?: boolean
+    revisionNumber?: boolean
+    status?: boolean
+    origin?: boolean
+    basedOnRevisionId?: boolean
+    snapshot?: boolean
+    sourceFingerprint?: boolean
+    teacherRemark?: boolean
+    principalRemark?: boolean
+    totalScore?: boolean
+    averageScore?: boolean
+    position?: boolean
+    totalStudents?: boolean
+    templateVersionId?: boolean
+    brandingSnapshotId?: boolean
+    contentHash?: boolean
+    incompleteOverride?: boolean
+    missingSubjects?: boolean
+    amendmentReason?: boolean
+    withdrawReason?: boolean
+    releaseId?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    submittedById?: boolean
+    submittedAt?: boolean
+    approvedById?: boolean
+    approvedAt?: boolean
+    releasedById?: boolean
+    releasedAt?: boolean
+    supersededAt?: boolean
+    withdrawnById?: boolean
+    withdrawnAt?: boolean
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    basedOn?: boolean | ReportCardRevision$basedOnArgs<ExtArgs>
+    followedBy?: boolean | ReportCardRevision$followedByArgs<ExtArgs>
+    release?: boolean | ReportCardRevision$releaseArgs<ExtArgs>
+    releasedFor?: boolean | ReportCardRevision$releasedForArgs<ExtArgs>
+    openFor?: boolean | ReportCardRevision$openForArgs<ExtArgs>
+    actions?: boolean | ReportCardRevision$actionsArgs<ExtArgs>
+    _count?: boolean | ReportCardRevisionCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["reportCardRevision"]>
+
+  export type ReportCardRevisionSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    reportCardId?: boolean
+    revisionNumber?: boolean
+    status?: boolean
+    origin?: boolean
+    basedOnRevisionId?: boolean
+    snapshot?: boolean
+    sourceFingerprint?: boolean
+    teacherRemark?: boolean
+    principalRemark?: boolean
+    totalScore?: boolean
+    averageScore?: boolean
+    position?: boolean
+    totalStudents?: boolean
+    templateVersionId?: boolean
+    brandingSnapshotId?: boolean
+    contentHash?: boolean
+    incompleteOverride?: boolean
+    missingSubjects?: boolean
+    amendmentReason?: boolean
+    withdrawReason?: boolean
+    releaseId?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    submittedById?: boolean
+    submittedAt?: boolean
+    approvedById?: boolean
+    approvedAt?: boolean
+    releasedById?: boolean
+    releasedAt?: boolean
+    supersededAt?: boolean
+    withdrawnById?: boolean
+    withdrawnAt?: boolean
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    basedOn?: boolean | ReportCardRevision$basedOnArgs<ExtArgs>
+    release?: boolean | ReportCardRevision$releaseArgs<ExtArgs>
+  }, ExtArgs["result"]["reportCardRevision"]>
+
+  export type ReportCardRevisionSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    reportCardId?: boolean
+    revisionNumber?: boolean
+    status?: boolean
+    origin?: boolean
+    basedOnRevisionId?: boolean
+    snapshot?: boolean
+    sourceFingerprint?: boolean
+    teacherRemark?: boolean
+    principalRemark?: boolean
+    totalScore?: boolean
+    averageScore?: boolean
+    position?: boolean
+    totalStudents?: boolean
+    templateVersionId?: boolean
+    brandingSnapshotId?: boolean
+    contentHash?: boolean
+    incompleteOverride?: boolean
+    missingSubjects?: boolean
+    amendmentReason?: boolean
+    withdrawReason?: boolean
+    releaseId?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    submittedById?: boolean
+    submittedAt?: boolean
+    approvedById?: boolean
+    approvedAt?: boolean
+    releasedById?: boolean
+    releasedAt?: boolean
+    supersededAt?: boolean
+    withdrawnById?: boolean
+    withdrawnAt?: boolean
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    basedOn?: boolean | ReportCardRevision$basedOnArgs<ExtArgs>
+    release?: boolean | ReportCardRevision$releaseArgs<ExtArgs>
+  }, ExtArgs["result"]["reportCardRevision"]>
+
+  export type ReportCardRevisionSelectScalar = {
+    id?: boolean
+    reportCardId?: boolean
+    revisionNumber?: boolean
+    status?: boolean
+    origin?: boolean
+    basedOnRevisionId?: boolean
+    snapshot?: boolean
+    sourceFingerprint?: boolean
+    teacherRemark?: boolean
+    principalRemark?: boolean
+    totalScore?: boolean
+    averageScore?: boolean
+    position?: boolean
+    totalStudents?: boolean
+    templateVersionId?: boolean
+    brandingSnapshotId?: boolean
+    contentHash?: boolean
+    incompleteOverride?: boolean
+    missingSubjects?: boolean
+    amendmentReason?: boolean
+    withdrawReason?: boolean
+    releaseId?: boolean
+    createdById?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    submittedById?: boolean
+    submittedAt?: boolean
+    approvedById?: boolean
+    approvedAt?: boolean
+    releasedById?: boolean
+    releasedAt?: boolean
+    supersededAt?: boolean
+    withdrawnById?: boolean
+    withdrawnAt?: boolean
+  }
+
+  export type ReportCardRevisionOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "reportCardId" | "revisionNumber" | "status" | "origin" | "basedOnRevisionId" | "snapshot" | "sourceFingerprint" | "teacherRemark" | "principalRemark" | "totalScore" | "averageScore" | "position" | "totalStudents" | "templateVersionId" | "brandingSnapshotId" | "contentHash" | "incompleteOverride" | "missingSubjects" | "amendmentReason" | "withdrawReason" | "releaseId" | "createdById" | "createdAt" | "updatedAt" | "submittedById" | "submittedAt" | "approvedById" | "approvedAt" | "releasedById" | "releasedAt" | "supersededAt" | "withdrawnById" | "withdrawnAt", ExtArgs["result"]["reportCardRevision"]>
+  export type ReportCardRevisionInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    basedOn?: boolean | ReportCardRevision$basedOnArgs<ExtArgs>
+    followedBy?: boolean | ReportCardRevision$followedByArgs<ExtArgs>
+    release?: boolean | ReportCardRevision$releaseArgs<ExtArgs>
+    releasedFor?: boolean | ReportCardRevision$releasedForArgs<ExtArgs>
+    openFor?: boolean | ReportCardRevision$openForArgs<ExtArgs>
+    actions?: boolean | ReportCardRevision$actionsArgs<ExtArgs>
+    _count?: boolean | ReportCardRevisionCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type ReportCardRevisionIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    basedOn?: boolean | ReportCardRevision$basedOnArgs<ExtArgs>
+    release?: boolean | ReportCardRevision$releaseArgs<ExtArgs>
+  }
+  export type ReportCardRevisionIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    basedOn?: boolean | ReportCardRevision$basedOnArgs<ExtArgs>
+    release?: boolean | ReportCardRevision$releaseArgs<ExtArgs>
+  }
+
+  export type $ReportCardRevisionPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ReportCardRevision"
+    objects: {
+      reportCard: Prisma.$ReportCardPayload<ExtArgs>
+      basedOn: Prisma.$ReportCardRevisionPayload<ExtArgs> | null
+      followedBy: Prisma.$ReportCardRevisionPayload<ExtArgs>[]
+      release: Prisma.$ReportReleasePayload<ExtArgs> | null
+      releasedFor: Prisma.$ReportCardPayload<ExtArgs>[]
+      openFor: Prisma.$ReportCardPayload<ExtArgs>[]
+      actions: Prisma.$ReportCardActionPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      reportCardId: string
+      revisionNumber: number
+      status: string
+      origin: string
+      basedOnRevisionId: string | null
+      snapshot: Prisma.JsonValue
+      sourceFingerprint: string[]
+      teacherRemark: string | null
+      principalRemark: string | null
+      totalScore: number | null
+      averageScore: number | null
+      position: number | null
+      totalStudents: number | null
+      templateVersionId: string | null
+      brandingSnapshotId: string | null
+      contentHash: string | null
+      incompleteOverride: boolean
+      missingSubjects: Prisma.JsonValue | null
+      amendmentReason: string | null
+      withdrawReason: string | null
+      releaseId: string | null
+      createdById: string | null
+      createdAt: Date
+      updatedAt: Date
+      submittedById: string | null
+      submittedAt: Date | null
+      approvedById: string | null
+      approvedAt: Date | null
+      releasedById: string | null
+      releasedAt: Date | null
+      supersededAt: Date | null
+      withdrawnById: string | null
+      withdrawnAt: Date | null
+    }, ExtArgs["result"]["reportCardRevision"]>
+    composites: {}
+  }
+
+  type ReportCardRevisionGetPayload<S extends boolean | null | undefined | ReportCardRevisionDefaultArgs> = $Result.GetResult<Prisma.$ReportCardRevisionPayload, S>
+
+  type ReportCardRevisionCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<ReportCardRevisionFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: ReportCardRevisionCountAggregateInputType | true
+    }
+
+  export interface ReportCardRevisionDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ReportCardRevision'], meta: { name: 'ReportCardRevision' } }
+    /**
+     * Find zero or one ReportCardRevision that matches the filter.
+     * @param {ReportCardRevisionFindUniqueArgs} args - Arguments to find a ReportCardRevision
+     * @example
+     * // Get one ReportCardRevision
+     * const reportCardRevision = await prisma.reportCardRevision.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ReportCardRevisionFindUniqueArgs>(args: SelectSubset<T, ReportCardRevisionFindUniqueArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one ReportCardRevision that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {ReportCardRevisionFindUniqueOrThrowArgs} args - Arguments to find a ReportCardRevision
+     * @example
+     * // Get one ReportCardRevision
+     * const reportCardRevision = await prisma.reportCardRevision.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ReportCardRevisionFindUniqueOrThrowArgs>(args: SelectSubset<T, ReportCardRevisionFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ReportCardRevision that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardRevisionFindFirstArgs} args - Arguments to find a ReportCardRevision
+     * @example
+     * // Get one ReportCardRevision
+     * const reportCardRevision = await prisma.reportCardRevision.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ReportCardRevisionFindFirstArgs>(args?: SelectSubset<T, ReportCardRevisionFindFirstArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ReportCardRevision that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardRevisionFindFirstOrThrowArgs} args - Arguments to find a ReportCardRevision
+     * @example
+     * // Get one ReportCardRevision
+     * const reportCardRevision = await prisma.reportCardRevision.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ReportCardRevisionFindFirstOrThrowArgs>(args?: SelectSubset<T, ReportCardRevisionFindFirstOrThrowArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more ReportCardRevisions that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardRevisionFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ReportCardRevisions
+     * const reportCardRevisions = await prisma.reportCardRevision.findMany()
+     * 
+     * // Get first 10 ReportCardRevisions
+     * const reportCardRevisions = await prisma.reportCardRevision.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const reportCardRevisionWithIdOnly = await prisma.reportCardRevision.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ReportCardRevisionFindManyArgs>(args?: SelectSubset<T, ReportCardRevisionFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a ReportCardRevision.
+     * @param {ReportCardRevisionCreateArgs} args - Arguments to create a ReportCardRevision.
+     * @example
+     * // Create one ReportCardRevision
+     * const ReportCardRevision = await prisma.reportCardRevision.create({
+     *   data: {
+     *     // ... data to create a ReportCardRevision
+     *   }
+     * })
+     * 
+     */
+    create<T extends ReportCardRevisionCreateArgs>(args: SelectSubset<T, ReportCardRevisionCreateArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many ReportCardRevisions.
+     * @param {ReportCardRevisionCreateManyArgs} args - Arguments to create many ReportCardRevisions.
+     * @example
+     * // Create many ReportCardRevisions
+     * const reportCardRevision = await prisma.reportCardRevision.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ReportCardRevisionCreateManyArgs>(args?: SelectSubset<T, ReportCardRevisionCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ReportCardRevisions and returns the data saved in the database.
+     * @param {ReportCardRevisionCreateManyAndReturnArgs} args - Arguments to create many ReportCardRevisions.
+     * @example
+     * // Create many ReportCardRevisions
+     * const reportCardRevision = await prisma.reportCardRevision.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ReportCardRevisions and only return the `id`
+     * const reportCardRevisionWithIdOnly = await prisma.reportCardRevision.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ReportCardRevisionCreateManyAndReturnArgs>(args?: SelectSubset<T, ReportCardRevisionCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a ReportCardRevision.
+     * @param {ReportCardRevisionDeleteArgs} args - Arguments to delete one ReportCardRevision.
+     * @example
+     * // Delete one ReportCardRevision
+     * const ReportCardRevision = await prisma.reportCardRevision.delete({
+     *   where: {
+     *     // ... filter to delete one ReportCardRevision
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ReportCardRevisionDeleteArgs>(args: SelectSubset<T, ReportCardRevisionDeleteArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one ReportCardRevision.
+     * @param {ReportCardRevisionUpdateArgs} args - Arguments to update one ReportCardRevision.
+     * @example
+     * // Update one ReportCardRevision
+     * const reportCardRevision = await prisma.reportCardRevision.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ReportCardRevisionUpdateArgs>(args: SelectSubset<T, ReportCardRevisionUpdateArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more ReportCardRevisions.
+     * @param {ReportCardRevisionDeleteManyArgs} args - Arguments to filter ReportCardRevisions to delete.
+     * @example
+     * // Delete a few ReportCardRevisions
+     * const { count } = await prisma.reportCardRevision.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ReportCardRevisionDeleteManyArgs>(args?: SelectSubset<T, ReportCardRevisionDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ReportCardRevisions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardRevisionUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ReportCardRevisions
+     * const reportCardRevision = await prisma.reportCardRevision.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ReportCardRevisionUpdateManyArgs>(args: SelectSubset<T, ReportCardRevisionUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ReportCardRevisions and returns the data updated in the database.
+     * @param {ReportCardRevisionUpdateManyAndReturnArgs} args - Arguments to update many ReportCardRevisions.
+     * @example
+     * // Update many ReportCardRevisions
+     * const reportCardRevision = await prisma.reportCardRevision.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more ReportCardRevisions and only return the `id`
+     * const reportCardRevisionWithIdOnly = await prisma.reportCardRevision.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends ReportCardRevisionUpdateManyAndReturnArgs>(args: SelectSubset<T, ReportCardRevisionUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one ReportCardRevision.
+     * @param {ReportCardRevisionUpsertArgs} args - Arguments to update or create a ReportCardRevision.
+     * @example
+     * // Update or create a ReportCardRevision
+     * const reportCardRevision = await prisma.reportCardRevision.upsert({
+     *   create: {
+     *     // ... data to create a ReportCardRevision
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ReportCardRevision we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ReportCardRevisionUpsertArgs>(args: SelectSubset<T, ReportCardRevisionUpsertArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of ReportCardRevisions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardRevisionCountArgs} args - Arguments to filter ReportCardRevisions to count.
+     * @example
+     * // Count the number of ReportCardRevisions
+     * const count = await prisma.reportCardRevision.count({
+     *   where: {
+     *     // ... the filter for the ReportCardRevisions we want to count
+     *   }
+     * })
+    **/
+    count<T extends ReportCardRevisionCountArgs>(
+      args?: Subset<T, ReportCardRevisionCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ReportCardRevisionCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ReportCardRevision.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardRevisionAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ReportCardRevisionAggregateArgs>(args: Subset<T, ReportCardRevisionAggregateArgs>): Prisma.PrismaPromise<GetReportCardRevisionAggregateType<T>>
+
+    /**
+     * Group by ReportCardRevision.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardRevisionGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ReportCardRevisionGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ReportCardRevisionGroupByArgs['orderBy'] }
+        : { orderBy?: ReportCardRevisionGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ReportCardRevisionGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetReportCardRevisionGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ReportCardRevision model
+   */
+  readonly fields: ReportCardRevisionFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ReportCardRevision.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ReportCardRevisionClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    reportCard<T extends ReportCardDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardDefaultArgs<ExtArgs>>): Prisma__ReportCardClient<$Result.GetResult<Prisma.$ReportCardPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    basedOn<T extends ReportCardRevision$basedOnArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardRevision$basedOnArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    followedBy<T extends ReportCardRevision$followedByArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardRevision$followedByArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    release<T extends ReportCardRevision$releaseArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardRevision$releaseArgs<ExtArgs>>): Prisma__ReportReleaseClient<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    releasedFor<T extends ReportCardRevision$releasedForArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardRevision$releasedForArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    openFor<T extends ReportCardRevision$openForArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardRevision$openForArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    actions<T extends ReportCardRevision$actionsArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardRevision$actionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ReportCardRevision model
+   */
+  interface ReportCardRevisionFieldRefs {
+    readonly id: FieldRef<"ReportCardRevision", 'String'>
+    readonly reportCardId: FieldRef<"ReportCardRevision", 'String'>
+    readonly revisionNumber: FieldRef<"ReportCardRevision", 'Int'>
+    readonly status: FieldRef<"ReportCardRevision", 'String'>
+    readonly origin: FieldRef<"ReportCardRevision", 'String'>
+    readonly basedOnRevisionId: FieldRef<"ReportCardRevision", 'String'>
+    readonly snapshot: FieldRef<"ReportCardRevision", 'Json'>
+    readonly sourceFingerprint: FieldRef<"ReportCardRevision", 'String[]'>
+    readonly teacherRemark: FieldRef<"ReportCardRevision", 'String'>
+    readonly principalRemark: FieldRef<"ReportCardRevision", 'String'>
+    readonly totalScore: FieldRef<"ReportCardRevision", 'Float'>
+    readonly averageScore: FieldRef<"ReportCardRevision", 'Float'>
+    readonly position: FieldRef<"ReportCardRevision", 'Int'>
+    readonly totalStudents: FieldRef<"ReportCardRevision", 'Int'>
+    readonly templateVersionId: FieldRef<"ReportCardRevision", 'String'>
+    readonly brandingSnapshotId: FieldRef<"ReportCardRevision", 'String'>
+    readonly contentHash: FieldRef<"ReportCardRevision", 'String'>
+    readonly incompleteOverride: FieldRef<"ReportCardRevision", 'Boolean'>
+    readonly missingSubjects: FieldRef<"ReportCardRevision", 'Json'>
+    readonly amendmentReason: FieldRef<"ReportCardRevision", 'String'>
+    readonly withdrawReason: FieldRef<"ReportCardRevision", 'String'>
+    readonly releaseId: FieldRef<"ReportCardRevision", 'String'>
+    readonly createdById: FieldRef<"ReportCardRevision", 'String'>
+    readonly createdAt: FieldRef<"ReportCardRevision", 'DateTime'>
+    readonly updatedAt: FieldRef<"ReportCardRevision", 'DateTime'>
+    readonly submittedById: FieldRef<"ReportCardRevision", 'String'>
+    readonly submittedAt: FieldRef<"ReportCardRevision", 'DateTime'>
+    readonly approvedById: FieldRef<"ReportCardRevision", 'String'>
+    readonly approvedAt: FieldRef<"ReportCardRevision", 'DateTime'>
+    readonly releasedById: FieldRef<"ReportCardRevision", 'String'>
+    readonly releasedAt: FieldRef<"ReportCardRevision", 'DateTime'>
+    readonly supersededAt: FieldRef<"ReportCardRevision", 'DateTime'>
+    readonly withdrawnById: FieldRef<"ReportCardRevision", 'String'>
+    readonly withdrawnAt: FieldRef<"ReportCardRevision", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ReportCardRevision findUnique
+   */
+  export type ReportCardRevisionFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportCardRevision to fetch.
+     */
+    where: ReportCardRevisionWhereUniqueInput
+  }
+
+  /**
+   * ReportCardRevision findUniqueOrThrow
+   */
+  export type ReportCardRevisionFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportCardRevision to fetch.
+     */
+    where: ReportCardRevisionWhereUniqueInput
+  }
+
+  /**
+   * ReportCardRevision findFirst
+   */
+  export type ReportCardRevisionFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportCardRevision to fetch.
+     */
+    where?: ReportCardRevisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportCardRevisions to fetch.
+     */
+    orderBy?: ReportCardRevisionOrderByWithRelationInput | ReportCardRevisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ReportCardRevisions.
+     */
+    cursor?: ReportCardRevisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportCardRevisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportCardRevisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ReportCardRevisions.
+     */
+    distinct?: ReportCardRevisionScalarFieldEnum | ReportCardRevisionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCardRevision findFirstOrThrow
+   */
+  export type ReportCardRevisionFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportCardRevision to fetch.
+     */
+    where?: ReportCardRevisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportCardRevisions to fetch.
+     */
+    orderBy?: ReportCardRevisionOrderByWithRelationInput | ReportCardRevisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ReportCardRevisions.
+     */
+    cursor?: ReportCardRevisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportCardRevisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportCardRevisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ReportCardRevisions.
+     */
+    distinct?: ReportCardRevisionScalarFieldEnum | ReportCardRevisionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCardRevision findMany
+   */
+  export type ReportCardRevisionFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportCardRevisions to fetch.
+     */
+    where?: ReportCardRevisionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportCardRevisions to fetch.
+     */
+    orderBy?: ReportCardRevisionOrderByWithRelationInput | ReportCardRevisionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ReportCardRevisions.
+     */
+    cursor?: ReportCardRevisionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportCardRevisions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportCardRevisions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ReportCardRevisions.
+     */
+    distinct?: ReportCardRevisionScalarFieldEnum | ReportCardRevisionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCardRevision create
+   */
+  export type ReportCardRevisionCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    /**
+     * The data needed to create a ReportCardRevision.
+     */
+    data: XOR<ReportCardRevisionCreateInput, ReportCardRevisionUncheckedCreateInput>
+  }
+
+  /**
+   * ReportCardRevision createMany
+   */
+  export type ReportCardRevisionCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ReportCardRevisions.
+     */
+    data: ReportCardRevisionCreateManyInput | ReportCardRevisionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ReportCardRevision createManyAndReturn
+   */
+  export type ReportCardRevisionCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * The data used to create many ReportCardRevisions.
+     */
+    data: ReportCardRevisionCreateManyInput | ReportCardRevisionCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ReportCardRevision update
+   */
+  export type ReportCardRevisionUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    /**
+     * The data needed to update a ReportCardRevision.
+     */
+    data: XOR<ReportCardRevisionUpdateInput, ReportCardRevisionUncheckedUpdateInput>
+    /**
+     * Choose, which ReportCardRevision to update.
+     */
+    where: ReportCardRevisionWhereUniqueInput
+  }
+
+  /**
+   * ReportCardRevision updateMany
+   */
+  export type ReportCardRevisionUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ReportCardRevisions.
+     */
+    data: XOR<ReportCardRevisionUpdateManyMutationInput, ReportCardRevisionUncheckedUpdateManyInput>
+    /**
+     * Filter which ReportCardRevisions to update
+     */
+    where?: ReportCardRevisionWhereInput
+    /**
+     * Limit how many ReportCardRevisions to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * ReportCardRevision updateManyAndReturn
+   */
+  export type ReportCardRevisionUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * The data used to update ReportCardRevisions.
+     */
+    data: XOR<ReportCardRevisionUpdateManyMutationInput, ReportCardRevisionUncheckedUpdateManyInput>
+    /**
+     * Filter which ReportCardRevisions to update
+     */
+    where?: ReportCardRevisionWhereInput
+    /**
+     * Limit how many ReportCardRevisions to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ReportCardRevision upsert
+   */
+  export type ReportCardRevisionUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    /**
+     * The filter to search for the ReportCardRevision to update in case it exists.
+     */
+    where: ReportCardRevisionWhereUniqueInput
+    /**
+     * In case the ReportCardRevision found by the `where` argument doesn't exist, create a new ReportCardRevision with this data.
+     */
+    create: XOR<ReportCardRevisionCreateInput, ReportCardRevisionUncheckedCreateInput>
+    /**
+     * In case the ReportCardRevision was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ReportCardRevisionUpdateInput, ReportCardRevisionUncheckedUpdateInput>
+  }
+
+  /**
+   * ReportCardRevision delete
+   */
+  export type ReportCardRevisionDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    /**
+     * Filter which ReportCardRevision to delete.
+     */
+    where: ReportCardRevisionWhereUniqueInput
+  }
+
+  /**
+   * ReportCardRevision deleteMany
+   */
+  export type ReportCardRevisionDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ReportCardRevisions to delete
+     */
+    where?: ReportCardRevisionWhereInput
+    /**
+     * Limit how many ReportCardRevisions to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * ReportCardRevision.basedOn
+   */
+  export type ReportCardRevision$basedOnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    where?: ReportCardRevisionWhereInput
+  }
+
+  /**
+   * ReportCardRevision.followedBy
+   */
+  export type ReportCardRevision$followedByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    where?: ReportCardRevisionWhereInput
+    orderBy?: ReportCardRevisionOrderByWithRelationInput | ReportCardRevisionOrderByWithRelationInput[]
+    cursor?: ReportCardRevisionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ReportCardRevisionScalarFieldEnum | ReportCardRevisionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCardRevision.release
+   */
+  export type ReportCardRevision$releaseArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    where?: ReportReleaseWhereInput
+  }
+
+  /**
+   * ReportCardRevision.releasedFor
+   */
+  export type ReportCardRevision$releasedForArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCard
+     */
+    select?: ReportCardSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCard
+     */
+    omit?: ReportCardOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardInclude<ExtArgs> | null
+    where?: ReportCardWhereInput
+    orderBy?: ReportCardOrderByWithRelationInput | ReportCardOrderByWithRelationInput[]
+    cursor?: ReportCardWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ReportCardScalarFieldEnum | ReportCardScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCardRevision.openFor
+   */
+  export type ReportCardRevision$openForArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCard
+     */
+    select?: ReportCardSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCard
+     */
+    omit?: ReportCardOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardInclude<ExtArgs> | null
+    where?: ReportCardWhereInput
+    orderBy?: ReportCardOrderByWithRelationInput | ReportCardOrderByWithRelationInput[]
+    cursor?: ReportCardWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ReportCardScalarFieldEnum | ReportCardScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCardRevision.actions
+   */
+  export type ReportCardRevision$actionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    where?: ReportCardActionWhereInput
+    orderBy?: ReportCardActionOrderByWithRelationInput | ReportCardActionOrderByWithRelationInput[]
+    cursor?: ReportCardActionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ReportCardActionScalarFieldEnum | ReportCardActionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCardRevision without action
+   */
+  export type ReportCardRevisionDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model ReportCardAction
+   */
+
+  export type AggregateReportCardAction = {
+    _count: ReportCardActionCountAggregateOutputType | null
+    _min: ReportCardActionMinAggregateOutputType | null
+    _max: ReportCardActionMaxAggregateOutputType | null
+  }
+
+  export type ReportCardActionMinAggregateOutputType = {
+    id: string | null
+    reportCardId: string | null
+    revisionId: string | null
+    action: string | null
+    step: string | null
+    actorId: string | null
+    reason: string | null
+    fromStatus: string | null
+    toStatus: string | null
+    contentHash: string | null
+    refersToActionId: string | null
+    releaseId: string | null
+    createdAt: Date | null
+  }
+
+  export type ReportCardActionMaxAggregateOutputType = {
+    id: string | null
+    reportCardId: string | null
+    revisionId: string | null
+    action: string | null
+    step: string | null
+    actorId: string | null
+    reason: string | null
+    fromStatus: string | null
+    toStatus: string | null
+    contentHash: string | null
+    refersToActionId: string | null
+    releaseId: string | null
+    createdAt: Date | null
+  }
+
+  export type ReportCardActionCountAggregateOutputType = {
+    id: number
+    reportCardId: number
+    revisionId: number
+    action: number
+    step: number
+    actorId: number
+    reason: number
+    fromStatus: number
+    toStatus: number
+    contentHash: number
+    refersToActionId: number
+    releaseId: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type ReportCardActionMinAggregateInputType = {
+    id?: true
+    reportCardId?: true
+    revisionId?: true
+    action?: true
+    step?: true
+    actorId?: true
+    reason?: true
+    fromStatus?: true
+    toStatus?: true
+    contentHash?: true
+    refersToActionId?: true
+    releaseId?: true
+    createdAt?: true
+  }
+
+  export type ReportCardActionMaxAggregateInputType = {
+    id?: true
+    reportCardId?: true
+    revisionId?: true
+    action?: true
+    step?: true
+    actorId?: true
+    reason?: true
+    fromStatus?: true
+    toStatus?: true
+    contentHash?: true
+    refersToActionId?: true
+    releaseId?: true
+    createdAt?: true
+  }
+
+  export type ReportCardActionCountAggregateInputType = {
+    id?: true
+    reportCardId?: true
+    revisionId?: true
+    action?: true
+    step?: true
+    actorId?: true
+    reason?: true
+    fromStatus?: true
+    toStatus?: true
+    contentHash?: true
+    refersToActionId?: true
+    releaseId?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type ReportCardActionAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ReportCardAction to aggregate.
+     */
+    where?: ReportCardActionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportCardActions to fetch.
+     */
+    orderBy?: ReportCardActionOrderByWithRelationInput | ReportCardActionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ReportCardActionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportCardActions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportCardActions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ReportCardActions
+    **/
+    _count?: true | ReportCardActionCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ReportCardActionMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ReportCardActionMaxAggregateInputType
+  }
+
+  export type GetReportCardActionAggregateType<T extends ReportCardActionAggregateArgs> = {
+        [P in keyof T & keyof AggregateReportCardAction]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateReportCardAction[P]>
+      : GetScalarType<T[P], AggregateReportCardAction[P]>
+  }
+
+
+
+
+  export type ReportCardActionGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportCardActionWhereInput
+    orderBy?: ReportCardActionOrderByWithAggregationInput | ReportCardActionOrderByWithAggregationInput[]
+    by: ReportCardActionScalarFieldEnum[] | ReportCardActionScalarFieldEnum
+    having?: ReportCardActionScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ReportCardActionCountAggregateInputType | true
+    _min?: ReportCardActionMinAggregateInputType
+    _max?: ReportCardActionMaxAggregateInputType
+  }
+
+  export type ReportCardActionGroupByOutputType = {
+    id: string
+    reportCardId: string
+    revisionId: string
+    action: string
+    step: string | null
+    actorId: string | null
+    reason: string | null
+    fromStatus: string | null
+    toStatus: string | null
+    contentHash: string | null
+    refersToActionId: string | null
+    releaseId: string | null
+    createdAt: Date
+    _count: ReportCardActionCountAggregateOutputType | null
+    _min: ReportCardActionMinAggregateOutputType | null
+    _max: ReportCardActionMaxAggregateOutputType | null
+  }
+
+  type GetReportCardActionGroupByPayload<T extends ReportCardActionGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ReportCardActionGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ReportCardActionGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ReportCardActionGroupByOutputType[P]>
+            : GetScalarType<T[P], ReportCardActionGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ReportCardActionSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    reportCardId?: boolean
+    revisionId?: boolean
+    action?: boolean
+    step?: boolean
+    actorId?: boolean
+    reason?: boolean
+    fromStatus?: boolean
+    toStatus?: boolean
+    contentHash?: boolean
+    refersToActionId?: boolean
+    releaseId?: boolean
+    createdAt?: boolean
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    revision?: boolean | ReportCardRevisionDefaultArgs<ExtArgs>
+    refersTo?: boolean | ReportCardAction$refersToArgs<ExtArgs>
+    referredBy?: boolean | ReportCardAction$referredByArgs<ExtArgs>
+    release?: boolean | ReportCardAction$releaseArgs<ExtArgs>
+    _count?: boolean | ReportCardActionCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["reportCardAction"]>
+
+  export type ReportCardActionSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    reportCardId?: boolean
+    revisionId?: boolean
+    action?: boolean
+    step?: boolean
+    actorId?: boolean
+    reason?: boolean
+    fromStatus?: boolean
+    toStatus?: boolean
+    contentHash?: boolean
+    refersToActionId?: boolean
+    releaseId?: boolean
+    createdAt?: boolean
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    revision?: boolean | ReportCardRevisionDefaultArgs<ExtArgs>
+    refersTo?: boolean | ReportCardAction$refersToArgs<ExtArgs>
+    release?: boolean | ReportCardAction$releaseArgs<ExtArgs>
+  }, ExtArgs["result"]["reportCardAction"]>
+
+  export type ReportCardActionSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    reportCardId?: boolean
+    revisionId?: boolean
+    action?: boolean
+    step?: boolean
+    actorId?: boolean
+    reason?: boolean
+    fromStatus?: boolean
+    toStatus?: boolean
+    contentHash?: boolean
+    refersToActionId?: boolean
+    releaseId?: boolean
+    createdAt?: boolean
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    revision?: boolean | ReportCardRevisionDefaultArgs<ExtArgs>
+    refersTo?: boolean | ReportCardAction$refersToArgs<ExtArgs>
+    release?: boolean | ReportCardAction$releaseArgs<ExtArgs>
+  }, ExtArgs["result"]["reportCardAction"]>
+
+  export type ReportCardActionSelectScalar = {
+    id?: boolean
+    reportCardId?: boolean
+    revisionId?: boolean
+    action?: boolean
+    step?: boolean
+    actorId?: boolean
+    reason?: boolean
+    fromStatus?: boolean
+    toStatus?: boolean
+    contentHash?: boolean
+    refersToActionId?: boolean
+    releaseId?: boolean
+    createdAt?: boolean
+  }
+
+  export type ReportCardActionOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "reportCardId" | "revisionId" | "action" | "step" | "actorId" | "reason" | "fromStatus" | "toStatus" | "contentHash" | "refersToActionId" | "releaseId" | "createdAt", ExtArgs["result"]["reportCardAction"]>
+  export type ReportCardActionInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    revision?: boolean | ReportCardRevisionDefaultArgs<ExtArgs>
+    refersTo?: boolean | ReportCardAction$refersToArgs<ExtArgs>
+    referredBy?: boolean | ReportCardAction$referredByArgs<ExtArgs>
+    release?: boolean | ReportCardAction$releaseArgs<ExtArgs>
+    _count?: boolean | ReportCardActionCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type ReportCardActionIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    revision?: boolean | ReportCardRevisionDefaultArgs<ExtArgs>
+    refersTo?: boolean | ReportCardAction$refersToArgs<ExtArgs>
+    release?: boolean | ReportCardAction$releaseArgs<ExtArgs>
+  }
+  export type ReportCardActionIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    reportCard?: boolean | ReportCardDefaultArgs<ExtArgs>
+    revision?: boolean | ReportCardRevisionDefaultArgs<ExtArgs>
+    refersTo?: boolean | ReportCardAction$refersToArgs<ExtArgs>
+    release?: boolean | ReportCardAction$releaseArgs<ExtArgs>
+  }
+
+  export type $ReportCardActionPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ReportCardAction"
+    objects: {
+      reportCard: Prisma.$ReportCardPayload<ExtArgs>
+      revision: Prisma.$ReportCardRevisionPayload<ExtArgs>
+      refersTo: Prisma.$ReportCardActionPayload<ExtArgs> | null
+      referredBy: Prisma.$ReportCardActionPayload<ExtArgs>[]
+      release: Prisma.$ReportReleasePayload<ExtArgs> | null
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      reportCardId: string
+      revisionId: string
+      action: string
+      step: string | null
+      actorId: string | null
+      reason: string | null
+      fromStatus: string | null
+      toStatus: string | null
+      contentHash: string | null
+      refersToActionId: string | null
+      releaseId: string | null
+      createdAt: Date
+    }, ExtArgs["result"]["reportCardAction"]>
+    composites: {}
+  }
+
+  type ReportCardActionGetPayload<S extends boolean | null | undefined | ReportCardActionDefaultArgs> = $Result.GetResult<Prisma.$ReportCardActionPayload, S>
+
+  type ReportCardActionCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<ReportCardActionFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: ReportCardActionCountAggregateInputType | true
+    }
+
+  export interface ReportCardActionDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ReportCardAction'], meta: { name: 'ReportCardAction' } }
+    /**
+     * Find zero or one ReportCardAction that matches the filter.
+     * @param {ReportCardActionFindUniqueArgs} args - Arguments to find a ReportCardAction
+     * @example
+     * // Get one ReportCardAction
+     * const reportCardAction = await prisma.reportCardAction.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ReportCardActionFindUniqueArgs>(args: SelectSubset<T, ReportCardActionFindUniqueArgs<ExtArgs>>): Prisma__ReportCardActionClient<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one ReportCardAction that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {ReportCardActionFindUniqueOrThrowArgs} args - Arguments to find a ReportCardAction
+     * @example
+     * // Get one ReportCardAction
+     * const reportCardAction = await prisma.reportCardAction.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ReportCardActionFindUniqueOrThrowArgs>(args: SelectSubset<T, ReportCardActionFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ReportCardActionClient<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ReportCardAction that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardActionFindFirstArgs} args - Arguments to find a ReportCardAction
+     * @example
+     * // Get one ReportCardAction
+     * const reportCardAction = await prisma.reportCardAction.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ReportCardActionFindFirstArgs>(args?: SelectSubset<T, ReportCardActionFindFirstArgs<ExtArgs>>): Prisma__ReportCardActionClient<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ReportCardAction that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardActionFindFirstOrThrowArgs} args - Arguments to find a ReportCardAction
+     * @example
+     * // Get one ReportCardAction
+     * const reportCardAction = await prisma.reportCardAction.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ReportCardActionFindFirstOrThrowArgs>(args?: SelectSubset<T, ReportCardActionFindFirstOrThrowArgs<ExtArgs>>): Prisma__ReportCardActionClient<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more ReportCardActions that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardActionFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ReportCardActions
+     * const reportCardActions = await prisma.reportCardAction.findMany()
+     * 
+     * // Get first 10 ReportCardActions
+     * const reportCardActions = await prisma.reportCardAction.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const reportCardActionWithIdOnly = await prisma.reportCardAction.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ReportCardActionFindManyArgs>(args?: SelectSubset<T, ReportCardActionFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a ReportCardAction.
+     * @param {ReportCardActionCreateArgs} args - Arguments to create a ReportCardAction.
+     * @example
+     * // Create one ReportCardAction
+     * const ReportCardAction = await prisma.reportCardAction.create({
+     *   data: {
+     *     // ... data to create a ReportCardAction
+     *   }
+     * })
+     * 
+     */
+    create<T extends ReportCardActionCreateArgs>(args: SelectSubset<T, ReportCardActionCreateArgs<ExtArgs>>): Prisma__ReportCardActionClient<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many ReportCardActions.
+     * @param {ReportCardActionCreateManyArgs} args - Arguments to create many ReportCardActions.
+     * @example
+     * // Create many ReportCardActions
+     * const reportCardAction = await prisma.reportCardAction.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ReportCardActionCreateManyArgs>(args?: SelectSubset<T, ReportCardActionCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ReportCardActions and returns the data saved in the database.
+     * @param {ReportCardActionCreateManyAndReturnArgs} args - Arguments to create many ReportCardActions.
+     * @example
+     * // Create many ReportCardActions
+     * const reportCardAction = await prisma.reportCardAction.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ReportCardActions and only return the `id`
+     * const reportCardActionWithIdOnly = await prisma.reportCardAction.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ReportCardActionCreateManyAndReturnArgs>(args?: SelectSubset<T, ReportCardActionCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a ReportCardAction.
+     * @param {ReportCardActionDeleteArgs} args - Arguments to delete one ReportCardAction.
+     * @example
+     * // Delete one ReportCardAction
+     * const ReportCardAction = await prisma.reportCardAction.delete({
+     *   where: {
+     *     // ... filter to delete one ReportCardAction
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ReportCardActionDeleteArgs>(args: SelectSubset<T, ReportCardActionDeleteArgs<ExtArgs>>): Prisma__ReportCardActionClient<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one ReportCardAction.
+     * @param {ReportCardActionUpdateArgs} args - Arguments to update one ReportCardAction.
+     * @example
+     * // Update one ReportCardAction
+     * const reportCardAction = await prisma.reportCardAction.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ReportCardActionUpdateArgs>(args: SelectSubset<T, ReportCardActionUpdateArgs<ExtArgs>>): Prisma__ReportCardActionClient<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more ReportCardActions.
+     * @param {ReportCardActionDeleteManyArgs} args - Arguments to filter ReportCardActions to delete.
+     * @example
+     * // Delete a few ReportCardActions
+     * const { count } = await prisma.reportCardAction.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ReportCardActionDeleteManyArgs>(args?: SelectSubset<T, ReportCardActionDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ReportCardActions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardActionUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ReportCardActions
+     * const reportCardAction = await prisma.reportCardAction.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ReportCardActionUpdateManyArgs>(args: SelectSubset<T, ReportCardActionUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ReportCardActions and returns the data updated in the database.
+     * @param {ReportCardActionUpdateManyAndReturnArgs} args - Arguments to update many ReportCardActions.
+     * @example
+     * // Update many ReportCardActions
+     * const reportCardAction = await prisma.reportCardAction.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more ReportCardActions and only return the `id`
+     * const reportCardActionWithIdOnly = await prisma.reportCardAction.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends ReportCardActionUpdateManyAndReturnArgs>(args: SelectSubset<T, ReportCardActionUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one ReportCardAction.
+     * @param {ReportCardActionUpsertArgs} args - Arguments to update or create a ReportCardAction.
+     * @example
+     * // Update or create a ReportCardAction
+     * const reportCardAction = await prisma.reportCardAction.upsert({
+     *   create: {
+     *     // ... data to create a ReportCardAction
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ReportCardAction we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ReportCardActionUpsertArgs>(args: SelectSubset<T, ReportCardActionUpsertArgs<ExtArgs>>): Prisma__ReportCardActionClient<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of ReportCardActions.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardActionCountArgs} args - Arguments to filter ReportCardActions to count.
+     * @example
+     * // Count the number of ReportCardActions
+     * const count = await prisma.reportCardAction.count({
+     *   where: {
+     *     // ... the filter for the ReportCardActions we want to count
+     *   }
+     * })
+    **/
+    count<T extends ReportCardActionCountArgs>(
+      args?: Subset<T, ReportCardActionCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ReportCardActionCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ReportCardAction.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardActionAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ReportCardActionAggregateArgs>(args: Subset<T, ReportCardActionAggregateArgs>): Prisma.PrismaPromise<GetReportCardActionAggregateType<T>>
+
+    /**
+     * Group by ReportCardAction.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportCardActionGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ReportCardActionGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ReportCardActionGroupByArgs['orderBy'] }
+        : { orderBy?: ReportCardActionGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ReportCardActionGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetReportCardActionGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ReportCardAction model
+   */
+  readonly fields: ReportCardActionFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ReportCardAction.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ReportCardActionClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    reportCard<T extends ReportCardDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardDefaultArgs<ExtArgs>>): Prisma__ReportCardClient<$Result.GetResult<Prisma.$ReportCardPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    revision<T extends ReportCardRevisionDefaultArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardRevisionDefaultArgs<ExtArgs>>): Prisma__ReportCardRevisionClient<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    refersTo<T extends ReportCardAction$refersToArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardAction$refersToArgs<ExtArgs>>): Prisma__ReportCardActionClient<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    referredBy<T extends ReportCardAction$referredByArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardAction$referredByArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    release<T extends ReportCardAction$releaseArgs<ExtArgs> = {}>(args?: Subset<T, ReportCardAction$releaseArgs<ExtArgs>>): Prisma__ReportReleaseClient<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ReportCardAction model
+   */
+  interface ReportCardActionFieldRefs {
+    readonly id: FieldRef<"ReportCardAction", 'String'>
+    readonly reportCardId: FieldRef<"ReportCardAction", 'String'>
+    readonly revisionId: FieldRef<"ReportCardAction", 'String'>
+    readonly action: FieldRef<"ReportCardAction", 'String'>
+    readonly step: FieldRef<"ReportCardAction", 'String'>
+    readonly actorId: FieldRef<"ReportCardAction", 'String'>
+    readonly reason: FieldRef<"ReportCardAction", 'String'>
+    readonly fromStatus: FieldRef<"ReportCardAction", 'String'>
+    readonly toStatus: FieldRef<"ReportCardAction", 'String'>
+    readonly contentHash: FieldRef<"ReportCardAction", 'String'>
+    readonly refersToActionId: FieldRef<"ReportCardAction", 'String'>
+    readonly releaseId: FieldRef<"ReportCardAction", 'String'>
+    readonly createdAt: FieldRef<"ReportCardAction", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ReportCardAction findUnique
+   */
+  export type ReportCardActionFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportCardAction to fetch.
+     */
+    where: ReportCardActionWhereUniqueInput
+  }
+
+  /**
+   * ReportCardAction findUniqueOrThrow
+   */
+  export type ReportCardActionFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportCardAction to fetch.
+     */
+    where: ReportCardActionWhereUniqueInput
+  }
+
+  /**
+   * ReportCardAction findFirst
+   */
+  export type ReportCardActionFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportCardAction to fetch.
+     */
+    where?: ReportCardActionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportCardActions to fetch.
+     */
+    orderBy?: ReportCardActionOrderByWithRelationInput | ReportCardActionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ReportCardActions.
+     */
+    cursor?: ReportCardActionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportCardActions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportCardActions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ReportCardActions.
+     */
+    distinct?: ReportCardActionScalarFieldEnum | ReportCardActionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCardAction findFirstOrThrow
+   */
+  export type ReportCardActionFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportCardAction to fetch.
+     */
+    where?: ReportCardActionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportCardActions to fetch.
+     */
+    orderBy?: ReportCardActionOrderByWithRelationInput | ReportCardActionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ReportCardActions.
+     */
+    cursor?: ReportCardActionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportCardActions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportCardActions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ReportCardActions.
+     */
+    distinct?: ReportCardActionScalarFieldEnum | ReportCardActionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCardAction findMany
+   */
+  export type ReportCardActionFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportCardActions to fetch.
+     */
+    where?: ReportCardActionWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportCardActions to fetch.
+     */
+    orderBy?: ReportCardActionOrderByWithRelationInput | ReportCardActionOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ReportCardActions.
+     */
+    cursor?: ReportCardActionWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportCardActions from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportCardActions.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ReportCardActions.
+     */
+    distinct?: ReportCardActionScalarFieldEnum | ReportCardActionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCardAction create
+   */
+  export type ReportCardActionCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    /**
+     * The data needed to create a ReportCardAction.
+     */
+    data: XOR<ReportCardActionCreateInput, ReportCardActionUncheckedCreateInput>
+  }
+
+  /**
+   * ReportCardAction createMany
+   */
+  export type ReportCardActionCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ReportCardActions.
+     */
+    data: ReportCardActionCreateManyInput | ReportCardActionCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ReportCardAction createManyAndReturn
+   */
+  export type ReportCardActionCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * The data used to create many ReportCardActions.
+     */
+    data: ReportCardActionCreateManyInput | ReportCardActionCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ReportCardAction update
+   */
+  export type ReportCardActionUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    /**
+     * The data needed to update a ReportCardAction.
+     */
+    data: XOR<ReportCardActionUpdateInput, ReportCardActionUncheckedUpdateInput>
+    /**
+     * Choose, which ReportCardAction to update.
+     */
+    where: ReportCardActionWhereUniqueInput
+  }
+
+  /**
+   * ReportCardAction updateMany
+   */
+  export type ReportCardActionUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ReportCardActions.
+     */
+    data: XOR<ReportCardActionUpdateManyMutationInput, ReportCardActionUncheckedUpdateManyInput>
+    /**
+     * Filter which ReportCardActions to update
+     */
+    where?: ReportCardActionWhereInput
+    /**
+     * Limit how many ReportCardActions to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * ReportCardAction updateManyAndReturn
+   */
+  export type ReportCardActionUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * The data used to update ReportCardActions.
+     */
+    data: XOR<ReportCardActionUpdateManyMutationInput, ReportCardActionUncheckedUpdateManyInput>
+    /**
+     * Filter which ReportCardActions to update
+     */
+    where?: ReportCardActionWhereInput
+    /**
+     * Limit how many ReportCardActions to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ReportCardAction upsert
+   */
+  export type ReportCardActionUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    /**
+     * The filter to search for the ReportCardAction to update in case it exists.
+     */
+    where: ReportCardActionWhereUniqueInput
+    /**
+     * In case the ReportCardAction found by the `where` argument doesn't exist, create a new ReportCardAction with this data.
+     */
+    create: XOR<ReportCardActionCreateInput, ReportCardActionUncheckedCreateInput>
+    /**
+     * In case the ReportCardAction was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ReportCardActionUpdateInput, ReportCardActionUncheckedUpdateInput>
+  }
+
+  /**
+   * ReportCardAction delete
+   */
+  export type ReportCardActionDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    /**
+     * Filter which ReportCardAction to delete.
+     */
+    where: ReportCardActionWhereUniqueInput
+  }
+
+  /**
+   * ReportCardAction deleteMany
+   */
+  export type ReportCardActionDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ReportCardActions to delete
+     */
+    where?: ReportCardActionWhereInput
+    /**
+     * Limit how many ReportCardActions to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * ReportCardAction.refersTo
+   */
+  export type ReportCardAction$refersToArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    where?: ReportCardActionWhereInput
+  }
+
+  /**
+   * ReportCardAction.referredBy
+   */
+  export type ReportCardAction$referredByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    where?: ReportCardActionWhereInput
+    orderBy?: ReportCardActionOrderByWithRelationInput | ReportCardActionOrderByWithRelationInput[]
+    cursor?: ReportCardActionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ReportCardActionScalarFieldEnum | ReportCardActionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportCardAction.release
+   */
+  export type ReportCardAction$releaseArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    where?: ReportReleaseWhereInput
+  }
+
+  /**
+   * ReportCardAction without action
+   */
+  export type ReportCardActionDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model ReportRelease
+   */
+
+  export type AggregateReportRelease = {
+    _count: ReportReleaseCountAggregateOutputType | null
+    _min: ReportReleaseMinAggregateOutputType | null
+    _max: ReportReleaseMaxAggregateOutputType | null
+  }
+
+  export type ReportReleaseMinAggregateOutputType = {
+    id: string | null
+    classId: string | null
+    termId: string | null
+    mode: string | null
+    scheduledFor: Date | null
+    policy: string | null
+    actorId: string | null
+    createdAt: Date | null
+  }
+
+  export type ReportReleaseMaxAggregateOutputType = {
+    id: string | null
+    classId: string | null
+    termId: string | null
+    mode: string | null
+    scheduledFor: Date | null
+    policy: string | null
+    actorId: string | null
+    createdAt: Date | null
+  }
+
+  export type ReportReleaseCountAggregateOutputType = {
+    id: number
+    classId: number
+    termId: number
+    mode: number
+    scheduledFor: number
+    policy: number
+    readiness: number
+    actorId: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type ReportReleaseMinAggregateInputType = {
+    id?: true
+    classId?: true
+    termId?: true
+    mode?: true
+    scheduledFor?: true
+    policy?: true
+    actorId?: true
+    createdAt?: true
+  }
+
+  export type ReportReleaseMaxAggregateInputType = {
+    id?: true
+    classId?: true
+    termId?: true
+    mode?: true
+    scheduledFor?: true
+    policy?: true
+    actorId?: true
+    createdAt?: true
+  }
+
+  export type ReportReleaseCountAggregateInputType = {
+    id?: true
+    classId?: true
+    termId?: true
+    mode?: true
+    scheduledFor?: true
+    policy?: true
+    readiness?: true
+    actorId?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type ReportReleaseAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ReportRelease to aggregate.
+     */
+    where?: ReportReleaseWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportReleases to fetch.
+     */
+    orderBy?: ReportReleaseOrderByWithRelationInput | ReportReleaseOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: ReportReleaseWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportReleases from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportReleases.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned ReportReleases
+    **/
+    _count?: true | ReportReleaseCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: ReportReleaseMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: ReportReleaseMaxAggregateInputType
+  }
+
+  export type GetReportReleaseAggregateType<T extends ReportReleaseAggregateArgs> = {
+        [P in keyof T & keyof AggregateReportRelease]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateReportRelease[P]>
+      : GetScalarType<T[P], AggregateReportRelease[P]>
+  }
+
+
+
+
+  export type ReportReleaseGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: ReportReleaseWhereInput
+    orderBy?: ReportReleaseOrderByWithAggregationInput | ReportReleaseOrderByWithAggregationInput[]
+    by: ReportReleaseScalarFieldEnum[] | ReportReleaseScalarFieldEnum
+    having?: ReportReleaseScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: ReportReleaseCountAggregateInputType | true
+    _min?: ReportReleaseMinAggregateInputType
+    _max?: ReportReleaseMaxAggregateInputType
+  }
+
+  export type ReportReleaseGroupByOutputType = {
+    id: string
+    classId: string
+    termId: string
+    mode: string
+    scheduledFor: Date | null
+    policy: string
+    readiness: JsonValue | null
+    actorId: string | null
+    createdAt: Date
+    _count: ReportReleaseCountAggregateOutputType | null
+    _min: ReportReleaseMinAggregateOutputType | null
+    _max: ReportReleaseMaxAggregateOutputType | null
+  }
+
+  type GetReportReleaseGroupByPayload<T extends ReportReleaseGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<ReportReleaseGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof ReportReleaseGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], ReportReleaseGroupByOutputType[P]>
+            : GetScalarType<T[P], ReportReleaseGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type ReportReleaseSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    classId?: boolean
+    termId?: boolean
+    mode?: boolean
+    scheduledFor?: boolean
+    policy?: boolean
+    readiness?: boolean
+    actorId?: boolean
+    createdAt?: boolean
+    term?: boolean | TermDefaultArgs<ExtArgs>
+    revisions?: boolean | ReportRelease$revisionsArgs<ExtArgs>
+    actions?: boolean | ReportRelease$actionsArgs<ExtArgs>
+    _count?: boolean | ReportReleaseCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["reportRelease"]>
+
+  export type ReportReleaseSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    classId?: boolean
+    termId?: boolean
+    mode?: boolean
+    scheduledFor?: boolean
+    policy?: boolean
+    readiness?: boolean
+    actorId?: boolean
+    createdAt?: boolean
+    term?: boolean | TermDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["reportRelease"]>
+
+  export type ReportReleaseSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    classId?: boolean
+    termId?: boolean
+    mode?: boolean
+    scheduledFor?: boolean
+    policy?: boolean
+    readiness?: boolean
+    actorId?: boolean
+    createdAt?: boolean
+    term?: boolean | TermDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["reportRelease"]>
+
+  export type ReportReleaseSelectScalar = {
+    id?: boolean
+    classId?: boolean
+    termId?: boolean
+    mode?: boolean
+    scheduledFor?: boolean
+    policy?: boolean
+    readiness?: boolean
+    actorId?: boolean
+    createdAt?: boolean
+  }
+
+  export type ReportReleaseOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "classId" | "termId" | "mode" | "scheduledFor" | "policy" | "readiness" | "actorId" | "createdAt", ExtArgs["result"]["reportRelease"]>
+  export type ReportReleaseInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    term?: boolean | TermDefaultArgs<ExtArgs>
+    revisions?: boolean | ReportRelease$revisionsArgs<ExtArgs>
+    actions?: boolean | ReportRelease$actionsArgs<ExtArgs>
+    _count?: boolean | ReportReleaseCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type ReportReleaseIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    term?: boolean | TermDefaultArgs<ExtArgs>
+  }
+  export type ReportReleaseIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    term?: boolean | TermDefaultArgs<ExtArgs>
+  }
+
+  export type $ReportReleasePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "ReportRelease"
+    objects: {
+      term: Prisma.$TermPayload<ExtArgs>
+      revisions: Prisma.$ReportCardRevisionPayload<ExtArgs>[]
+      actions: Prisma.$ReportCardActionPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      classId: string
+      termId: string
+      mode: string
+      scheduledFor: Date | null
+      policy: string
+      readiness: Prisma.JsonValue | null
+      actorId: string | null
+      createdAt: Date
+    }, ExtArgs["result"]["reportRelease"]>
+    composites: {}
+  }
+
+  type ReportReleaseGetPayload<S extends boolean | null | undefined | ReportReleaseDefaultArgs> = $Result.GetResult<Prisma.$ReportReleasePayload, S>
+
+  type ReportReleaseCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<ReportReleaseFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: ReportReleaseCountAggregateInputType | true
+    }
+
+  export interface ReportReleaseDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['ReportRelease'], meta: { name: 'ReportRelease' } }
+    /**
+     * Find zero or one ReportRelease that matches the filter.
+     * @param {ReportReleaseFindUniqueArgs} args - Arguments to find a ReportRelease
+     * @example
+     * // Get one ReportRelease
+     * const reportRelease = await prisma.reportRelease.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends ReportReleaseFindUniqueArgs>(args: SelectSubset<T, ReportReleaseFindUniqueArgs<ExtArgs>>): Prisma__ReportReleaseClient<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one ReportRelease that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {ReportReleaseFindUniqueOrThrowArgs} args - Arguments to find a ReportRelease
+     * @example
+     * // Get one ReportRelease
+     * const reportRelease = await prisma.reportRelease.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends ReportReleaseFindUniqueOrThrowArgs>(args: SelectSubset<T, ReportReleaseFindUniqueOrThrowArgs<ExtArgs>>): Prisma__ReportReleaseClient<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ReportRelease that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportReleaseFindFirstArgs} args - Arguments to find a ReportRelease
+     * @example
+     * // Get one ReportRelease
+     * const reportRelease = await prisma.reportRelease.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends ReportReleaseFindFirstArgs>(args?: SelectSubset<T, ReportReleaseFindFirstArgs<ExtArgs>>): Prisma__ReportReleaseClient<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first ReportRelease that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportReleaseFindFirstOrThrowArgs} args - Arguments to find a ReportRelease
+     * @example
+     * // Get one ReportRelease
+     * const reportRelease = await prisma.reportRelease.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends ReportReleaseFindFirstOrThrowArgs>(args?: SelectSubset<T, ReportReleaseFindFirstOrThrowArgs<ExtArgs>>): Prisma__ReportReleaseClient<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more ReportReleases that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportReleaseFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all ReportReleases
+     * const reportReleases = await prisma.reportRelease.findMany()
+     * 
+     * // Get first 10 ReportReleases
+     * const reportReleases = await prisma.reportRelease.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const reportReleaseWithIdOnly = await prisma.reportRelease.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends ReportReleaseFindManyArgs>(args?: SelectSubset<T, ReportReleaseFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a ReportRelease.
+     * @param {ReportReleaseCreateArgs} args - Arguments to create a ReportRelease.
+     * @example
+     * // Create one ReportRelease
+     * const ReportRelease = await prisma.reportRelease.create({
+     *   data: {
+     *     // ... data to create a ReportRelease
+     *   }
+     * })
+     * 
+     */
+    create<T extends ReportReleaseCreateArgs>(args: SelectSubset<T, ReportReleaseCreateArgs<ExtArgs>>): Prisma__ReportReleaseClient<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many ReportReleases.
+     * @param {ReportReleaseCreateManyArgs} args - Arguments to create many ReportReleases.
+     * @example
+     * // Create many ReportReleases
+     * const reportRelease = await prisma.reportRelease.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends ReportReleaseCreateManyArgs>(args?: SelectSubset<T, ReportReleaseCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many ReportReleases and returns the data saved in the database.
+     * @param {ReportReleaseCreateManyAndReturnArgs} args - Arguments to create many ReportReleases.
+     * @example
+     * // Create many ReportReleases
+     * const reportRelease = await prisma.reportRelease.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many ReportReleases and only return the `id`
+     * const reportReleaseWithIdOnly = await prisma.reportRelease.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends ReportReleaseCreateManyAndReturnArgs>(args?: SelectSubset<T, ReportReleaseCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a ReportRelease.
+     * @param {ReportReleaseDeleteArgs} args - Arguments to delete one ReportRelease.
+     * @example
+     * // Delete one ReportRelease
+     * const ReportRelease = await prisma.reportRelease.delete({
+     *   where: {
+     *     // ... filter to delete one ReportRelease
+     *   }
+     * })
+     * 
+     */
+    delete<T extends ReportReleaseDeleteArgs>(args: SelectSubset<T, ReportReleaseDeleteArgs<ExtArgs>>): Prisma__ReportReleaseClient<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one ReportRelease.
+     * @param {ReportReleaseUpdateArgs} args - Arguments to update one ReportRelease.
+     * @example
+     * // Update one ReportRelease
+     * const reportRelease = await prisma.reportRelease.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends ReportReleaseUpdateArgs>(args: SelectSubset<T, ReportReleaseUpdateArgs<ExtArgs>>): Prisma__ReportReleaseClient<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more ReportReleases.
+     * @param {ReportReleaseDeleteManyArgs} args - Arguments to filter ReportReleases to delete.
+     * @example
+     * // Delete a few ReportReleases
+     * const { count } = await prisma.reportRelease.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends ReportReleaseDeleteManyArgs>(args?: SelectSubset<T, ReportReleaseDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ReportReleases.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportReleaseUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many ReportReleases
+     * const reportRelease = await prisma.reportRelease.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends ReportReleaseUpdateManyArgs>(args: SelectSubset<T, ReportReleaseUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more ReportReleases and returns the data updated in the database.
+     * @param {ReportReleaseUpdateManyAndReturnArgs} args - Arguments to update many ReportReleases.
+     * @example
+     * // Update many ReportReleases
+     * const reportRelease = await prisma.reportRelease.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more ReportReleases and only return the `id`
+     * const reportReleaseWithIdOnly = await prisma.reportRelease.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends ReportReleaseUpdateManyAndReturnArgs>(args: SelectSubset<T, ReportReleaseUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one ReportRelease.
+     * @param {ReportReleaseUpsertArgs} args - Arguments to update or create a ReportRelease.
+     * @example
+     * // Update or create a ReportRelease
+     * const reportRelease = await prisma.reportRelease.upsert({
+     *   create: {
+     *     // ... data to create a ReportRelease
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the ReportRelease we want to update
+     *   }
+     * })
+     */
+    upsert<T extends ReportReleaseUpsertArgs>(args: SelectSubset<T, ReportReleaseUpsertArgs<ExtArgs>>): Prisma__ReportReleaseClient<$Result.GetResult<Prisma.$ReportReleasePayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of ReportReleases.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportReleaseCountArgs} args - Arguments to filter ReportReleases to count.
+     * @example
+     * // Count the number of ReportReleases
+     * const count = await prisma.reportRelease.count({
+     *   where: {
+     *     // ... the filter for the ReportReleases we want to count
+     *   }
+     * })
+    **/
+    count<T extends ReportReleaseCountArgs>(
+      args?: Subset<T, ReportReleaseCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], ReportReleaseCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a ReportRelease.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportReleaseAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends ReportReleaseAggregateArgs>(args: Subset<T, ReportReleaseAggregateArgs>): Prisma.PrismaPromise<GetReportReleaseAggregateType<T>>
+
+    /**
+     * Group by ReportRelease.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {ReportReleaseGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends ReportReleaseGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: ReportReleaseGroupByArgs['orderBy'] }
+        : { orderBy?: ReportReleaseGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, ReportReleaseGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetReportReleaseGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the ReportRelease model
+   */
+  readonly fields: ReportReleaseFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for ReportRelease.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__ReportReleaseClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    term<T extends TermDefaultArgs<ExtArgs> = {}>(args?: Subset<T, TermDefaultArgs<ExtArgs>>): Prisma__TermClient<$Result.GetResult<Prisma.$TermPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    revisions<T extends ReportRelease$revisionsArgs<ExtArgs> = {}>(args?: Subset<T, ReportRelease$revisionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardRevisionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    actions<T extends ReportRelease$actionsArgs<ExtArgs> = {}>(args?: Subset<T, ReportRelease$actionsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$ReportCardActionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the ReportRelease model
+   */
+  interface ReportReleaseFieldRefs {
+    readonly id: FieldRef<"ReportRelease", 'String'>
+    readonly classId: FieldRef<"ReportRelease", 'String'>
+    readonly termId: FieldRef<"ReportRelease", 'String'>
+    readonly mode: FieldRef<"ReportRelease", 'String'>
+    readonly scheduledFor: FieldRef<"ReportRelease", 'DateTime'>
+    readonly policy: FieldRef<"ReportRelease", 'String'>
+    readonly readiness: FieldRef<"ReportRelease", 'Json'>
+    readonly actorId: FieldRef<"ReportRelease", 'String'>
+    readonly createdAt: FieldRef<"ReportRelease", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * ReportRelease findUnique
+   */
+  export type ReportReleaseFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportRelease to fetch.
+     */
+    where: ReportReleaseWhereUniqueInput
+  }
+
+  /**
+   * ReportRelease findUniqueOrThrow
+   */
+  export type ReportReleaseFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportRelease to fetch.
+     */
+    where: ReportReleaseWhereUniqueInput
+  }
+
+  /**
+   * ReportRelease findFirst
+   */
+  export type ReportReleaseFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportRelease to fetch.
+     */
+    where?: ReportReleaseWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportReleases to fetch.
+     */
+    orderBy?: ReportReleaseOrderByWithRelationInput | ReportReleaseOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ReportReleases.
+     */
+    cursor?: ReportReleaseWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportReleases from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportReleases.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ReportReleases.
+     */
+    distinct?: ReportReleaseScalarFieldEnum | ReportReleaseScalarFieldEnum[]
+  }
+
+  /**
+   * ReportRelease findFirstOrThrow
+   */
+  export type ReportReleaseFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportRelease to fetch.
+     */
+    where?: ReportReleaseWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportReleases to fetch.
+     */
+    orderBy?: ReportReleaseOrderByWithRelationInput | ReportReleaseOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for ReportReleases.
+     */
+    cursor?: ReportReleaseWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportReleases from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportReleases.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ReportReleases.
+     */
+    distinct?: ReportReleaseScalarFieldEnum | ReportReleaseScalarFieldEnum[]
+  }
+
+  /**
+   * ReportRelease findMany
+   */
+  export type ReportReleaseFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    /**
+     * Filter, which ReportReleases to fetch.
+     */
+    where?: ReportReleaseWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of ReportReleases to fetch.
+     */
+    orderBy?: ReportReleaseOrderByWithRelationInput | ReportReleaseOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing ReportReleases.
+     */
+    cursor?: ReportReleaseWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` ReportReleases from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` ReportReleases.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of ReportReleases.
+     */
+    distinct?: ReportReleaseScalarFieldEnum | ReportReleaseScalarFieldEnum[]
+  }
+
+  /**
+   * ReportRelease create
+   */
+  export type ReportReleaseCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    /**
+     * The data needed to create a ReportRelease.
+     */
+    data: XOR<ReportReleaseCreateInput, ReportReleaseUncheckedCreateInput>
+  }
+
+  /**
+   * ReportRelease createMany
+   */
+  export type ReportReleaseCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many ReportReleases.
+     */
+    data: ReportReleaseCreateManyInput | ReportReleaseCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * ReportRelease createManyAndReturn
+   */
+  export type ReportReleaseCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * The data used to create many ReportReleases.
+     */
+    data: ReportReleaseCreateManyInput | ReportReleaseCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ReportRelease update
+   */
+  export type ReportReleaseUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    /**
+     * The data needed to update a ReportRelease.
+     */
+    data: XOR<ReportReleaseUpdateInput, ReportReleaseUncheckedUpdateInput>
+    /**
+     * Choose, which ReportRelease to update.
+     */
+    where: ReportReleaseWhereUniqueInput
+  }
+
+  /**
+   * ReportRelease updateMany
+   */
+  export type ReportReleaseUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update ReportReleases.
+     */
+    data: XOR<ReportReleaseUpdateManyMutationInput, ReportReleaseUncheckedUpdateManyInput>
+    /**
+     * Filter which ReportReleases to update
+     */
+    where?: ReportReleaseWhereInput
+    /**
+     * Limit how many ReportReleases to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * ReportRelease updateManyAndReturn
+   */
+  export type ReportReleaseUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * The data used to update ReportReleases.
+     */
+    data: XOR<ReportReleaseUpdateManyMutationInput, ReportReleaseUncheckedUpdateManyInput>
+    /**
+     * Filter which ReportReleases to update
+     */
+    where?: ReportReleaseWhereInput
+    /**
+     * Limit how many ReportReleases to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * ReportRelease upsert
+   */
+  export type ReportReleaseUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    /**
+     * The filter to search for the ReportRelease to update in case it exists.
+     */
+    where: ReportReleaseWhereUniqueInput
+    /**
+     * In case the ReportRelease found by the `where` argument doesn't exist, create a new ReportRelease with this data.
+     */
+    create: XOR<ReportReleaseCreateInput, ReportReleaseUncheckedCreateInput>
+    /**
+     * In case the ReportRelease was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<ReportReleaseUpdateInput, ReportReleaseUncheckedUpdateInput>
+  }
+
+  /**
+   * ReportRelease delete
+   */
+  export type ReportReleaseDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
+    /**
+     * Filter which ReportRelease to delete.
+     */
+    where: ReportReleaseWhereUniqueInput
+  }
+
+  /**
+   * ReportRelease deleteMany
+   */
+  export type ReportReleaseDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which ReportReleases to delete
+     */
+    where?: ReportReleaseWhereInput
+    /**
+     * Limit how many ReportReleases to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * ReportRelease.revisions
+   */
+  export type ReportRelease$revisionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardRevision
+     */
+    select?: ReportCardRevisionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardRevision
+     */
+    omit?: ReportCardRevisionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardRevisionInclude<ExtArgs> | null
+    where?: ReportCardRevisionWhereInput
+    orderBy?: ReportCardRevisionOrderByWithRelationInput | ReportCardRevisionOrderByWithRelationInput[]
+    cursor?: ReportCardRevisionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ReportCardRevisionScalarFieldEnum | ReportCardRevisionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportRelease.actions
+   */
+  export type ReportRelease$actionsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportCardAction
+     */
+    select?: ReportCardActionSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportCardAction
+     */
+    omit?: ReportCardActionOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportCardActionInclude<ExtArgs> | null
+    where?: ReportCardActionWhereInput
+    orderBy?: ReportCardActionOrderByWithRelationInput | ReportCardActionOrderByWithRelationInput[]
+    cursor?: ReportCardActionWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: ReportCardActionScalarFieldEnum | ReportCardActionScalarFieldEnum[]
+  }
+
+  /**
+   * ReportRelease without action
+   */
+  export type ReportReleaseDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the ReportRelease
+     */
+    select?: ReportReleaseSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the ReportRelease
+     */
+    omit?: ReportReleaseOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: ReportReleaseInclude<ExtArgs> | null
   }
 
 
@@ -117265,7 +121969,8 @@ export namespace Prisma {
     signature: 'signature',
     createdAt: 'createdAt',
     updatedAt: 'updatedAt',
-    teachingModel: 'teachingModel'
+    teachingModel: 'teachingModel',
+    reportReopenPolicy: 'reportReopenPolicy'
   };
 
   export type SchoolSettingsScalarFieldEnum = (typeof SchoolSettingsScalarFieldEnum)[keyof typeof SchoolSettingsScalarFieldEnum]
@@ -117344,10 +122049,86 @@ export namespace Prisma {
     publishedById: 'publishedById',
     unpublishReason: 'unpublishReason',
     createdAt: 'createdAt',
-    updatedAt: 'updatedAt'
+    updatedAt: 'updatedAt',
+    releasedRevisionId: 'releasedRevisionId',
+    openRevisionId: 'openRevisionId'
   };
 
   export type ReportCardScalarFieldEnum = (typeof ReportCardScalarFieldEnum)[keyof typeof ReportCardScalarFieldEnum]
+
+
+  export const ReportCardRevisionScalarFieldEnum: {
+    id: 'id',
+    reportCardId: 'reportCardId',
+    revisionNumber: 'revisionNumber',
+    status: 'status',
+    origin: 'origin',
+    basedOnRevisionId: 'basedOnRevisionId',
+    snapshot: 'snapshot',
+    sourceFingerprint: 'sourceFingerprint',
+    teacherRemark: 'teacherRemark',
+    principalRemark: 'principalRemark',
+    totalScore: 'totalScore',
+    averageScore: 'averageScore',
+    position: 'position',
+    totalStudents: 'totalStudents',
+    templateVersionId: 'templateVersionId',
+    brandingSnapshotId: 'brandingSnapshotId',
+    contentHash: 'contentHash',
+    incompleteOverride: 'incompleteOverride',
+    missingSubjects: 'missingSubjects',
+    amendmentReason: 'amendmentReason',
+    withdrawReason: 'withdrawReason',
+    releaseId: 'releaseId',
+    createdById: 'createdById',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt',
+    submittedById: 'submittedById',
+    submittedAt: 'submittedAt',
+    approvedById: 'approvedById',
+    approvedAt: 'approvedAt',
+    releasedById: 'releasedById',
+    releasedAt: 'releasedAt',
+    supersededAt: 'supersededAt',
+    withdrawnById: 'withdrawnById',
+    withdrawnAt: 'withdrawnAt'
+  };
+
+  export type ReportCardRevisionScalarFieldEnum = (typeof ReportCardRevisionScalarFieldEnum)[keyof typeof ReportCardRevisionScalarFieldEnum]
+
+
+  export const ReportCardActionScalarFieldEnum: {
+    id: 'id',
+    reportCardId: 'reportCardId',
+    revisionId: 'revisionId',
+    action: 'action',
+    step: 'step',
+    actorId: 'actorId',
+    reason: 'reason',
+    fromStatus: 'fromStatus',
+    toStatus: 'toStatus',
+    contentHash: 'contentHash',
+    refersToActionId: 'refersToActionId',
+    releaseId: 'releaseId',
+    createdAt: 'createdAt'
+  };
+
+  export type ReportCardActionScalarFieldEnum = (typeof ReportCardActionScalarFieldEnum)[keyof typeof ReportCardActionScalarFieldEnum]
+
+
+  export const ReportReleaseScalarFieldEnum: {
+    id: 'id',
+    classId: 'classId',
+    termId: 'termId',
+    mode: 'mode',
+    scheduledFor: 'scheduledFor',
+    policy: 'policy',
+    readiness: 'readiness',
+    actorId: 'actorId',
+    createdAt: 'createdAt'
+  };
+
+  export type ReportReleaseScalarFieldEnum = (typeof ReportReleaseScalarFieldEnum)[keyof typeof ReportReleaseScalarFieldEnum]
 
 
   export const FeeTypeScalarFieldEnum: {
@@ -120550,6 +125331,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceListRelationFilter
     enrolments?: EnrolmentListRelationFilter
     reportCards?: ReportCardListRelationFilter
+    reportReleases?: ReportReleaseListRelationFilter
     journalEntries?: JournalEntryListRelationFilter
     feeStructures?: FeeStructureListRelationFilter
   }
@@ -120571,6 +125353,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceOrderByRelationAggregateInput
     enrolments?: EnrolmentOrderByRelationAggregateInput
     reportCards?: ReportCardOrderByRelationAggregateInput
+    reportReleases?: ReportReleaseOrderByRelationAggregateInput
     journalEntries?: JournalEntryOrderByRelationAggregateInput
     feeStructures?: FeeStructureOrderByRelationAggregateInput
   }
@@ -120595,6 +125378,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceListRelationFilter
     enrolments?: EnrolmentListRelationFilter
     reportCards?: ReportCardListRelationFilter
+    reportReleases?: ReportReleaseListRelationFilter
     journalEntries?: JournalEntryListRelationFilter
     feeStructures?: FeeStructureListRelationFilter
   }, "id">
@@ -121036,6 +125820,7 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"SchoolSettings"> | Date | string
     updatedAt?: DateTimeFilter<"SchoolSettings"> | Date | string
     teachingModel?: EnumTeachingModelNullableFilter<"SchoolSettings"> | $Enums.TeachingModel | null
+    reportReopenPolicy?: StringFilter<"SchoolSettings"> | string
   }
 
   export type SchoolSettingsOrderByWithRelationInput = {
@@ -121058,6 +125843,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     teachingModel?: SortOrderInput | SortOrder
+    reportReopenPolicy?: SortOrder
   }
 
   export type SchoolSettingsWhereUniqueInput = Prisma.AtLeast<{
@@ -121083,6 +125869,7 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"SchoolSettings"> | Date | string
     updatedAt?: DateTimeFilter<"SchoolSettings"> | Date | string
     teachingModel?: EnumTeachingModelNullableFilter<"SchoolSettings"> | $Enums.TeachingModel | null
+    reportReopenPolicy?: StringFilter<"SchoolSettings"> | string
   }, "id">
 
   export type SchoolSettingsOrderByWithAggregationInput = {
@@ -121105,6 +125892,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     teachingModel?: SortOrderInput | SortOrder
+    reportReopenPolicy?: SortOrder
     _count?: SchoolSettingsCountOrderByAggregateInput
     _avg?: SchoolSettingsAvgOrderByAggregateInput
     _max?: SchoolSettingsMaxOrderByAggregateInput
@@ -121135,6 +125923,7 @@ export namespace Prisma {
     createdAt?: DateTimeWithAggregatesFilter<"SchoolSettings"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"SchoolSettings"> | Date | string
     teachingModel?: EnumTeachingModelNullableWithAggregatesFilter<"SchoolSettings"> | $Enums.TeachingModel | null
+    reportReopenPolicy?: StringWithAggregatesFilter<"SchoolSettings"> | string
   }
 
   export type AttendanceWhereInput = {
@@ -121439,9 +126228,15 @@ export namespace Prisma {
     unpublishReason?: StringNullableFilter<"ReportCard"> | string | null
     createdAt?: DateTimeFilter<"ReportCard"> | Date | string
     updatedAt?: DateTimeFilter<"ReportCard"> | Date | string
+    releasedRevisionId?: StringNullableFilter<"ReportCard"> | string | null
+    openRevisionId?: StringNullableFilter<"ReportCard"> | string | null
     student?: XOR<StudentScalarRelationFilter, StudentWhereInput>
     term?: XOR<TermScalarRelationFilter, TermWhereInput>
     class?: XOR<ClassNullableScalarRelationFilter, ClassWhereInput> | null
+    revisions?: ReportCardRevisionListRelationFilter
+    releasedRevision?: XOR<ReportCardRevisionNullableScalarRelationFilter, ReportCardRevisionWhereInput> | null
+    openRevision?: XOR<ReportCardRevisionNullableScalarRelationFilter, ReportCardRevisionWhereInput> | null
+    actions?: ReportCardActionListRelationFilter
   }
 
   export type ReportCardOrderByWithRelationInput = {
@@ -121467,9 +126262,15 @@ export namespace Prisma {
     unpublishReason?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    releasedRevisionId?: SortOrderInput | SortOrder
+    openRevisionId?: SortOrderInput | SortOrder
     student?: StudentOrderByWithRelationInput
     term?: TermOrderByWithRelationInput
     class?: ClassOrderByWithRelationInput
+    revisions?: ReportCardRevisionOrderByRelationAggregateInput
+    releasedRevision?: ReportCardRevisionOrderByWithRelationInput
+    openRevision?: ReportCardRevisionOrderByWithRelationInput
+    actions?: ReportCardActionOrderByRelationAggregateInput
   }
 
   export type ReportCardWhereUniqueInput = Prisma.AtLeast<{
@@ -121499,9 +126300,15 @@ export namespace Prisma {
     unpublishReason?: StringNullableFilter<"ReportCard"> | string | null
     createdAt?: DateTimeFilter<"ReportCard"> | Date | string
     updatedAt?: DateTimeFilter<"ReportCard"> | Date | string
+    releasedRevisionId?: StringNullableFilter<"ReportCard"> | string | null
+    openRevisionId?: StringNullableFilter<"ReportCard"> | string | null
     student?: XOR<StudentScalarRelationFilter, StudentWhereInput>
     term?: XOR<TermScalarRelationFilter, TermWhereInput>
     class?: XOR<ClassNullableScalarRelationFilter, ClassWhereInput> | null
+    revisions?: ReportCardRevisionListRelationFilter
+    releasedRevision?: XOR<ReportCardRevisionNullableScalarRelationFilter, ReportCardRevisionWhereInput> | null
+    openRevision?: XOR<ReportCardRevisionNullableScalarRelationFilter, ReportCardRevisionWhereInput> | null
+    actions?: ReportCardActionListRelationFilter
   }, "id" | "studentId_termId">
 
   export type ReportCardOrderByWithAggregationInput = {
@@ -121527,6 +126334,8 @@ export namespace Prisma {
     unpublishReason?: SortOrderInput | SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    releasedRevisionId?: SortOrderInput | SortOrder
+    openRevisionId?: SortOrderInput | SortOrder
     _count?: ReportCardCountOrderByAggregateInput
     _avg?: ReportCardAvgOrderByAggregateInput
     _max?: ReportCardMaxOrderByAggregateInput
@@ -121560,6 +126369,418 @@ export namespace Prisma {
     unpublishReason?: StringNullableWithAggregatesFilter<"ReportCard"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"ReportCard"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"ReportCard"> | Date | string
+    releasedRevisionId?: StringNullableWithAggregatesFilter<"ReportCard"> | string | null
+    openRevisionId?: StringNullableWithAggregatesFilter<"ReportCard"> | string | null
+  }
+
+  export type ReportCardRevisionWhereInput = {
+    AND?: ReportCardRevisionWhereInput | ReportCardRevisionWhereInput[]
+    OR?: ReportCardRevisionWhereInput[]
+    NOT?: ReportCardRevisionWhereInput | ReportCardRevisionWhereInput[]
+    id?: StringFilter<"ReportCardRevision"> | string
+    reportCardId?: StringFilter<"ReportCardRevision"> | string
+    revisionNumber?: IntFilter<"ReportCardRevision"> | number
+    status?: StringFilter<"ReportCardRevision"> | string
+    origin?: StringFilter<"ReportCardRevision"> | string
+    basedOnRevisionId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    snapshot?: JsonFilter<"ReportCardRevision">
+    sourceFingerprint?: StringNullableListFilter<"ReportCardRevision">
+    teacherRemark?: StringNullableFilter<"ReportCardRevision"> | string | null
+    principalRemark?: StringNullableFilter<"ReportCardRevision"> | string | null
+    totalScore?: FloatNullableFilter<"ReportCardRevision"> | number | null
+    averageScore?: FloatNullableFilter<"ReportCardRevision"> | number | null
+    position?: IntNullableFilter<"ReportCardRevision"> | number | null
+    totalStudents?: IntNullableFilter<"ReportCardRevision"> | number | null
+    templateVersionId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    brandingSnapshotId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    contentHash?: StringNullableFilter<"ReportCardRevision"> | string | null
+    incompleteOverride?: BoolFilter<"ReportCardRevision"> | boolean
+    missingSubjects?: JsonNullableFilter<"ReportCardRevision">
+    amendmentReason?: StringNullableFilter<"ReportCardRevision"> | string | null
+    withdrawReason?: StringNullableFilter<"ReportCardRevision"> | string | null
+    releaseId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    createdById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    createdAt?: DateTimeFilter<"ReportCardRevision"> | Date | string
+    updatedAt?: DateTimeFilter<"ReportCardRevision"> | Date | string
+    submittedById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    submittedAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    approvedById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    approvedAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    releasedById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    releasedAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    supersededAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    withdrawnById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    withdrawnAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    reportCard?: XOR<ReportCardScalarRelationFilter, ReportCardWhereInput>
+    basedOn?: XOR<ReportCardRevisionNullableScalarRelationFilter, ReportCardRevisionWhereInput> | null
+    followedBy?: ReportCardRevisionListRelationFilter
+    release?: XOR<ReportReleaseNullableScalarRelationFilter, ReportReleaseWhereInput> | null
+    releasedFor?: ReportCardListRelationFilter
+    openFor?: ReportCardListRelationFilter
+    actions?: ReportCardActionListRelationFilter
+  }
+
+  export type ReportCardRevisionOrderByWithRelationInput = {
+    id?: SortOrder
+    reportCardId?: SortOrder
+    revisionNumber?: SortOrder
+    status?: SortOrder
+    origin?: SortOrder
+    basedOnRevisionId?: SortOrderInput | SortOrder
+    snapshot?: SortOrder
+    sourceFingerprint?: SortOrder
+    teacherRemark?: SortOrderInput | SortOrder
+    principalRemark?: SortOrderInput | SortOrder
+    totalScore?: SortOrderInput | SortOrder
+    averageScore?: SortOrderInput | SortOrder
+    position?: SortOrderInput | SortOrder
+    totalStudents?: SortOrderInput | SortOrder
+    templateVersionId?: SortOrderInput | SortOrder
+    brandingSnapshotId?: SortOrderInput | SortOrder
+    contentHash?: SortOrderInput | SortOrder
+    incompleteOverride?: SortOrder
+    missingSubjects?: SortOrderInput | SortOrder
+    amendmentReason?: SortOrderInput | SortOrder
+    withdrawReason?: SortOrderInput | SortOrder
+    releaseId?: SortOrderInput | SortOrder
+    createdById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    submittedById?: SortOrderInput | SortOrder
+    submittedAt?: SortOrderInput | SortOrder
+    approvedById?: SortOrderInput | SortOrder
+    approvedAt?: SortOrderInput | SortOrder
+    releasedById?: SortOrderInput | SortOrder
+    releasedAt?: SortOrderInput | SortOrder
+    supersededAt?: SortOrderInput | SortOrder
+    withdrawnById?: SortOrderInput | SortOrder
+    withdrawnAt?: SortOrderInput | SortOrder
+    reportCard?: ReportCardOrderByWithRelationInput
+    basedOn?: ReportCardRevisionOrderByWithRelationInput
+    followedBy?: ReportCardRevisionOrderByRelationAggregateInput
+    release?: ReportReleaseOrderByWithRelationInput
+    releasedFor?: ReportCardOrderByRelationAggregateInput
+    openFor?: ReportCardOrderByRelationAggregateInput
+    actions?: ReportCardActionOrderByRelationAggregateInput
+  }
+
+  export type ReportCardRevisionWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    reportCardId_revisionNumber?: ReportCardRevisionReportCardIdRevisionNumberCompoundUniqueInput
+    reportCardId_id?: ReportCardRevisionReportCardIdIdCompoundUniqueInput
+    AND?: ReportCardRevisionWhereInput | ReportCardRevisionWhereInput[]
+    OR?: ReportCardRevisionWhereInput[]
+    NOT?: ReportCardRevisionWhereInput | ReportCardRevisionWhereInput[]
+    reportCardId?: StringFilter<"ReportCardRevision"> | string
+    revisionNumber?: IntFilter<"ReportCardRevision"> | number
+    status?: StringFilter<"ReportCardRevision"> | string
+    origin?: StringFilter<"ReportCardRevision"> | string
+    basedOnRevisionId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    snapshot?: JsonFilter<"ReportCardRevision">
+    sourceFingerprint?: StringNullableListFilter<"ReportCardRevision">
+    teacherRemark?: StringNullableFilter<"ReportCardRevision"> | string | null
+    principalRemark?: StringNullableFilter<"ReportCardRevision"> | string | null
+    totalScore?: FloatNullableFilter<"ReportCardRevision"> | number | null
+    averageScore?: FloatNullableFilter<"ReportCardRevision"> | number | null
+    position?: IntNullableFilter<"ReportCardRevision"> | number | null
+    totalStudents?: IntNullableFilter<"ReportCardRevision"> | number | null
+    templateVersionId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    brandingSnapshotId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    contentHash?: StringNullableFilter<"ReportCardRevision"> | string | null
+    incompleteOverride?: BoolFilter<"ReportCardRevision"> | boolean
+    missingSubjects?: JsonNullableFilter<"ReportCardRevision">
+    amendmentReason?: StringNullableFilter<"ReportCardRevision"> | string | null
+    withdrawReason?: StringNullableFilter<"ReportCardRevision"> | string | null
+    releaseId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    createdById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    createdAt?: DateTimeFilter<"ReportCardRevision"> | Date | string
+    updatedAt?: DateTimeFilter<"ReportCardRevision"> | Date | string
+    submittedById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    submittedAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    approvedById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    approvedAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    releasedById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    releasedAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    supersededAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    withdrawnById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    withdrawnAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    reportCard?: XOR<ReportCardScalarRelationFilter, ReportCardWhereInput>
+    basedOn?: XOR<ReportCardRevisionNullableScalarRelationFilter, ReportCardRevisionWhereInput> | null
+    followedBy?: ReportCardRevisionListRelationFilter
+    release?: XOR<ReportReleaseNullableScalarRelationFilter, ReportReleaseWhereInput> | null
+    releasedFor?: ReportCardListRelationFilter
+    openFor?: ReportCardListRelationFilter
+    actions?: ReportCardActionListRelationFilter
+  }, "id" | "reportCardId_revisionNumber" | "reportCardId_id">
+
+  export type ReportCardRevisionOrderByWithAggregationInput = {
+    id?: SortOrder
+    reportCardId?: SortOrder
+    revisionNumber?: SortOrder
+    status?: SortOrder
+    origin?: SortOrder
+    basedOnRevisionId?: SortOrderInput | SortOrder
+    snapshot?: SortOrder
+    sourceFingerprint?: SortOrder
+    teacherRemark?: SortOrderInput | SortOrder
+    principalRemark?: SortOrderInput | SortOrder
+    totalScore?: SortOrderInput | SortOrder
+    averageScore?: SortOrderInput | SortOrder
+    position?: SortOrderInput | SortOrder
+    totalStudents?: SortOrderInput | SortOrder
+    templateVersionId?: SortOrderInput | SortOrder
+    brandingSnapshotId?: SortOrderInput | SortOrder
+    contentHash?: SortOrderInput | SortOrder
+    incompleteOverride?: SortOrder
+    missingSubjects?: SortOrderInput | SortOrder
+    amendmentReason?: SortOrderInput | SortOrder
+    withdrawReason?: SortOrderInput | SortOrder
+    releaseId?: SortOrderInput | SortOrder
+    createdById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    submittedById?: SortOrderInput | SortOrder
+    submittedAt?: SortOrderInput | SortOrder
+    approvedById?: SortOrderInput | SortOrder
+    approvedAt?: SortOrderInput | SortOrder
+    releasedById?: SortOrderInput | SortOrder
+    releasedAt?: SortOrderInput | SortOrder
+    supersededAt?: SortOrderInput | SortOrder
+    withdrawnById?: SortOrderInput | SortOrder
+    withdrawnAt?: SortOrderInput | SortOrder
+    _count?: ReportCardRevisionCountOrderByAggregateInput
+    _avg?: ReportCardRevisionAvgOrderByAggregateInput
+    _max?: ReportCardRevisionMaxOrderByAggregateInput
+    _min?: ReportCardRevisionMinOrderByAggregateInput
+    _sum?: ReportCardRevisionSumOrderByAggregateInput
+  }
+
+  export type ReportCardRevisionScalarWhereWithAggregatesInput = {
+    AND?: ReportCardRevisionScalarWhereWithAggregatesInput | ReportCardRevisionScalarWhereWithAggregatesInput[]
+    OR?: ReportCardRevisionScalarWhereWithAggregatesInput[]
+    NOT?: ReportCardRevisionScalarWhereWithAggregatesInput | ReportCardRevisionScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ReportCardRevision"> | string
+    reportCardId?: StringWithAggregatesFilter<"ReportCardRevision"> | string
+    revisionNumber?: IntWithAggregatesFilter<"ReportCardRevision"> | number
+    status?: StringWithAggregatesFilter<"ReportCardRevision"> | string
+    origin?: StringWithAggregatesFilter<"ReportCardRevision"> | string
+    basedOnRevisionId?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    snapshot?: JsonWithAggregatesFilter<"ReportCardRevision">
+    sourceFingerprint?: StringNullableListFilter<"ReportCardRevision">
+    teacherRemark?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    principalRemark?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    totalScore?: FloatNullableWithAggregatesFilter<"ReportCardRevision"> | number | null
+    averageScore?: FloatNullableWithAggregatesFilter<"ReportCardRevision"> | number | null
+    position?: IntNullableWithAggregatesFilter<"ReportCardRevision"> | number | null
+    totalStudents?: IntNullableWithAggregatesFilter<"ReportCardRevision"> | number | null
+    templateVersionId?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    brandingSnapshotId?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    contentHash?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    incompleteOverride?: BoolWithAggregatesFilter<"ReportCardRevision"> | boolean
+    missingSubjects?: JsonNullableWithAggregatesFilter<"ReportCardRevision">
+    amendmentReason?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    withdrawReason?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    releaseId?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    createdById?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"ReportCardRevision"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"ReportCardRevision"> | Date | string
+    submittedById?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    submittedAt?: DateTimeNullableWithAggregatesFilter<"ReportCardRevision"> | Date | string | null
+    approvedById?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    approvedAt?: DateTimeNullableWithAggregatesFilter<"ReportCardRevision"> | Date | string | null
+    releasedById?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    releasedAt?: DateTimeNullableWithAggregatesFilter<"ReportCardRevision"> | Date | string | null
+    supersededAt?: DateTimeNullableWithAggregatesFilter<"ReportCardRevision"> | Date | string | null
+    withdrawnById?: StringNullableWithAggregatesFilter<"ReportCardRevision"> | string | null
+    withdrawnAt?: DateTimeNullableWithAggregatesFilter<"ReportCardRevision"> | Date | string | null
+  }
+
+  export type ReportCardActionWhereInput = {
+    AND?: ReportCardActionWhereInput | ReportCardActionWhereInput[]
+    OR?: ReportCardActionWhereInput[]
+    NOT?: ReportCardActionWhereInput | ReportCardActionWhereInput[]
+    id?: StringFilter<"ReportCardAction"> | string
+    reportCardId?: StringFilter<"ReportCardAction"> | string
+    revisionId?: StringFilter<"ReportCardAction"> | string
+    action?: StringFilter<"ReportCardAction"> | string
+    step?: StringNullableFilter<"ReportCardAction"> | string | null
+    actorId?: StringNullableFilter<"ReportCardAction"> | string | null
+    reason?: StringNullableFilter<"ReportCardAction"> | string | null
+    fromStatus?: StringNullableFilter<"ReportCardAction"> | string | null
+    toStatus?: StringNullableFilter<"ReportCardAction"> | string | null
+    contentHash?: StringNullableFilter<"ReportCardAction"> | string | null
+    refersToActionId?: StringNullableFilter<"ReportCardAction"> | string | null
+    releaseId?: StringNullableFilter<"ReportCardAction"> | string | null
+    createdAt?: DateTimeFilter<"ReportCardAction"> | Date | string
+    reportCard?: XOR<ReportCardScalarRelationFilter, ReportCardWhereInput>
+    revision?: XOR<ReportCardRevisionScalarRelationFilter, ReportCardRevisionWhereInput>
+    refersTo?: XOR<ReportCardActionNullableScalarRelationFilter, ReportCardActionWhereInput> | null
+    referredBy?: ReportCardActionListRelationFilter
+    release?: XOR<ReportReleaseNullableScalarRelationFilter, ReportReleaseWhereInput> | null
+  }
+
+  export type ReportCardActionOrderByWithRelationInput = {
+    id?: SortOrder
+    reportCardId?: SortOrder
+    revisionId?: SortOrder
+    action?: SortOrder
+    step?: SortOrderInput | SortOrder
+    actorId?: SortOrderInput | SortOrder
+    reason?: SortOrderInput | SortOrder
+    fromStatus?: SortOrderInput | SortOrder
+    toStatus?: SortOrderInput | SortOrder
+    contentHash?: SortOrderInput | SortOrder
+    refersToActionId?: SortOrderInput | SortOrder
+    releaseId?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    reportCard?: ReportCardOrderByWithRelationInput
+    revision?: ReportCardRevisionOrderByWithRelationInput
+    refersTo?: ReportCardActionOrderByWithRelationInput
+    referredBy?: ReportCardActionOrderByRelationAggregateInput
+    release?: ReportReleaseOrderByWithRelationInput
+  }
+
+  export type ReportCardActionWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: ReportCardActionWhereInput | ReportCardActionWhereInput[]
+    OR?: ReportCardActionWhereInput[]
+    NOT?: ReportCardActionWhereInput | ReportCardActionWhereInput[]
+    reportCardId?: StringFilter<"ReportCardAction"> | string
+    revisionId?: StringFilter<"ReportCardAction"> | string
+    action?: StringFilter<"ReportCardAction"> | string
+    step?: StringNullableFilter<"ReportCardAction"> | string | null
+    actorId?: StringNullableFilter<"ReportCardAction"> | string | null
+    reason?: StringNullableFilter<"ReportCardAction"> | string | null
+    fromStatus?: StringNullableFilter<"ReportCardAction"> | string | null
+    toStatus?: StringNullableFilter<"ReportCardAction"> | string | null
+    contentHash?: StringNullableFilter<"ReportCardAction"> | string | null
+    refersToActionId?: StringNullableFilter<"ReportCardAction"> | string | null
+    releaseId?: StringNullableFilter<"ReportCardAction"> | string | null
+    createdAt?: DateTimeFilter<"ReportCardAction"> | Date | string
+    reportCard?: XOR<ReportCardScalarRelationFilter, ReportCardWhereInput>
+    revision?: XOR<ReportCardRevisionScalarRelationFilter, ReportCardRevisionWhereInput>
+    refersTo?: XOR<ReportCardActionNullableScalarRelationFilter, ReportCardActionWhereInput> | null
+    referredBy?: ReportCardActionListRelationFilter
+    release?: XOR<ReportReleaseNullableScalarRelationFilter, ReportReleaseWhereInput> | null
+  }, "id">
+
+  export type ReportCardActionOrderByWithAggregationInput = {
+    id?: SortOrder
+    reportCardId?: SortOrder
+    revisionId?: SortOrder
+    action?: SortOrder
+    step?: SortOrderInput | SortOrder
+    actorId?: SortOrderInput | SortOrder
+    reason?: SortOrderInput | SortOrder
+    fromStatus?: SortOrderInput | SortOrder
+    toStatus?: SortOrderInput | SortOrder
+    contentHash?: SortOrderInput | SortOrder
+    refersToActionId?: SortOrderInput | SortOrder
+    releaseId?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: ReportCardActionCountOrderByAggregateInput
+    _max?: ReportCardActionMaxOrderByAggregateInput
+    _min?: ReportCardActionMinOrderByAggregateInput
+  }
+
+  export type ReportCardActionScalarWhereWithAggregatesInput = {
+    AND?: ReportCardActionScalarWhereWithAggregatesInput | ReportCardActionScalarWhereWithAggregatesInput[]
+    OR?: ReportCardActionScalarWhereWithAggregatesInput[]
+    NOT?: ReportCardActionScalarWhereWithAggregatesInput | ReportCardActionScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ReportCardAction"> | string
+    reportCardId?: StringWithAggregatesFilter<"ReportCardAction"> | string
+    revisionId?: StringWithAggregatesFilter<"ReportCardAction"> | string
+    action?: StringWithAggregatesFilter<"ReportCardAction"> | string
+    step?: StringNullableWithAggregatesFilter<"ReportCardAction"> | string | null
+    actorId?: StringNullableWithAggregatesFilter<"ReportCardAction"> | string | null
+    reason?: StringNullableWithAggregatesFilter<"ReportCardAction"> | string | null
+    fromStatus?: StringNullableWithAggregatesFilter<"ReportCardAction"> | string | null
+    toStatus?: StringNullableWithAggregatesFilter<"ReportCardAction"> | string | null
+    contentHash?: StringNullableWithAggregatesFilter<"ReportCardAction"> | string | null
+    refersToActionId?: StringNullableWithAggregatesFilter<"ReportCardAction"> | string | null
+    releaseId?: StringNullableWithAggregatesFilter<"ReportCardAction"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"ReportCardAction"> | Date | string
+  }
+
+  export type ReportReleaseWhereInput = {
+    AND?: ReportReleaseWhereInput | ReportReleaseWhereInput[]
+    OR?: ReportReleaseWhereInput[]
+    NOT?: ReportReleaseWhereInput | ReportReleaseWhereInput[]
+    id?: StringFilter<"ReportRelease"> | string
+    classId?: StringFilter<"ReportRelease"> | string
+    termId?: StringFilter<"ReportRelease"> | string
+    mode?: StringFilter<"ReportRelease"> | string
+    scheduledFor?: DateTimeNullableFilter<"ReportRelease"> | Date | string | null
+    policy?: StringFilter<"ReportRelease"> | string
+    readiness?: JsonNullableFilter<"ReportRelease">
+    actorId?: StringNullableFilter<"ReportRelease"> | string | null
+    createdAt?: DateTimeFilter<"ReportRelease"> | Date | string
+    term?: XOR<TermScalarRelationFilter, TermWhereInput>
+    revisions?: ReportCardRevisionListRelationFilter
+    actions?: ReportCardActionListRelationFilter
+  }
+
+  export type ReportReleaseOrderByWithRelationInput = {
+    id?: SortOrder
+    classId?: SortOrder
+    termId?: SortOrder
+    mode?: SortOrder
+    scheduledFor?: SortOrderInput | SortOrder
+    policy?: SortOrder
+    readiness?: SortOrderInput | SortOrder
+    actorId?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    term?: TermOrderByWithRelationInput
+    revisions?: ReportCardRevisionOrderByRelationAggregateInput
+    actions?: ReportCardActionOrderByRelationAggregateInput
+  }
+
+  export type ReportReleaseWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: ReportReleaseWhereInput | ReportReleaseWhereInput[]
+    OR?: ReportReleaseWhereInput[]
+    NOT?: ReportReleaseWhereInput | ReportReleaseWhereInput[]
+    classId?: StringFilter<"ReportRelease"> | string
+    termId?: StringFilter<"ReportRelease"> | string
+    mode?: StringFilter<"ReportRelease"> | string
+    scheduledFor?: DateTimeNullableFilter<"ReportRelease"> | Date | string | null
+    policy?: StringFilter<"ReportRelease"> | string
+    readiness?: JsonNullableFilter<"ReportRelease">
+    actorId?: StringNullableFilter<"ReportRelease"> | string | null
+    createdAt?: DateTimeFilter<"ReportRelease"> | Date | string
+    term?: XOR<TermScalarRelationFilter, TermWhereInput>
+    revisions?: ReportCardRevisionListRelationFilter
+    actions?: ReportCardActionListRelationFilter
+  }, "id">
+
+  export type ReportReleaseOrderByWithAggregationInput = {
+    id?: SortOrder
+    classId?: SortOrder
+    termId?: SortOrder
+    mode?: SortOrder
+    scheduledFor?: SortOrderInput | SortOrder
+    policy?: SortOrder
+    readiness?: SortOrderInput | SortOrder
+    actorId?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: ReportReleaseCountOrderByAggregateInput
+    _max?: ReportReleaseMaxOrderByAggregateInput
+    _min?: ReportReleaseMinOrderByAggregateInput
+  }
+
+  export type ReportReleaseScalarWhereWithAggregatesInput = {
+    AND?: ReportReleaseScalarWhereWithAggregatesInput | ReportReleaseScalarWhereWithAggregatesInput[]
+    OR?: ReportReleaseScalarWhereWithAggregatesInput[]
+    NOT?: ReportReleaseScalarWhereWithAggregatesInput | ReportReleaseScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"ReportRelease"> | string
+    classId?: StringWithAggregatesFilter<"ReportRelease"> | string
+    termId?: StringWithAggregatesFilter<"ReportRelease"> | string
+    mode?: StringWithAggregatesFilter<"ReportRelease"> | string
+    scheduledFor?: DateTimeNullableWithAggregatesFilter<"ReportRelease"> | Date | string | null
+    policy?: StringWithAggregatesFilter<"ReportRelease"> | string
+    readiness?: JsonNullableWithAggregatesFilter<"ReportRelease">
+    actorId?: StringNullableWithAggregatesFilter<"ReportRelease"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"ReportRelease"> | Date | string
   }
 
   export type FeeTypeWhereInput = {
@@ -129089,6 +134310,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentCreateNestedManyWithoutTermInput
     reportCards?: ReportCardCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureCreateNestedManyWithoutTermInput
   }
@@ -129109,6 +134331,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentUncheckedCreateNestedManyWithoutTermInput
     reportCards?: ReportCardUncheckedCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseUncheckedCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryUncheckedCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureUncheckedCreateNestedManyWithoutTermInput
   }
@@ -129129,6 +134352,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUpdateManyWithoutTermNestedInput
   }
@@ -129149,6 +134373,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUncheckedUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUncheckedUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUncheckedUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUncheckedUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUncheckedUpdateManyWithoutTermNestedInput
   }
@@ -129591,6 +134816,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     teachingModel?: $Enums.TeachingModel | null
+    reportReopenPolicy?: string
   }
 
   export type SchoolSettingsUncheckedCreateInput = {
@@ -129613,6 +134839,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     teachingModel?: $Enums.TeachingModel | null
+    reportReopenPolicy?: string
   }
 
   export type SchoolSettingsUpdateInput = {
@@ -129635,6 +134862,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     teachingModel?: NullableEnumTeachingModelFieldUpdateOperationsInput | $Enums.TeachingModel | null
+    reportReopenPolicy?: StringFieldUpdateOperationsInput | string
   }
 
   export type SchoolSettingsUncheckedUpdateInput = {
@@ -129657,6 +134885,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     teachingModel?: NullableEnumTeachingModelFieldUpdateOperationsInput | $Enums.TeachingModel | null
+    reportReopenPolicy?: StringFieldUpdateOperationsInput | string
   }
 
   export type SchoolSettingsCreateManyInput = {
@@ -129679,6 +134908,7 @@ export namespace Prisma {
     createdAt?: Date | string
     updatedAt?: Date | string
     teachingModel?: $Enums.TeachingModel | null
+    reportReopenPolicy?: string
   }
 
   export type SchoolSettingsUpdateManyMutationInput = {
@@ -129701,6 +134931,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     teachingModel?: NullableEnumTeachingModelFieldUpdateOperationsInput | $Enums.TeachingModel | null
+    reportReopenPolicy?: StringFieldUpdateOperationsInput | string
   }
 
   export type SchoolSettingsUncheckedUpdateManyInput = {
@@ -129723,6 +134954,7 @@ export namespace Prisma {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     teachingModel?: NullableEnumTeachingModelFieldUpdateOperationsInput | $Enums.TeachingModel | null
+    reportReopenPolicy?: StringFieldUpdateOperationsInput | string
   }
 
   export type AttendanceCreateInput = {
@@ -130017,7 +135249,6 @@ export namespace Prisma {
   }
 
   export type ReportCardCreateInput = {
-    id?: string
     status?: $Enums.ReportCardStatus
     teacherRemark?: string | null
     principalRemark?: string | null
@@ -130039,6 +135270,10 @@ export namespace Prisma {
     student: StudentCreateNestedOneWithoutReportCardsInput
     term: TermCreateNestedOneWithoutReportCardsInput
     class?: ClassCreateNestedOneWithoutReportCardsInput
+    revisions?: ReportCardRevisionCreateNestedManyWithoutReportCardInput
+    releasedRevision?: ReportCardRevisionCreateNestedOneWithoutReleasedForInput
+    openRevision?: ReportCardRevisionCreateNestedOneWithoutOpenForInput
+    actions?: ReportCardActionCreateNestedManyWithoutReportCardInput
   }
 
   export type ReportCardUncheckedCreateInput = {
@@ -130064,10 +135299,13 @@ export namespace Prisma {
     unpublishReason?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    releasedRevisionId?: string | null
+    openRevisionId?: string | null
+    revisions?: ReportCardRevisionUncheckedCreateNestedManyWithoutReportCardInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutReportCardInput
   }
 
   export type ReportCardUpdateInput = {
-    id?: StringFieldUpdateOperationsInput | string
     status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
     teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
     principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
@@ -130089,6 +135327,10 @@ export namespace Prisma {
     student?: StudentUpdateOneRequiredWithoutReportCardsNestedInput
     term?: TermUpdateOneRequiredWithoutReportCardsNestedInput
     class?: ClassUpdateOneWithoutReportCardsNestedInput
+    revisions?: ReportCardRevisionUpdateManyWithoutReportCardNestedInput
+    releasedRevision?: ReportCardRevisionUpdateOneWithoutReleasedForNestedInput
+    openRevision?: ReportCardRevisionUpdateOneWithoutOpenForNestedInput
+    actions?: ReportCardActionUpdateManyWithoutReportCardNestedInput
   }
 
   export type ReportCardUncheckedUpdateInput = {
@@ -130114,6 +135356,10 @@ export namespace Prisma {
     unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    revisions?: ReportCardRevisionUncheckedUpdateManyWithoutReportCardNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutReportCardNestedInput
   }
 
   export type ReportCardCreateManyInput = {
@@ -130139,10 +135385,11 @@ export namespace Prisma {
     unpublishReason?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    releasedRevisionId?: string | null
+    openRevisionId?: string | null
   }
 
   export type ReportCardUpdateManyMutationInput = {
-    id?: StringFieldUpdateOperationsInput | string
     status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
     teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
     principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
@@ -130186,6 +135433,483 @@ export namespace Prisma {
     unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type ReportCardRevisionCreateInput = {
+    id?: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    reportCard: ReportCardCreateNestedOneWithoutRevisionsInput
+    basedOn?: ReportCardRevisionCreateNestedOneWithoutFollowedByInput
+    followedBy?: ReportCardRevisionCreateNestedManyWithoutBasedOnInput
+    release?: ReportReleaseCreateNestedOneWithoutRevisionsInput
+    releasedFor?: ReportCardCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionUncheckedCreateInput = {
+    id?: string
+    reportCardId: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    basedOnRevisionId?: string | null
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    releaseId?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    followedBy?: ReportCardRevisionUncheckedCreateNestedManyWithoutBasedOnInput
+    releasedFor?: ReportCardUncheckedCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardUncheckedCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    reportCard?: ReportCardUpdateOneRequiredWithoutRevisionsNestedInput
+    basedOn?: ReportCardRevisionUpdateOneWithoutFollowedByNestedInput
+    followedBy?: ReportCardRevisionUpdateManyWithoutBasedOnNestedInput
+    release?: ReportReleaseUpdateOneWithoutRevisionsNestedInput
+    releasedFor?: ReportCardUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    basedOnRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    followedBy?: ReportCardRevisionUncheckedUpdateManyWithoutBasedOnNestedInput
+    releasedFor?: ReportCardUncheckedUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUncheckedUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionCreateManyInput = {
+    id?: string
+    reportCardId: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    basedOnRevisionId?: string | null
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    releaseId?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+  }
+
+  export type ReportCardRevisionUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type ReportCardRevisionUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    basedOnRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type ReportCardActionCreateInput = {
+    id?: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    createdAt?: Date | string
+    reportCard: ReportCardCreateNestedOneWithoutActionsInput
+    revision: ReportCardRevisionCreateNestedOneWithoutActionsInput
+    refersTo?: ReportCardActionCreateNestedOneWithoutReferredByInput
+    referredBy?: ReportCardActionCreateNestedManyWithoutRefersToInput
+    release?: ReportReleaseCreateNestedOneWithoutActionsInput
+  }
+
+  export type ReportCardActionUncheckedCreateInput = {
+    id?: string
+    reportCardId: string
+    revisionId: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    refersToActionId?: string | null
+    releaseId?: string | null
+    createdAt?: Date | string
+    referredBy?: ReportCardActionUncheckedCreateNestedManyWithoutRefersToInput
+  }
+
+  export type ReportCardActionUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    reportCard?: ReportCardUpdateOneRequiredWithoutActionsNestedInput
+    revision?: ReportCardRevisionUpdateOneRequiredWithoutActionsNestedInput
+    refersTo?: ReportCardActionUpdateOneWithoutReferredByNestedInput
+    referredBy?: ReportCardActionUpdateManyWithoutRefersToNestedInput
+    release?: ReportReleaseUpdateOneWithoutActionsNestedInput
+  }
+
+  export type ReportCardActionUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    refersToActionId?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    referredBy?: ReportCardActionUncheckedUpdateManyWithoutRefersToNestedInput
+  }
+
+  export type ReportCardActionCreateManyInput = {
+    id?: string
+    reportCardId: string
+    revisionId: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    refersToActionId?: string | null
+    releaseId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type ReportCardActionUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ReportCardActionUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    refersToActionId?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ReportReleaseCreateInput = {
+    id?: string
+    classId: string
+    mode?: string
+    scheduledFor?: Date | string | null
+    policy: string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: string | null
+    createdAt?: Date | string
+    term: TermCreateNestedOneWithoutReportReleasesInput
+    revisions?: ReportCardRevisionCreateNestedManyWithoutReleaseInput
+    actions?: ReportCardActionCreateNestedManyWithoutReleaseInput
+  }
+
+  export type ReportReleaseUncheckedCreateInput = {
+    id?: string
+    classId: string
+    termId: string
+    mode?: string
+    scheduledFor?: Date | string | null
+    policy: string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: string | null
+    createdAt?: Date | string
+    revisions?: ReportCardRevisionUncheckedCreateNestedManyWithoutReleaseInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutReleaseInput
+  }
+
+  export type ReportReleaseUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    classId?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    scheduledFor?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    policy?: StringFieldUpdateOperationsInput | string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    term?: TermUpdateOneRequiredWithoutReportReleasesNestedInput
+    revisions?: ReportCardRevisionUpdateManyWithoutReleaseNestedInput
+    actions?: ReportCardActionUpdateManyWithoutReleaseNestedInput
+  }
+
+  export type ReportReleaseUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    classId?: StringFieldUpdateOperationsInput | string
+    termId?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    scheduledFor?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    policy?: StringFieldUpdateOperationsInput | string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revisions?: ReportCardRevisionUncheckedUpdateManyWithoutReleaseNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutReleaseNestedInput
+  }
+
+  export type ReportReleaseCreateManyInput = {
+    id?: string
+    classId: string
+    termId: string
+    mode?: string
+    scheduledFor?: Date | string | null
+    policy: string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type ReportReleaseUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    classId?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    scheduledFor?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    policy?: StringFieldUpdateOperationsInput | string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ReportReleaseUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    classId?: StringFieldUpdateOperationsInput | string
+    termId?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    scheduledFor?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    policy?: StringFieldUpdateOperationsInput | string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type FeeTypeCreateInput = {
@@ -138263,6 +143987,16 @@ export namespace Prisma {
     isNot?: SessionWhereInput
   }
 
+  export type ReportReleaseListRelationFilter = {
+    every?: ReportReleaseWhereInput
+    some?: ReportReleaseWhereInput
+    none?: ReportReleaseWhereInput
+  }
+
+  export type ReportReleaseOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
   export type TermCountOrderByAggregateInput = {
     id?: SortOrder
     sessionId?: SortOrder
@@ -138603,6 +144337,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     teachingModel?: SortOrder
+    reportReopenPolicy?: SortOrder
   }
 
   export type SchoolSettingsAvgOrderByAggregateInput = {
@@ -138631,6 +144366,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     teachingModel?: SortOrder
+    reportReopenPolicy?: SortOrder
   }
 
   export type SchoolSettingsMinOrderByAggregateInput = {
@@ -138653,6 +144389,7 @@ export namespace Prisma {
     createdAt?: SortOrder
     updatedAt?: SortOrder
     teachingModel?: SortOrder
+    reportReopenPolicy?: SortOrder
   }
 
   export type SchoolSettingsSumOrderByAggregateInput = {
@@ -138955,6 +144692,31 @@ export namespace Prisma {
     not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
   }
 
+  export type ReportCardRevisionListRelationFilter = {
+    every?: ReportCardRevisionWhereInput
+    some?: ReportCardRevisionWhereInput
+    none?: ReportCardRevisionWhereInput
+  }
+
+  export type ReportCardRevisionNullableScalarRelationFilter = {
+    is?: ReportCardRevisionWhereInput | null
+    isNot?: ReportCardRevisionWhereInput | null
+  }
+
+  export type ReportCardActionListRelationFilter = {
+    every?: ReportCardActionWhereInput
+    some?: ReportCardActionWhereInput
+    none?: ReportCardActionWhereInput
+  }
+
+  export type ReportCardRevisionOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type ReportCardActionOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
   export type ReportCardStudentIdTermIdCompoundUniqueInput = {
     studentId: string
     termId: string
@@ -138983,6 +144745,8 @@ export namespace Prisma {
     unpublishReason?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    releasedRevisionId?: SortOrder
+    openRevisionId?: SortOrder
   }
 
   export type ReportCardAvgOrderByAggregateInput = {
@@ -139014,6 +144778,8 @@ export namespace Prisma {
     unpublishReason?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    releasedRevisionId?: SortOrder
+    openRevisionId?: SortOrder
   }
 
   export type ReportCardMinOrderByAggregateInput = {
@@ -139038,6 +144804,8 @@ export namespace Prisma {
     unpublishReason?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    releasedRevisionId?: SortOrder
+    openRevisionId?: SortOrder
   }
 
   export type ReportCardSumOrderByAggregateInput = {
@@ -139081,6 +144849,296 @@ export namespace Prisma {
     _count?: NestedIntNullableFilter<$PrismaModel>
     _min?: NestedJsonNullableFilter<$PrismaModel>
     _max?: NestedJsonNullableFilter<$PrismaModel>
+  }
+  export type JsonFilter<$PrismaModel = never> =
+    | PatchUndefined<
+        Either<Required<JsonFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonFilterBase<$PrismaModel>>, 'path'>>,
+        Required<JsonFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<JsonFilterBase<$PrismaModel>>, 'path'>>
+
+  export type JsonFilterBase<$PrismaModel = never> = {
+    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    path?: string[]
+    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
+    string_contains?: string | StringFieldRefInput<$PrismaModel>
+    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
+    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
+    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+  }
+
+  export type StringNullableListFilter<$PrismaModel = never> = {
+    equals?: string[] | ListStringFieldRefInput<$PrismaModel> | null
+    has?: string | StringFieldRefInput<$PrismaModel> | null
+    hasEvery?: string[] | ListStringFieldRefInput<$PrismaModel>
+    hasSome?: string[] | ListStringFieldRefInput<$PrismaModel>
+    isEmpty?: boolean
+  }
+
+  export type ReportCardScalarRelationFilter = {
+    is?: ReportCardWhereInput
+    isNot?: ReportCardWhereInput
+  }
+
+  export type ReportReleaseNullableScalarRelationFilter = {
+    is?: ReportReleaseWhereInput | null
+    isNot?: ReportReleaseWhereInput | null
+  }
+
+  export type ReportCardRevisionReportCardIdRevisionNumberCompoundUniqueInput = {
+    reportCardId: string
+    revisionNumber: number
+  }
+
+  export type ReportCardRevisionReportCardIdIdCompoundUniqueInput = {
+    reportCardId: string
+    id: string
+  }
+
+  export type ReportCardRevisionCountOrderByAggregateInput = {
+    id?: SortOrder
+    reportCardId?: SortOrder
+    revisionNumber?: SortOrder
+    status?: SortOrder
+    origin?: SortOrder
+    basedOnRevisionId?: SortOrder
+    snapshot?: SortOrder
+    sourceFingerprint?: SortOrder
+    teacherRemark?: SortOrder
+    principalRemark?: SortOrder
+    totalScore?: SortOrder
+    averageScore?: SortOrder
+    position?: SortOrder
+    totalStudents?: SortOrder
+    templateVersionId?: SortOrder
+    brandingSnapshotId?: SortOrder
+    contentHash?: SortOrder
+    incompleteOverride?: SortOrder
+    missingSubjects?: SortOrder
+    amendmentReason?: SortOrder
+    withdrawReason?: SortOrder
+    releaseId?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    submittedById?: SortOrder
+    submittedAt?: SortOrder
+    approvedById?: SortOrder
+    approvedAt?: SortOrder
+    releasedById?: SortOrder
+    releasedAt?: SortOrder
+    supersededAt?: SortOrder
+    withdrawnById?: SortOrder
+    withdrawnAt?: SortOrder
+  }
+
+  export type ReportCardRevisionAvgOrderByAggregateInput = {
+    revisionNumber?: SortOrder
+    totalScore?: SortOrder
+    averageScore?: SortOrder
+    position?: SortOrder
+    totalStudents?: SortOrder
+  }
+
+  export type ReportCardRevisionMaxOrderByAggregateInput = {
+    id?: SortOrder
+    reportCardId?: SortOrder
+    revisionNumber?: SortOrder
+    status?: SortOrder
+    origin?: SortOrder
+    basedOnRevisionId?: SortOrder
+    teacherRemark?: SortOrder
+    principalRemark?: SortOrder
+    totalScore?: SortOrder
+    averageScore?: SortOrder
+    position?: SortOrder
+    totalStudents?: SortOrder
+    templateVersionId?: SortOrder
+    brandingSnapshotId?: SortOrder
+    contentHash?: SortOrder
+    incompleteOverride?: SortOrder
+    amendmentReason?: SortOrder
+    withdrawReason?: SortOrder
+    releaseId?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    submittedById?: SortOrder
+    submittedAt?: SortOrder
+    approvedById?: SortOrder
+    approvedAt?: SortOrder
+    releasedById?: SortOrder
+    releasedAt?: SortOrder
+    supersededAt?: SortOrder
+    withdrawnById?: SortOrder
+    withdrawnAt?: SortOrder
+  }
+
+  export type ReportCardRevisionMinOrderByAggregateInput = {
+    id?: SortOrder
+    reportCardId?: SortOrder
+    revisionNumber?: SortOrder
+    status?: SortOrder
+    origin?: SortOrder
+    basedOnRevisionId?: SortOrder
+    teacherRemark?: SortOrder
+    principalRemark?: SortOrder
+    totalScore?: SortOrder
+    averageScore?: SortOrder
+    position?: SortOrder
+    totalStudents?: SortOrder
+    templateVersionId?: SortOrder
+    brandingSnapshotId?: SortOrder
+    contentHash?: SortOrder
+    incompleteOverride?: SortOrder
+    amendmentReason?: SortOrder
+    withdrawReason?: SortOrder
+    releaseId?: SortOrder
+    createdById?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    submittedById?: SortOrder
+    submittedAt?: SortOrder
+    approvedById?: SortOrder
+    approvedAt?: SortOrder
+    releasedById?: SortOrder
+    releasedAt?: SortOrder
+    supersededAt?: SortOrder
+    withdrawnById?: SortOrder
+    withdrawnAt?: SortOrder
+  }
+
+  export type ReportCardRevisionSumOrderByAggregateInput = {
+    revisionNumber?: SortOrder
+    totalScore?: SortOrder
+    averageScore?: SortOrder
+    position?: SortOrder
+    totalStudents?: SortOrder
+  }
+  export type JsonWithAggregatesFilter<$PrismaModel = never> =
+    | PatchUndefined<
+        Either<Required<JsonWithAggregatesFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonWithAggregatesFilterBase<$PrismaModel>>, 'path'>>,
+        Required<JsonWithAggregatesFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<JsonWithAggregatesFilterBase<$PrismaModel>>, 'path'>>
+
+  export type JsonWithAggregatesFilterBase<$PrismaModel = never> = {
+    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    path?: string[]
+    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
+    string_contains?: string | StringFieldRefInput<$PrismaModel>
+    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
+    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
+    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedJsonFilter<$PrismaModel>
+    _max?: NestedJsonFilter<$PrismaModel>
+  }
+
+  export type ReportCardRevisionScalarRelationFilter = {
+    is?: ReportCardRevisionWhereInput
+    isNot?: ReportCardRevisionWhereInput
+  }
+
+  export type ReportCardActionNullableScalarRelationFilter = {
+    is?: ReportCardActionWhereInput | null
+    isNot?: ReportCardActionWhereInput | null
+  }
+
+  export type ReportCardActionCountOrderByAggregateInput = {
+    id?: SortOrder
+    reportCardId?: SortOrder
+    revisionId?: SortOrder
+    action?: SortOrder
+    step?: SortOrder
+    actorId?: SortOrder
+    reason?: SortOrder
+    fromStatus?: SortOrder
+    toStatus?: SortOrder
+    contentHash?: SortOrder
+    refersToActionId?: SortOrder
+    releaseId?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type ReportCardActionMaxOrderByAggregateInput = {
+    id?: SortOrder
+    reportCardId?: SortOrder
+    revisionId?: SortOrder
+    action?: SortOrder
+    step?: SortOrder
+    actorId?: SortOrder
+    reason?: SortOrder
+    fromStatus?: SortOrder
+    toStatus?: SortOrder
+    contentHash?: SortOrder
+    refersToActionId?: SortOrder
+    releaseId?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type ReportCardActionMinOrderByAggregateInput = {
+    id?: SortOrder
+    reportCardId?: SortOrder
+    revisionId?: SortOrder
+    action?: SortOrder
+    step?: SortOrder
+    actorId?: SortOrder
+    reason?: SortOrder
+    fromStatus?: SortOrder
+    toStatus?: SortOrder
+    contentHash?: SortOrder
+    refersToActionId?: SortOrder
+    releaseId?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type ReportReleaseCountOrderByAggregateInput = {
+    id?: SortOrder
+    classId?: SortOrder
+    termId?: SortOrder
+    mode?: SortOrder
+    scheduledFor?: SortOrder
+    policy?: SortOrder
+    readiness?: SortOrder
+    actorId?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type ReportReleaseMaxOrderByAggregateInput = {
+    id?: SortOrder
+    classId?: SortOrder
+    termId?: SortOrder
+    mode?: SortOrder
+    scheduledFor?: SortOrder
+    policy?: SortOrder
+    actorId?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type ReportReleaseMinOrderByAggregateInput = {
+    id?: SortOrder
+    classId?: SortOrder
+    termId?: SortOrder
+    mode?: SortOrder
+    scheduledFor?: SortOrder
+    policy?: SortOrder
+    actorId?: SortOrder
+    createdAt?: SortOrder
   }
 
   export type LedgerAccountScalarRelationFilter = {
@@ -139957,14 +146015,6 @@ export namespace Prisma {
     not?: NestedEnumFeePaymentStatusFilter<$PrismaModel> | $Enums.FeePaymentStatus
   }
 
-  export type StringNullableListFilter<$PrismaModel = never> = {
-    equals?: string[] | ListStringFieldRefInput<$PrismaModel> | null
-    has?: string | StringFieldRefInput<$PrismaModel> | null
-    hasEvery?: string[] | ListStringFieldRefInput<$PrismaModel>
-    hasSome?: string[] | ListStringFieldRefInput<$PrismaModel>
-    isEmpty?: boolean
-  }
-
   export type GuardianNullableScalarRelationFilter = {
     is?: GuardianWhereInput | null
     isNot?: GuardianWhereInput | null
@@ -140265,29 +146315,6 @@ export namespace Prisma {
     _min?: NestedEnumRefundStatusFilter<$PrismaModel>
     _max?: NestedEnumRefundStatusFilter<$PrismaModel>
   }
-  export type JsonFilter<$PrismaModel = never> =
-    | PatchUndefined<
-        Either<Required<JsonFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonFilterBase<$PrismaModel>>, 'path'>>,
-        Required<JsonFilterBase<$PrismaModel>>
-      >
-    | OptionalFlat<Omit<Required<JsonFilterBase<$PrismaModel>>, 'path'>>
-
-  export type JsonFilterBase<$PrismaModel = never> = {
-    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-    path?: string[]
-    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
-    string_contains?: string | StringFieldRefInput<$PrismaModel>
-    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
-    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
-    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-  }
 
   export type ReceiptCountOrderByAggregateInput = {
     id?: SortOrder
@@ -140312,32 +146339,6 @@ export namespace Prisma {
     paymentId?: SortOrder
     issuedAt?: SortOrder
     createdAt?: SortOrder
-  }
-  export type JsonWithAggregatesFilter<$PrismaModel = never> =
-    | PatchUndefined<
-        Either<Required<JsonWithAggregatesFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonWithAggregatesFilterBase<$PrismaModel>>, 'path'>>,
-        Required<JsonWithAggregatesFilterBase<$PrismaModel>>
-      >
-    | OptionalFlat<Omit<Required<JsonWithAggregatesFilterBase<$PrismaModel>>, 'path'>>
-
-  export type JsonWithAggregatesFilterBase<$PrismaModel = never> = {
-    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-    path?: string[]
-    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
-    string_contains?: string | StringFieldRefInput<$PrismaModel>
-    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
-    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
-    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-    _count?: NestedIntFilter<$PrismaModel>
-    _min?: NestedJsonFilter<$PrismaModel>
-    _max?: NestedJsonFilter<$PrismaModel>
   }
 
   export type EnumRoleKindFilter<$PrismaModel = never> = {
@@ -145318,6 +151319,13 @@ export namespace Prisma {
     connect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
   }
 
+  export type ReportReleaseCreateNestedManyWithoutTermInput = {
+    create?: XOR<ReportReleaseCreateWithoutTermInput, ReportReleaseUncheckedCreateWithoutTermInput> | ReportReleaseCreateWithoutTermInput[] | ReportReleaseUncheckedCreateWithoutTermInput[]
+    connectOrCreate?: ReportReleaseCreateOrConnectWithoutTermInput | ReportReleaseCreateOrConnectWithoutTermInput[]
+    createMany?: ReportReleaseCreateManyTermInputEnvelope
+    connect?: ReportReleaseWhereUniqueInput | ReportReleaseWhereUniqueInput[]
+  }
+
   export type JournalEntryCreateNestedManyWithoutTermInput = {
     create?: XOR<JournalEntryCreateWithoutTermInput, JournalEntryUncheckedCreateWithoutTermInput> | JournalEntryCreateWithoutTermInput[] | JournalEntryUncheckedCreateWithoutTermInput[]
     connectOrCreate?: JournalEntryCreateOrConnectWithoutTermInput | JournalEntryCreateOrConnectWithoutTermInput[]
@@ -145379,6 +151387,13 @@ export namespace Prisma {
     connectOrCreate?: ReportCardCreateOrConnectWithoutTermInput | ReportCardCreateOrConnectWithoutTermInput[]
     createMany?: ReportCardCreateManyTermInputEnvelope
     connect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+  }
+
+  export type ReportReleaseUncheckedCreateNestedManyWithoutTermInput = {
+    create?: XOR<ReportReleaseCreateWithoutTermInput, ReportReleaseUncheckedCreateWithoutTermInput> | ReportReleaseCreateWithoutTermInput[] | ReportReleaseUncheckedCreateWithoutTermInput[]
+    connectOrCreate?: ReportReleaseCreateOrConnectWithoutTermInput | ReportReleaseCreateOrConnectWithoutTermInput[]
+    createMany?: ReportReleaseCreateManyTermInputEnvelope
+    connect?: ReportReleaseWhereUniqueInput | ReportReleaseWhereUniqueInput[]
   }
 
   export type JournalEntryUncheckedCreateNestedManyWithoutTermInput = {
@@ -145505,6 +151520,20 @@ export namespace Prisma {
     deleteMany?: ReportCardScalarWhereInput | ReportCardScalarWhereInput[]
   }
 
+  export type ReportReleaseUpdateManyWithoutTermNestedInput = {
+    create?: XOR<ReportReleaseCreateWithoutTermInput, ReportReleaseUncheckedCreateWithoutTermInput> | ReportReleaseCreateWithoutTermInput[] | ReportReleaseUncheckedCreateWithoutTermInput[]
+    connectOrCreate?: ReportReleaseCreateOrConnectWithoutTermInput | ReportReleaseCreateOrConnectWithoutTermInput[]
+    upsert?: ReportReleaseUpsertWithWhereUniqueWithoutTermInput | ReportReleaseUpsertWithWhereUniqueWithoutTermInput[]
+    createMany?: ReportReleaseCreateManyTermInputEnvelope
+    set?: ReportReleaseWhereUniqueInput | ReportReleaseWhereUniqueInput[]
+    disconnect?: ReportReleaseWhereUniqueInput | ReportReleaseWhereUniqueInput[]
+    delete?: ReportReleaseWhereUniqueInput | ReportReleaseWhereUniqueInput[]
+    connect?: ReportReleaseWhereUniqueInput | ReportReleaseWhereUniqueInput[]
+    update?: ReportReleaseUpdateWithWhereUniqueWithoutTermInput | ReportReleaseUpdateWithWhereUniqueWithoutTermInput[]
+    updateMany?: ReportReleaseUpdateManyWithWhereWithoutTermInput | ReportReleaseUpdateManyWithWhereWithoutTermInput[]
+    deleteMany?: ReportReleaseScalarWhereInput | ReportReleaseScalarWhereInput[]
+  }
+
   export type JournalEntryUpdateManyWithoutTermNestedInput = {
     create?: XOR<JournalEntryCreateWithoutTermInput, JournalEntryUncheckedCreateWithoutTermInput> | JournalEntryCreateWithoutTermInput[] | JournalEntryUncheckedCreateWithoutTermInput[]
     connectOrCreate?: JournalEntryCreateOrConnectWithoutTermInput | JournalEntryCreateOrConnectWithoutTermInput[]
@@ -145629,6 +151658,20 @@ export namespace Prisma {
     update?: ReportCardUpdateWithWhereUniqueWithoutTermInput | ReportCardUpdateWithWhereUniqueWithoutTermInput[]
     updateMany?: ReportCardUpdateManyWithWhereWithoutTermInput | ReportCardUpdateManyWithWhereWithoutTermInput[]
     deleteMany?: ReportCardScalarWhereInput | ReportCardScalarWhereInput[]
+  }
+
+  export type ReportReleaseUncheckedUpdateManyWithoutTermNestedInput = {
+    create?: XOR<ReportReleaseCreateWithoutTermInput, ReportReleaseUncheckedCreateWithoutTermInput> | ReportReleaseCreateWithoutTermInput[] | ReportReleaseUncheckedCreateWithoutTermInput[]
+    connectOrCreate?: ReportReleaseCreateOrConnectWithoutTermInput | ReportReleaseCreateOrConnectWithoutTermInput[]
+    upsert?: ReportReleaseUpsertWithWhereUniqueWithoutTermInput | ReportReleaseUpsertWithWhereUniqueWithoutTermInput[]
+    createMany?: ReportReleaseCreateManyTermInputEnvelope
+    set?: ReportReleaseWhereUniqueInput | ReportReleaseWhereUniqueInput[]
+    disconnect?: ReportReleaseWhereUniqueInput | ReportReleaseWhereUniqueInput[]
+    delete?: ReportReleaseWhereUniqueInput | ReportReleaseWhereUniqueInput[]
+    connect?: ReportReleaseWhereUniqueInput | ReportReleaseWhereUniqueInput[]
+    update?: ReportReleaseUpdateWithWhereUniqueWithoutTermInput | ReportReleaseUpdateWithWhereUniqueWithoutTermInput[]
+    updateMany?: ReportReleaseUpdateManyWithWhereWithoutTermInput | ReportReleaseUpdateManyWithWhereWithoutTermInput[]
+    deleteMany?: ReportReleaseScalarWhereInput | ReportReleaseScalarWhereInput[]
   }
 
   export type JournalEntryUncheckedUpdateManyWithoutTermNestedInput = {
@@ -146527,6 +152570,46 @@ export namespace Prisma {
     connect?: ClassWhereUniqueInput
   }
 
+  export type ReportCardRevisionCreateNestedManyWithoutReportCardInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutReportCardInput, ReportCardRevisionUncheckedCreateWithoutReportCardInput> | ReportCardRevisionCreateWithoutReportCardInput[] | ReportCardRevisionUncheckedCreateWithoutReportCardInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutReportCardInput | ReportCardRevisionCreateOrConnectWithoutReportCardInput[]
+    createMany?: ReportCardRevisionCreateManyReportCardInputEnvelope
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+  }
+
+  export type ReportCardRevisionCreateNestedOneWithoutReleasedForInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutReleasedForInput, ReportCardRevisionUncheckedCreateWithoutReleasedForInput>
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutReleasedForInput
+    connect?: ReportCardRevisionWhereUniqueInput
+  }
+
+  export type ReportCardRevisionCreateNestedOneWithoutOpenForInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutOpenForInput, ReportCardRevisionUncheckedCreateWithoutOpenForInput>
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutOpenForInput
+    connect?: ReportCardRevisionWhereUniqueInput
+  }
+
+  export type ReportCardActionCreateNestedManyWithoutReportCardInput = {
+    create?: XOR<ReportCardActionCreateWithoutReportCardInput, ReportCardActionUncheckedCreateWithoutReportCardInput> | ReportCardActionCreateWithoutReportCardInput[] | ReportCardActionUncheckedCreateWithoutReportCardInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutReportCardInput | ReportCardActionCreateOrConnectWithoutReportCardInput[]
+    createMany?: ReportCardActionCreateManyReportCardInputEnvelope
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+  }
+
+  export type ReportCardRevisionUncheckedCreateNestedManyWithoutReportCardInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutReportCardInput, ReportCardRevisionUncheckedCreateWithoutReportCardInput> | ReportCardRevisionCreateWithoutReportCardInput[] | ReportCardRevisionUncheckedCreateWithoutReportCardInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutReportCardInput | ReportCardRevisionCreateOrConnectWithoutReportCardInput[]
+    createMany?: ReportCardRevisionCreateManyReportCardInputEnvelope
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+  }
+
+  export type ReportCardActionUncheckedCreateNestedManyWithoutReportCardInput = {
+    create?: XOR<ReportCardActionCreateWithoutReportCardInput, ReportCardActionUncheckedCreateWithoutReportCardInput> | ReportCardActionCreateWithoutReportCardInput[] | ReportCardActionUncheckedCreateWithoutReportCardInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutReportCardInput | ReportCardActionCreateOrConnectWithoutReportCardInput[]
+    createMany?: ReportCardActionCreateManyReportCardInputEnvelope
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+  }
+
   export type EnumReportCardStatusFieldUpdateOperationsInput = {
     set?: $Enums.ReportCardStatus
   }
@@ -146555,6 +152638,505 @@ export namespace Prisma {
     delete?: ClassWhereInput | boolean
     connect?: ClassWhereUniqueInput
     update?: XOR<XOR<ClassUpdateToOneWithWhereWithoutReportCardsInput, ClassUpdateWithoutReportCardsInput>, ClassUncheckedUpdateWithoutReportCardsInput>
+  }
+
+  export type ReportCardRevisionUpdateManyWithoutReportCardNestedInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutReportCardInput, ReportCardRevisionUncheckedCreateWithoutReportCardInput> | ReportCardRevisionCreateWithoutReportCardInput[] | ReportCardRevisionUncheckedCreateWithoutReportCardInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutReportCardInput | ReportCardRevisionCreateOrConnectWithoutReportCardInput[]
+    upsert?: ReportCardRevisionUpsertWithWhereUniqueWithoutReportCardInput | ReportCardRevisionUpsertWithWhereUniqueWithoutReportCardInput[]
+    createMany?: ReportCardRevisionCreateManyReportCardInputEnvelope
+    set?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    disconnect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    delete?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    update?: ReportCardRevisionUpdateWithWhereUniqueWithoutReportCardInput | ReportCardRevisionUpdateWithWhereUniqueWithoutReportCardInput[]
+    updateMany?: ReportCardRevisionUpdateManyWithWhereWithoutReportCardInput | ReportCardRevisionUpdateManyWithWhereWithoutReportCardInput[]
+    deleteMany?: ReportCardRevisionScalarWhereInput | ReportCardRevisionScalarWhereInput[]
+  }
+
+  export type ReportCardRevisionUpdateOneWithoutReleasedForNestedInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutReleasedForInput, ReportCardRevisionUncheckedCreateWithoutReleasedForInput>
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutReleasedForInput
+    upsert?: ReportCardRevisionUpsertWithoutReleasedForInput
+    disconnect?: ReportCardRevisionWhereInput | boolean
+    delete?: ReportCardRevisionWhereInput | boolean
+    connect?: ReportCardRevisionWhereUniqueInput
+    update?: XOR<XOR<ReportCardRevisionUpdateToOneWithWhereWithoutReleasedForInput, ReportCardRevisionUpdateWithoutReleasedForInput>, ReportCardRevisionUncheckedUpdateWithoutReleasedForInput>
+  }
+
+  export type ReportCardRevisionUpdateOneWithoutOpenForNestedInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutOpenForInput, ReportCardRevisionUncheckedCreateWithoutOpenForInput>
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutOpenForInput
+    upsert?: ReportCardRevisionUpsertWithoutOpenForInput
+    disconnect?: ReportCardRevisionWhereInput | boolean
+    delete?: ReportCardRevisionWhereInput | boolean
+    connect?: ReportCardRevisionWhereUniqueInput
+    update?: XOR<XOR<ReportCardRevisionUpdateToOneWithWhereWithoutOpenForInput, ReportCardRevisionUpdateWithoutOpenForInput>, ReportCardRevisionUncheckedUpdateWithoutOpenForInput>
+  }
+
+  export type ReportCardActionUpdateManyWithoutReportCardNestedInput = {
+    create?: XOR<ReportCardActionCreateWithoutReportCardInput, ReportCardActionUncheckedCreateWithoutReportCardInput> | ReportCardActionCreateWithoutReportCardInput[] | ReportCardActionUncheckedCreateWithoutReportCardInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutReportCardInput | ReportCardActionCreateOrConnectWithoutReportCardInput[]
+    upsert?: ReportCardActionUpsertWithWhereUniqueWithoutReportCardInput | ReportCardActionUpsertWithWhereUniqueWithoutReportCardInput[]
+    createMany?: ReportCardActionCreateManyReportCardInputEnvelope
+    set?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    disconnect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    delete?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    update?: ReportCardActionUpdateWithWhereUniqueWithoutReportCardInput | ReportCardActionUpdateWithWhereUniqueWithoutReportCardInput[]
+    updateMany?: ReportCardActionUpdateManyWithWhereWithoutReportCardInput | ReportCardActionUpdateManyWithWhereWithoutReportCardInput[]
+    deleteMany?: ReportCardActionScalarWhereInput | ReportCardActionScalarWhereInput[]
+  }
+
+  export type ReportCardRevisionUncheckedUpdateManyWithoutReportCardNestedInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutReportCardInput, ReportCardRevisionUncheckedCreateWithoutReportCardInput> | ReportCardRevisionCreateWithoutReportCardInput[] | ReportCardRevisionUncheckedCreateWithoutReportCardInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutReportCardInput | ReportCardRevisionCreateOrConnectWithoutReportCardInput[]
+    upsert?: ReportCardRevisionUpsertWithWhereUniqueWithoutReportCardInput | ReportCardRevisionUpsertWithWhereUniqueWithoutReportCardInput[]
+    createMany?: ReportCardRevisionCreateManyReportCardInputEnvelope
+    set?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    disconnect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    delete?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    update?: ReportCardRevisionUpdateWithWhereUniqueWithoutReportCardInput | ReportCardRevisionUpdateWithWhereUniqueWithoutReportCardInput[]
+    updateMany?: ReportCardRevisionUpdateManyWithWhereWithoutReportCardInput | ReportCardRevisionUpdateManyWithWhereWithoutReportCardInput[]
+    deleteMany?: ReportCardRevisionScalarWhereInput | ReportCardRevisionScalarWhereInput[]
+  }
+
+  export type ReportCardActionUncheckedUpdateManyWithoutReportCardNestedInput = {
+    create?: XOR<ReportCardActionCreateWithoutReportCardInput, ReportCardActionUncheckedCreateWithoutReportCardInput> | ReportCardActionCreateWithoutReportCardInput[] | ReportCardActionUncheckedCreateWithoutReportCardInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutReportCardInput | ReportCardActionCreateOrConnectWithoutReportCardInput[]
+    upsert?: ReportCardActionUpsertWithWhereUniqueWithoutReportCardInput | ReportCardActionUpsertWithWhereUniqueWithoutReportCardInput[]
+    createMany?: ReportCardActionCreateManyReportCardInputEnvelope
+    set?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    disconnect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    delete?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    update?: ReportCardActionUpdateWithWhereUniqueWithoutReportCardInput | ReportCardActionUpdateWithWhereUniqueWithoutReportCardInput[]
+    updateMany?: ReportCardActionUpdateManyWithWhereWithoutReportCardInput | ReportCardActionUpdateManyWithWhereWithoutReportCardInput[]
+    deleteMany?: ReportCardActionScalarWhereInput | ReportCardActionScalarWhereInput[]
+  }
+
+  export type ReportCardRevisionCreatesourceFingerprintInput = {
+    set: string[]
+  }
+
+  export type ReportCardCreateNestedOneWithoutRevisionsInput = {
+    create?: XOR<ReportCardCreateWithoutRevisionsInput, ReportCardUncheckedCreateWithoutRevisionsInput>
+    connectOrCreate?: ReportCardCreateOrConnectWithoutRevisionsInput
+    connect?: ReportCardWhereUniqueInput
+  }
+
+  export type ReportCardRevisionCreateNestedOneWithoutFollowedByInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutFollowedByInput, ReportCardRevisionUncheckedCreateWithoutFollowedByInput>
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutFollowedByInput
+    connect?: ReportCardRevisionWhereUniqueInput
+  }
+
+  export type ReportCardRevisionCreateNestedManyWithoutBasedOnInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutBasedOnInput, ReportCardRevisionUncheckedCreateWithoutBasedOnInput> | ReportCardRevisionCreateWithoutBasedOnInput[] | ReportCardRevisionUncheckedCreateWithoutBasedOnInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutBasedOnInput | ReportCardRevisionCreateOrConnectWithoutBasedOnInput[]
+    createMany?: ReportCardRevisionCreateManyBasedOnInputEnvelope
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+  }
+
+  export type ReportReleaseCreateNestedOneWithoutRevisionsInput = {
+    create?: XOR<ReportReleaseCreateWithoutRevisionsInput, ReportReleaseUncheckedCreateWithoutRevisionsInput>
+    connectOrCreate?: ReportReleaseCreateOrConnectWithoutRevisionsInput
+    connect?: ReportReleaseWhereUniqueInput
+  }
+
+  export type ReportCardCreateNestedManyWithoutReleasedRevisionInput = {
+    create?: XOR<ReportCardCreateWithoutReleasedRevisionInput, ReportCardUncheckedCreateWithoutReleasedRevisionInput> | ReportCardCreateWithoutReleasedRevisionInput[] | ReportCardUncheckedCreateWithoutReleasedRevisionInput[]
+    connectOrCreate?: ReportCardCreateOrConnectWithoutReleasedRevisionInput | ReportCardCreateOrConnectWithoutReleasedRevisionInput[]
+    createMany?: ReportCardCreateManyReleasedRevisionInputEnvelope
+    connect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+  }
+
+  export type ReportCardCreateNestedManyWithoutOpenRevisionInput = {
+    create?: XOR<ReportCardCreateWithoutOpenRevisionInput, ReportCardUncheckedCreateWithoutOpenRevisionInput> | ReportCardCreateWithoutOpenRevisionInput[] | ReportCardUncheckedCreateWithoutOpenRevisionInput[]
+    connectOrCreate?: ReportCardCreateOrConnectWithoutOpenRevisionInput | ReportCardCreateOrConnectWithoutOpenRevisionInput[]
+    createMany?: ReportCardCreateManyOpenRevisionInputEnvelope
+    connect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+  }
+
+  export type ReportCardActionCreateNestedManyWithoutRevisionInput = {
+    create?: XOR<ReportCardActionCreateWithoutRevisionInput, ReportCardActionUncheckedCreateWithoutRevisionInput> | ReportCardActionCreateWithoutRevisionInput[] | ReportCardActionUncheckedCreateWithoutRevisionInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutRevisionInput | ReportCardActionCreateOrConnectWithoutRevisionInput[]
+    createMany?: ReportCardActionCreateManyRevisionInputEnvelope
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+  }
+
+  export type ReportCardRevisionUncheckedCreateNestedManyWithoutBasedOnInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutBasedOnInput, ReportCardRevisionUncheckedCreateWithoutBasedOnInput> | ReportCardRevisionCreateWithoutBasedOnInput[] | ReportCardRevisionUncheckedCreateWithoutBasedOnInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutBasedOnInput | ReportCardRevisionCreateOrConnectWithoutBasedOnInput[]
+    createMany?: ReportCardRevisionCreateManyBasedOnInputEnvelope
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+  }
+
+  export type ReportCardUncheckedCreateNestedManyWithoutReleasedRevisionInput = {
+    create?: XOR<ReportCardCreateWithoutReleasedRevisionInput, ReportCardUncheckedCreateWithoutReleasedRevisionInput> | ReportCardCreateWithoutReleasedRevisionInput[] | ReportCardUncheckedCreateWithoutReleasedRevisionInput[]
+    connectOrCreate?: ReportCardCreateOrConnectWithoutReleasedRevisionInput | ReportCardCreateOrConnectWithoutReleasedRevisionInput[]
+    createMany?: ReportCardCreateManyReleasedRevisionInputEnvelope
+    connect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+  }
+
+  export type ReportCardUncheckedCreateNestedManyWithoutOpenRevisionInput = {
+    create?: XOR<ReportCardCreateWithoutOpenRevisionInput, ReportCardUncheckedCreateWithoutOpenRevisionInput> | ReportCardCreateWithoutOpenRevisionInput[] | ReportCardUncheckedCreateWithoutOpenRevisionInput[]
+    connectOrCreate?: ReportCardCreateOrConnectWithoutOpenRevisionInput | ReportCardCreateOrConnectWithoutOpenRevisionInput[]
+    createMany?: ReportCardCreateManyOpenRevisionInputEnvelope
+    connect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+  }
+
+  export type ReportCardActionUncheckedCreateNestedManyWithoutRevisionInput = {
+    create?: XOR<ReportCardActionCreateWithoutRevisionInput, ReportCardActionUncheckedCreateWithoutRevisionInput> | ReportCardActionCreateWithoutRevisionInput[] | ReportCardActionUncheckedCreateWithoutRevisionInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutRevisionInput | ReportCardActionCreateOrConnectWithoutRevisionInput[]
+    createMany?: ReportCardActionCreateManyRevisionInputEnvelope
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+  }
+
+  export type ReportCardRevisionUpdatesourceFingerprintInput = {
+    set?: string[]
+    push?: string | string[]
+  }
+
+  export type ReportCardUpdateOneRequiredWithoutRevisionsNestedInput = {
+    create?: XOR<ReportCardCreateWithoutRevisionsInput, ReportCardUncheckedCreateWithoutRevisionsInput>
+    connectOrCreate?: ReportCardCreateOrConnectWithoutRevisionsInput
+    upsert?: ReportCardUpsertWithoutRevisionsInput
+    connect?: ReportCardWhereUniqueInput
+    update?: XOR<XOR<ReportCardUpdateToOneWithWhereWithoutRevisionsInput, ReportCardUpdateWithoutRevisionsInput>, ReportCardUncheckedUpdateWithoutRevisionsInput>
+  }
+
+  export type ReportCardRevisionUpdateOneWithoutFollowedByNestedInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutFollowedByInput, ReportCardRevisionUncheckedCreateWithoutFollowedByInput>
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutFollowedByInput
+    upsert?: ReportCardRevisionUpsertWithoutFollowedByInput
+    disconnect?: ReportCardRevisionWhereInput | boolean
+    delete?: ReportCardRevisionWhereInput | boolean
+    connect?: ReportCardRevisionWhereUniqueInput
+    update?: XOR<XOR<ReportCardRevisionUpdateToOneWithWhereWithoutFollowedByInput, ReportCardRevisionUpdateWithoutFollowedByInput>, ReportCardRevisionUncheckedUpdateWithoutFollowedByInput>
+  }
+
+  export type ReportCardRevisionUpdateManyWithoutBasedOnNestedInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutBasedOnInput, ReportCardRevisionUncheckedCreateWithoutBasedOnInput> | ReportCardRevisionCreateWithoutBasedOnInput[] | ReportCardRevisionUncheckedCreateWithoutBasedOnInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutBasedOnInput | ReportCardRevisionCreateOrConnectWithoutBasedOnInput[]
+    upsert?: ReportCardRevisionUpsertWithWhereUniqueWithoutBasedOnInput | ReportCardRevisionUpsertWithWhereUniqueWithoutBasedOnInput[]
+    createMany?: ReportCardRevisionCreateManyBasedOnInputEnvelope
+    set?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    disconnect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    delete?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    update?: ReportCardRevisionUpdateWithWhereUniqueWithoutBasedOnInput | ReportCardRevisionUpdateWithWhereUniqueWithoutBasedOnInput[]
+    updateMany?: ReportCardRevisionUpdateManyWithWhereWithoutBasedOnInput | ReportCardRevisionUpdateManyWithWhereWithoutBasedOnInput[]
+    deleteMany?: ReportCardRevisionScalarWhereInput | ReportCardRevisionScalarWhereInput[]
+  }
+
+  export type ReportReleaseUpdateOneWithoutRevisionsNestedInput = {
+    create?: XOR<ReportReleaseCreateWithoutRevisionsInput, ReportReleaseUncheckedCreateWithoutRevisionsInput>
+    connectOrCreate?: ReportReleaseCreateOrConnectWithoutRevisionsInput
+    upsert?: ReportReleaseUpsertWithoutRevisionsInput
+    disconnect?: ReportReleaseWhereInput | boolean
+    delete?: ReportReleaseWhereInput | boolean
+    connect?: ReportReleaseWhereUniqueInput
+    update?: XOR<XOR<ReportReleaseUpdateToOneWithWhereWithoutRevisionsInput, ReportReleaseUpdateWithoutRevisionsInput>, ReportReleaseUncheckedUpdateWithoutRevisionsInput>
+  }
+
+  export type ReportCardUpdateManyWithoutReleasedRevisionNestedInput = {
+    create?: XOR<ReportCardCreateWithoutReleasedRevisionInput, ReportCardUncheckedCreateWithoutReleasedRevisionInput> | ReportCardCreateWithoutReleasedRevisionInput[] | ReportCardUncheckedCreateWithoutReleasedRevisionInput[]
+    connectOrCreate?: ReportCardCreateOrConnectWithoutReleasedRevisionInput | ReportCardCreateOrConnectWithoutReleasedRevisionInput[]
+    upsert?: ReportCardUpsertWithWhereUniqueWithoutReleasedRevisionInput | ReportCardUpsertWithWhereUniqueWithoutReleasedRevisionInput[]
+    createMany?: ReportCardCreateManyReleasedRevisionInputEnvelope
+    set?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    disconnect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    delete?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    connect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    update?: ReportCardUpdateWithWhereUniqueWithoutReleasedRevisionInput | ReportCardUpdateWithWhereUniqueWithoutReleasedRevisionInput[]
+    updateMany?: ReportCardUpdateManyWithWhereWithoutReleasedRevisionInput | ReportCardUpdateManyWithWhereWithoutReleasedRevisionInput[]
+    deleteMany?: ReportCardScalarWhereInput | ReportCardScalarWhereInput[]
+  }
+
+  export type ReportCardUpdateManyWithoutOpenRevisionNestedInput = {
+    create?: XOR<ReportCardCreateWithoutOpenRevisionInput, ReportCardUncheckedCreateWithoutOpenRevisionInput> | ReportCardCreateWithoutOpenRevisionInput[] | ReportCardUncheckedCreateWithoutOpenRevisionInput[]
+    connectOrCreate?: ReportCardCreateOrConnectWithoutOpenRevisionInput | ReportCardCreateOrConnectWithoutOpenRevisionInput[]
+    upsert?: ReportCardUpsertWithWhereUniqueWithoutOpenRevisionInput | ReportCardUpsertWithWhereUniqueWithoutOpenRevisionInput[]
+    createMany?: ReportCardCreateManyOpenRevisionInputEnvelope
+    set?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    disconnect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    delete?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    connect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    update?: ReportCardUpdateWithWhereUniqueWithoutOpenRevisionInput | ReportCardUpdateWithWhereUniqueWithoutOpenRevisionInput[]
+    updateMany?: ReportCardUpdateManyWithWhereWithoutOpenRevisionInput | ReportCardUpdateManyWithWhereWithoutOpenRevisionInput[]
+    deleteMany?: ReportCardScalarWhereInput | ReportCardScalarWhereInput[]
+  }
+
+  export type ReportCardActionUpdateManyWithoutRevisionNestedInput = {
+    create?: XOR<ReportCardActionCreateWithoutRevisionInput, ReportCardActionUncheckedCreateWithoutRevisionInput> | ReportCardActionCreateWithoutRevisionInput[] | ReportCardActionUncheckedCreateWithoutRevisionInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutRevisionInput | ReportCardActionCreateOrConnectWithoutRevisionInput[]
+    upsert?: ReportCardActionUpsertWithWhereUniqueWithoutRevisionInput | ReportCardActionUpsertWithWhereUniqueWithoutRevisionInput[]
+    createMany?: ReportCardActionCreateManyRevisionInputEnvelope
+    set?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    disconnect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    delete?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    update?: ReportCardActionUpdateWithWhereUniqueWithoutRevisionInput | ReportCardActionUpdateWithWhereUniqueWithoutRevisionInput[]
+    updateMany?: ReportCardActionUpdateManyWithWhereWithoutRevisionInput | ReportCardActionUpdateManyWithWhereWithoutRevisionInput[]
+    deleteMany?: ReportCardActionScalarWhereInput | ReportCardActionScalarWhereInput[]
+  }
+
+  export type ReportCardRevisionUncheckedUpdateManyWithoutBasedOnNestedInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutBasedOnInput, ReportCardRevisionUncheckedCreateWithoutBasedOnInput> | ReportCardRevisionCreateWithoutBasedOnInput[] | ReportCardRevisionUncheckedCreateWithoutBasedOnInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutBasedOnInput | ReportCardRevisionCreateOrConnectWithoutBasedOnInput[]
+    upsert?: ReportCardRevisionUpsertWithWhereUniqueWithoutBasedOnInput | ReportCardRevisionUpsertWithWhereUniqueWithoutBasedOnInput[]
+    createMany?: ReportCardRevisionCreateManyBasedOnInputEnvelope
+    set?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    disconnect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    delete?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    update?: ReportCardRevisionUpdateWithWhereUniqueWithoutBasedOnInput | ReportCardRevisionUpdateWithWhereUniqueWithoutBasedOnInput[]
+    updateMany?: ReportCardRevisionUpdateManyWithWhereWithoutBasedOnInput | ReportCardRevisionUpdateManyWithWhereWithoutBasedOnInput[]
+    deleteMany?: ReportCardRevisionScalarWhereInput | ReportCardRevisionScalarWhereInput[]
+  }
+
+  export type ReportCardUncheckedUpdateManyWithoutReleasedRevisionNestedInput = {
+    create?: XOR<ReportCardCreateWithoutReleasedRevisionInput, ReportCardUncheckedCreateWithoutReleasedRevisionInput> | ReportCardCreateWithoutReleasedRevisionInput[] | ReportCardUncheckedCreateWithoutReleasedRevisionInput[]
+    connectOrCreate?: ReportCardCreateOrConnectWithoutReleasedRevisionInput | ReportCardCreateOrConnectWithoutReleasedRevisionInput[]
+    upsert?: ReportCardUpsertWithWhereUniqueWithoutReleasedRevisionInput | ReportCardUpsertWithWhereUniqueWithoutReleasedRevisionInput[]
+    createMany?: ReportCardCreateManyReleasedRevisionInputEnvelope
+    set?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    disconnect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    delete?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    connect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    update?: ReportCardUpdateWithWhereUniqueWithoutReleasedRevisionInput | ReportCardUpdateWithWhereUniqueWithoutReleasedRevisionInput[]
+    updateMany?: ReportCardUpdateManyWithWhereWithoutReleasedRevisionInput | ReportCardUpdateManyWithWhereWithoutReleasedRevisionInput[]
+    deleteMany?: ReportCardScalarWhereInput | ReportCardScalarWhereInput[]
+  }
+
+  export type ReportCardUncheckedUpdateManyWithoutOpenRevisionNestedInput = {
+    create?: XOR<ReportCardCreateWithoutOpenRevisionInput, ReportCardUncheckedCreateWithoutOpenRevisionInput> | ReportCardCreateWithoutOpenRevisionInput[] | ReportCardUncheckedCreateWithoutOpenRevisionInput[]
+    connectOrCreate?: ReportCardCreateOrConnectWithoutOpenRevisionInput | ReportCardCreateOrConnectWithoutOpenRevisionInput[]
+    upsert?: ReportCardUpsertWithWhereUniqueWithoutOpenRevisionInput | ReportCardUpsertWithWhereUniqueWithoutOpenRevisionInput[]
+    createMany?: ReportCardCreateManyOpenRevisionInputEnvelope
+    set?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    disconnect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    delete?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    connect?: ReportCardWhereUniqueInput | ReportCardWhereUniqueInput[]
+    update?: ReportCardUpdateWithWhereUniqueWithoutOpenRevisionInput | ReportCardUpdateWithWhereUniqueWithoutOpenRevisionInput[]
+    updateMany?: ReportCardUpdateManyWithWhereWithoutOpenRevisionInput | ReportCardUpdateManyWithWhereWithoutOpenRevisionInput[]
+    deleteMany?: ReportCardScalarWhereInput | ReportCardScalarWhereInput[]
+  }
+
+  export type ReportCardActionUncheckedUpdateManyWithoutRevisionNestedInput = {
+    create?: XOR<ReportCardActionCreateWithoutRevisionInput, ReportCardActionUncheckedCreateWithoutRevisionInput> | ReportCardActionCreateWithoutRevisionInput[] | ReportCardActionUncheckedCreateWithoutRevisionInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutRevisionInput | ReportCardActionCreateOrConnectWithoutRevisionInput[]
+    upsert?: ReportCardActionUpsertWithWhereUniqueWithoutRevisionInput | ReportCardActionUpsertWithWhereUniqueWithoutRevisionInput[]
+    createMany?: ReportCardActionCreateManyRevisionInputEnvelope
+    set?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    disconnect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    delete?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    update?: ReportCardActionUpdateWithWhereUniqueWithoutRevisionInput | ReportCardActionUpdateWithWhereUniqueWithoutRevisionInput[]
+    updateMany?: ReportCardActionUpdateManyWithWhereWithoutRevisionInput | ReportCardActionUpdateManyWithWhereWithoutRevisionInput[]
+    deleteMany?: ReportCardActionScalarWhereInput | ReportCardActionScalarWhereInput[]
+  }
+
+  export type ReportCardCreateNestedOneWithoutActionsInput = {
+    create?: XOR<ReportCardCreateWithoutActionsInput, ReportCardUncheckedCreateWithoutActionsInput>
+    connectOrCreate?: ReportCardCreateOrConnectWithoutActionsInput
+    connect?: ReportCardWhereUniqueInput
+  }
+
+  export type ReportCardRevisionCreateNestedOneWithoutActionsInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutActionsInput, ReportCardRevisionUncheckedCreateWithoutActionsInput>
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutActionsInput
+    connect?: ReportCardRevisionWhereUniqueInput
+  }
+
+  export type ReportCardActionCreateNestedOneWithoutReferredByInput = {
+    create?: XOR<ReportCardActionCreateWithoutReferredByInput, ReportCardActionUncheckedCreateWithoutReferredByInput>
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutReferredByInput
+    connect?: ReportCardActionWhereUniqueInput
+  }
+
+  export type ReportCardActionCreateNestedManyWithoutRefersToInput = {
+    create?: XOR<ReportCardActionCreateWithoutRefersToInput, ReportCardActionUncheckedCreateWithoutRefersToInput> | ReportCardActionCreateWithoutRefersToInput[] | ReportCardActionUncheckedCreateWithoutRefersToInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutRefersToInput | ReportCardActionCreateOrConnectWithoutRefersToInput[]
+    createMany?: ReportCardActionCreateManyRefersToInputEnvelope
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+  }
+
+  export type ReportReleaseCreateNestedOneWithoutActionsInput = {
+    create?: XOR<ReportReleaseCreateWithoutActionsInput, ReportReleaseUncheckedCreateWithoutActionsInput>
+    connectOrCreate?: ReportReleaseCreateOrConnectWithoutActionsInput
+    connect?: ReportReleaseWhereUniqueInput
+  }
+
+  export type ReportCardActionUncheckedCreateNestedManyWithoutRefersToInput = {
+    create?: XOR<ReportCardActionCreateWithoutRefersToInput, ReportCardActionUncheckedCreateWithoutRefersToInput> | ReportCardActionCreateWithoutRefersToInput[] | ReportCardActionUncheckedCreateWithoutRefersToInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutRefersToInput | ReportCardActionCreateOrConnectWithoutRefersToInput[]
+    createMany?: ReportCardActionCreateManyRefersToInputEnvelope
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+  }
+
+  export type ReportCardUpdateOneRequiredWithoutActionsNestedInput = {
+    create?: XOR<ReportCardCreateWithoutActionsInput, ReportCardUncheckedCreateWithoutActionsInput>
+    connectOrCreate?: ReportCardCreateOrConnectWithoutActionsInput
+    upsert?: ReportCardUpsertWithoutActionsInput
+    connect?: ReportCardWhereUniqueInput
+    update?: XOR<XOR<ReportCardUpdateToOneWithWhereWithoutActionsInput, ReportCardUpdateWithoutActionsInput>, ReportCardUncheckedUpdateWithoutActionsInput>
+  }
+
+  export type ReportCardRevisionUpdateOneRequiredWithoutActionsNestedInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutActionsInput, ReportCardRevisionUncheckedCreateWithoutActionsInput>
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutActionsInput
+    upsert?: ReportCardRevisionUpsertWithoutActionsInput
+    connect?: ReportCardRevisionWhereUniqueInput
+    update?: XOR<XOR<ReportCardRevisionUpdateToOneWithWhereWithoutActionsInput, ReportCardRevisionUpdateWithoutActionsInput>, ReportCardRevisionUncheckedUpdateWithoutActionsInput>
+  }
+
+  export type ReportCardActionUpdateOneWithoutReferredByNestedInput = {
+    create?: XOR<ReportCardActionCreateWithoutReferredByInput, ReportCardActionUncheckedCreateWithoutReferredByInput>
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutReferredByInput
+    upsert?: ReportCardActionUpsertWithoutReferredByInput
+    disconnect?: ReportCardActionWhereInput | boolean
+    delete?: ReportCardActionWhereInput | boolean
+    connect?: ReportCardActionWhereUniqueInput
+    update?: XOR<XOR<ReportCardActionUpdateToOneWithWhereWithoutReferredByInput, ReportCardActionUpdateWithoutReferredByInput>, ReportCardActionUncheckedUpdateWithoutReferredByInput>
+  }
+
+  export type ReportCardActionUpdateManyWithoutRefersToNestedInput = {
+    create?: XOR<ReportCardActionCreateWithoutRefersToInput, ReportCardActionUncheckedCreateWithoutRefersToInput> | ReportCardActionCreateWithoutRefersToInput[] | ReportCardActionUncheckedCreateWithoutRefersToInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutRefersToInput | ReportCardActionCreateOrConnectWithoutRefersToInput[]
+    upsert?: ReportCardActionUpsertWithWhereUniqueWithoutRefersToInput | ReportCardActionUpsertWithWhereUniqueWithoutRefersToInput[]
+    createMany?: ReportCardActionCreateManyRefersToInputEnvelope
+    set?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    disconnect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    delete?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    update?: ReportCardActionUpdateWithWhereUniqueWithoutRefersToInput | ReportCardActionUpdateWithWhereUniqueWithoutRefersToInput[]
+    updateMany?: ReportCardActionUpdateManyWithWhereWithoutRefersToInput | ReportCardActionUpdateManyWithWhereWithoutRefersToInput[]
+    deleteMany?: ReportCardActionScalarWhereInput | ReportCardActionScalarWhereInput[]
+  }
+
+  export type ReportReleaseUpdateOneWithoutActionsNestedInput = {
+    create?: XOR<ReportReleaseCreateWithoutActionsInput, ReportReleaseUncheckedCreateWithoutActionsInput>
+    connectOrCreate?: ReportReleaseCreateOrConnectWithoutActionsInput
+    upsert?: ReportReleaseUpsertWithoutActionsInput
+    disconnect?: ReportReleaseWhereInput | boolean
+    delete?: ReportReleaseWhereInput | boolean
+    connect?: ReportReleaseWhereUniqueInput
+    update?: XOR<XOR<ReportReleaseUpdateToOneWithWhereWithoutActionsInput, ReportReleaseUpdateWithoutActionsInput>, ReportReleaseUncheckedUpdateWithoutActionsInput>
+  }
+
+  export type ReportCardActionUncheckedUpdateManyWithoutRefersToNestedInput = {
+    create?: XOR<ReportCardActionCreateWithoutRefersToInput, ReportCardActionUncheckedCreateWithoutRefersToInput> | ReportCardActionCreateWithoutRefersToInput[] | ReportCardActionUncheckedCreateWithoutRefersToInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutRefersToInput | ReportCardActionCreateOrConnectWithoutRefersToInput[]
+    upsert?: ReportCardActionUpsertWithWhereUniqueWithoutRefersToInput | ReportCardActionUpsertWithWhereUniqueWithoutRefersToInput[]
+    createMany?: ReportCardActionCreateManyRefersToInputEnvelope
+    set?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    disconnect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    delete?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    update?: ReportCardActionUpdateWithWhereUniqueWithoutRefersToInput | ReportCardActionUpdateWithWhereUniqueWithoutRefersToInput[]
+    updateMany?: ReportCardActionUpdateManyWithWhereWithoutRefersToInput | ReportCardActionUpdateManyWithWhereWithoutRefersToInput[]
+    deleteMany?: ReportCardActionScalarWhereInput | ReportCardActionScalarWhereInput[]
+  }
+
+  export type TermCreateNestedOneWithoutReportReleasesInput = {
+    create?: XOR<TermCreateWithoutReportReleasesInput, TermUncheckedCreateWithoutReportReleasesInput>
+    connectOrCreate?: TermCreateOrConnectWithoutReportReleasesInput
+    connect?: TermWhereUniqueInput
+  }
+
+  export type ReportCardRevisionCreateNestedManyWithoutReleaseInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutReleaseInput, ReportCardRevisionUncheckedCreateWithoutReleaseInput> | ReportCardRevisionCreateWithoutReleaseInput[] | ReportCardRevisionUncheckedCreateWithoutReleaseInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutReleaseInput | ReportCardRevisionCreateOrConnectWithoutReleaseInput[]
+    createMany?: ReportCardRevisionCreateManyReleaseInputEnvelope
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+  }
+
+  export type ReportCardActionCreateNestedManyWithoutReleaseInput = {
+    create?: XOR<ReportCardActionCreateWithoutReleaseInput, ReportCardActionUncheckedCreateWithoutReleaseInput> | ReportCardActionCreateWithoutReleaseInput[] | ReportCardActionUncheckedCreateWithoutReleaseInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutReleaseInput | ReportCardActionCreateOrConnectWithoutReleaseInput[]
+    createMany?: ReportCardActionCreateManyReleaseInputEnvelope
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+  }
+
+  export type ReportCardRevisionUncheckedCreateNestedManyWithoutReleaseInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutReleaseInput, ReportCardRevisionUncheckedCreateWithoutReleaseInput> | ReportCardRevisionCreateWithoutReleaseInput[] | ReportCardRevisionUncheckedCreateWithoutReleaseInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutReleaseInput | ReportCardRevisionCreateOrConnectWithoutReleaseInput[]
+    createMany?: ReportCardRevisionCreateManyReleaseInputEnvelope
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+  }
+
+  export type ReportCardActionUncheckedCreateNestedManyWithoutReleaseInput = {
+    create?: XOR<ReportCardActionCreateWithoutReleaseInput, ReportCardActionUncheckedCreateWithoutReleaseInput> | ReportCardActionCreateWithoutReleaseInput[] | ReportCardActionUncheckedCreateWithoutReleaseInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutReleaseInput | ReportCardActionCreateOrConnectWithoutReleaseInput[]
+    createMany?: ReportCardActionCreateManyReleaseInputEnvelope
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+  }
+
+  export type TermUpdateOneRequiredWithoutReportReleasesNestedInput = {
+    create?: XOR<TermCreateWithoutReportReleasesInput, TermUncheckedCreateWithoutReportReleasesInput>
+    connectOrCreate?: TermCreateOrConnectWithoutReportReleasesInput
+    upsert?: TermUpsertWithoutReportReleasesInput
+    connect?: TermWhereUniqueInput
+    update?: XOR<XOR<TermUpdateToOneWithWhereWithoutReportReleasesInput, TermUpdateWithoutReportReleasesInput>, TermUncheckedUpdateWithoutReportReleasesInput>
+  }
+
+  export type ReportCardRevisionUpdateManyWithoutReleaseNestedInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutReleaseInput, ReportCardRevisionUncheckedCreateWithoutReleaseInput> | ReportCardRevisionCreateWithoutReleaseInput[] | ReportCardRevisionUncheckedCreateWithoutReleaseInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutReleaseInput | ReportCardRevisionCreateOrConnectWithoutReleaseInput[]
+    upsert?: ReportCardRevisionUpsertWithWhereUniqueWithoutReleaseInput | ReportCardRevisionUpsertWithWhereUniqueWithoutReleaseInput[]
+    createMany?: ReportCardRevisionCreateManyReleaseInputEnvelope
+    set?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    disconnect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    delete?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    update?: ReportCardRevisionUpdateWithWhereUniqueWithoutReleaseInput | ReportCardRevisionUpdateWithWhereUniqueWithoutReleaseInput[]
+    updateMany?: ReportCardRevisionUpdateManyWithWhereWithoutReleaseInput | ReportCardRevisionUpdateManyWithWhereWithoutReleaseInput[]
+    deleteMany?: ReportCardRevisionScalarWhereInput | ReportCardRevisionScalarWhereInput[]
+  }
+
+  export type ReportCardActionUpdateManyWithoutReleaseNestedInput = {
+    create?: XOR<ReportCardActionCreateWithoutReleaseInput, ReportCardActionUncheckedCreateWithoutReleaseInput> | ReportCardActionCreateWithoutReleaseInput[] | ReportCardActionUncheckedCreateWithoutReleaseInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutReleaseInput | ReportCardActionCreateOrConnectWithoutReleaseInput[]
+    upsert?: ReportCardActionUpsertWithWhereUniqueWithoutReleaseInput | ReportCardActionUpsertWithWhereUniqueWithoutReleaseInput[]
+    createMany?: ReportCardActionCreateManyReleaseInputEnvelope
+    set?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    disconnect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    delete?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    update?: ReportCardActionUpdateWithWhereUniqueWithoutReleaseInput | ReportCardActionUpdateWithWhereUniqueWithoutReleaseInput[]
+    updateMany?: ReportCardActionUpdateManyWithWhereWithoutReleaseInput | ReportCardActionUpdateManyWithWhereWithoutReleaseInput[]
+    deleteMany?: ReportCardActionScalarWhereInput | ReportCardActionScalarWhereInput[]
+  }
+
+  export type ReportCardRevisionUncheckedUpdateManyWithoutReleaseNestedInput = {
+    create?: XOR<ReportCardRevisionCreateWithoutReleaseInput, ReportCardRevisionUncheckedCreateWithoutReleaseInput> | ReportCardRevisionCreateWithoutReleaseInput[] | ReportCardRevisionUncheckedCreateWithoutReleaseInput[]
+    connectOrCreate?: ReportCardRevisionCreateOrConnectWithoutReleaseInput | ReportCardRevisionCreateOrConnectWithoutReleaseInput[]
+    upsert?: ReportCardRevisionUpsertWithWhereUniqueWithoutReleaseInput | ReportCardRevisionUpsertWithWhereUniqueWithoutReleaseInput[]
+    createMany?: ReportCardRevisionCreateManyReleaseInputEnvelope
+    set?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    disconnect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    delete?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    connect?: ReportCardRevisionWhereUniqueInput | ReportCardRevisionWhereUniqueInput[]
+    update?: ReportCardRevisionUpdateWithWhereUniqueWithoutReleaseInput | ReportCardRevisionUpdateWithWhereUniqueWithoutReleaseInput[]
+    updateMany?: ReportCardRevisionUpdateManyWithWhereWithoutReleaseInput | ReportCardRevisionUpdateManyWithWhereWithoutReleaseInput[]
+    deleteMany?: ReportCardRevisionScalarWhereInput | ReportCardRevisionScalarWhereInput[]
+  }
+
+  export type ReportCardActionUncheckedUpdateManyWithoutReleaseNestedInput = {
+    create?: XOR<ReportCardActionCreateWithoutReleaseInput, ReportCardActionUncheckedCreateWithoutReleaseInput> | ReportCardActionCreateWithoutReleaseInput[] | ReportCardActionUncheckedCreateWithoutReleaseInput[]
+    connectOrCreate?: ReportCardActionCreateOrConnectWithoutReleaseInput | ReportCardActionCreateOrConnectWithoutReleaseInput[]
+    upsert?: ReportCardActionUpsertWithWhereUniqueWithoutReleaseInput | ReportCardActionUpsertWithWhereUniqueWithoutReleaseInput[]
+    createMany?: ReportCardActionCreateManyReleaseInputEnvelope
+    set?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    disconnect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    delete?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    connect?: ReportCardActionWhereUniqueInput | ReportCardActionWhereUniqueInput[]
+    update?: ReportCardActionUpdateWithWhereUniqueWithoutReleaseInput | ReportCardActionUpdateWithWhereUniqueWithoutReleaseInput[]
+    updateMany?: ReportCardActionUpdateManyWithWhereWithoutReleaseInput | ReportCardActionUpdateManyWithWhereWithoutReleaseInput[]
+    deleteMany?: ReportCardActionScalarWhereInput | ReportCardActionScalarWhereInput[]
   }
 
   export type LedgerAccountCreateNestedOneWithoutFeeTypesInput = {
@@ -152267,6 +158849,29 @@ export namespace Prisma {
     gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
     not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
   }
+  export type NestedJsonFilter<$PrismaModel = never> =
+    | PatchUndefined<
+        Either<Required<NestedJsonFilterBase<$PrismaModel>>, Exclude<keyof Required<NestedJsonFilterBase<$PrismaModel>>, 'path'>>,
+        Required<NestedJsonFilterBase<$PrismaModel>>
+      >
+    | OptionalFlat<Omit<Required<NestedJsonFilterBase<$PrismaModel>>, 'path'>>
+
+  export type NestedJsonFilterBase<$PrismaModel = never> = {
+    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+    path?: string[]
+    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
+    string_contains?: string | StringFieldRefInput<$PrismaModel>
+    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
+    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
+    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
+    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
+    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
+  }
 
   export type NestedEnumFeeStudentTypeFilter<$PrismaModel = never> = {
     equals?: $Enums.FeeStudentType | EnumFeeStudentTypeFieldRefInput<$PrismaModel>
@@ -152497,29 +159102,6 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumRefundStatusFilter<$PrismaModel>
     _max?: NestedEnumRefundStatusFilter<$PrismaModel>
-  }
-  export type NestedJsonFilter<$PrismaModel = never> =
-    | PatchUndefined<
-        Either<Required<NestedJsonFilterBase<$PrismaModel>>, Exclude<keyof Required<NestedJsonFilterBase<$PrismaModel>>, 'path'>>,
-        Required<NestedJsonFilterBase<$PrismaModel>>
-      >
-    | OptionalFlat<Omit<Required<NestedJsonFilterBase<$PrismaModel>>, 'path'>>
-
-  export type NestedJsonFilterBase<$PrismaModel = never> = {
-    equals?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-    path?: string[]
-    mode?: QueryMode | EnumQueryModeFieldRefInput<$PrismaModel>
-    string_contains?: string | StringFieldRefInput<$PrismaModel>
-    string_starts_with?: string | StringFieldRefInput<$PrismaModel>
-    string_ends_with?: string | StringFieldRefInput<$PrismaModel>
-    array_starts_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_ends_with?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    array_contains?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | null
-    lt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    lte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
-    not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
   }
 
   export type NestedEnumRoleKindFilter<$PrismaModel = never> = {
@@ -153608,7 +160190,6 @@ export namespace Prisma {
   }
 
   export type ReportCardCreateWithoutStudentInput = {
-    id?: string
     status?: $Enums.ReportCardStatus
     teacherRemark?: string | null
     principalRemark?: string | null
@@ -153629,6 +160210,10 @@ export namespace Prisma {
     updatedAt?: Date | string
     term: TermCreateNestedOneWithoutReportCardsInput
     class?: ClassCreateNestedOneWithoutReportCardsInput
+    revisions?: ReportCardRevisionCreateNestedManyWithoutReportCardInput
+    releasedRevision?: ReportCardRevisionCreateNestedOneWithoutReleasedForInput
+    openRevision?: ReportCardRevisionCreateNestedOneWithoutOpenForInput
+    actions?: ReportCardActionCreateNestedManyWithoutReportCardInput
   }
 
   export type ReportCardUncheckedCreateWithoutStudentInput = {
@@ -153653,6 +160238,10 @@ export namespace Prisma {
     unpublishReason?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    releasedRevisionId?: string | null
+    openRevisionId?: string | null
+    revisions?: ReportCardRevisionUncheckedCreateNestedManyWithoutReportCardInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutReportCardInput
   }
 
   export type ReportCardCreateOrConnectWithoutStudentInput = {
@@ -154090,6 +160679,8 @@ export namespace Prisma {
     unpublishReason?: StringNullableFilter<"ReportCard"> | string | null
     createdAt?: DateTimeFilter<"ReportCard"> | Date | string
     updatedAt?: DateTimeFilter<"ReportCard"> | Date | string
+    releasedRevisionId?: StringNullableFilter<"ReportCard"> | string | null
+    openRevisionId?: StringNullableFilter<"ReportCard"> | string | null
   }
 
   export type StudentDiscountUpsertWithWhereUniqueWithoutStudentInput = {
@@ -155038,6 +161629,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentCreateNestedManyWithoutTermInput
     reportCards?: ReportCardCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureCreateNestedManyWithoutTermInput
   }
@@ -155057,6 +161649,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentUncheckedCreateNestedManyWithoutTermInput
     reportCards?: ReportCardUncheckedCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseUncheckedCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryUncheckedCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureUncheckedCreateNestedManyWithoutTermInput
   }
@@ -155238,6 +161831,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUpdateManyWithoutTermNestedInput
   }
@@ -155257,6 +161851,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUncheckedUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUncheckedUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUncheckedUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUncheckedUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUncheckedUpdateManyWithoutTermNestedInput
   }
@@ -156214,6 +162809,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentCreateNestedManyWithoutTermInput
     reportCards?: ReportCardCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureCreateNestedManyWithoutTermInput
   }
@@ -156233,6 +162829,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentUncheckedCreateNestedManyWithoutTermInput
     reportCards?: ReportCardUncheckedCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseUncheckedCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryUncheckedCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureUncheckedCreateNestedManyWithoutTermInput
   }
@@ -157070,7 +163667,6 @@ export namespace Prisma {
   }
 
   export type ReportCardCreateWithoutTermInput = {
-    id?: string
     status?: $Enums.ReportCardStatus
     teacherRemark?: string | null
     principalRemark?: string | null
@@ -157091,6 +163687,10 @@ export namespace Prisma {
     updatedAt?: Date | string
     student: StudentCreateNestedOneWithoutReportCardsInput
     class?: ClassCreateNestedOneWithoutReportCardsInput
+    revisions?: ReportCardRevisionCreateNestedManyWithoutReportCardInput
+    releasedRevision?: ReportCardRevisionCreateNestedOneWithoutReleasedForInput
+    openRevision?: ReportCardRevisionCreateNestedOneWithoutOpenForInput
+    actions?: ReportCardActionCreateNestedManyWithoutReportCardInput
   }
 
   export type ReportCardUncheckedCreateWithoutTermInput = {
@@ -157115,6 +163715,10 @@ export namespace Prisma {
     unpublishReason?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    releasedRevisionId?: string | null
+    openRevisionId?: string | null
+    revisions?: ReportCardRevisionUncheckedCreateNestedManyWithoutReportCardInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutReportCardInput
   }
 
   export type ReportCardCreateOrConnectWithoutTermInput = {
@@ -157124,6 +163728,42 @@ export namespace Prisma {
 
   export type ReportCardCreateManyTermInputEnvelope = {
     data: ReportCardCreateManyTermInput | ReportCardCreateManyTermInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ReportReleaseCreateWithoutTermInput = {
+    id?: string
+    classId: string
+    mode?: string
+    scheduledFor?: Date | string | null
+    policy: string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: string | null
+    createdAt?: Date | string
+    revisions?: ReportCardRevisionCreateNestedManyWithoutReleaseInput
+    actions?: ReportCardActionCreateNestedManyWithoutReleaseInput
+  }
+
+  export type ReportReleaseUncheckedCreateWithoutTermInput = {
+    id?: string
+    classId: string
+    mode?: string
+    scheduledFor?: Date | string | null
+    policy: string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: string | null
+    createdAt?: Date | string
+    revisions?: ReportCardRevisionUncheckedCreateNestedManyWithoutReleaseInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutReleaseInput
+  }
+
+  export type ReportReleaseCreateOrConnectWithoutTermInput = {
+    where: ReportReleaseWhereUniqueInput
+    create: XOR<ReportReleaseCreateWithoutTermInput, ReportReleaseUncheckedCreateWithoutTermInput>
+  }
+
+  export type ReportReleaseCreateManyTermInputEnvelope = {
+    data: ReportReleaseCreateManyTermInput | ReportReleaseCreateManyTermInput[]
     skipDuplicates?: boolean
   }
 
@@ -157408,6 +164048,37 @@ export namespace Prisma {
   export type ReportCardUpdateManyWithWhereWithoutTermInput = {
     where: ReportCardScalarWhereInput
     data: XOR<ReportCardUpdateManyMutationInput, ReportCardUncheckedUpdateManyWithoutTermInput>
+  }
+
+  export type ReportReleaseUpsertWithWhereUniqueWithoutTermInput = {
+    where: ReportReleaseWhereUniqueInput
+    update: XOR<ReportReleaseUpdateWithoutTermInput, ReportReleaseUncheckedUpdateWithoutTermInput>
+    create: XOR<ReportReleaseCreateWithoutTermInput, ReportReleaseUncheckedCreateWithoutTermInput>
+  }
+
+  export type ReportReleaseUpdateWithWhereUniqueWithoutTermInput = {
+    where: ReportReleaseWhereUniqueInput
+    data: XOR<ReportReleaseUpdateWithoutTermInput, ReportReleaseUncheckedUpdateWithoutTermInput>
+  }
+
+  export type ReportReleaseUpdateManyWithWhereWithoutTermInput = {
+    where: ReportReleaseScalarWhereInput
+    data: XOR<ReportReleaseUpdateManyMutationInput, ReportReleaseUncheckedUpdateManyWithoutTermInput>
+  }
+
+  export type ReportReleaseScalarWhereInput = {
+    AND?: ReportReleaseScalarWhereInput | ReportReleaseScalarWhereInput[]
+    OR?: ReportReleaseScalarWhereInput[]
+    NOT?: ReportReleaseScalarWhereInput | ReportReleaseScalarWhereInput[]
+    id?: StringFilter<"ReportRelease"> | string
+    classId?: StringFilter<"ReportRelease"> | string
+    termId?: StringFilter<"ReportRelease"> | string
+    mode?: StringFilter<"ReportRelease"> | string
+    scheduledFor?: DateTimeNullableFilter<"ReportRelease"> | Date | string | null
+    policy?: StringFilter<"ReportRelease"> | string
+    readiness?: JsonNullableFilter<"ReportRelease">
+    actorId?: StringNullableFilter<"ReportRelease"> | string | null
+    createdAt?: DateTimeFilter<"ReportRelease"> | Date | string
   }
 
   export type JournalEntryUpsertWithWhereUniqueWithoutTermInput = {
@@ -157847,7 +164518,6 @@ export namespace Prisma {
   }
 
   export type ReportCardCreateWithoutClassInput = {
-    id?: string
     status?: $Enums.ReportCardStatus
     teacherRemark?: string | null
     principalRemark?: string | null
@@ -157868,6 +164538,10 @@ export namespace Prisma {
     updatedAt?: Date | string
     student: StudentCreateNestedOneWithoutReportCardsInput
     term: TermCreateNestedOneWithoutReportCardsInput
+    revisions?: ReportCardRevisionCreateNestedManyWithoutReportCardInput
+    releasedRevision?: ReportCardRevisionCreateNestedOneWithoutReleasedForInput
+    openRevision?: ReportCardRevisionCreateNestedOneWithoutOpenForInput
+    actions?: ReportCardActionCreateNestedManyWithoutReportCardInput
   }
 
   export type ReportCardUncheckedCreateWithoutClassInput = {
@@ -157892,6 +164566,10 @@ export namespace Prisma {
     unpublishReason?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    releasedRevisionId?: string | null
+    openRevisionId?: string | null
+    revisions?: ReportCardRevisionUncheckedCreateNestedManyWithoutReportCardInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutReportCardInput
   }
 
   export type ReportCardCreateOrConnectWithoutClassInput = {
@@ -158563,6 +165241,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentCreateNestedManyWithoutTermInput
     reportCards?: ReportCardCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureCreateNestedManyWithoutTermInput
   }
@@ -158582,6 +165261,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentUncheckedCreateNestedManyWithoutTermInput
     reportCards?: ReportCardUncheckedCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseUncheckedCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryUncheckedCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureUncheckedCreateNestedManyWithoutTermInput
   }
@@ -158865,6 +165545,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUpdateManyWithoutTermNestedInput
   }
@@ -158884,6 +165565,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUncheckedUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUncheckedUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUncheckedUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUncheckedUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUncheckedUpdateManyWithoutTermNestedInput
   }
@@ -159086,6 +165768,7 @@ export namespace Prisma {
     grades?: GradeCreateNestedManyWithoutTermInput
     feeInvoices?: FeeInvoiceCreateNestedManyWithoutTermInput
     reportCards?: ReportCardCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureCreateNestedManyWithoutTermInput
   }
@@ -159105,6 +165788,7 @@ export namespace Prisma {
     grades?: GradeUncheckedCreateNestedManyWithoutTermInput
     feeInvoices?: FeeInvoiceUncheckedCreateNestedManyWithoutTermInput
     reportCards?: ReportCardUncheckedCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseUncheckedCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryUncheckedCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureUncheckedCreateNestedManyWithoutTermInput
   }
@@ -159266,6 +165950,7 @@ export namespace Prisma {
     grades?: GradeUpdateManyWithoutTermNestedInput
     feeInvoices?: FeeInvoiceUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUpdateManyWithoutTermNestedInput
   }
@@ -159285,6 +165970,7 @@ export namespace Prisma {
     grades?: GradeUncheckedUpdateManyWithoutTermNestedInput
     feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUncheckedUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUncheckedUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUncheckedUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUncheckedUpdateManyWithoutTermNestedInput
   }
@@ -159559,6 +166245,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentCreateNestedManyWithoutTermInput
     reportCards?: ReportCardCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureCreateNestedManyWithoutTermInput
   }
@@ -159578,6 +166265,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentUncheckedCreateNestedManyWithoutTermInput
     reportCards?: ReportCardUncheckedCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseUncheckedCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryUncheckedCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureUncheckedCreateNestedManyWithoutTermInput
   }
@@ -159733,6 +166421,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUpdateManyWithoutTermNestedInput
   }
@@ -159752,6 +166441,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUncheckedUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUncheckedUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUncheckedUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUncheckedUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUncheckedUpdateManyWithoutTermNestedInput
   }
@@ -159891,6 +166581,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentCreateNestedManyWithoutTermInput
     reportCards?: ReportCardCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureCreateNestedManyWithoutTermInput
   }
@@ -159910,6 +166601,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentUncheckedCreateNestedManyWithoutTermInput
     reportCards?: ReportCardUncheckedCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseUncheckedCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryUncheckedCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureUncheckedCreateNestedManyWithoutTermInput
   }
@@ -160122,6 +166814,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUpdateManyWithoutTermNestedInput
   }
@@ -160141,6 +166834,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUncheckedUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUncheckedUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUncheckedUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUncheckedUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUncheckedUpdateManyWithoutTermNestedInput
   }
@@ -160346,6 +167040,7 @@ export namespace Prisma {
     grades?: GradeCreateNestedManyWithoutTermInput
     feeInvoices?: FeeInvoiceCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureCreateNestedManyWithoutTermInput
   }
@@ -160365,6 +167060,7 @@ export namespace Prisma {
     grades?: GradeUncheckedCreateNestedManyWithoutTermInput
     feeInvoices?: FeeInvoiceUncheckedCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentUncheckedCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseUncheckedCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryUncheckedCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureUncheckedCreateNestedManyWithoutTermInput
   }
@@ -160415,6 +167111,308 @@ export namespace Prisma {
   export type ClassCreateOrConnectWithoutReportCardsInput = {
     where: ClassWhereUniqueInput
     create: XOR<ClassCreateWithoutReportCardsInput, ClassUncheckedCreateWithoutReportCardsInput>
+  }
+
+  export type ReportCardRevisionCreateWithoutReportCardInput = {
+    id?: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    basedOn?: ReportCardRevisionCreateNestedOneWithoutFollowedByInput
+    followedBy?: ReportCardRevisionCreateNestedManyWithoutBasedOnInput
+    release?: ReportReleaseCreateNestedOneWithoutRevisionsInput
+    releasedFor?: ReportCardCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionUncheckedCreateWithoutReportCardInput = {
+    id?: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    basedOnRevisionId?: string | null
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    releaseId?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    followedBy?: ReportCardRevisionUncheckedCreateNestedManyWithoutBasedOnInput
+    releasedFor?: ReportCardUncheckedCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardUncheckedCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionCreateOrConnectWithoutReportCardInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    create: XOR<ReportCardRevisionCreateWithoutReportCardInput, ReportCardRevisionUncheckedCreateWithoutReportCardInput>
+  }
+
+  export type ReportCardRevisionCreateManyReportCardInputEnvelope = {
+    data: ReportCardRevisionCreateManyReportCardInput | ReportCardRevisionCreateManyReportCardInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ReportCardRevisionCreateWithoutReleasedForInput = {
+    id?: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    reportCard: ReportCardCreateNestedOneWithoutRevisionsInput
+    basedOn?: ReportCardRevisionCreateNestedOneWithoutFollowedByInput
+    followedBy?: ReportCardRevisionCreateNestedManyWithoutBasedOnInput
+    release?: ReportReleaseCreateNestedOneWithoutRevisionsInput
+    openFor?: ReportCardCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionUncheckedCreateWithoutReleasedForInput = {
+    id?: string
+    reportCardId: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    basedOnRevisionId?: string | null
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    releaseId?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    followedBy?: ReportCardRevisionUncheckedCreateNestedManyWithoutBasedOnInput
+    openFor?: ReportCardUncheckedCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionCreateOrConnectWithoutReleasedForInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    create: XOR<ReportCardRevisionCreateWithoutReleasedForInput, ReportCardRevisionUncheckedCreateWithoutReleasedForInput>
+  }
+
+  export type ReportCardRevisionCreateWithoutOpenForInput = {
+    id?: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    reportCard: ReportCardCreateNestedOneWithoutRevisionsInput
+    basedOn?: ReportCardRevisionCreateNestedOneWithoutFollowedByInput
+    followedBy?: ReportCardRevisionCreateNestedManyWithoutBasedOnInput
+    release?: ReportReleaseCreateNestedOneWithoutRevisionsInput
+    releasedFor?: ReportCardCreateNestedManyWithoutReleasedRevisionInput
+    actions?: ReportCardActionCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionUncheckedCreateWithoutOpenForInput = {
+    id?: string
+    reportCardId: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    basedOnRevisionId?: string | null
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    releaseId?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    followedBy?: ReportCardRevisionUncheckedCreateNestedManyWithoutBasedOnInput
+    releasedFor?: ReportCardUncheckedCreateNestedManyWithoutReleasedRevisionInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionCreateOrConnectWithoutOpenForInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    create: XOR<ReportCardRevisionCreateWithoutOpenForInput, ReportCardRevisionUncheckedCreateWithoutOpenForInput>
+  }
+
+  export type ReportCardActionCreateWithoutReportCardInput = {
+    id?: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    createdAt?: Date | string
+    revision: ReportCardRevisionCreateNestedOneWithoutActionsInput
+    refersTo?: ReportCardActionCreateNestedOneWithoutReferredByInput
+    referredBy?: ReportCardActionCreateNestedManyWithoutRefersToInput
+    release?: ReportReleaseCreateNestedOneWithoutActionsInput
+  }
+
+  export type ReportCardActionUncheckedCreateWithoutReportCardInput = {
+    id?: string
+    revisionId: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    refersToActionId?: string | null
+    releaseId?: string | null
+    createdAt?: Date | string
+    referredBy?: ReportCardActionUncheckedCreateNestedManyWithoutRefersToInput
+  }
+
+  export type ReportCardActionCreateOrConnectWithoutReportCardInput = {
+    where: ReportCardActionWhereUniqueInput
+    create: XOR<ReportCardActionCreateWithoutReportCardInput, ReportCardActionUncheckedCreateWithoutReportCardInput>
+  }
+
+  export type ReportCardActionCreateManyReportCardInputEnvelope = {
+    data: ReportCardActionCreateManyReportCardInput | ReportCardActionCreateManyReportCardInput[]
+    skipDuplicates?: boolean
   }
 
   export type StudentUpsertWithoutReportCardsInput = {
@@ -160520,6 +167518,7 @@ export namespace Prisma {
     grades?: GradeUpdateManyWithoutTermNestedInput
     feeInvoices?: FeeInvoiceUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUpdateManyWithoutTermNestedInput
   }
@@ -160539,6 +167538,7 @@ export namespace Prisma {
     grades?: GradeUncheckedUpdateManyWithoutTermNestedInput
     feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUncheckedUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUncheckedUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUncheckedUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUncheckedUpdateManyWithoutTermNestedInput
   }
@@ -160590,6 +167590,1740 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutClassNestedInput
     attendance?: AttendanceUncheckedUpdateManyWithoutClassNestedInput
     calendarEvents?: CalendarEventClassUncheckedUpdateManyWithoutClassNestedInput
+  }
+
+  export type ReportCardRevisionUpsertWithWhereUniqueWithoutReportCardInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    update: XOR<ReportCardRevisionUpdateWithoutReportCardInput, ReportCardRevisionUncheckedUpdateWithoutReportCardInput>
+    create: XOR<ReportCardRevisionCreateWithoutReportCardInput, ReportCardRevisionUncheckedCreateWithoutReportCardInput>
+  }
+
+  export type ReportCardRevisionUpdateWithWhereUniqueWithoutReportCardInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    data: XOR<ReportCardRevisionUpdateWithoutReportCardInput, ReportCardRevisionUncheckedUpdateWithoutReportCardInput>
+  }
+
+  export type ReportCardRevisionUpdateManyWithWhereWithoutReportCardInput = {
+    where: ReportCardRevisionScalarWhereInput
+    data: XOR<ReportCardRevisionUpdateManyMutationInput, ReportCardRevisionUncheckedUpdateManyWithoutReportCardInput>
+  }
+
+  export type ReportCardRevisionScalarWhereInput = {
+    AND?: ReportCardRevisionScalarWhereInput | ReportCardRevisionScalarWhereInput[]
+    OR?: ReportCardRevisionScalarWhereInput[]
+    NOT?: ReportCardRevisionScalarWhereInput | ReportCardRevisionScalarWhereInput[]
+    id?: StringFilter<"ReportCardRevision"> | string
+    reportCardId?: StringFilter<"ReportCardRevision"> | string
+    revisionNumber?: IntFilter<"ReportCardRevision"> | number
+    status?: StringFilter<"ReportCardRevision"> | string
+    origin?: StringFilter<"ReportCardRevision"> | string
+    basedOnRevisionId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    snapshot?: JsonFilter<"ReportCardRevision">
+    sourceFingerprint?: StringNullableListFilter<"ReportCardRevision">
+    teacherRemark?: StringNullableFilter<"ReportCardRevision"> | string | null
+    principalRemark?: StringNullableFilter<"ReportCardRevision"> | string | null
+    totalScore?: FloatNullableFilter<"ReportCardRevision"> | number | null
+    averageScore?: FloatNullableFilter<"ReportCardRevision"> | number | null
+    position?: IntNullableFilter<"ReportCardRevision"> | number | null
+    totalStudents?: IntNullableFilter<"ReportCardRevision"> | number | null
+    templateVersionId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    brandingSnapshotId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    contentHash?: StringNullableFilter<"ReportCardRevision"> | string | null
+    incompleteOverride?: BoolFilter<"ReportCardRevision"> | boolean
+    missingSubjects?: JsonNullableFilter<"ReportCardRevision">
+    amendmentReason?: StringNullableFilter<"ReportCardRevision"> | string | null
+    withdrawReason?: StringNullableFilter<"ReportCardRevision"> | string | null
+    releaseId?: StringNullableFilter<"ReportCardRevision"> | string | null
+    createdById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    createdAt?: DateTimeFilter<"ReportCardRevision"> | Date | string
+    updatedAt?: DateTimeFilter<"ReportCardRevision"> | Date | string
+    submittedById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    submittedAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    approvedById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    approvedAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    releasedById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    releasedAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    supersededAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+    withdrawnById?: StringNullableFilter<"ReportCardRevision"> | string | null
+    withdrawnAt?: DateTimeNullableFilter<"ReportCardRevision"> | Date | string | null
+  }
+
+  export type ReportCardRevisionUpsertWithoutReleasedForInput = {
+    update: XOR<ReportCardRevisionUpdateWithoutReleasedForInput, ReportCardRevisionUncheckedUpdateWithoutReleasedForInput>
+    create: XOR<ReportCardRevisionCreateWithoutReleasedForInput, ReportCardRevisionUncheckedCreateWithoutReleasedForInput>
+    where?: ReportCardRevisionWhereInput
+  }
+
+  export type ReportCardRevisionUpdateToOneWithWhereWithoutReleasedForInput = {
+    where?: ReportCardRevisionWhereInput
+    data: XOR<ReportCardRevisionUpdateWithoutReleasedForInput, ReportCardRevisionUncheckedUpdateWithoutReleasedForInput>
+  }
+
+  export type ReportCardRevisionUpdateWithoutReleasedForInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    reportCard?: ReportCardUpdateOneRequiredWithoutRevisionsNestedInput
+    basedOn?: ReportCardRevisionUpdateOneWithoutFollowedByNestedInput
+    followedBy?: ReportCardRevisionUpdateManyWithoutBasedOnNestedInput
+    release?: ReportReleaseUpdateOneWithoutRevisionsNestedInput
+    openFor?: ReportCardUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUncheckedUpdateWithoutReleasedForInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    basedOnRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    followedBy?: ReportCardRevisionUncheckedUpdateManyWithoutBasedOnNestedInput
+    openFor?: ReportCardUncheckedUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUpsertWithoutOpenForInput = {
+    update: XOR<ReportCardRevisionUpdateWithoutOpenForInput, ReportCardRevisionUncheckedUpdateWithoutOpenForInput>
+    create: XOR<ReportCardRevisionCreateWithoutOpenForInput, ReportCardRevisionUncheckedCreateWithoutOpenForInput>
+    where?: ReportCardRevisionWhereInput
+  }
+
+  export type ReportCardRevisionUpdateToOneWithWhereWithoutOpenForInput = {
+    where?: ReportCardRevisionWhereInput
+    data: XOR<ReportCardRevisionUpdateWithoutOpenForInput, ReportCardRevisionUncheckedUpdateWithoutOpenForInput>
+  }
+
+  export type ReportCardRevisionUpdateWithoutOpenForInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    reportCard?: ReportCardUpdateOneRequiredWithoutRevisionsNestedInput
+    basedOn?: ReportCardRevisionUpdateOneWithoutFollowedByNestedInput
+    followedBy?: ReportCardRevisionUpdateManyWithoutBasedOnNestedInput
+    release?: ReportReleaseUpdateOneWithoutRevisionsNestedInput
+    releasedFor?: ReportCardUpdateManyWithoutReleasedRevisionNestedInput
+    actions?: ReportCardActionUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUncheckedUpdateWithoutOpenForInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    basedOnRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    followedBy?: ReportCardRevisionUncheckedUpdateManyWithoutBasedOnNestedInput
+    releasedFor?: ReportCardUncheckedUpdateManyWithoutReleasedRevisionNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardActionUpsertWithWhereUniqueWithoutReportCardInput = {
+    where: ReportCardActionWhereUniqueInput
+    update: XOR<ReportCardActionUpdateWithoutReportCardInput, ReportCardActionUncheckedUpdateWithoutReportCardInput>
+    create: XOR<ReportCardActionCreateWithoutReportCardInput, ReportCardActionUncheckedCreateWithoutReportCardInput>
+  }
+
+  export type ReportCardActionUpdateWithWhereUniqueWithoutReportCardInput = {
+    where: ReportCardActionWhereUniqueInput
+    data: XOR<ReportCardActionUpdateWithoutReportCardInput, ReportCardActionUncheckedUpdateWithoutReportCardInput>
+  }
+
+  export type ReportCardActionUpdateManyWithWhereWithoutReportCardInput = {
+    where: ReportCardActionScalarWhereInput
+    data: XOR<ReportCardActionUpdateManyMutationInput, ReportCardActionUncheckedUpdateManyWithoutReportCardInput>
+  }
+
+  export type ReportCardActionScalarWhereInput = {
+    AND?: ReportCardActionScalarWhereInput | ReportCardActionScalarWhereInput[]
+    OR?: ReportCardActionScalarWhereInput[]
+    NOT?: ReportCardActionScalarWhereInput | ReportCardActionScalarWhereInput[]
+    id?: StringFilter<"ReportCardAction"> | string
+    reportCardId?: StringFilter<"ReportCardAction"> | string
+    revisionId?: StringFilter<"ReportCardAction"> | string
+    action?: StringFilter<"ReportCardAction"> | string
+    step?: StringNullableFilter<"ReportCardAction"> | string | null
+    actorId?: StringNullableFilter<"ReportCardAction"> | string | null
+    reason?: StringNullableFilter<"ReportCardAction"> | string | null
+    fromStatus?: StringNullableFilter<"ReportCardAction"> | string | null
+    toStatus?: StringNullableFilter<"ReportCardAction"> | string | null
+    contentHash?: StringNullableFilter<"ReportCardAction"> | string | null
+    refersToActionId?: StringNullableFilter<"ReportCardAction"> | string | null
+    releaseId?: StringNullableFilter<"ReportCardAction"> | string | null
+    createdAt?: DateTimeFilter<"ReportCardAction"> | Date | string
+  }
+
+  export type ReportCardCreateWithoutRevisionsInput = {
+    status?: $Enums.ReportCardStatus
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    pdfUrl?: string | null
+    emailSentAt?: Date | string | null
+    smsSentAt?: Date | string | null
+    generatedAt?: Date | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: string | null
+    publishedAt?: Date | string | null
+    publishedById?: string | null
+    unpublishReason?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    student: StudentCreateNestedOneWithoutReportCardsInput
+    term: TermCreateNestedOneWithoutReportCardsInput
+    class?: ClassCreateNestedOneWithoutReportCardsInput
+    releasedRevision?: ReportCardRevisionCreateNestedOneWithoutReleasedForInput
+    openRevision?: ReportCardRevisionCreateNestedOneWithoutOpenForInput
+    actions?: ReportCardActionCreateNestedManyWithoutReportCardInput
+  }
+
+  export type ReportCardUncheckedCreateWithoutRevisionsInput = {
+    id?: string
+    studentId: string
+    termId: string
+    status?: $Enums.ReportCardStatus
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    pdfUrl?: string | null
+    emailSentAt?: Date | string | null
+    smsSentAt?: Date | string | null
+    generatedAt?: Date | string | null
+    classId?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: string | null
+    publishedAt?: Date | string | null
+    publishedById?: string | null
+    unpublishReason?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    releasedRevisionId?: string | null
+    openRevisionId?: string | null
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutReportCardInput
+  }
+
+  export type ReportCardCreateOrConnectWithoutRevisionsInput = {
+    where: ReportCardWhereUniqueInput
+    create: XOR<ReportCardCreateWithoutRevisionsInput, ReportCardUncheckedCreateWithoutRevisionsInput>
+  }
+
+  export type ReportCardRevisionCreateWithoutFollowedByInput = {
+    id?: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    reportCard: ReportCardCreateNestedOneWithoutRevisionsInput
+    basedOn?: ReportCardRevisionCreateNestedOneWithoutFollowedByInput
+    release?: ReportReleaseCreateNestedOneWithoutRevisionsInput
+    releasedFor?: ReportCardCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionUncheckedCreateWithoutFollowedByInput = {
+    id?: string
+    reportCardId: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    basedOnRevisionId?: string | null
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    releaseId?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    releasedFor?: ReportCardUncheckedCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardUncheckedCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionCreateOrConnectWithoutFollowedByInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    create: XOR<ReportCardRevisionCreateWithoutFollowedByInput, ReportCardRevisionUncheckedCreateWithoutFollowedByInput>
+  }
+
+  export type ReportCardRevisionCreateWithoutBasedOnInput = {
+    id?: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    reportCard: ReportCardCreateNestedOneWithoutRevisionsInput
+    followedBy?: ReportCardRevisionCreateNestedManyWithoutBasedOnInput
+    release?: ReportReleaseCreateNestedOneWithoutRevisionsInput
+    releasedFor?: ReportCardCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionUncheckedCreateWithoutBasedOnInput = {
+    id?: string
+    reportCardId: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    releaseId?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    followedBy?: ReportCardRevisionUncheckedCreateNestedManyWithoutBasedOnInput
+    releasedFor?: ReportCardUncheckedCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardUncheckedCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionCreateOrConnectWithoutBasedOnInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    create: XOR<ReportCardRevisionCreateWithoutBasedOnInput, ReportCardRevisionUncheckedCreateWithoutBasedOnInput>
+  }
+
+  export type ReportCardRevisionCreateManyBasedOnInputEnvelope = {
+    data: ReportCardRevisionCreateManyBasedOnInput | ReportCardRevisionCreateManyBasedOnInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ReportReleaseCreateWithoutRevisionsInput = {
+    id?: string
+    classId: string
+    mode?: string
+    scheduledFor?: Date | string | null
+    policy: string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: string | null
+    createdAt?: Date | string
+    term: TermCreateNestedOneWithoutReportReleasesInput
+    actions?: ReportCardActionCreateNestedManyWithoutReleaseInput
+  }
+
+  export type ReportReleaseUncheckedCreateWithoutRevisionsInput = {
+    id?: string
+    classId: string
+    termId: string
+    mode?: string
+    scheduledFor?: Date | string | null
+    policy: string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: string | null
+    createdAt?: Date | string
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutReleaseInput
+  }
+
+  export type ReportReleaseCreateOrConnectWithoutRevisionsInput = {
+    where: ReportReleaseWhereUniqueInput
+    create: XOR<ReportReleaseCreateWithoutRevisionsInput, ReportReleaseUncheckedCreateWithoutRevisionsInput>
+  }
+
+  export type ReportCardCreateWithoutReleasedRevisionInput = {
+    status?: $Enums.ReportCardStatus
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    pdfUrl?: string | null
+    emailSentAt?: Date | string | null
+    smsSentAt?: Date | string | null
+    generatedAt?: Date | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: string | null
+    publishedAt?: Date | string | null
+    publishedById?: string | null
+    unpublishReason?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    student: StudentCreateNestedOneWithoutReportCardsInput
+    term: TermCreateNestedOneWithoutReportCardsInput
+    class?: ClassCreateNestedOneWithoutReportCardsInput
+    revisions?: ReportCardRevisionCreateNestedManyWithoutReportCardInput
+    openRevision?: ReportCardRevisionCreateNestedOneWithoutOpenForInput
+    actions?: ReportCardActionCreateNestedManyWithoutReportCardInput
+  }
+
+  export type ReportCardUncheckedCreateWithoutReleasedRevisionInput = {
+    studentId: string
+    termId: string
+    status?: $Enums.ReportCardStatus
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    pdfUrl?: string | null
+    emailSentAt?: Date | string | null
+    smsSentAt?: Date | string | null
+    generatedAt?: Date | string | null
+    classId?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: string | null
+    publishedAt?: Date | string | null
+    publishedById?: string | null
+    unpublishReason?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    openRevisionId?: string | null
+    revisions?: ReportCardRevisionUncheckedCreateNestedManyWithoutReportCardInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutReportCardInput
+  }
+
+  export type ReportCardCreateOrConnectWithoutReleasedRevisionInput = {
+    where: ReportCardWhereUniqueInput
+    create: XOR<ReportCardCreateWithoutReleasedRevisionInput, ReportCardUncheckedCreateWithoutReleasedRevisionInput>
+  }
+
+  export type ReportCardCreateManyReleasedRevisionInputEnvelope = {
+    data: ReportCardCreateManyReleasedRevisionInput | ReportCardCreateManyReleasedRevisionInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ReportCardCreateWithoutOpenRevisionInput = {
+    status?: $Enums.ReportCardStatus
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    pdfUrl?: string | null
+    emailSentAt?: Date | string | null
+    smsSentAt?: Date | string | null
+    generatedAt?: Date | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: string | null
+    publishedAt?: Date | string | null
+    publishedById?: string | null
+    unpublishReason?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    student: StudentCreateNestedOneWithoutReportCardsInput
+    term: TermCreateNestedOneWithoutReportCardsInput
+    class?: ClassCreateNestedOneWithoutReportCardsInput
+    revisions?: ReportCardRevisionCreateNestedManyWithoutReportCardInput
+    releasedRevision?: ReportCardRevisionCreateNestedOneWithoutReleasedForInput
+    actions?: ReportCardActionCreateNestedManyWithoutReportCardInput
+  }
+
+  export type ReportCardUncheckedCreateWithoutOpenRevisionInput = {
+    studentId: string
+    termId: string
+    status?: $Enums.ReportCardStatus
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    pdfUrl?: string | null
+    emailSentAt?: Date | string | null
+    smsSentAt?: Date | string | null
+    generatedAt?: Date | string | null
+    classId?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: string | null
+    publishedAt?: Date | string | null
+    publishedById?: string | null
+    unpublishReason?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    releasedRevisionId?: string | null
+    revisions?: ReportCardRevisionUncheckedCreateNestedManyWithoutReportCardInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutReportCardInput
+  }
+
+  export type ReportCardCreateOrConnectWithoutOpenRevisionInput = {
+    where: ReportCardWhereUniqueInput
+    create: XOR<ReportCardCreateWithoutOpenRevisionInput, ReportCardUncheckedCreateWithoutOpenRevisionInput>
+  }
+
+  export type ReportCardCreateManyOpenRevisionInputEnvelope = {
+    data: ReportCardCreateManyOpenRevisionInput | ReportCardCreateManyOpenRevisionInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ReportCardActionCreateWithoutRevisionInput = {
+    id?: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    createdAt?: Date | string
+    reportCard: ReportCardCreateNestedOneWithoutActionsInput
+    refersTo?: ReportCardActionCreateNestedOneWithoutReferredByInput
+    referredBy?: ReportCardActionCreateNestedManyWithoutRefersToInput
+    release?: ReportReleaseCreateNestedOneWithoutActionsInput
+  }
+
+  export type ReportCardActionUncheckedCreateWithoutRevisionInput = {
+    id?: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    refersToActionId?: string | null
+    releaseId?: string | null
+    createdAt?: Date | string
+    referredBy?: ReportCardActionUncheckedCreateNestedManyWithoutRefersToInput
+  }
+
+  export type ReportCardActionCreateOrConnectWithoutRevisionInput = {
+    where: ReportCardActionWhereUniqueInput
+    create: XOR<ReportCardActionCreateWithoutRevisionInput, ReportCardActionUncheckedCreateWithoutRevisionInput>
+  }
+
+  export type ReportCardActionCreateManyRevisionInputEnvelope = {
+    data: ReportCardActionCreateManyRevisionInput | ReportCardActionCreateManyRevisionInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ReportCardUpsertWithoutRevisionsInput = {
+    update: XOR<ReportCardUpdateWithoutRevisionsInput, ReportCardUncheckedUpdateWithoutRevisionsInput>
+    create: XOR<ReportCardCreateWithoutRevisionsInput, ReportCardUncheckedCreateWithoutRevisionsInput>
+    where?: ReportCardWhereInput
+  }
+
+  export type ReportCardUpdateToOneWithWhereWithoutRevisionsInput = {
+    where?: ReportCardWhereInput
+    data: XOR<ReportCardUpdateWithoutRevisionsInput, ReportCardUncheckedUpdateWithoutRevisionsInput>
+  }
+
+  export type ReportCardUpdateWithoutRevisionsInput = {
+    status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    pdfUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    emailSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    smsSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    generatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishedById?: NullableStringFieldUpdateOperationsInput | string | null
+    unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    student?: StudentUpdateOneRequiredWithoutReportCardsNestedInput
+    term?: TermUpdateOneRequiredWithoutReportCardsNestedInput
+    class?: ClassUpdateOneWithoutReportCardsNestedInput
+    releasedRevision?: ReportCardRevisionUpdateOneWithoutReleasedForNestedInput
+    openRevision?: ReportCardRevisionUpdateOneWithoutOpenForNestedInput
+    actions?: ReportCardActionUpdateManyWithoutReportCardNestedInput
+  }
+
+  export type ReportCardUncheckedUpdateWithoutRevisionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    studentId?: StringFieldUpdateOperationsInput | string
+    termId?: StringFieldUpdateOperationsInput | string
+    status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    pdfUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    emailSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    smsSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    generatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    classId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishedById?: NullableStringFieldUpdateOperationsInput | string | null
+    unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    actions?: ReportCardActionUncheckedUpdateManyWithoutReportCardNestedInput
+  }
+
+  export type ReportCardRevisionUpsertWithoutFollowedByInput = {
+    update: XOR<ReportCardRevisionUpdateWithoutFollowedByInput, ReportCardRevisionUncheckedUpdateWithoutFollowedByInput>
+    create: XOR<ReportCardRevisionCreateWithoutFollowedByInput, ReportCardRevisionUncheckedCreateWithoutFollowedByInput>
+    where?: ReportCardRevisionWhereInput
+  }
+
+  export type ReportCardRevisionUpdateToOneWithWhereWithoutFollowedByInput = {
+    where?: ReportCardRevisionWhereInput
+    data: XOR<ReportCardRevisionUpdateWithoutFollowedByInput, ReportCardRevisionUncheckedUpdateWithoutFollowedByInput>
+  }
+
+  export type ReportCardRevisionUpdateWithoutFollowedByInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    reportCard?: ReportCardUpdateOneRequiredWithoutRevisionsNestedInput
+    basedOn?: ReportCardRevisionUpdateOneWithoutFollowedByNestedInput
+    release?: ReportReleaseUpdateOneWithoutRevisionsNestedInput
+    releasedFor?: ReportCardUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUncheckedUpdateWithoutFollowedByInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    basedOnRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedFor?: ReportCardUncheckedUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUncheckedUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUpsertWithWhereUniqueWithoutBasedOnInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    update: XOR<ReportCardRevisionUpdateWithoutBasedOnInput, ReportCardRevisionUncheckedUpdateWithoutBasedOnInput>
+    create: XOR<ReportCardRevisionCreateWithoutBasedOnInput, ReportCardRevisionUncheckedCreateWithoutBasedOnInput>
+  }
+
+  export type ReportCardRevisionUpdateWithWhereUniqueWithoutBasedOnInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    data: XOR<ReportCardRevisionUpdateWithoutBasedOnInput, ReportCardRevisionUncheckedUpdateWithoutBasedOnInput>
+  }
+
+  export type ReportCardRevisionUpdateManyWithWhereWithoutBasedOnInput = {
+    where: ReportCardRevisionScalarWhereInput
+    data: XOR<ReportCardRevisionUpdateManyMutationInput, ReportCardRevisionUncheckedUpdateManyWithoutBasedOnInput>
+  }
+
+  export type ReportReleaseUpsertWithoutRevisionsInput = {
+    update: XOR<ReportReleaseUpdateWithoutRevisionsInput, ReportReleaseUncheckedUpdateWithoutRevisionsInput>
+    create: XOR<ReportReleaseCreateWithoutRevisionsInput, ReportReleaseUncheckedCreateWithoutRevisionsInput>
+    where?: ReportReleaseWhereInput
+  }
+
+  export type ReportReleaseUpdateToOneWithWhereWithoutRevisionsInput = {
+    where?: ReportReleaseWhereInput
+    data: XOR<ReportReleaseUpdateWithoutRevisionsInput, ReportReleaseUncheckedUpdateWithoutRevisionsInput>
+  }
+
+  export type ReportReleaseUpdateWithoutRevisionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    classId?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    scheduledFor?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    policy?: StringFieldUpdateOperationsInput | string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    term?: TermUpdateOneRequiredWithoutReportReleasesNestedInput
+    actions?: ReportCardActionUpdateManyWithoutReleaseNestedInput
+  }
+
+  export type ReportReleaseUncheckedUpdateWithoutRevisionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    classId?: StringFieldUpdateOperationsInput | string
+    termId?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    scheduledFor?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    policy?: StringFieldUpdateOperationsInput | string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    actions?: ReportCardActionUncheckedUpdateManyWithoutReleaseNestedInput
+  }
+
+  export type ReportCardUpsertWithWhereUniqueWithoutReleasedRevisionInput = {
+    where: ReportCardWhereUniqueInput
+    update: XOR<ReportCardUpdateWithoutReleasedRevisionInput, ReportCardUncheckedUpdateWithoutReleasedRevisionInput>
+    create: XOR<ReportCardCreateWithoutReleasedRevisionInput, ReportCardUncheckedCreateWithoutReleasedRevisionInput>
+  }
+
+  export type ReportCardUpdateWithWhereUniqueWithoutReleasedRevisionInput = {
+    where: ReportCardWhereUniqueInput
+    data: XOR<ReportCardUpdateWithoutReleasedRevisionInput, ReportCardUncheckedUpdateWithoutReleasedRevisionInput>
+  }
+
+  export type ReportCardUpdateManyWithWhereWithoutReleasedRevisionInput = {
+    where: ReportCardScalarWhereInput
+    data: XOR<ReportCardUpdateManyMutationInput, ReportCardUncheckedUpdateManyWithoutReleasedRevisionInput>
+  }
+
+  export type ReportCardUpsertWithWhereUniqueWithoutOpenRevisionInput = {
+    where: ReportCardWhereUniqueInput
+    update: XOR<ReportCardUpdateWithoutOpenRevisionInput, ReportCardUncheckedUpdateWithoutOpenRevisionInput>
+    create: XOR<ReportCardCreateWithoutOpenRevisionInput, ReportCardUncheckedCreateWithoutOpenRevisionInput>
+  }
+
+  export type ReportCardUpdateWithWhereUniqueWithoutOpenRevisionInput = {
+    where: ReportCardWhereUniqueInput
+    data: XOR<ReportCardUpdateWithoutOpenRevisionInput, ReportCardUncheckedUpdateWithoutOpenRevisionInput>
+  }
+
+  export type ReportCardUpdateManyWithWhereWithoutOpenRevisionInput = {
+    where: ReportCardScalarWhereInput
+    data: XOR<ReportCardUpdateManyMutationInput, ReportCardUncheckedUpdateManyWithoutOpenRevisionInput>
+  }
+
+  export type ReportCardActionUpsertWithWhereUniqueWithoutRevisionInput = {
+    where: ReportCardActionWhereUniqueInput
+    update: XOR<ReportCardActionUpdateWithoutRevisionInput, ReportCardActionUncheckedUpdateWithoutRevisionInput>
+    create: XOR<ReportCardActionCreateWithoutRevisionInput, ReportCardActionUncheckedCreateWithoutRevisionInput>
+  }
+
+  export type ReportCardActionUpdateWithWhereUniqueWithoutRevisionInput = {
+    where: ReportCardActionWhereUniqueInput
+    data: XOR<ReportCardActionUpdateWithoutRevisionInput, ReportCardActionUncheckedUpdateWithoutRevisionInput>
+  }
+
+  export type ReportCardActionUpdateManyWithWhereWithoutRevisionInput = {
+    where: ReportCardActionScalarWhereInput
+    data: XOR<ReportCardActionUpdateManyMutationInput, ReportCardActionUncheckedUpdateManyWithoutRevisionInput>
+  }
+
+  export type ReportCardCreateWithoutActionsInput = {
+    status?: $Enums.ReportCardStatus
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    pdfUrl?: string | null
+    emailSentAt?: Date | string | null
+    smsSentAt?: Date | string | null
+    generatedAt?: Date | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: string | null
+    publishedAt?: Date | string | null
+    publishedById?: string | null
+    unpublishReason?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    student: StudentCreateNestedOneWithoutReportCardsInput
+    term: TermCreateNestedOneWithoutReportCardsInput
+    class?: ClassCreateNestedOneWithoutReportCardsInput
+    revisions?: ReportCardRevisionCreateNestedManyWithoutReportCardInput
+    releasedRevision?: ReportCardRevisionCreateNestedOneWithoutReleasedForInput
+    openRevision?: ReportCardRevisionCreateNestedOneWithoutOpenForInput
+  }
+
+  export type ReportCardUncheckedCreateWithoutActionsInput = {
+    id?: string
+    studentId: string
+    termId: string
+    status?: $Enums.ReportCardStatus
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    pdfUrl?: string | null
+    emailSentAt?: Date | string | null
+    smsSentAt?: Date | string | null
+    generatedAt?: Date | string | null
+    classId?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: string | null
+    publishedAt?: Date | string | null
+    publishedById?: string | null
+    unpublishReason?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    releasedRevisionId?: string | null
+    openRevisionId?: string | null
+    revisions?: ReportCardRevisionUncheckedCreateNestedManyWithoutReportCardInput
+  }
+
+  export type ReportCardCreateOrConnectWithoutActionsInput = {
+    where: ReportCardWhereUniqueInput
+    create: XOR<ReportCardCreateWithoutActionsInput, ReportCardUncheckedCreateWithoutActionsInput>
+  }
+
+  export type ReportCardRevisionCreateWithoutActionsInput = {
+    id?: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    reportCard: ReportCardCreateNestedOneWithoutRevisionsInput
+    basedOn?: ReportCardRevisionCreateNestedOneWithoutFollowedByInput
+    followedBy?: ReportCardRevisionCreateNestedManyWithoutBasedOnInput
+    release?: ReportReleaseCreateNestedOneWithoutRevisionsInput
+    releasedFor?: ReportCardCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardCreateNestedManyWithoutOpenRevisionInput
+  }
+
+  export type ReportCardRevisionUncheckedCreateWithoutActionsInput = {
+    id?: string
+    reportCardId: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    basedOnRevisionId?: string | null
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    releaseId?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    followedBy?: ReportCardRevisionUncheckedCreateNestedManyWithoutBasedOnInput
+    releasedFor?: ReportCardUncheckedCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardUncheckedCreateNestedManyWithoutOpenRevisionInput
+  }
+
+  export type ReportCardRevisionCreateOrConnectWithoutActionsInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    create: XOR<ReportCardRevisionCreateWithoutActionsInput, ReportCardRevisionUncheckedCreateWithoutActionsInput>
+  }
+
+  export type ReportCardActionCreateWithoutReferredByInput = {
+    id?: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    createdAt?: Date | string
+    reportCard: ReportCardCreateNestedOneWithoutActionsInput
+    revision: ReportCardRevisionCreateNestedOneWithoutActionsInput
+    refersTo?: ReportCardActionCreateNestedOneWithoutReferredByInput
+    release?: ReportReleaseCreateNestedOneWithoutActionsInput
+  }
+
+  export type ReportCardActionUncheckedCreateWithoutReferredByInput = {
+    id?: string
+    reportCardId: string
+    revisionId: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    refersToActionId?: string | null
+    releaseId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type ReportCardActionCreateOrConnectWithoutReferredByInput = {
+    where: ReportCardActionWhereUniqueInput
+    create: XOR<ReportCardActionCreateWithoutReferredByInput, ReportCardActionUncheckedCreateWithoutReferredByInput>
+  }
+
+  export type ReportCardActionCreateWithoutRefersToInput = {
+    id?: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    createdAt?: Date | string
+    reportCard: ReportCardCreateNestedOneWithoutActionsInput
+    revision: ReportCardRevisionCreateNestedOneWithoutActionsInput
+    referredBy?: ReportCardActionCreateNestedManyWithoutRefersToInput
+    release?: ReportReleaseCreateNestedOneWithoutActionsInput
+  }
+
+  export type ReportCardActionUncheckedCreateWithoutRefersToInput = {
+    id?: string
+    reportCardId: string
+    revisionId: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    releaseId?: string | null
+    createdAt?: Date | string
+    referredBy?: ReportCardActionUncheckedCreateNestedManyWithoutRefersToInput
+  }
+
+  export type ReportCardActionCreateOrConnectWithoutRefersToInput = {
+    where: ReportCardActionWhereUniqueInput
+    create: XOR<ReportCardActionCreateWithoutRefersToInput, ReportCardActionUncheckedCreateWithoutRefersToInput>
+  }
+
+  export type ReportCardActionCreateManyRefersToInputEnvelope = {
+    data: ReportCardActionCreateManyRefersToInput | ReportCardActionCreateManyRefersToInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ReportReleaseCreateWithoutActionsInput = {
+    id?: string
+    classId: string
+    mode?: string
+    scheduledFor?: Date | string | null
+    policy: string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: string | null
+    createdAt?: Date | string
+    term: TermCreateNestedOneWithoutReportReleasesInput
+    revisions?: ReportCardRevisionCreateNestedManyWithoutReleaseInput
+  }
+
+  export type ReportReleaseUncheckedCreateWithoutActionsInput = {
+    id?: string
+    classId: string
+    termId: string
+    mode?: string
+    scheduledFor?: Date | string | null
+    policy: string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: string | null
+    createdAt?: Date | string
+    revisions?: ReportCardRevisionUncheckedCreateNestedManyWithoutReleaseInput
+  }
+
+  export type ReportReleaseCreateOrConnectWithoutActionsInput = {
+    where: ReportReleaseWhereUniqueInput
+    create: XOR<ReportReleaseCreateWithoutActionsInput, ReportReleaseUncheckedCreateWithoutActionsInput>
+  }
+
+  export type ReportCardUpsertWithoutActionsInput = {
+    update: XOR<ReportCardUpdateWithoutActionsInput, ReportCardUncheckedUpdateWithoutActionsInput>
+    create: XOR<ReportCardCreateWithoutActionsInput, ReportCardUncheckedCreateWithoutActionsInput>
+    where?: ReportCardWhereInput
+  }
+
+  export type ReportCardUpdateToOneWithWhereWithoutActionsInput = {
+    where?: ReportCardWhereInput
+    data: XOR<ReportCardUpdateWithoutActionsInput, ReportCardUncheckedUpdateWithoutActionsInput>
+  }
+
+  export type ReportCardUpdateWithoutActionsInput = {
+    status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    pdfUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    emailSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    smsSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    generatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishedById?: NullableStringFieldUpdateOperationsInput | string | null
+    unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    student?: StudentUpdateOneRequiredWithoutReportCardsNestedInput
+    term?: TermUpdateOneRequiredWithoutReportCardsNestedInput
+    class?: ClassUpdateOneWithoutReportCardsNestedInput
+    revisions?: ReportCardRevisionUpdateManyWithoutReportCardNestedInput
+    releasedRevision?: ReportCardRevisionUpdateOneWithoutReleasedForNestedInput
+    openRevision?: ReportCardRevisionUpdateOneWithoutOpenForNestedInput
+  }
+
+  export type ReportCardUncheckedUpdateWithoutActionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    studentId?: StringFieldUpdateOperationsInput | string
+    termId?: StringFieldUpdateOperationsInput | string
+    status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    pdfUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    emailSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    smsSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    generatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    classId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishedById?: NullableStringFieldUpdateOperationsInput | string | null
+    unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    revisions?: ReportCardRevisionUncheckedUpdateManyWithoutReportCardNestedInput
+  }
+
+  export type ReportCardRevisionUpsertWithoutActionsInput = {
+    update: XOR<ReportCardRevisionUpdateWithoutActionsInput, ReportCardRevisionUncheckedUpdateWithoutActionsInput>
+    create: XOR<ReportCardRevisionCreateWithoutActionsInput, ReportCardRevisionUncheckedCreateWithoutActionsInput>
+    where?: ReportCardRevisionWhereInput
+  }
+
+  export type ReportCardRevisionUpdateToOneWithWhereWithoutActionsInput = {
+    where?: ReportCardRevisionWhereInput
+    data: XOR<ReportCardRevisionUpdateWithoutActionsInput, ReportCardRevisionUncheckedUpdateWithoutActionsInput>
+  }
+
+  export type ReportCardRevisionUpdateWithoutActionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    reportCard?: ReportCardUpdateOneRequiredWithoutRevisionsNestedInput
+    basedOn?: ReportCardRevisionUpdateOneWithoutFollowedByNestedInput
+    followedBy?: ReportCardRevisionUpdateManyWithoutBasedOnNestedInput
+    release?: ReportReleaseUpdateOneWithoutRevisionsNestedInput
+    releasedFor?: ReportCardUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUpdateManyWithoutOpenRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUncheckedUpdateWithoutActionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    basedOnRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    followedBy?: ReportCardRevisionUncheckedUpdateManyWithoutBasedOnNestedInput
+    releasedFor?: ReportCardUncheckedUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUncheckedUpdateManyWithoutOpenRevisionNestedInput
+  }
+
+  export type ReportCardActionUpsertWithoutReferredByInput = {
+    update: XOR<ReportCardActionUpdateWithoutReferredByInput, ReportCardActionUncheckedUpdateWithoutReferredByInput>
+    create: XOR<ReportCardActionCreateWithoutReferredByInput, ReportCardActionUncheckedCreateWithoutReferredByInput>
+    where?: ReportCardActionWhereInput
+  }
+
+  export type ReportCardActionUpdateToOneWithWhereWithoutReferredByInput = {
+    where?: ReportCardActionWhereInput
+    data: XOR<ReportCardActionUpdateWithoutReferredByInput, ReportCardActionUncheckedUpdateWithoutReferredByInput>
+  }
+
+  export type ReportCardActionUpdateWithoutReferredByInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    reportCard?: ReportCardUpdateOneRequiredWithoutActionsNestedInput
+    revision?: ReportCardRevisionUpdateOneRequiredWithoutActionsNestedInput
+    refersTo?: ReportCardActionUpdateOneWithoutReferredByNestedInput
+    release?: ReportReleaseUpdateOneWithoutActionsNestedInput
+  }
+
+  export type ReportCardActionUncheckedUpdateWithoutReferredByInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    refersToActionId?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ReportCardActionUpsertWithWhereUniqueWithoutRefersToInput = {
+    where: ReportCardActionWhereUniqueInput
+    update: XOR<ReportCardActionUpdateWithoutRefersToInput, ReportCardActionUncheckedUpdateWithoutRefersToInput>
+    create: XOR<ReportCardActionCreateWithoutRefersToInput, ReportCardActionUncheckedCreateWithoutRefersToInput>
+  }
+
+  export type ReportCardActionUpdateWithWhereUniqueWithoutRefersToInput = {
+    where: ReportCardActionWhereUniqueInput
+    data: XOR<ReportCardActionUpdateWithoutRefersToInput, ReportCardActionUncheckedUpdateWithoutRefersToInput>
+  }
+
+  export type ReportCardActionUpdateManyWithWhereWithoutRefersToInput = {
+    where: ReportCardActionScalarWhereInput
+    data: XOR<ReportCardActionUpdateManyMutationInput, ReportCardActionUncheckedUpdateManyWithoutRefersToInput>
+  }
+
+  export type ReportReleaseUpsertWithoutActionsInput = {
+    update: XOR<ReportReleaseUpdateWithoutActionsInput, ReportReleaseUncheckedUpdateWithoutActionsInput>
+    create: XOR<ReportReleaseCreateWithoutActionsInput, ReportReleaseUncheckedCreateWithoutActionsInput>
+    where?: ReportReleaseWhereInput
+  }
+
+  export type ReportReleaseUpdateToOneWithWhereWithoutActionsInput = {
+    where?: ReportReleaseWhereInput
+    data: XOR<ReportReleaseUpdateWithoutActionsInput, ReportReleaseUncheckedUpdateWithoutActionsInput>
+  }
+
+  export type ReportReleaseUpdateWithoutActionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    classId?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    scheduledFor?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    policy?: StringFieldUpdateOperationsInput | string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    term?: TermUpdateOneRequiredWithoutReportReleasesNestedInput
+    revisions?: ReportCardRevisionUpdateManyWithoutReleaseNestedInput
+  }
+
+  export type ReportReleaseUncheckedUpdateWithoutActionsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    classId?: StringFieldUpdateOperationsInput | string
+    termId?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    scheduledFor?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    policy?: StringFieldUpdateOperationsInput | string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revisions?: ReportCardRevisionUncheckedUpdateManyWithoutReleaseNestedInput
+  }
+
+  export type TermCreateWithoutReportReleasesInput = {
+    id?: string
+    name: $Enums.TermName
+    startDate: Date | string
+    endDate: Date | string
+    isCurrent?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    session: SessionCreateNestedOneWithoutTermsInput
+    classSubjects?: ClassSubjectCreateNestedManyWithoutTermInput
+    attendances?: AttendanceCreateNestedManyWithoutTermInput
+    calendarEvents?: CalendarEventCreateNestedManyWithoutTermInput
+    grades?: GradeCreateNestedManyWithoutTermInput
+    feeInvoices?: FeeInvoiceCreateNestedManyWithoutTermInput
+    enrolments?: EnrolmentCreateNestedManyWithoutTermInput
+    reportCards?: ReportCardCreateNestedManyWithoutTermInput
+    journalEntries?: JournalEntryCreateNestedManyWithoutTermInput
+    feeStructures?: FeeStructureCreateNestedManyWithoutTermInput
+  }
+
+  export type TermUncheckedCreateWithoutReportReleasesInput = {
+    id?: string
+    sessionId: string
+    name: $Enums.TermName
+    startDate: Date | string
+    endDate: Date | string
+    isCurrent?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    classSubjects?: ClassSubjectUncheckedCreateNestedManyWithoutTermInput
+    attendances?: AttendanceUncheckedCreateNestedManyWithoutTermInput
+    calendarEvents?: CalendarEventUncheckedCreateNestedManyWithoutTermInput
+    grades?: GradeUncheckedCreateNestedManyWithoutTermInput
+    feeInvoices?: FeeInvoiceUncheckedCreateNestedManyWithoutTermInput
+    enrolments?: EnrolmentUncheckedCreateNestedManyWithoutTermInput
+    reportCards?: ReportCardUncheckedCreateNestedManyWithoutTermInput
+    journalEntries?: JournalEntryUncheckedCreateNestedManyWithoutTermInput
+    feeStructures?: FeeStructureUncheckedCreateNestedManyWithoutTermInput
+  }
+
+  export type TermCreateOrConnectWithoutReportReleasesInput = {
+    where: TermWhereUniqueInput
+    create: XOR<TermCreateWithoutReportReleasesInput, TermUncheckedCreateWithoutReportReleasesInput>
+  }
+
+  export type ReportCardRevisionCreateWithoutReleaseInput = {
+    id?: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    reportCard: ReportCardCreateNestedOneWithoutRevisionsInput
+    basedOn?: ReportCardRevisionCreateNestedOneWithoutFollowedByInput
+    followedBy?: ReportCardRevisionCreateNestedManyWithoutBasedOnInput
+    releasedFor?: ReportCardCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionUncheckedCreateWithoutReleaseInput = {
+    id?: string
+    reportCardId: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    basedOnRevisionId?: string | null
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+    followedBy?: ReportCardRevisionUncheckedCreateNestedManyWithoutBasedOnInput
+    releasedFor?: ReportCardUncheckedCreateNestedManyWithoutReleasedRevisionInput
+    openFor?: ReportCardUncheckedCreateNestedManyWithoutOpenRevisionInput
+    actions?: ReportCardActionUncheckedCreateNestedManyWithoutRevisionInput
+  }
+
+  export type ReportCardRevisionCreateOrConnectWithoutReleaseInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    create: XOR<ReportCardRevisionCreateWithoutReleaseInput, ReportCardRevisionUncheckedCreateWithoutReleaseInput>
+  }
+
+  export type ReportCardRevisionCreateManyReleaseInputEnvelope = {
+    data: ReportCardRevisionCreateManyReleaseInput | ReportCardRevisionCreateManyReleaseInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type ReportCardActionCreateWithoutReleaseInput = {
+    id?: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    createdAt?: Date | string
+    reportCard: ReportCardCreateNestedOneWithoutActionsInput
+    revision: ReportCardRevisionCreateNestedOneWithoutActionsInput
+    refersTo?: ReportCardActionCreateNestedOneWithoutReferredByInput
+    referredBy?: ReportCardActionCreateNestedManyWithoutRefersToInput
+  }
+
+  export type ReportCardActionUncheckedCreateWithoutReleaseInput = {
+    id?: string
+    reportCardId: string
+    revisionId: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    refersToActionId?: string | null
+    createdAt?: Date | string
+    referredBy?: ReportCardActionUncheckedCreateNestedManyWithoutRefersToInput
+  }
+
+  export type ReportCardActionCreateOrConnectWithoutReleaseInput = {
+    where: ReportCardActionWhereUniqueInput
+    create: XOR<ReportCardActionCreateWithoutReleaseInput, ReportCardActionUncheckedCreateWithoutReleaseInput>
+  }
+
+  export type ReportCardActionCreateManyReleaseInputEnvelope = {
+    data: ReportCardActionCreateManyReleaseInput | ReportCardActionCreateManyReleaseInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type TermUpsertWithoutReportReleasesInput = {
+    update: XOR<TermUpdateWithoutReportReleasesInput, TermUncheckedUpdateWithoutReportReleasesInput>
+    create: XOR<TermCreateWithoutReportReleasesInput, TermUncheckedCreateWithoutReportReleasesInput>
+    where?: TermWhereInput
+  }
+
+  export type TermUpdateToOneWithWhereWithoutReportReleasesInput = {
+    where?: TermWhereInput
+    data: XOR<TermUpdateWithoutReportReleasesInput, TermUncheckedUpdateWithoutReportReleasesInput>
+  }
+
+  export type TermUpdateWithoutReportReleasesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: EnumTermNameFieldUpdateOperationsInput | $Enums.TermName
+    startDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    endDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    isCurrent?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    session?: SessionUpdateOneRequiredWithoutTermsNestedInput
+    classSubjects?: ClassSubjectUpdateManyWithoutTermNestedInput
+    attendances?: AttendanceUpdateManyWithoutTermNestedInput
+    calendarEvents?: CalendarEventUpdateManyWithoutTermNestedInput
+    grades?: GradeUpdateManyWithoutTermNestedInput
+    feeInvoices?: FeeInvoiceUpdateManyWithoutTermNestedInput
+    enrolments?: EnrolmentUpdateManyWithoutTermNestedInput
+    reportCards?: ReportCardUpdateManyWithoutTermNestedInput
+    journalEntries?: JournalEntryUpdateManyWithoutTermNestedInput
+    feeStructures?: FeeStructureUpdateManyWithoutTermNestedInput
+  }
+
+  export type TermUncheckedUpdateWithoutReportReleasesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    sessionId?: StringFieldUpdateOperationsInput | string
+    name?: EnumTermNameFieldUpdateOperationsInput | $Enums.TermName
+    startDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    endDate?: DateTimeFieldUpdateOperationsInput | Date | string
+    isCurrent?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    classSubjects?: ClassSubjectUncheckedUpdateManyWithoutTermNestedInput
+    attendances?: AttendanceUncheckedUpdateManyWithoutTermNestedInput
+    calendarEvents?: CalendarEventUncheckedUpdateManyWithoutTermNestedInput
+    grades?: GradeUncheckedUpdateManyWithoutTermNestedInput
+    feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutTermNestedInput
+    enrolments?: EnrolmentUncheckedUpdateManyWithoutTermNestedInput
+    reportCards?: ReportCardUncheckedUpdateManyWithoutTermNestedInput
+    journalEntries?: JournalEntryUncheckedUpdateManyWithoutTermNestedInput
+    feeStructures?: FeeStructureUncheckedUpdateManyWithoutTermNestedInput
+  }
+
+  export type ReportCardRevisionUpsertWithWhereUniqueWithoutReleaseInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    update: XOR<ReportCardRevisionUpdateWithoutReleaseInput, ReportCardRevisionUncheckedUpdateWithoutReleaseInput>
+    create: XOR<ReportCardRevisionCreateWithoutReleaseInput, ReportCardRevisionUncheckedCreateWithoutReleaseInput>
+  }
+
+  export type ReportCardRevisionUpdateWithWhereUniqueWithoutReleaseInput = {
+    where: ReportCardRevisionWhereUniqueInput
+    data: XOR<ReportCardRevisionUpdateWithoutReleaseInput, ReportCardRevisionUncheckedUpdateWithoutReleaseInput>
+  }
+
+  export type ReportCardRevisionUpdateManyWithWhereWithoutReleaseInput = {
+    where: ReportCardRevisionScalarWhereInput
+    data: XOR<ReportCardRevisionUpdateManyMutationInput, ReportCardRevisionUncheckedUpdateManyWithoutReleaseInput>
+  }
+
+  export type ReportCardActionUpsertWithWhereUniqueWithoutReleaseInput = {
+    where: ReportCardActionWhereUniqueInput
+    update: XOR<ReportCardActionUpdateWithoutReleaseInput, ReportCardActionUncheckedUpdateWithoutReleaseInput>
+    create: XOR<ReportCardActionCreateWithoutReleaseInput, ReportCardActionUncheckedCreateWithoutReleaseInput>
+  }
+
+  export type ReportCardActionUpdateWithWhereUniqueWithoutReleaseInput = {
+    where: ReportCardActionWhereUniqueInput
+    data: XOR<ReportCardActionUpdateWithoutReleaseInput, ReportCardActionUncheckedUpdateWithoutReleaseInput>
+  }
+
+  export type ReportCardActionUpdateManyWithWhereWithoutReleaseInput = {
+    where: ReportCardActionScalarWhereInput
+    data: XOR<ReportCardActionUpdateManyMutationInput, ReportCardActionUncheckedUpdateManyWithoutReleaseInput>
   }
 
   export type LedgerAccountCreateWithoutFeeTypesInput = {
@@ -161057,6 +169791,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentCreateNestedManyWithoutTermInput
     reportCards?: ReportCardCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryCreateNestedManyWithoutTermInput
   }
 
@@ -161076,6 +169811,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentUncheckedCreateNestedManyWithoutTermInput
     reportCards?: ReportCardUncheckedCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseUncheckedCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryUncheckedCreateNestedManyWithoutTermInput
   }
 
@@ -161364,6 +170100,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUpdateManyWithoutTermNestedInput
   }
 
@@ -161383,6 +170120,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUncheckedUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUncheckedUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUncheckedUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUncheckedUpdateManyWithoutTermNestedInput
   }
 
@@ -161833,6 +170571,7 @@ export namespace Prisma {
     grades?: GradeCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentCreateNestedManyWithoutTermInput
     reportCards?: ReportCardCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureCreateNestedManyWithoutTermInput
   }
@@ -161852,6 +170591,7 @@ export namespace Prisma {
     grades?: GradeUncheckedCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentUncheckedCreateNestedManyWithoutTermInput
     reportCards?: ReportCardUncheckedCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseUncheckedCreateNestedManyWithoutTermInput
     journalEntries?: JournalEntryUncheckedCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureUncheckedCreateNestedManyWithoutTermInput
   }
@@ -162544,6 +171284,7 @@ export namespace Prisma {
     grades?: GradeUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUpdateManyWithoutTermNestedInput
   }
@@ -162563,6 +171304,7 @@ export namespace Prisma {
     grades?: GradeUncheckedUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUncheckedUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUncheckedUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUncheckedUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUncheckedUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUncheckedUpdateManyWithoutTermNestedInput
   }
@@ -170545,6 +179287,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentCreateNestedManyWithoutTermInput
     reportCards?: ReportCardCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureCreateNestedManyWithoutTermInput
   }
 
@@ -170564,6 +179307,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedCreateNestedManyWithoutTermInput
     enrolments?: EnrolmentUncheckedCreateNestedManyWithoutTermInput
     reportCards?: ReportCardUncheckedCreateNestedManyWithoutTermInput
+    reportReleases?: ReportReleaseUncheckedCreateNestedManyWithoutTermInput
     feeStructures?: FeeStructureUncheckedCreateNestedManyWithoutTermInput
   }
 
@@ -171634,6 +180378,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUpdateManyWithoutTermNestedInput
   }
 
@@ -171653,6 +180398,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUncheckedUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUncheckedUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUncheckedUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUncheckedUpdateManyWithoutTermNestedInput
   }
 
@@ -179928,6 +188674,8 @@ export namespace Prisma {
     unpublishReason?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    releasedRevisionId?: string | null
+    openRevisionId?: string | null
   }
 
   export type StudentDiscountCreateManyStudentInput = {
@@ -180254,7 +189002,6 @@ export namespace Prisma {
   }
 
   export type ReportCardUpdateWithoutStudentInput = {
-    id?: StringFieldUpdateOperationsInput | string
     status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
     teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
     principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
@@ -180275,6 +189022,10 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     term?: TermUpdateOneRequiredWithoutReportCardsNestedInput
     class?: ClassUpdateOneWithoutReportCardsNestedInput
+    revisions?: ReportCardRevisionUpdateManyWithoutReportCardNestedInput
+    releasedRevision?: ReportCardRevisionUpdateOneWithoutReleasedForNestedInput
+    openRevision?: ReportCardRevisionUpdateOneWithoutOpenForNestedInput
+    actions?: ReportCardActionUpdateManyWithoutReportCardNestedInput
   }
 
   export type ReportCardUncheckedUpdateWithoutStudentInput = {
@@ -180299,6 +189050,10 @@ export namespace Prisma {
     unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    revisions?: ReportCardRevisionUncheckedUpdateManyWithoutReportCardNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutReportCardNestedInput
   }
 
   export type ReportCardUncheckedUpdateManyWithoutStudentInput = {
@@ -180323,6 +189078,8 @@ export namespace Prisma {
     unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type StudentDiscountUpdateWithoutStudentInput = {
@@ -180969,6 +189726,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUpdateManyWithoutTermNestedInput
   }
@@ -180988,6 +189746,7 @@ export namespace Prisma {
     feeInvoices?: FeeInvoiceUncheckedUpdateManyWithoutTermNestedInput
     enrolments?: EnrolmentUncheckedUpdateManyWithoutTermNestedInput
     reportCards?: ReportCardUncheckedUpdateManyWithoutTermNestedInput
+    reportReleases?: ReportReleaseUncheckedUpdateManyWithoutTermNestedInput
     journalEntries?: JournalEntryUncheckedUpdateManyWithoutTermNestedInput
     feeStructures?: FeeStructureUncheckedUpdateManyWithoutTermNestedInput
   }
@@ -181521,6 +190280,19 @@ export namespace Prisma {
     unpublishReason?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    releasedRevisionId?: string | null
+    openRevisionId?: string | null
+  }
+
+  export type ReportReleaseCreateManyTermInput = {
+    id?: string
+    classId: string
+    mode?: string
+    scheduledFor?: Date | string | null
+    policy: string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: string | null
+    createdAt?: Date | string
   }
 
   export type JournalEntryCreateManyTermInput = {
@@ -181920,7 +190692,6 @@ export namespace Prisma {
   }
 
   export type ReportCardUpdateWithoutTermInput = {
-    id?: StringFieldUpdateOperationsInput | string
     status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
     teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
     principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
@@ -181941,6 +190712,10 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     student?: StudentUpdateOneRequiredWithoutReportCardsNestedInput
     class?: ClassUpdateOneWithoutReportCardsNestedInput
+    revisions?: ReportCardRevisionUpdateManyWithoutReportCardNestedInput
+    releasedRevision?: ReportCardRevisionUpdateOneWithoutReleasedForNestedInput
+    openRevision?: ReportCardRevisionUpdateOneWithoutOpenForNestedInput
+    actions?: ReportCardActionUpdateManyWithoutReportCardNestedInput
   }
 
   export type ReportCardUncheckedUpdateWithoutTermInput = {
@@ -181965,6 +190740,10 @@ export namespace Prisma {
     unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    revisions?: ReportCardRevisionUncheckedUpdateManyWithoutReportCardNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutReportCardNestedInput
   }
 
   export type ReportCardUncheckedUpdateManyWithoutTermInput = {
@@ -181989,6 +190768,45 @@ export namespace Prisma {
     unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type ReportReleaseUpdateWithoutTermInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    classId?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    scheduledFor?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    policy?: StringFieldUpdateOperationsInput | string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revisions?: ReportCardRevisionUpdateManyWithoutReleaseNestedInput
+    actions?: ReportCardActionUpdateManyWithoutReleaseNestedInput
+  }
+
+  export type ReportReleaseUncheckedUpdateWithoutTermInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    classId?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    scheduledFor?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    policy?: StringFieldUpdateOperationsInput | string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revisions?: ReportCardRevisionUncheckedUpdateManyWithoutReleaseNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutReleaseNestedInput
+  }
+
+  export type ReportReleaseUncheckedUpdateManyWithoutTermInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    classId?: StringFieldUpdateOperationsInput | string
+    mode?: StringFieldUpdateOperationsInput | string
+    scheduledFor?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    policy?: StringFieldUpdateOperationsInput | string
+    readiness?: NullableJsonNullValueInput | InputJsonValue
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type JournalEntryUpdateWithoutTermInput = {
@@ -182255,6 +191073,8 @@ export namespace Prisma {
     unpublishReason?: string | null
     createdAt?: Date | string
     updatedAt?: Date | string
+    releasedRevisionId?: string | null
+    openRevisionId?: string | null
   }
 
   export type CalendarEventClassCreateManyClassInput = {
@@ -182561,7 +191381,6 @@ export namespace Prisma {
   }
 
   export type ReportCardUpdateWithoutClassInput = {
-    id?: StringFieldUpdateOperationsInput | string
     status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
     teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
     principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
@@ -182582,6 +191401,10 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
     student?: StudentUpdateOneRequiredWithoutReportCardsNestedInput
     term?: TermUpdateOneRequiredWithoutReportCardsNestedInput
+    revisions?: ReportCardRevisionUpdateManyWithoutReportCardNestedInput
+    releasedRevision?: ReportCardRevisionUpdateOneWithoutReleasedForNestedInput
+    openRevision?: ReportCardRevisionUpdateOneWithoutOpenForNestedInput
+    actions?: ReportCardActionUpdateManyWithoutReportCardNestedInput
   }
 
   export type ReportCardUncheckedUpdateWithoutClassInput = {
@@ -182606,6 +191429,10 @@ export namespace Prisma {
     unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    revisions?: ReportCardRevisionUncheckedUpdateManyWithoutReportCardNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutReportCardNestedInput
   }
 
   export type ReportCardUncheckedUpdateManyWithoutClassInput = {
@@ -182630,6 +191457,8 @@ export namespace Prisma {
     unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type CalendarEventClassUpdateWithoutClassInput = {
@@ -182784,6 +191613,915 @@ export namespace Prisma {
     position?: IntFieldUpdateOperationsInput | number
     score?: NullableFloatFieldUpdateOperationsInput | number | null
     isAbsent?: BoolFieldUpdateOperationsInput | boolean
+  }
+
+  export type ReportCardRevisionCreateManyReportCardInput = {
+    id?: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    basedOnRevisionId?: string | null
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    releaseId?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+  }
+
+  export type ReportCardActionCreateManyReportCardInput = {
+    id?: string
+    revisionId: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    refersToActionId?: string | null
+    releaseId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type ReportCardRevisionUpdateWithoutReportCardInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    basedOn?: ReportCardRevisionUpdateOneWithoutFollowedByNestedInput
+    followedBy?: ReportCardRevisionUpdateManyWithoutBasedOnNestedInput
+    release?: ReportReleaseUpdateOneWithoutRevisionsNestedInput
+    releasedFor?: ReportCardUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUncheckedUpdateWithoutReportCardInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    basedOnRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    followedBy?: ReportCardRevisionUncheckedUpdateManyWithoutBasedOnNestedInput
+    releasedFor?: ReportCardUncheckedUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUncheckedUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUncheckedUpdateManyWithoutReportCardInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    basedOnRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type ReportCardActionUpdateWithoutReportCardInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    revision?: ReportCardRevisionUpdateOneRequiredWithoutActionsNestedInput
+    refersTo?: ReportCardActionUpdateOneWithoutReferredByNestedInput
+    referredBy?: ReportCardActionUpdateManyWithoutRefersToNestedInput
+    release?: ReportReleaseUpdateOneWithoutActionsNestedInput
+  }
+
+  export type ReportCardActionUncheckedUpdateWithoutReportCardInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    refersToActionId?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    referredBy?: ReportCardActionUncheckedUpdateManyWithoutRefersToNestedInput
+  }
+
+  export type ReportCardActionUncheckedUpdateManyWithoutReportCardInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    refersToActionId?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ReportCardRevisionCreateManyBasedOnInput = {
+    id?: string
+    reportCardId: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    releaseId?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+  }
+
+  export type ReportCardCreateManyReleasedRevisionInput = {
+    studentId: string
+    termId: string
+    status?: $Enums.ReportCardStatus
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    pdfUrl?: string | null
+    emailSentAt?: Date | string | null
+    smsSentAt?: Date | string | null
+    generatedAt?: Date | string | null
+    classId?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: string | null
+    publishedAt?: Date | string | null
+    publishedById?: string | null
+    unpublishReason?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    openRevisionId?: string | null
+  }
+
+  export type ReportCardCreateManyOpenRevisionInput = {
+    studentId: string
+    termId: string
+    status?: $Enums.ReportCardStatus
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    pdfUrl?: string | null
+    emailSentAt?: Date | string | null
+    smsSentAt?: Date | string | null
+    generatedAt?: Date | string | null
+    classId?: string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: string | null
+    publishedAt?: Date | string | null
+    publishedById?: string | null
+    unpublishReason?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    releasedRevisionId?: string | null
+  }
+
+  export type ReportCardActionCreateManyRevisionInput = {
+    id?: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    refersToActionId?: string | null
+    releaseId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type ReportCardRevisionUpdateWithoutBasedOnInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    reportCard?: ReportCardUpdateOneRequiredWithoutRevisionsNestedInput
+    followedBy?: ReportCardRevisionUpdateManyWithoutBasedOnNestedInput
+    release?: ReportReleaseUpdateOneWithoutRevisionsNestedInput
+    releasedFor?: ReportCardUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUncheckedUpdateWithoutBasedOnInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    followedBy?: ReportCardRevisionUncheckedUpdateManyWithoutBasedOnNestedInput
+    releasedFor?: ReportCardUncheckedUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUncheckedUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUncheckedUpdateManyWithoutBasedOnInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type ReportCardUpdateWithoutReleasedRevisionInput = {
+    status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    pdfUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    emailSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    smsSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    generatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishedById?: NullableStringFieldUpdateOperationsInput | string | null
+    unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    student?: StudentUpdateOneRequiredWithoutReportCardsNestedInput
+    term?: TermUpdateOneRequiredWithoutReportCardsNestedInput
+    class?: ClassUpdateOneWithoutReportCardsNestedInput
+    revisions?: ReportCardRevisionUpdateManyWithoutReportCardNestedInput
+    openRevision?: ReportCardRevisionUpdateOneWithoutOpenForNestedInput
+    actions?: ReportCardActionUpdateManyWithoutReportCardNestedInput
+  }
+
+  export type ReportCardUncheckedUpdateWithoutReleasedRevisionInput = {
+    studentId?: StringFieldUpdateOperationsInput | string
+    termId?: StringFieldUpdateOperationsInput | string
+    status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    pdfUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    emailSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    smsSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    generatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    classId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishedById?: NullableStringFieldUpdateOperationsInput | string | null
+    unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    revisions?: ReportCardRevisionUncheckedUpdateManyWithoutReportCardNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutReportCardNestedInput
+  }
+
+  export type ReportCardUncheckedUpdateManyWithoutReleasedRevisionInput = {
+    studentId?: StringFieldUpdateOperationsInput | string
+    termId?: StringFieldUpdateOperationsInput | string
+    status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    pdfUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    emailSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    smsSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    generatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    classId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishedById?: NullableStringFieldUpdateOperationsInput | string | null
+    unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    openRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type ReportCardUpdateWithoutOpenRevisionInput = {
+    status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    pdfUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    emailSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    smsSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    generatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishedById?: NullableStringFieldUpdateOperationsInput | string | null
+    unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    student?: StudentUpdateOneRequiredWithoutReportCardsNestedInput
+    term?: TermUpdateOneRequiredWithoutReportCardsNestedInput
+    class?: ClassUpdateOneWithoutReportCardsNestedInput
+    revisions?: ReportCardRevisionUpdateManyWithoutReportCardNestedInput
+    releasedRevision?: ReportCardRevisionUpdateOneWithoutReleasedForNestedInput
+    actions?: ReportCardActionUpdateManyWithoutReportCardNestedInput
+  }
+
+  export type ReportCardUncheckedUpdateWithoutOpenRevisionInput = {
+    studentId?: StringFieldUpdateOperationsInput | string
+    termId?: StringFieldUpdateOperationsInput | string
+    status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    pdfUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    emailSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    smsSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    generatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    classId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishedById?: NullableStringFieldUpdateOperationsInput | string | null
+    unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    revisions?: ReportCardRevisionUncheckedUpdateManyWithoutReportCardNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutReportCardNestedInput
+  }
+
+  export type ReportCardUncheckedUpdateManyWithoutOpenRevisionInput = {
+    studentId?: StringFieldUpdateOperationsInput | string
+    termId?: StringFieldUpdateOperationsInput | string
+    status?: EnumReportCardStatusFieldUpdateOperationsInput | $Enums.ReportCardStatus
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    pdfUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    emailSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    smsSentAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    generatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    classId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: NullableJsonNullValueInput | InputJsonValue
+    generatedById?: NullableStringFieldUpdateOperationsInput | string | null
+    publishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    publishedById?: NullableStringFieldUpdateOperationsInput | string | null
+    unpublishReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    releasedRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type ReportCardActionUpdateWithoutRevisionInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    reportCard?: ReportCardUpdateOneRequiredWithoutActionsNestedInput
+    refersTo?: ReportCardActionUpdateOneWithoutReferredByNestedInput
+    referredBy?: ReportCardActionUpdateManyWithoutRefersToNestedInput
+    release?: ReportReleaseUpdateOneWithoutActionsNestedInput
+  }
+
+  export type ReportCardActionUncheckedUpdateWithoutRevisionInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    refersToActionId?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    referredBy?: ReportCardActionUncheckedUpdateManyWithoutRefersToNestedInput
+  }
+
+  export type ReportCardActionUncheckedUpdateManyWithoutRevisionInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    refersToActionId?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ReportCardActionCreateManyRefersToInput = {
+    id?: string
+    reportCardId: string
+    revisionId: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    releaseId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type ReportCardActionUpdateWithoutRefersToInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    reportCard?: ReportCardUpdateOneRequiredWithoutActionsNestedInput
+    revision?: ReportCardRevisionUpdateOneRequiredWithoutActionsNestedInput
+    referredBy?: ReportCardActionUpdateManyWithoutRefersToNestedInput
+    release?: ReportReleaseUpdateOneWithoutActionsNestedInput
+  }
+
+  export type ReportCardActionUncheckedUpdateWithoutRefersToInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    referredBy?: ReportCardActionUncheckedUpdateManyWithoutRefersToNestedInput
+  }
+
+  export type ReportCardActionUncheckedUpdateManyWithoutRefersToInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    releaseId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type ReportCardRevisionCreateManyReleaseInput = {
+    id?: string
+    reportCardId: string
+    revisionNumber: number
+    status?: string
+    origin: string
+    basedOnRevisionId?: string | null
+    snapshot: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionCreatesourceFingerprintInput | string[]
+    teacherRemark?: string | null
+    principalRemark?: string | null
+    totalScore?: number | null
+    averageScore?: number | null
+    position?: number | null
+    totalStudents?: number | null
+    templateVersionId?: string | null
+    brandingSnapshotId?: string | null
+    contentHash?: string | null
+    incompleteOverride?: boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: string | null
+    withdrawReason?: string | null
+    createdById?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    submittedById?: string | null
+    submittedAt?: Date | string | null
+    approvedById?: string | null
+    approvedAt?: Date | string | null
+    releasedById?: string | null
+    releasedAt?: Date | string | null
+    supersededAt?: Date | string | null
+    withdrawnById?: string | null
+    withdrawnAt?: Date | string | null
+  }
+
+  export type ReportCardActionCreateManyReleaseInput = {
+    id?: string
+    reportCardId: string
+    revisionId: string
+    action: string
+    step?: string | null
+    actorId?: string | null
+    reason?: string | null
+    fromStatus?: string | null
+    toStatus?: string | null
+    contentHash?: string | null
+    refersToActionId?: string | null
+    createdAt?: Date | string
+  }
+
+  export type ReportCardRevisionUpdateWithoutReleaseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    reportCard?: ReportCardUpdateOneRequiredWithoutRevisionsNestedInput
+    basedOn?: ReportCardRevisionUpdateOneWithoutFollowedByNestedInput
+    followedBy?: ReportCardRevisionUpdateManyWithoutBasedOnNestedInput
+    releasedFor?: ReportCardUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUncheckedUpdateWithoutReleaseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    basedOnRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    followedBy?: ReportCardRevisionUncheckedUpdateManyWithoutBasedOnNestedInput
+    releasedFor?: ReportCardUncheckedUpdateManyWithoutReleasedRevisionNestedInput
+    openFor?: ReportCardUncheckedUpdateManyWithoutOpenRevisionNestedInput
+    actions?: ReportCardActionUncheckedUpdateManyWithoutRevisionNestedInput
+  }
+
+  export type ReportCardRevisionUncheckedUpdateManyWithoutReleaseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionNumber?: IntFieldUpdateOperationsInput | number
+    status?: StringFieldUpdateOperationsInput | string
+    origin?: StringFieldUpdateOperationsInput | string
+    basedOnRevisionId?: NullableStringFieldUpdateOperationsInput | string | null
+    snapshot?: JsonNullValueInput | InputJsonValue
+    sourceFingerprint?: ReportCardRevisionUpdatesourceFingerprintInput | string[]
+    teacherRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    principalRemark?: NullableStringFieldUpdateOperationsInput | string | null
+    totalScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    averageScore?: NullableFloatFieldUpdateOperationsInput | number | null
+    position?: NullableIntFieldUpdateOperationsInput | number | null
+    totalStudents?: NullableIntFieldUpdateOperationsInput | number | null
+    templateVersionId?: NullableStringFieldUpdateOperationsInput | string | null
+    brandingSnapshotId?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    incompleteOverride?: BoolFieldUpdateOperationsInput | boolean
+    missingSubjects?: NullableJsonNullValueInput | InputJsonValue
+    amendmentReason?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawReason?: NullableStringFieldUpdateOperationsInput | string | null
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    submittedById?: NullableStringFieldUpdateOperationsInput | string | null
+    submittedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    approvedById?: NullableStringFieldUpdateOperationsInput | string | null
+    approvedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    releasedById?: NullableStringFieldUpdateOperationsInput | string | null
+    releasedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    supersededAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    withdrawnById?: NullableStringFieldUpdateOperationsInput | string | null
+    withdrawnAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type ReportCardActionUpdateWithoutReleaseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    reportCard?: ReportCardUpdateOneRequiredWithoutActionsNestedInput
+    revision?: ReportCardRevisionUpdateOneRequiredWithoutActionsNestedInput
+    refersTo?: ReportCardActionUpdateOneWithoutReferredByNestedInput
+    referredBy?: ReportCardActionUpdateManyWithoutRefersToNestedInput
+  }
+
+  export type ReportCardActionUncheckedUpdateWithoutReleaseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    refersToActionId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    referredBy?: ReportCardActionUncheckedUpdateManyWithoutRefersToNestedInput
+  }
+
+  export type ReportCardActionUncheckedUpdateManyWithoutReleaseInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    reportCardId?: StringFieldUpdateOperationsInput | string
+    revisionId?: StringFieldUpdateOperationsInput | string
+    action?: StringFieldUpdateOperationsInput | string
+    step?: NullableStringFieldUpdateOperationsInput | string | null
+    actorId?: NullableStringFieldUpdateOperationsInput | string | null
+    reason?: NullableStringFieldUpdateOperationsInput | string | null
+    fromStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    toStatus?: NullableStringFieldUpdateOperationsInput | string | null
+    contentHash?: NullableStringFieldUpdateOperationsInput | string | null
+    refersToActionId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type FeeStructureItemCreateManyFeeTypeInput = {

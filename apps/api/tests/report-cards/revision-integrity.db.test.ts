@@ -1,0 +1,196 @@
+/*
+| R2.2 piece 1: the database rules of report card revisions, proved on real PostgreSQL (no application code involved).
+| A throwaway schema gets every tenant migration; each test then tries to break one rule directly with SQL.
+| Runs only when TEST_DATABASE_URL is set (database name must contain "test").
+*/
+import { describe, it, before, after, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+import { Pool, PoolClient } from "pg";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { randomBytes, randomUUID } from "node:crypto";
+import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-database";
+
+describe("report card revision integrity", { skip: dbTestsEnabled ? false : skipReason }, () => {
+	const schema = `test_rc_rev_${randomBytes(4).toString("hex")}`;
+	let pool: Pool; let c: PoolClient;
+	const dir = join(process.cwd(), "prisma", "tenant-migrations");
+
+	const q = (text: string, params: unknown[] = []) => c.query(text, params);
+	const rejects = async (text: string, params: unknown[], code: string | RegExp) => {
+		await q("SAVEPOINT t");
+		try { await q(text, params); } catch (e: any) {
+			await q("ROLLBACK TO SAVEPOINT t");
+			assert.ok(typeof code === "string" ? e.code === code : code.test(e.message), `unexpected error ${e.code}: ${e.message}`);
+			return;
+		}
+		await q("ROLLBACK TO SAVEPOINT t");
+		assert.fail(`expected rejection (${code}): ${text}`);
+	};
+
+	const card = async () => {
+		const id = randomUUID();
+		await q(`INSERT INTO "ReportCard"(id,"studentId","termId","updatedAt") VALUES ($1,$2,$3,now())`, [id, randomUUID(), randomUUID()]);
+		return id;
+	};
+	const revision = async (cardId: string, n: number, status = "draft", extra: Record<string, unknown> = {}) => {
+		const id = randomUUID();
+		await q(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot,"teacherRemark") VALUES ($1,$2,$3,$4,$5,'{"a":1}','first')`,
+			[id, cardId, n, status, extra.origin ?? "generated"]);
+		return id;
+	};
+	const action = async (cardId: string, revId: string, act = "generate", refers: string | null = null) => {
+		const id = randomUUID();
+		await q(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action,"refersToActionId") VALUES ($1,$2,$3,$4,$5)`, [id, cardId, revId, act, refers]);
+		return id;
+	};
+	const setStatus = (id: string, to: string, stamps = "") => q(`UPDATE "ReportCardRevision" SET status = $2 ${stamps} WHERE id = $1`, [id, to]);
+
+	before(async () => {
+		pool = new Pool({ connectionString: testDatabaseUrl, max: 1 }); c = await pool.connect();
+		await c.query(`CREATE SCHEMA "${schema}"`); await c.query(`SET search_path TO "${schema}"`);
+		for (const m of readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort()) {
+			await c.query(readFileSync(join(dir, m, "migration.sql"), "utf8"));
+		}
+		// the student and term rows are not the subject of these tests: drop only the links to them in this throwaway schema
+		for (const [t, k] of [["ReportCard", "ReportCard_studentId_fkey"], ["ReportCard", "ReportCard_termId_fkey"], ["ReportRelease", "ReportRelease_termId_fkey"]]) {
+			await c.query(`ALTER TABLE "${t}" DROP CONSTRAINT "${k}"`);
+		}
+	});
+	after(async () => {
+		c.release(); await pool.end();
+		const p = new Pool({ connectionString: testDatabaseUrl, max: 1 }); await p.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); await p.end();
+	});
+	beforeEach(async () => { await q("ROLLBACK"); await q("BEGIN"); });
+
+	it("creates a revision, an action and points the card at its open revision", async () => {
+		const cid = await card(); const r = await revision(cid, 1);
+		await action(cid, r);
+		await q(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [cid, r]);
+		await q("SET CONSTRAINTS ALL IMMEDIATE");
+		assert.equal((await q(`SELECT "openRevisionId" o FROM "ReportCard" WHERE id=$1`, [cid])).rows[0].o, r);
+	});
+
+	it("rejects a pointer to a revision of another card (composite foreign key)", async () => {
+		const a = await card(); const b = await card(); const rb = await revision(b, 1);
+		await rejects(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [a, rb], "23503");
+		await rejects(`UPDATE "ReportCard" SET "releasedRevisionId" = $2 WHERE id = $1`, [a, rb], "23503");
+	});
+
+	it("rejects an action whose revision belongs to another card", async () => {
+		const a = await card(); const b = await card(); const rb = await revision(b, 1);
+		await rejects(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action) VALUES ($1,$2,$3,'generate')`, [randomUUID(), a, rb], "23503");
+	});
+
+	it("allows only one released revision per card", async () => {
+		const cid = await card();
+		await revision(cid, 1, "released", { origin: "backfill" });
+		await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot) VALUES ($1,$2,2,'released','backfill','{}')`, [randomUUID(), cid], "23505");
+	});
+
+	it("allows only one open revision per card (draft, submitted, under_review, approved count as open)", async () => {
+		const cid = await card(); await revision(cid, 1);
+		await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot) VALUES ($1,$2,2,'draft','generated','{}')`, [randomUUID(), cid], "23505");
+		const other = await card(); const r = await revision(other, 1);
+		await setStatus(r, "submitted");
+		await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot) VALUES ($1,$2,2,'draft','amendment','{}')`, [randomUUID(), other], "23505");
+	});
+
+	it("rejects UPDATE, DELETE and TRUNCATE on actions and releases", async () => {
+		const cid = await card(); const r = await revision(cid, 1); const a = await action(cid, r);
+		await rejects(`UPDATE "ReportCardAction" SET reason = 'edited' WHERE id = $1`, [a], "23001");
+		await rejects(`DELETE FROM "ReportCardAction" WHERE id = $1`, [a], "23001");
+		await rejects(`TRUNCATE "ReportCardAction"`, [], "23001");
+		const rel = randomUUID();
+		await q(`INSERT INTO "ReportRelease"(id,"classId","termId",policy) VALUES ($1,'c',$2,'all_required')`, [rel, randomUUID()]);
+		await rejects(`UPDATE "ReportRelease" SET mode = 'scheduled' WHERE id = $1`, [rel], "23001");
+		await rejects(`DELETE FROM "ReportRelease" WHERE id = $1`, [rel], "23001");
+	});
+
+	it("an invalidation must name an approval of the same revision and never edits the approval", async () => {
+		const cid = await card(); const r = await revision(cid, 1); const other = await card(); const ro = await revision(other, 1);
+		const gen = await action(cid, r, "generate"); const appr = await action(cid, r, "approve"); const otherAppr = await action(other, ro, "approve");
+		await rejects(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action) VALUES ($1,$2,$3,'invalidate')`, [randomUUID(), cid, r], "23514");
+		await rejects(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action,"refersToActionId") VALUES ($1,$2,$3,'invalidate',$4)`, [randomUUID(), cid, r, gen], "23514");
+		await rejects(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action,"refersToActionId") VALUES ($1,$2,$3,'invalidate',$4)`, [randomUUID(), cid, r, otherAppr], "23514");
+		await action(cid, r, "invalidate", appr);
+		assert.equal((await q(`SELECT count(*)::int n FROM "ReportCardAction" WHERE "revisionId" = $1`, [r])).rows[0].n, 3);
+	});
+
+	it("a draft's content can change; a non-draft's content cannot", async () => {
+		const cid = await card(); const r = await revision(cid, 1);
+		await q(`UPDATE "ReportCardRevision" SET snapshot = '{"b":2}', "teacherRemark" = 'edited' WHERE id = $1`, [r]);
+		await setStatus(r, "submitted", `, "submittedAt" = now()`);
+		for (const set of [`snapshot = '{"c":3}'`, `"teacherRemark" = 'x'`, `"principalRemark" = 'x'`, `"totalScore" = 1`, `position = 1`, `"contentHash" = 'h'`, `"sourceFingerprint" = ARRAY['x']`, `"templateVersionId" = 't'`, `"amendmentReason" = 'r'`]) {
+			await rejects(`UPDATE "ReportCardRevision" SET ${set} WHERE id = $1`, [r], "23001");
+		}
+	});
+
+	it("history cannot be rewritten: no delete, no identity change, no unlisted status moves, no stray stamps", async () => {
+		const cid = await card(); const r = await revision(cid, 1);
+		await setStatus(r, "submitted", `, "submittedAt" = now()`);
+		await rejects(`DELETE FROM "ReportCardRevision" WHERE id = $1`, [r], "23001");
+		await rejects(`UPDATE "ReportCardRevision" SET "revisionNumber" = 9 WHERE id = $1`, [r], "23001");
+		await rejects(`UPDATE "ReportCardRevision" SET origin = 'amendment' WHERE id = $1`, [r], "23001");
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'released' WHERE id = $1`, [r], "23514");
+		await rejects(`UPDATE "ReportCardRevision" SET "withdrawnAt" = now() WHERE id = $1`, [r], "23001");
+		await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot) VALUES ($1,$2,2,'approved','generated','{}')`, [randomUUID(), await card()], "23514");
+	});
+
+	it("a released revision moves only to superseded or withdrawn, stamping only its own columns", async () => {
+		const cid = await card(); const r = await revision(cid, 1, "released", { origin: "backfill" });
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'draft' WHERE id = $1`, [r], "23514");
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'superseded', "withdrawnAt" = now() WHERE id = $1`, [r], "23001");
+		await setStatus(r, "withdrawn", `, "withdrawnAt" = now(), "withdrawReason" = 'wrong class'`);
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'released' WHERE id = $1`, [r], "23514");
+	});
+
+	it("deferred constraints: a release may move statuses and pointers in any order, but commit needs them to agree", async () => {
+		const cid = await card(); const r1 = await revision(cid, 1);
+		await q(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [cid, r1]);
+		await q("COMMIT"); await q("BEGIN");
+		await setStatus(r1, "released", `, "releasedAt" = now()`);                      // status first: pointers are stale until commit
+		await q(`UPDATE "ReportCard" SET "openRevisionId" = NULL, "releasedRevisionId" = $2 WHERE id = $1`, [cid, r1]);
+		await q("COMMIT"); await q("BEGIN");
+		assert.equal((await q(`SELECT "releasedRevisionId" r, "openRevisionId" o FROM "ReportCard" WHERE id=$1`, [cid])).rows[0].r, r1);
+	});
+
+	it("deferred constraints: incoherent pointer/status combinations fail at commit", async () => {
+		const cid = await card(); const r1 = await revision(cid, 1);
+		// a draft exists but the card does not point at it
+		await assert.rejects(q("COMMIT"), /openRevisionId must name its open revision/);
+		await q("BEGIN");
+		const c2 = await card(); const r2 = await revision(c2, 1, "released", { origin: "backfill" });
+		// a released revision exists but releasedRevisionId is empty
+		await assert.rejects(q("COMMIT"), /releasedRevisionId must name its released revision/);
+		await q("BEGIN");
+		const c3 = await card(); const r3 = await revision(c3, 1);
+		// pointer at a draft in the released slot
+		await q(`UPDATE "ReportCard" SET "releasedRevisionId" = $2, "openRevisionId" = $2 WHERE id = $1`, [c3, r3]);
+		await assert.rejects(q("COMMIT"), /must name its released revision/);
+		await q("BEGIN");
+		void r1; void r2;
+	});
+
+	it("a pointer to a withdrawn revision fails at commit", async () => {
+		const cid = await card(); const r = await revision(cid, 1, "released", { origin: "backfill" });
+		await q(`UPDATE "ReportCard" SET "releasedRevisionId" = $2 WHERE id = $1`, [cid, r]);
+		await q("COMMIT"); await q("BEGIN");
+		await setStatus(r, "withdrawn", `, "withdrawnAt" = now()`);
+		await assert.rejects(q("COMMIT"), /releasedRevisionId must name its released revision/);
+		await q("BEGIN");
+	});
+
+	it("a restricted pointer blocks deleting the card or its pointed revision", async () => {
+		const cid = await card(); const r = await revision(cid, 1);
+		await q(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [cid, r]);
+		await rejects(`DELETE FROM "ReportCard" WHERE id = $1`, [cid], "23503");
+	});
+
+	it("the PD-10 school setting defaults to flag_outdated and accepts only its two values", async () => {
+		await q(`INSERT INTO "SchoolSettings"(id,"updatedAt") VALUES ('s1', now())`);
+		assert.equal((await q(`SELECT "reportReopenPolicy" p FROM "SchoolSettings" WHERE id='s1'`)).rows[0].p, "flag_outdated");
+		await q(`UPDATE "SchoolSettings" SET "reportReopenPolicy" = 'withdraw' WHERE id='s1'`);
+		await rejects(`UPDATE "SchoolSettings" SET "reportReopenPolicy" = 'delete_all' WHERE id='s1'`, [], "23514");
+	});
+});
