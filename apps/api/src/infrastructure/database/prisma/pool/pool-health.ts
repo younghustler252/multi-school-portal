@@ -23,7 +23,7 @@ export function summarizePoolMetrics(m: PoolMetricsSnapshot) {
             capacity: { waiters: m.tenant.capacityWaiters, waits: c.capacityWaits, avgWaitMs: round(c.capacityWaits ? c.capacityWaitMsTotal / c.capacityWaits : 0),
                         maxWaitMs: round(c.capacityWaitMsMax), timeouts: c.capacityTimeouts },
             lifecycle: { poolsOpened: c.poolsOpened, poolsClosed: c.poolsClosed, idleEvictions: c.idleEvictions, capacityEvictions: c.capacityEvictions,
-                         closeTimeouts: c.closeTimeouts, closeErrors: c.closeErrors, forcedCloses: c.forcedCloses, idleClientErrors: c.idleClientErrors },
+                         closeTimeouts: c.closeTimeouts, closeFailures: c.closeFailures, closeErrors: c.closeErrors, forcedCloses: c.forcedCloses, idleClientErrors: c.idleClientErrors },
         },
         public: {
             open: m.public.open,

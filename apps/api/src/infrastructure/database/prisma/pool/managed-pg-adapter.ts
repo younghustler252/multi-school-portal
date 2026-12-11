@@ -53,6 +53,7 @@ export class PoolCounters {
     connectionErrors = 0;        // could not get a connection for any other reason (unreachable server, auth, ...)
     idleClientErrors = 0;        // an idle connection broke (server restart, network drop)
     closeErrors = 0;
+    closeFailures = 0;          // a close attempt ended without the pool being confirmed closed (rejected end(), pool still open): retried, slot stays counted
     closeTimeouts = 0;          // a close took longer than closeGuardMs: callers stopped waiting, the slot STAYS counted until the pool really ends
     forcedCloses = 0;           // shutdown closed a pool whose work had not finished within the drain time
 
@@ -166,9 +167,10 @@ export class PoolSlot {
             this.host.counters.poolsOpened++;
             return this.inner;
         } catch (error) {
-            // A pool object that was created but never adopted must not leak sockets or timers.
-            if (pool) await withTimeout(pool.end(), 2_000).catch(() => { this.host.counters.closeErrors++; });
-            if (this.config.bounded) this.host.releaseReservation(this);
+            // A pool object that was created but never adopted must not leak sockets or timers. Its slot is released ONLY once the
+            // pool is confirmed closed (same rule as detach): a close that rejects or hangs keeps the reservation counted and is retried.
+            if (pool) await this.waitFor(this.beginClose(pool, null, false), this.host.closeGuardMs);
+            else if (this.config.bounded) this.host.releaseReservation(this);
             throw error;
         }
     }
@@ -203,23 +205,40 @@ export class PoolSlot {
     }
 
     /**
-     * Detaches the pool and closes it in the background. The slot's reservation is released ONLY when the pool has really
-     * closed (adapter.dispose() and pool.end() both finished): a close that hangs or is slow keeps counting against the bound,
-     * so a replacement pool can never push the live pool count over it. Callers wait at most `guardMs` for the result.
+     * Detaches the pool and closes it in the background. The slot's reservation is released ONLY when the pool is CONFIRMED
+     * closed (pool.ended): a close that is slow, hangs, or is rejected keeps counting against the bound and is retried, so a
+     * replacement pool can never push the live pool count over it. Callers wait at most `guardMs` for the result.
      */
     private detach(guardMs: number = this.host.closeGuardMs): Promise<void> {
         const { pool, adapter } = this.inner!;
         this.inner = null;
-        const reallyClosed = (async () => {
-            try { await adapter.dispose(); } catch { this.host.counters.closeErrors++; }
-            try { if (!pool.ending) await pool.end(); } catch { this.host.counters.closeErrors++; }
-        })();
-        this.closing = reallyClosed.finally(() => {
+        return this.waitFor(this.beginClose(pool, adapter, true), guardMs).then(() => undefined);
+    }
+
+    /** Starts closing `pool` and holds the slot until it is confirmed closed. `opened` = it was counted in poolsOpened. */
+    private beginClose(pool: MeteredPool, adapter: SqlAdapter | null, opened: boolean): Promise<void> {
+        this.closing = this.closeUntilConfirmed(pool, adapter).finally(() => {
             this.closing = null;
-            this.host.counters.poolsClosed++;
+            if (opened) this.host.counters.poolsClosed++;       // counted only after confirmation
             if (this.config.bounded) this.host.poolClosed(this);
         });
-        return this.waitFor(this.closing, guardMs).then(() => undefined);
+        return this.closing;
+    }
+
+    /**
+     * Resolves only when the pool is confirmed closed (pg sets `ended` once its last connection is gone). A rejected or
+     * incomplete attempt is counted and retried every closeGuardMs; it is never treated as closed.
+     */
+    private async closeUntilConfirmed(pool: MeteredPool, adapter: SqlAdapter | null): Promise<void> {
+        let firstAttempt = true;
+        for (;;) {
+            if (firstAttempt && adapter) { try { await adapter.dispose(); } catch { this.host.counters.closeErrors++; } }
+            try { if (!pool.ending) await pool.end(); } catch { this.host.counters.closeErrors++; }
+            if (pool.ended) return;
+            this.host.counters.closeFailures++;
+            firstAttempt = false;
+            await new Promise<void>(resolve => { const t = setTimeout(resolve, this.host.closeGuardMs); t.unref?.(); });
+        }
     }
 
     /** Waits for `promise` up to `ms`. Returns false when time ran out (and counts it); the promise itself keeps running. */

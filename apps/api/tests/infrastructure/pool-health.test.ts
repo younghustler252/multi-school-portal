@@ -10,7 +10,7 @@ describe("health endpoint pool summary (R0.5 metrics)", () => {
     manager.counters.recordAcquire(10, null); manager.counters.recordAcquire(30, null);
     manager.counters.recordAcquire(5, new Error("timeout exceeded when trying to connect"));
     manager.counters.recordAcquire(7, new Error("ECONNREFUSED"));
-    manager.counters.recordCapacityWait(100); manager.counters.capacityTimeouts = 2; manager.counters.closeTimeouts = 1;
+    manager.counters.recordCapacityWait(100); manager.counters.capacityTimeouts = 2; manager.counters.closeTimeouts = 1; manager.counters.closeFailures = 3;
     const summary = summarizePoolMetrics(manager.snapshot());
 
     it("exposes acquisition count, average and max wait, timeouts and connection errors", () => {
@@ -19,7 +19,7 @@ describe("health endpoint pool summary (R0.5 metrics)", () => {
     });
     it("exposes capacity waits and the close lifecycle, and keeps the earlier fields", () => {
         assert.deepEqual(summary.tenant.capacity, { waiters: 0, waits: 1, avgWaitMs: 100, maxWaitMs: 100, timeouts: 2 });
-        assert.equal(summary.tenant.lifecycle.closeTimeouts, 1);
+        assert.equal(summary.tenant.lifecycle.closeTimeouts, 1); assert.equal(summary.tenant.lifecycle.closeFailures, 3);
         assert.equal(summary.maxTenantPools, 10); assert.equal(typeof summary.tenantConnections.total, "number");
     });
     it("contains aggregate numbers only: no school or schema names", () => {

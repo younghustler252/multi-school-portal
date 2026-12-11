@@ -4,6 +4,7 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import pg, { Pool } from "pg";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-database";
 import { PrismaClient as TenantPrismaClient } from "../../src/generated/tenant/client";
 import { TenantPoolManager } from "../../src/infrastructure/database/prisma/pool/tenant-pool-manager";
@@ -231,6 +232,81 @@ describe("tenant pool lifecycle (real PostgreSQL)", { skip: dbTestsEnabled ? fal
             await manager.shutdown({ drainTimeoutMs: 2_000 });
         }
     });
+
+    it("CLOSE LIFECYCLE (rejected end): a pool.end() that rejects is NOT a confirmed close: the slot stays counted, no replacement is admitted, the close is retried, and the slot is released only once the pool really ended", async () => {
+        const PER_POOL = 2;
+        const { manager, tenantApp } = makeManager({ maxTenantPools: 1, tenantPoolMax: PER_POOL, closeGuardMs: 100, capacityWaitMs: 400 });
+        const original = pg.Pool.prototype.end;
+        let failEnd = true;
+        pg.Pool.prototype.end = function (this: any, ...args: any[]) {
+            if (this.options?.application_name !== tenantApp || !failEnd) return (original as any).apply(this, args);
+            return Promise.reject(new Error("injected pool.end() failure"));                // the pool is NOT closed: its connections stay open
+        } as any;
+        let peakConnections = 0, peakPools = 0, sampling = true;
+        const sampler = (async () => { while (sampling) {
+            peakConnections = Math.max(peakConnections, await connectionsOf(tenantApp)); peakPools = Math.max(peakPools, manager.snapshot().tenant.pools);
+            await new Promise(r => setTimeout(r, 10)); } })();
+        try {
+            const a = manager.getClient(SCHEMAS[0]);
+            await Promise.all([a.$queryRawUnsafe(`SELECT 1 AS n FROM pg_sleep(0.3)`), a.$queryRawUnsafe(`SELECT 1 AS n FROM pg_sleep(0.3)`)]);
+            const refused = await manager.getClient(SCHEMAS[1]).$queryRawUnsafe(`SELECT 1`).then(() => null, (e) => e);
+            assert.equal(refused?.code, "TENANT_POOL_CAPACITY", "no replacement while the old pool is not confirmed closed");
+            const t = manager.snapshot().tenant;
+            assert.equal(t.pools, 1); assert.equal(t.closingPools, 1);
+            assert.equal(t.counters.poolsClosed, 0, "a rejected close is not counted as closed");
+            assert.ok(t.counters.closeFailures >= 1 && t.counters.closeErrors >= 1);
+            assert.equal(await connectionsOf(tenantApp), PER_POOL, "the old pool's connections really are still open");
+            failEnd = false;                                                                   // the failure clears: the retry now closes it for real
+            assert.equal((await whoAmI(manager.getClient(SCHEMAS[1]))).s, SCHEMAS[1], "the replacement is admitted only after that");
+            assert.equal(manager.snapshot().tenant.counters.poolsClosed, 1);
+        } finally {
+            sampling = false; await sampler; pg.Pool.prototype.end = original;
+            await manager.shutdown({ drainTimeoutMs: 2_000 });
+        }
+        assert.ok(peakPools <= 1, `live pools peaked at ${peakPools}`);
+        assert.ok(peakConnections <= PER_POOL, `real server connections peaked at ${peakConnections}; the bound is ${PER_POOL}`);
+    });
+
+    for (const mode of ["hangs", "rejects"] as const) {
+        it(`CLOSE LIFECYCLE (failed open, cleanup ${mode}): when the adapter cannot connect and cleaning up the new pool ${mode}, its slot stays counted until the pool is confirmed closed`, async () => {
+            const { manager, tenantApp } = makeManager({ maxTenantPools: 1, tenantPoolMax: 2, closeGuardMs: 100, capacityWaitMs: 400 });
+            const originalEnd = pg.Pool.prototype.end, originalConnect = PrismaPg.prototype.connect;
+            let failConnect = true, cleanupWorks = false;
+            const hung: Array<() => void> = [];
+            PrismaPg.prototype.connect = async function (this: any, ...args: any[]) {
+                if (failConnect) throw new Error("injected adapter connect failure");
+                return (originalConnect as any).apply(this, args);
+            } as any;
+            pg.Pool.prototype.end = function (this: any, ...args: any[]) {
+                if (this.options?.application_name !== tenantApp || cleanupWorks) return (originalEnd as any).apply(this, args);
+                if (mode === "rejects") return Promise.reject(new Error("injected pool.end() failure"));
+                return new Promise<void>(resolve => hung.push(() => (originalEnd as any).apply(this, args).then(resolve)));
+            } as any;
+            let peakPools = 0, sampling = true;
+            const sampler = (async () => { while (sampling) { peakPools = Math.max(peakPools, manager.snapshot().tenant.pools); await new Promise(r => setTimeout(r, 5)); } })();
+            try {
+                const failed = await manager.getClient(SCHEMAS[0]).$queryRawUnsafe(`SELECT 1`).then(() => null, (e) => e);
+                assert.ok(failed, "the first request fails because the adapter could not connect");
+                let t = manager.snapshot().tenant;
+                assert.equal(t.pools, 1, "the failed pool still holds its slot"); assert.equal(t.closingPools, 1);
+                assert.equal(t.counters.poolsClosed, 0, "nothing is counted as closed before it is confirmed");
+                const other = await manager.getClient(SCHEMAS[1]).$queryRawUnsafe(`SELECT 1`).then(() => null, (e) => e);
+                assert.equal(other?.code, "TENANT_POOL_CAPACITY", "no replacement is admitted while the failed pool is unconfirmed");
+                const same = await manager.getClient(SCHEMAS[0]).$queryRawUnsafe(`SELECT 1`).then(() => null, (e) => e);
+                assert.equal(same?.code, "TENANT_POOL_CAPACITY", "and the same school cannot open a second pool beside it");
+                assert.equal(manager.snapshot().tenant.pools, 1);
+                failConnect = false; cleanupWorks = true; hung.splice(0).forEach(release => release());     // cleanup can now finish (each hung end() is released once)
+                assert.equal((await whoAmI(manager.getClient(SCHEMAS[1]))).s, SCHEMAS[1], "after confirmed closure the slot is free again");
+                t = manager.snapshot().tenant;
+                assert.equal(t.pools, 1); assert.ok(t.counters.closeFailures >= (mode === "rejects" ? 1 : 0));
+            } finally {
+                sampling = false; await sampler;
+                pg.Pool.prototype.end = originalEnd; PrismaPg.prototype.connect = originalConnect; hung.splice(0).forEach(release => release());
+                await manager.shutdown({ drainTimeoutMs: 2_000 });
+            }
+            assert.ok(peakPools <= 1, `live pools peaked at ${peakPools}; the bound is 1`);
+        });
+    }
 
     it("PRESSURE: when every slot is busy a new request waits in arrival order and fails predictably after the capacity wait", async () => {
         const { manager } = makeManager({ maxTenantPools: 1, capacityWaitMs: 400 });
