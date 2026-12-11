@@ -195,7 +195,7 @@ Severity: H blocks the rebase or is a safety issue; M must be resolved inside th
 | R-13 | M | **Raw SQL.** Six `$queryRawUnsafe` calls in the finance repository use positional parameters (`$1::date`, `$2::date`) with no string interpolation of user input | Keep parameterised; add a test that dates are validated before reaching SQL; confirm behaviour under the managed adapter | 3 |
 | R-14 | M | **Scope and tenancy.** School id comes from `req.schoolId` only; branch and person from the access object; non-school users must be rejected | Cover with HTTP tests (R-10), including a cross-school attempt | 1 to 3 |
 | R-15 | L | **Cross-module coupling.** Export use case imports `finance-reports/domain/csv` and types | Accept as read-only reuse or move the writer to shared code in a separate change | 3 |
-| R-16 | L | **Stale docs.** `analytics-architecture-audit.md` was written against `refactor/api` ("58 ahead, 7 behind"; branch/PR target instructions) and is out of date for `refactor/modules` | Update docs per part so they describe the rebased state | 1 to 3 |
+| R-16 | L | **Stale docs.** `analytics-architecture-audit.md` was written against `refactor/api` ("58 ahead, 7 behind"; branch/PR target instructions) and is out of date for the Analytics integration baseline | Refresh docs incrementally on `analytics-module` as each Analytics slice is implemented | 1 to 3 |
 
 ## 8. Proposed three-part implementation sequence
 
@@ -265,28 +265,36 @@ Staged statement to use in the docs:
 
 ## 10. Reproducible commands and results (run 2026-12-11)
 
-```
+The static preparation compared PR #85 with the `analytics-module` starting baseline at `8aa9d7e5f0c9f9f7fe85ed3bf3f42c88ef83ad9f`. The baseline branch was created from `refactor/modules` at that commit. PR #85 is treated only as a source checkpoint; it is not merged wholesale.
+
+```bash
 git clone https://github.com/younghustler252/multi-school-portal.git repo && cd repo
-git fetch origin refactor/modules '+refs/pull/85/head:refs/remotes/pr/85' '+refs/pull/107/head:refs/remotes/pr/107'
-git rev-parse origin/refactor/modules pr/85 pr/107
-  -> 8aa9d7e5f0c9f9f7fe85ed3bf3f42c88ef83ad9f / f6fe16e5bd865b8b8953d25112c34644ee44effc / d77945ba28e5bd9ed3e9dfedf1363fe2426d72dd
-git merge-base origin/refactor/modules pr/85                      -> f38f4a70d079687478a671e4c81697408d3da6ef
-git rev-list --count f38f4a7..origin/refactor/modules             -> 174
-git rev-list --count f38f4a7..pr/85                               -> 5
-git diff --name-status -M f38f4a7 pr/85 | wc -l                   -> 71   (A 51, M 20)
-git diff --shortstat f38f4a7 pr/85                                -> 71 files changed, 14954 insertions(+), 6359 deletions(-)
-git checkout --detach origin/refactor/modules && git merge --no-commit --no-ff pr/85 ; git diff --name-only --diff-filter=U ; git merge --abort
+git fetch origin analytics-module '+refs/pull/85/head:refs/remotes/pr/85'
+git rev-parse origin/analytics-module pr/85
+  -> 8aa9d7e5f0c9f9f7fe85ed3bf3f42c88ef83ad9f / f6fe16e5bd865b8b8953d25112c34644ee44effc
+git merge-base origin/analytics-module pr/85
+  -> f38f4a70d079687478a671e4c81697408d3da6ef
+git rev-list --count f38f4a7..origin/analytics-module
+  -> 174
+git rev-list --count f38f4a7..pr/85
+  -> 5
+git diff --name-status -M f38f4a7 pr/85 | wc -l
+  -> 71 (A 51, M 20)
+git diff --shortstat f38f4a7 pr/85
+  -> 71 files changed, 14954 insertions(+), 6359 deletions
+git checkout --detach origin/analytics-module && git merge --no-commit --no-ff pr/85
+git diff --name-only --diff-filter=U
+git merge --abort
   -> conflicts: apps/api/src/generated/public/{edge.js,index.d.ts,index.js,package.json}, apps/api/tests/events/events.test.ts
   -> auto-merged (textual only): CONTRIBUTING.md, role-templates.registry.ts, generated/public/{index-browser.js,schema.prisma}, rate-limit.middleware.ts, packages/contracts/src/index.ts
-comm -12 <(git diff --name-only $(git merge-base origin/refactor/modules pr/107) pr/107 | sort) <(git diff --name-only f38f4a7 pr/85 | sort)
-  -> (empty: no file common to #107 and #85)
 ```
 
-Path-resolution check (not a compile): a script resolved every relative import in the PR's added `.ts` files against the target tree plus the PR's added files and reported **0 unresolved**. Static reads of target `role-templates.registry.ts`, `rate-limit.middleware.ts`, `csv.ts`, `tenant.prisma` indexes and `package.json` scripts back the statements above. The trial merge was performed in a throw-away clone and aborted; no ref other than this report's branch was created or changed.
+Path-resolution check (not a compile): a script resolved every relative import in the PR's added `.ts` files against the `analytics-module` starting tree plus the PR's added files and reported **0 unresolved**. Static reads of the target role templates, rate-limit middleware, CSV writer, tenant Prisma indexes and package scripts back the statements above. The trial merge was performed in a throw-away clone and aborted; it did not change `analytics-module` or PR #85.
 
 ## 11. Handoff
 
-- **Completed:** fresh SHAs, 71/71 inventory, trial-merge conflicts, R0.7 overlap analysis, risk register, three-part plan, gates.
-- **Unresolved questions:** (1) Is R0.6 tracked anywhere (no branch or PR found)? (2) Should `platform.analytics.view` stay registered before Stage 4 (R-07)? (3) What ceiling applies to exports when the plan limit is null (R-08)? (4) Did any environment apply the stage-1 version of the migration (R-01)? (5) Should the shared Redis rate-limit client join R0.7's resource registry? (5a) Owner approval of the three role grants listed in section 8.1. (6) Is the PR #85 description's "templates unchanged" text the same claim as the docs line (not retrievable from the PR page)?
-- **Exact next step:** after this report is reviewed and the roadmap prerequisites (gate G1) are merged, re-fetch `refactor/modules`, re-run section 10 to confirm nothing moved, then start **Part 1** only.
-- **Blockers:** gate G1 (R0.7 #107 open; R0.6, Report Cards, Finance and Authentication not yet complete); no implementation or rebase has been done; no database or Redis in the preparation environment, so no test or migration result is claimed here.
+- **Completed:** PR #85's 71-file inventory, five trial-merge conflicts, applicability review against the `analytics-module` starting baseline, Analytics risk/gap register, three-part implementation breakdown and long-lived integration-branch strategy.
+- **Unresolved Analytics decisions:** (1) whether `platform.analytics.view` should remain registered before Stage 4 (R-07); (2) the export row ceiling when a plan limit is null (R-08); (3) whether any environment applied the stage-1 timezone migration (R-01); (4) owner approval of the exact role grants in section 8.1; (5) confirmation of the PR #85 description's "templates unchanged" statement against its source discussion.
+- **Exact next step:** review this preparation report. Immediately before implementation, fetch the latest `analytics-module` HEAD and create `feat/analytics-part-1-foundation` from that exact commit. Open the Part 1 PR against `analytics-module`. Do not start Part 2 until Part 1 is reviewed and merged.
+- **Integration rule:** after Parts 1–3, continue the remaining Analytics roadmap on `analytics-module`. Merge `analytics-module` into `refactor/modules` only after the entire Analytics roadmap is complete, reviewed, tested and verified.
+- **Verification limits:** no Analytics implementation or rebase has been performed; no PostgreSQL/Redis runtime checks, migration deploy/backfill, HTTP tests or query-plan measurements are claimed by this report.
