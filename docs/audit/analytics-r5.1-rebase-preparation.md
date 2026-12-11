@@ -169,7 +169,7 @@ Totals: A 31, B 8, C 3, D 4, E 3, F 22 = **71 files; none omitted** (`git diff -
 
 ## 6. Applicability summary
 
-- **Still applicable (add-only, no collision):** all 31 module files, 13 test files, 5 docs, contract files, registry wiring, routes/container wiring, schema and migration.
+- **Still applicable (add-only, no collision):** all 31 module files, 13 Analytics-specific test files plus 2 shared parity/events regression tests (15 test files total), 5 docs, contract files, registry wiring, routes/container wiring, schema and migration.
 - **Superseded:** the PR's generated client output; the `CONTRIBUTING.md` row needs a wording check against the new workflow.
 - **Incompatible as written:** the Events guard-test edit (conflict, and it hides unrelated additions).
 - **Requires redesign / re-review:** role-template grants (R-02, R-03); export hardening and rate limiting (R-08, R-09); evidence for production data and performance (R-01, R-12).
