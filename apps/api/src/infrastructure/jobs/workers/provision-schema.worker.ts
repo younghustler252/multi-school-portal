@@ -124,6 +124,15 @@ const membershipService = new MembershipService({
 	urlService: new UrlService(),
 });
 
+// The worker opens up to PROVISION_JOB_CONCURRENCY plain pools next to the managed ones: its budget must count them (R0.5).
+// Runs when this module loads, BEFORE the Worker exists: a worker that is under-declared never takes a job.
+assertExtraConnectionsDeclared({
+    budgetConfigured: env.databasePool.processConnectionBudget !== undefined,
+    declared:         env.databasePool.extraConnections,
+    required:         requiredExtraConnections({ jobConcurrency: PROVISION_JOB_CONCURRENCY, poolMaxPerJob: env.unmanagedPools.provisionPoolMax }),
+    what:             "the schema-provisioning jobs",
+});
+
 export const provisionSchemaWorker = new Worker<ProvisionSchemaJobData>(
 	"provision-schema",
 
@@ -313,12 +322,4 @@ provisionSchemaWorker.on("failed", (job, err) => {
 
 provisionSchemaWorker.on("error", (err) => {
 	console.error("❌ Worker error:", err.message);
-// The worker opens up to PROVISION_JOB_CONCURRENCY plain pools next to the managed ones: its budget must count them (R0.5).
-assertExtraConnectionsDeclared({
-    budgetConfigured: env.databasePool.processConnectionBudget !== undefined,
-    declared:         env.databasePool.extraConnections,
-    required:         requiredExtraConnections({ jobConcurrency: PROVISION_JOB_CONCURRENCY, poolMaxPerJob: env.unmanagedPools.provisionPoolMax }),
-    what:             "the schema-provisioning jobs",
-});
-
 });

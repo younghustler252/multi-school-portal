@@ -177,12 +177,29 @@ describe("deployment-wide budget gate (config/db-connection-budget.json)", () =>
             assert.throws(() => assertExtraConnectionsDeclared({ budgetConfigured: true, declared: 0, required, what: "the schema-provisioning jobs" }), /DB_EXTRA_CONNECTIONS is 0.*at least 4/);
             assert.throws(() => assertExtraConnectionsDeclared({ budgetConfigured: true, declared: 3, required, what: "x" }));
         });
-        it("the provisioning worker really performs this check and sizes its concurrency from the same constant", () => {
-            const worker = readFileSync(join(process.cwd(), "src", "infrastructure", "jobs", "workers", "provision-schema.worker.ts"), "utf8");
-            assert.match(worker, /assertExtraConnectionsDeclared\(/);
-            assert.match(worker, /jobConcurrency: PROVISION_JOB_CONCURRENCY, poolMaxPerJob: env\.unmanagedPools\.provisionPoolMax/);
-            assert.match(worker, /concurrency: PROVISION_JOB_CONCURRENCY/);
-            assert.doesNotMatch(worker, /concurrency: \d/, "no literal concurrency that could drift from the check");
+        // Starts the real initWorkers() in a child process, with BullMQ's Worker replaced by a recorder (see the helper).
+        const startWorkers = (extra: string, poolMax: string) => {
+            const child = spawnSync(process.execPath,
+                ["--import", "tsx", "--import", "./tests/setup/env.ts", "./tests/helpers/start-workers-recorded.cjs"],
+                { cwd: process.cwd(), env: { ...process.env, DB_PROCESS_CONNECTION_BUDGET: "200", DB_EXTRA_CONNECTIONS: extra, DB_PROVISION_POOL_MAX: poolMax }, encoding: "utf8", timeout: 60_000 });
+            const line = child.stdout.split("\n").find(l => l.startsWith("RESULT="));
+            assert.ok(line, `no result from the child process: ${child.stderr}`);
+            return JSON.parse(line.slice("RESULT=".length)) as { error: string | null; workers: Array<{ name: string; concurrency?: number }> };
+        };
+        it("start-up fails before ANY worker is created (so before any job) when under-declared", () => {
+            const r = startWorkers("0", "2");
+            assert.match(r.error ?? "", /DB_EXTRA_CONNECTIONS is 0.*at least 4/);
+            assert.deepEqual(r.workers, []);
+        });
+        it("raising DB_PROVISION_POOL_MAX raises what must be declared", () => {
+            const r = startWorkers("4", "3");
+            assert.match(r.error ?? "", /DB_EXTRA_CONNECTIONS is 4.*at least 6/);
+            assert.deepEqual(r.workers, []);
+        });
+        it("starts when enough is declared, with the concurrency the check was sized from", () => {
+            const r = startWorkers("4", "2");
+            assert.equal(r.error, null);
+            assert.equal(r.workers.find(w => w.name === "provision-schema")?.concurrency, PROVISION_JOB_CONCURRENCY);
         });
         it("accepts exactly enough or more, and does not nag when no budget is configured (development)", () => {
             assert.doesNotThrow(() => assertExtraConnectionsDeclared({ budgetConfigured: true, declared: 4, required, what: "x" }));
