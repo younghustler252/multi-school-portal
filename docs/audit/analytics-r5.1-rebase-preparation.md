@@ -246,7 +246,7 @@ Staged statement to use in the docs:
 
 - **Scope:** academics and finance repositories and use cases, `analytics-helpers.ts`, `analytics-export.usecase.ts`, `/academics`, `/finance`, `/exports/:key` routes and controller; `analyticsExportLimiter` (with `code: "RATE_LIMITED"`); bursar `analytics.finance.view` grant (pending owner approval, see section 8.1) plus matching Events guard entry; contracts and DTO additions; `advanced.unit` and `advanced-analytics.db` tests, HTTP tests; docs.
 - **Excluded:** Stage 4 Platform Analytics, frontend.
-- **Dependencies:** Part 2 merged; gate G4 (Finance/Report Cards/Authentication roadmap items that change finance or role data are merged, per the issue's sequencing).
+- **Dependencies:** Part 2 merged; refresh and verify the Analytics finance/academics data contracts and index evidence against the then-current `analytics-module` baseline (Gate G4).
 - **Acceptance criteria:** CSV tests with hostile values for every text column; row cap enforced before heavy work and a defined ceiling when the plan limit is null (R-08); 429 shape matches the envelope (R-09); audit record verified for every export; finance and academics plans captured (R-12, R-13); permission matrix test updated for the bursar grant.
 - **Test commands:** as Part 2.
 - **Handoff:** security review notes, performance evidence, open questions for Stage 4.
