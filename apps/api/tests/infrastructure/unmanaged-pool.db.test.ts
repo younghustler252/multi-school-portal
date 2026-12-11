@@ -17,6 +17,11 @@ describe("bounded plain pg pool (real PostgreSQL)", { skip: dbTestsEnabled ? fal
         sampling = false; await sampler;
         assert.ok(peak >= 1 && peak <= 2, `peak server connections ${peak} must be within max 2`);
         await pool.end();
+        assert.equal(pool.ended, true, "the pool reports itself closed as soon as end() returns");
+        assert.equal(pool.totalCount, 0, "and holds no client-side connection (checked immediately, no waiting)");
+        // pool.end() resolves when the client side is closed; the server needs a moment to drop the sessions, so poll instead of checking once
+        const deadline = Date.now() + 5_000;
+        while (await count() !== 0 && Date.now() < deadline) await new Promise(r => setTimeout(r, 25));
         assert.equal(await count(), 0, "no connection survives end()");
         await admin.end();
     });

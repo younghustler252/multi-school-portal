@@ -66,14 +66,7 @@ jobs:
       - name: Deployment connection budget (manifest fits max_connections, including rolling-deploy overlap)
         run: npm run check:db-budget -w apps/api
       - name: API tests (including PostgreSQL-backed suites)
-        run: |
-          set +e
-          npm test -w apps/api 2>&1 | tee /tmp/api-test.log
-          code=${PIPESTATUS[0]}
-          if [ "$code" -ne 0 ]; then
-            grep -E "^\s*✖|Error:|AssertionError|actual:|expected:|ℹ (tests|pass|fail|cancelled)" /tmp/api-test.log | head -40 | cut -c1-300 | while IFS= read -r line; do echo "::error::DIAG ${line}"; done
-          fi
-          exit $code
+        run: npm test -w apps/api
 
   web:
     runs-on: ubuntu-latest

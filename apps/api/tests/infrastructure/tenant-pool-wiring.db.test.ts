@@ -63,7 +63,11 @@ describe("tenant pools through the real client wiring", { skip: dbTestsEnabled ?
         await mod.prisma.$queryRawUnsafe(`SELECT 1`);
         assert.ok(await connections("public") >= 1);
         await mod.disconnectPrisma({ drainTimeoutMs: 2_000 });
-        assert.equal(await connections("tenant"), 0); assert.equal(await connections("public"), 0);
+        for (const kind of ["tenant", "public"] as const) {           // the server needs a moment to drop closed sessions: poll instead of checking once
+            const deadline = Date.now() + 5_000;
+            while (await connections(kind) !== 0 && Date.now() < deadline) await new Promise(r => setTimeout(r, 25));
+            assert.equal(await connections(kind), 0, `no ${kind} connection survives disconnectPrisma`);
+        }
         assert.equal(mod.getDatabasePoolMetrics().tenant.pools, 0);
         assert.deepEqual((await inSchema(3, () => mod.getTenantClient().$queryRawUnsafe<any[]>(`SELECT current_schema() s`)))[0], { s: SCHEMAS[3] });
     });
