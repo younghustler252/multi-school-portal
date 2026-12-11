@@ -18,6 +18,8 @@ import type { JobResourceRegistry, InFlightJob } from "./resource-registry";
 |   7 flush Sentry          with whatever budget remains
 |   8 exit                  0 = everything finished and closed cleanly; 1 = jobs were abandoned, a close failed, or the budget ran out
 | The whole sequence is bounded by `shutdownTimeoutMs`; a watchdog exits 1 if it is ever exceeded.
+| SIGTERM/SIGINT handlers stay installed until cleanup has finished, so a repeated signal joins the same in-flight shutdown (it never
+| starts a second cleanup and never falls through to Node's default "terminate now").
 |--------------------------------------------------------------------------
 */
 export interface WorkerLifecycleConfig {
@@ -159,7 +161,8 @@ export class WorkerLifecycle {
         const remaining = () => Math.max(0, deadline - this.now());
         const errors: string[] = [];
         const note = (step: string, err: unknown) => { const m = `${step}: ${err instanceof Error ? err.message : String(err)}`; errors.push(m); deps.log.error(m, err); };
-        for (const off of this.uninstall.splice(0)) off();
+        // The SIGTERM/SIGINT handlers stay installed for the whole shutdown window: a repeated signal reaches shutdown(),
+        // which returns this same in-flight promise. They are removed only in the `finally` below, after cleanup has finished.
 
         let watchdog: NodeJS.Timeout | undefined;
         const budgetExceeded = new Promise<ShutdownResult>(resolve => {
@@ -210,7 +213,14 @@ export class WorkerLifecycle {
         };
 
         try { return await Promise.race([sequence(), budgetExceeded]); }
-        finally { if (watchdog) clearTimeout(watchdog); }
+        finally {
+            if (watchdog) clearTimeout(watchdog);
+            this.removeSignalHandlers();
+        }
+    }
+
+    private removeSignalHandlers(): void {
+        for (const off of this.uninstall.splice(0)) off();
     }
 }
 

@@ -103,12 +103,30 @@ describe("signals", () => {
             assert.deepEqual(h.calls, ["pause", "drain-wait", "close-all(force=false)", "redis", "prisma", "sentry", "exit(0)"]);
         });
     }
-    it("handlers are removed once shutdown begins (a second signal goes to the process default, not to a second cleanup)", async () => {
-        const h = harness();
+    it("handlers stay installed while shutdown is draining; a second SIGTERM/SIGINT joins the same shutdown (cleanup once, full drain window, exit only after cleanup)", async () => {
+        const h = harness({ active: [{ worker: "billing", jobId: "1" }], config: { drainTimeoutMs: 400 } });
         await h.lifecycle.start(async () => {});
         assert.equal(h.signals.listenerCount("SIGTERM"), 1); assert.equal(h.signals.listenerCount("SIGINT"), 1);
-        h.signals.emit("SIGTERM"); await tick(50);
-        assert.equal(h.signals.listenerCount("SIGTERM"), 0); assert.equal(h.signals.listenerCount("SIGINT"), 0);
+
+        h.signals.emit("SIGTERM");
+        await tick(40);                                   // first shutdown is now draining the running job
+        h.signals.emit("SIGTERM"); h.signals.emit("SIGINT");   // orchestrator retries; operator presses Ctrl-C
+        await tick(40);
+
+        assert.equal(h.signals.listenerCount("SIGTERM"), 1, "SIGTERM handler still installed mid-shutdown");
+        assert.equal(h.signals.listenerCount("SIGINT"), 1, "SIGINT handler still installed mid-shutdown");
+        assert.deepEqual(h.calls, ["pause", "drain-wait"], "still draining: one pause, one drain, nothing closed, no exit");
+        assert.deepEqual(h.exits, []);
+
+        await tick(150);                                  // well past the first signal's start, inside the 400 ms drain window
+        assert.deepEqual(h.calls, ["pause", "drain-wait"], "the job still has its full drain window; the repeat did not force a close");
+
+        h.finishJobs();                                   // the job finishes inside the window
+        await tick(50);
+        assert.deepEqual(h.calls, ["pause", "drain-wait", "close-all(force=false)", "redis", "prisma", "sentry", "exit(0)"], "cleanup ran exactly once, exit came last");
+        assert.deepEqual(h.exits, [0]);
+        assert.equal(h.signals.listenerCount("SIGTERM"), 0, "handlers are removed only after cleanup has finished");
+        assert.equal(h.signals.listenerCount("SIGINT"), 0);
     });
     it("a signal that arrives during start-up also cleans up", async () => {
         const h = harness();
