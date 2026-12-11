@@ -1,20 +1,19 @@
-# Analytics R5.1: rebase preparation report (Part 1 of the staged Analytics work)
+# Analytics R5.1: rebase preparation report and integration plan
 
-Issue: #108. Status: **preparation only**. No application code, schema, migration, generated client or test was changed, and PR #85, PR #107, R0.7 and R0.6 were not touched.
+Issue: #108. Status: **preparation only**. This report changes documentation only; no application code, schema, migration, generated client or test is changed. PR #85 remains an unmerged source checkpoint and is not modified.
 
-**Status clarification (read first).** The Analytics work has **not** been rebased or implemented. This is a static rebase-preparation report. The trial merge found five conflicts and was aborted; runtime checks and migration verification were not run. PR #85 must not be described as rebased, successfully merged or ready to merge. Implementation stays blocked until the roadmap prerequisites (R0.7 #107, R0.6, Report Cards, Finance, Authentication) are complete and the target branch has been refreshed.
+**Status clarification (read first).** The Analytics work has **not** been rebased or implemented. This is a static rebase-preparation report. The trial merge found five conflicts and was aborted; runtime checks and migration verification were not run. PR #85 must not be described as rebased, successfully merged or ready to merge. Implementation must begin from a freshly fetched `analytics-module` HEAD, not from the old PR #85 checkpoint.
 
-**Agreed implementation plan (preserved unchanged).** Three separate PRs, in order: Part 1, Part 2, Part 3. Each part is reviewed and merged before the next part begins. Section 8 states the rules.
+**Agreed Analytics integration strategy.** `analytics-module` is the long-lived integration branch for the entire Analytics roadmap. PR #85's checkpoint is divided into three sequential implementation slices (Parts 1–3); each slice has its own feature branch and PR targeting `analytics-module`, and each is reviewed and merged into `analytics-module` before the next starts. After Part 3, all remaining Analytics roadmap items continue accumulating on `analytics-module`. The branch is merged into `refactor/modules` only once the entire Analytics roadmap is complete, reviewed, tested and verified. Section 8 defines the slices.
 
 ## 1. Exact SHAs (freshly inspected)
 
 | Item | Value |
 |---|---|
-| Target `refactor/modules` HEAD (re-fetched immediately before writing) | `8aa9d7e5f0c9f9f7fe85ed3bf3f42c88ef83ad9f` (2026-12-11 15:05 +0100, "feat(database): bound tenant pool lifecycle (#102)") |
+| `analytics-module` starting HEAD (created from `refactor/modules`; PR #109 base SHA) | `8aa9d7e5f0c9f9f7fe85ed3bf3f42c88ef83ad9f` (2026-12-11 15:05 +0100, "feat(database): bound tenant pool lifecycle (#102)") |
 | PR #85 head (`checkpoint/dev-77174b8e6388`) | `f6fe16e5bd865b8b8953d25112c34644ee44effc` |
 | Merge base of the two | `f38f4a70d079687478a671e4c81697408d3da6ef` (2026-11-20) |
 | Distance | target is **174 commits ahead** of the merge base; PR #85 is **5 commits** ahead |
-| PR #107 (R0.7) head, read-only reference | `d77945ba28e5bd9ed3e9dfedf1363fe2426d72dd`, based on target HEAD `8aa9d7e` |
 
 PR #85 commits (oldest first):
 
@@ -33,7 +32,6 @@ PR #85 commits (oldest first):
 - All 51 added paths are absent from target; none of the 31 Analytics-owned paths exists on target.
 - A trial merge of PR #85 into target HEAD (`git merge --no-commit --no-ff`, aborted afterwards) produced **5 content conflicts**: four generated public-client files (`edge.js`, `index.d.ts`, `index.js`, `package.json`) and `apps/api/tests/events/events.test.ts`. Six more files auto-merged textually (section 5).
 - Every relative import in the PR's added `.ts` files resolves against the target tree plus the PR's own additions (script in section 10). This is a path check only, not a compile.
-- PR #107 and PR #85 touch **no common file**.
 - PR #85 contains no web files, no tenant schema change and no HTTP-level test (no `supertest`/app bootstrap in `tests/analytics`).
 
 **Assumptions (not verified):** that the PR #85 description's claim "templates unchanged" is the same claim as the docs line quoted in R-02 (the PR page body could not be extracted from rendered HTML); that nothing besides the files listed here consumes `School.timezone`; that production `AuditLog` contains the `school.updated` timezone entries the backfill reads.
@@ -42,7 +40,7 @@ PR #85 commits (oldest first):
 
 ## 3. Scope guard
 
-Out of scope and untouched: application code, schema, migrations, generated clients, tests; PR #85 (not rebased, cherry-picked, merged, closed or retargeted); PR #107 / R0.7 and R0.6 (R0.6 = "bounded job orchestration" per `docs/backend/REPORT_CARDS_PHASE0_DESIGN.md` line 593; no R0.6 branch or PR was found among remote refs); Stage 4 Platform Analytics (the PR registers `platform.analytics.view` but implements no platform endpoint); frontend dashboard.
+Out of scope for this preparation report: application code, schema, migrations, generated clients and tests; rebasing/cherry-picking/merging/closing/retargeting PR #85; Stage 4 Platform Analytics (the checkpoint registers `platform.analytics.view` but implements no platform endpoint); and the frontend dashboard. These are not silently included in Parts 1–3.
 
 ## 4. Complete changed-file inventory (71 of 71)
 
@@ -154,7 +152,7 @@ Totals: A 31, B 8, C 3, D 4, E 3, F 22 = **71 files; none omitted** (`git diff -
 
 ## 5. Conflict and coordination matrix (evidence-based)
 
-### 5.1 PR #85 against current `refactor/modules`
+### 5.1 PR #85 against the `analytics-module` starting baseline
 
 | Area / path | Target-side change since merge base | Effect on PR #85 | Verdict |
 |---|---|---|---|
@@ -168,18 +166,6 @@ Totals: A 31, B 8, C 3, D 4, E 3, F 22 = **71 files; none omitted** (`git diff -
 | `apps/api/prisma/migrations/` | none after `20261116110000_platform_settings_singleton` | New `20261121100000_school_timezone_history` sorts after the latest target migration, so ordering is fine | Applicable, gated (R-01) |
 | `container/index.ts`, `routes/index.ts`, `features/permissions.registry.ts`, `features.registry.ts`, `sync-registries.ts`, `update-school.usecase.ts`, `parity.test.ts`, `contracts/errors.ts` | none | Apply as authored | Applicable (compile not run) |
 | Imports used by Analytics (`finance-reports/domain/csv`, `report.types`, `foundation/access.service`, `rbac.middleware` `ensureAccess`/`requireAnyPermission`, rate-limit `storeFor`/`perUserKey`, `tests/helpers/test-database`, `prisma.client` `getTenantClient`) | various | All still exist on target (path and symbol checks). Signatures were not compiled | Verify with `typecheck` |
-
-### 5.2 Coordination with R0.7 (PR #107) and the current lifecycle
-
-PR #107 changes 41 files (`worker.ts`, `infrastructure/jobs/**`, `config/env.ts`, `.env.development.example`, lifecycle tests, `docs/architecture/background-processing.md`). **Common files with PR #85: none.**
-
-| Area | Evidence | Risk | Coordination |
-|---|---|---|---|
-| Worker lifecycle, queues, start-up/shutdown | PR #85 adds no queue, worker, cron or Redis-job code (grep of the Analytics module returned nothing) | None expected | None. Do not touch `worker.ts` or `infrastructure/jobs/**` |
-| DI container | PR #85 adds `registerAnalytics` to the `modules` array in `container/index.ts`; PR #107 does not touch that file | Low: a later textual conflict only if another work package edits the same array | Re-apply, do not resolve blindly |
-| Database lifecycle | `8aa9d7e` (#102) replaced `prisma.client.ts` with a managed tenant pool (`pool/*`, `managed-pg-adapter.ts`). Analytics reads use `getTenantClient()`; finance uses `$queryRawUnsafe` on that client; timezone history uses the public `prismaClient` and `$transaction` | Unverified: raw queries and an interactive public `$transaction` under the managed adapter, and connection-budget impact (Analytics adds no new pools) | Run the Analytics DB suites and `check:db-budget` after rebase (gate G3) |
-| Redis in rate limiting | `storeFor()` keeps a module-level `shared` ioredis client created lazily; the new limiter reuses it. It is not part of R0.7's resource registry | Unverified: whether R0.7 shutdown should close this client | Raise as a question to the R0.7 owner after #107 merges; Analytics must not edit this |
-| Test infrastructure | `tests/helpers/test-database.ts` and `tests/setup/env.ts` exist on target with the names the Analytics DB tests import | Low | Run suites after rebase |
 
 ## 6. Applicability summary
 
@@ -213,7 +199,7 @@ Severity: H blocks the rebase or is a safety issue; M must be resolved inside th
 
 ## 8. Proposed three-part implementation sequence
 
-**Agreed plan: three separate PRs, each reviewed and merged before the next begins.** Part 2 starts only after Part 1 is reviewed and merged; Part 3 starts only after Part 2 is reviewed and merged. Parts are never combined into one PR, and no part is started early on a stacked branch. All three begin only after gate G1 (section 9). Each part is its own PR against `refactor/modules`, regenerated from PR #85 content (selective reconciliation, no wholesale merge). Branch names suggested: `feat/analytics-r5.1-part1-foundation`, `-part2-school-reports`, `-part3-advanced-exports`.
+**Agreed plan: three sequential implementation PRs within the Analytics integration branch.** Part 1 starts from the then-current `analytics-module` HEAD on `feat/analytics-part-1-foundation`, with its PR targeting `analytics-module`. After review and merge, Part 2 starts from the updated `analytics-module` HEAD on `feat/analytics-part-2-school-analytics`, also targeting `analytics-module`. After Part 2 is reviewed and merged, Part 3 starts from the updated integration branch on `feat/analytics-part-3-advanced-analytics`, targeting `analytics-module`. Do not stack all three on an old base or combine them into one PR. These three slices cover only the PR #85 checkpoint; they do not complete the entire Analytics roadmap. Continue all remaining Analytics roadmap items on `analytics-module`. Do not merge the integration branch into `refactor/modules` after Part 3; open that final PR only after the entire Analytics roadmap is complete, reviewed, tested and verified. Never merge PR #85 wholesale.
 
 ### 8.1 Role-template documentation contract (applies to every part)
 
@@ -265,17 +251,17 @@ Staged statement to use in the docs:
 - **Test commands:** as Part 2.
 - **Handoff:** security review notes, performance evidence, open questions for Stage 4.
 
-## 9. Dependency gates and what can run when
+## 9. Analytics implementation gates and what can run when
 
 | Gate | Condition | Runnable now? |
 |---|---|---|
-| G0 | This report reviewed | Yes (this PR) |
-| G1 | Roadmap sequencing: R0.7 (#107) and R0.6 and the remaining packages (Report Cards, Finance, Authentication) merged before R5.1 begins, per Issue #108. Re-fetch `refactor/modules` and re-run section 10 | **No.** #107 is open; R0.6 has no branch/PR found |
-| G2 | Owner decision on role grants (R-02/R-03) against the then-current templates | No (after G1) |
-| G3 | PostgreSQL and Redis available (CI service containers or local) | Not in this environment |
-| G4 | Prior finance/role work merged, then re-inspect finance tables, `modules.fees`, templates | No |
+| G0 | Preparation report and integration-branch strategy reviewed | Yes; documentation review only |
+| G1 | `analytics-module` exists and its HEAD is fetched immediately before Part 1; Part 1 feature branch is based on that exact HEAD | Yes; verify branch HEAD before creating the feature branch |
+| G2 | Owner decisions on role grants and `platform.analytics.view` are recorded before the relevant implementation slice | No; decisions remain open |
+| G3 | PostgreSQL and Redis-backed test environment is available for migration, integration, HTTP and DB-budget verification | Not verified in the preparation environment |
+| G4 | Before Part 3, inspect the current finance/academics data contracts and indexes on the then-current `analytics-module` baseline | Must be repeated immediately before Part 3 |
 
-Can be done now (static, repeatable): SHA capture, file inventory, trial-merge conflict listing, import-path resolution, registry/permission static reads, index review. Must wait: `npm ci`, `typecheck`, `npm test`, migration deploy and backfill verification, `EXPLAIN` plans, `check:db-budget`, `sync:registries`, HTTP tests, anything involving the final shape of `refactor/modules`.
+**Can be done during preparation:** static source inventory, conflict analysis, import-path checks, registry/permission review and branch strategy documentation. **Must be verified during implementation:** install/build/typecheck, PostgreSQL/Redis-backed tests, migration deploy/backfill, `EXPLAIN` plans, DB-budget checks, registry synchronization, HTTP authorization tests and export security tests. Do not claim these runtime checks passed based on this preparation report.
 
 ## 10. Reproducible commands and results (run 2026-12-11)
 
