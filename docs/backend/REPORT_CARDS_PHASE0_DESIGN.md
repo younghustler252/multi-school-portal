@@ -18,7 +18,7 @@
 - **Doc outdated** — existing documentation contradicts the source (corrected in this PR where noted).
 - **Runtime-unverified** — depends on Redis, storage, the PDF browser, the worker process or a populated tenant schema, none of which the CI suite exercises for this module.
 
-**Requirement source.** The product proposal (`multi_school_portal_report_cards_proposal(1).docx`, "Report Cards & Academic Reporting System") is not in the repository or in the attached project library available to this session. Requirements are taken from the proposal comparison in PR #98 section 3, which quotes it. **Verification requirement VR-1:** the project lead confirms that section 3 of PR #98 represents the proposal faithfully, or attaches the proposal to this PR for cross-checking.
+**Requirement source.** Requirements come from the product proposal *Report Cards & Academic Reporting System* (`multi_school_portal_report_cards_proposal(1).docx`, seven pages, in the project lead's Library), cited below as "proposal §n". It was read in full for this design; section 1.6 reconciles each proposal area with the source and with this design. PR #98 §3 (proposal-vs-implementation comparison) and §7 (product decisions) remain the roadmap framing. The proposal's own §16 directional decisions (evolve the module; lifecycle separating submission, review/approval and publication; revision-aware corrections; managed, versioned templates; published reports as historical snapshots; phased delivery after audit) are the premises of this design; approving R2.1 approves the design built on them, not new roadmap scope.
 
 ---
 
@@ -56,6 +56,8 @@ All paths are under `apps/api/` unless stated.
 | Return with reason / resubmission / review queue | **Missing** | — |
 | Immutable revisions; amendment creates a new revision | **Missing** | Unpublish clears `publishedAt`/`publishedById` and returns the **same row** to draft; regeneration then overwrites `snapshot` (`generate-report-cards.usecase.ts` line 53). Previously released content is lost. |
 | Publication atomic with sheet state (REM-010) | **Missing** | Fingerprint read (line 44) and status update (line 50) in `publish-report-cards.usecases.ts` are separate statements; sheet transitions lock with `FOR UPDATE` (`grades/services/sheet-writer.ts#lockSheet`) but publication takes no lock. |
+| Fingerprint covers every source of the card | Partial | `fingerprintOf` covers only published/locked sheets and their `publishedAt`. A class subject added after generation (`classes/repositories/class.repository.impl.ts` `classSubject.create`/`createMany`, `sessions/services/term-rollover.ts`) changes the card's missing-subject list without making it stale; an enrolment change changes the class list (positions, `outOf`) without making it stale. |
+| Partial-class publication | Unapproved side effect | `POST /publish` accepts any subset of card ids (`PublishDto.ids`); nothing checks the rest of the class. This is not an approved school policy (PR #98 §7 decision 3). |
 | Effect of a sheet reopen on a released card | Partial | Card stays released and visible to families; staff see `stale` only. No invalidation or amendment prompt. Decision PD-10. |
 | Scheduled release | Missing | Manual only. Decision PD-2. |
 | Ready-for-publication stage / class readiness summary | Partial | `ClassOverviewUseCase` returns counts (`noCard`, `draft`, `published`, `stale`) and subject publication counts; no persisted readiness state. |
@@ -90,6 +92,7 @@ All paths are under `apps/api/` unless stated.
 | Guardian notification on publish (template `report_card.ready`, channel policy, idempotency key) | Implemented | `services/report-card-notifier.service.ts`; `publish.test.ts` notifier tests |
 | `sent` meaning | Partial | Set when at least one message was **built** for a card, not when it was delivered (`notifyPublished` → `told`). |
 | Student notification | Missing | Only guardians are targeted. |
+| Subject results hidden from families until report release (proposal §10 "unavailable before authorised release", §14 "partial subject-by-subject release" not in first release unless approved) | **Conflicts** | Families already see each subject's results as soon as its mark sheet is published, independently of any report card: students and guardians hold `grades.view` OWN (`foundation/role-templates.registry.ts`), `grades/services/grades-scope.ts` returns published/locked sheets for OWN, served by `GET /grades` (`grades/routes/grades-sheets.routes.ts`). Decision PD-18. |
 | Notification on withdrawal or amendment | Missing | — |
 | Family history of prior released versions | Missing | Only one row per term; no revisions. |
 | Frontend family contract | Doc/contract drift | `apps/web/src/features/report-cards/services/report-card.api.ts` calls `/report-cards/me`, `/report-cards/my-children`, `POST /report-cards`, `/bulk`, `/bulk-status/:id`, `PUT /report-cards/:id`, `/:id/send` — none exist in `routes/report-card.routes.ts`. Owned by R1.1, not changed here. |
@@ -105,6 +108,23 @@ All paths are under `apps/api/` unless stated.
 | Migration test on populated schema (REM-013) | Missing | — |
 | HTTP route tests (REM-013) | Missing | `tests/contracts/parity.test.ts` checks DTO parity, not routing/middleware. |
 
+### 1.6 Reconciliation with the proposal
+
+| Proposal requirement | Current source | This design | Where / when |
+|---|---|---|---|
+| **§5 Lifecycle**: Draft → Submitted for Review → Under Review → Returned for Correction → Resubmitted → Approved → Ready for Publication → Published; a change to an approved report creates a new revision, invalidates the approval and keeps the prior version | `draft → published → sent` only (1.2) | Section 2.2 adopts the proposal's states one-for-one (stored or derived, see 2.2 table); returns and post-approval changes always produce a new revision; prior revisions kept | §2, §4, §5; R2.2 (states, revisions), R2.3 (review desk) |
+| **§6 Approval queue**: overview counts (expected, not started, drafts, submitted, returned, approved, ready, published), filters (period, branch, class, teacher, subject, reviewer, status), attention indicators, review screen with revision history, approve / return with reason / request clarification; approval ≠ publication | `ClassOverviewUseCase` counts only `noCard/draft/published/stale` and subject publication progress | Derived statuses in 2.3 produce exactly the proposal's counts; actions in 4.1; "request clarification" is optional (deferred to R2.3); approval never releases by itself (2.2 rule 7) | R2.3 |
+| **§7 Template Studio**: create, edit, duplicate, preview (sample data), archive, school default; branding, layout, sections, labels; assign by class, level, branch or reporting period; templates control presentation only; versions; published reports keep their version | Four code templates, one school setting, letterhead upload, preview of a real card (1.3) | Section 7: immutable template versions, assignment by class/level/branch/period, presentation-only config (no grading logic), frozen per revision, issued PDF stored; arbitrary drag-and-drop designer stays a non-goal (proposal §14) | R2.4 |
+| **§8 Grading**: school scales, boundaries, descriptions, pass thresholds; components and weightings with consistency validation; manual final-result mode; consistent rounding/display; validation of missing/out-of-range; absent, exempt, pending, incomplete per school policy; first release covers common patterns only | Grades module: one scale per level with bands `minScore`/`grade`/`remark`/`isPass` (pass threshold); one scheme per level, components `ca`/`exam` whose `maxScore`s must total 100 (`grades/domain/grades.policy.ts` `SCHEME_TOTAL`) — weighting is expressed through max scores; out-of-range rejected per score (`problemWithScore`); completeness enforced at sheet submit and publish (`sheet-transition.usecase.ts`); absent counts 0; average rounded to 2 dp; **no** manual final-result mode, **no** exempt/pending/incomplete states, **no** configurable rounding | Report cards consume grades; they do not duplicate grading. Extending grading patterns is a Grades-module change decided by PD-7 and is not part of R2.2 | PD-7; any extension is outside R2.2 and would be scheduled through PR #98 |
+| **§9 Teacher workspace**: assigned classes/subjects, class grid, student detail, autosave/save feedback, bulk entry, keyboard, paste/import, completion progress, blocked submission when incomplete | Implemented at subject level by the Grades module: per-subject mark sheet (`draft → submitted → approved → published → locked`, reopen with reason), batch score save with per-row skip reasons, row lock, completion counts in `GET /grades/sheets`, submit refused with the list of incomplete students. `REQUIRE_APPROVAL` is a constant, not a school setting. Autosave, keyboard navigation and paste/import are frontend concerns not verified here | **Two levels, no duplication**: the subject-level results workspace stays the Grades module (the authoritative result records, proposal §11 "reuse existing academic records"). The report-level workflow starts from published/locked sheets; the class teacher's "submission" in 4.1 is submission of the assembled report (remarks, readiness), not re-entry of marks (see 2.5) | Grades unchanged in R2.2 except the lock protocol in 8.3; UX items via R1.1/Stage B |
+| **§10 Publication**: separate from entry and approval; leader/admin controls release for a reporting period; manual first, scheduled only with readiness recheck; default all-required; partial release only as explicit school policy; bulk release reports successful, failed and pending; controlled, auditable, communicated amendments | Publish separate (only admin/principal hold `report_cards.publish`; teachers do not — matches §14 non-goal "teacher-controlled publication"); per-card outcomes returned; partial release possible as a side effect (1.2) | Section 8: readiness, all-required safe default, partial release only after PD-3, transactional release, `ReportRelease` record; scheduled release only with recheck (PD-2); asynchronous bulk outcomes include `pending` | R2.2 (release), R0.6/R0.7 for scheduled/async |
+| **§10 Family report**: school, student, class, period, subjects; grades explained by the configured scale; comments/attendance only when configured; secure PDF; prior released reports; read-only, unavailable before release | Snapshot carries each subject's frozen scale (`scale` in `CardSnapshot`), attendance, remarks; OWN sees only published/sent cards; no history. Subject results are visible earlier through Grades (1.4) | Section 9: released revision + history; PD-6 for configured sections; PD-18 for subject-results visibility before release | R2.2, R2.4 (PDF) |
+| **§11 Principles**: reuse academic records; separate responsibilities; preserve revisions with data and template version; server-side permissions incl. branch/class/subject/period/state; tenant boundaries on documents; bulk/background processing with progress and retries; audit of submit/review/return/approve/publish/amend with reasons | Partially (1.4, 1.5); class-PDF job ids not tenant-bound (REM-009/011) | §5 (revisions, template/branding version), §3 (permissions), §10 (REM-009/011), 4.2 (audit in-transaction via outbox), 8.4 / 11.1 (background work through R0.6/R0.7) | R2.2–R2.4 |
+| **§12 Conceptual data areas** | — | Settings/scales/assessment → existing Grades tables; templates + immutable versions → `ReportTemplate*`; card records + revisions → `ReportCard` + `ReportCardRevision`; subject-result snapshots → revision `snapshot`; approval steps/actions → `ReportCardAction` (+ step configuration if PD-1 chooses multi-level); publication batches → `ReportRelease`; documents → `ReportDocument`; audit → actions + audit outbox | §5 |
+| **§13 Phases 0–6** | — | Execution order stays PR #98 (R2.1–R2.4). Proposal phase 1 (reporting foundation) and phase 2 (teacher workspace) largely exist in the Grades module; gaps are PD-7 items, not new roadmap items in this PR | PR #98 |
+| **§14 Non-goals for first release** | — | Respected: no free-form designer, no competency/rubric grading, no teacher-controlled publication, no per-school formulas; subject-by-subject partial release only if approved (PD-3, PD-18) | — |
+| **§17 Open questions** | — | Map one-for-one to PR #98 §7 decisions and PD items in 12.4; "which grading patterns are already supported" is answered by the §8 row above | §12 |
+
 ---
 
 ## 2. Proposed end-to-end lifecycle
@@ -118,38 +138,62 @@ Split today's single mutable row into:
 
 ### 2.2 Revision states
 
+The proposal's states (proposal §5) map to stored revision statuses and two derived labels:
+
+| Proposal state | Representation | Meaning here |
+|---|---|---|
+| Draft | stored `draft` | content being prepared; the only mutable state |
+| Submitted for Review | stored `submitted` | submission validations passed; content frozen (`contentHash`) |
+| Under Review | stored `under_review` | a reviewer has claimed it (`claim` action) |
+| Returned for Correction | stored `returned` | reviewer returned it with a required reason; **frozen and terminal** — corrections are made in a new revision |
+| Resubmitted | derived label | a `submitted`/`under_review` revision whose `basedOnRevisionId` is a `returned` revision |
+| Approved | stored `approved` | all required approval steps effective (PD-1) |
+| Ready for Publication | derived label | `approved` **and** the readiness checks of 8.1 pass now. Derived, not stored, because readiness depends on sources that can change after approval; release recomputes it inside its transaction (8.3) |
+| Published / Released | stored `released` | visible to the authorised family audience |
+| (history) | stored `superseded`, `withdrawn`, `replaced`, `discarded` | see below |
+
 ```mermaid
 stateDiagram-v2
-    [*] --> draft : generate / open amendment
-    draft --> draft : rebuild from sheets, edit remarks
-    draft --> in_review : submit (only if review step enabled, PD-1)
-    in_review --> draft : return with reason
-    in_review --> approved : approve (all required steps)
-    draft --> approved : (review step disabled: implicit, at release)
-    approved --> draft : content invalidated (sheet change, PD-10) or recalled
-    approved --> released : release (manual or scheduled, PD-2)
+    [*] --> draft : generate, correct a returned revision, or open amendment (new revision)
+    draft --> draft : rebuild from published sheets, edit remarks
+    draft --> submitted : submit (validations pass, content frozen)
+    submitted --> under_review : reviewer claims
+    submitted --> draft : recall by submitter before claim (PD-4/R2.3)
+    under_review --> returned : return with reason
+    submitted --> returned : return with reason
+    under_review --> approved : all required approval steps (PD-1)
+    approved --> released : release, readiness rechecked (PD-2, PD-3)
+    approved --> replaced : content must change (source change, correction) - new revision n+1
     released --> superseded : a later revision of the same card is released
-    released --> withdrawn : withdraw with reason (no replacement)
-    draft --> discarded : amendment abandoned
+    released --> withdrawn : withdraw with reason
+    draft --> discarded : abandoned
+    returned --> [*]
+    replaced --> [*]
     superseded --> [*]
     withdrawn --> [*]
 ```
 
 Rules:
 
-1. Content (snapshot, remarks, figures, template version, branding snapshot) is mutable **only in `draft`**. Submitting freezes it and computes `contentHash`.
-2. Returning a revision from `in_review` reopens the **same** revision (it was never released, so there is no history obligation), and marks earlier review actions as invalidated. The review history itself is never deleted.
-3. `released`, `superseded` and `withdrawn` are terminal for content. A released revision is never updated except for the status transition to `superseded`/`withdrawn` and its timestamps.
-4. Each card has at most one open (draft/in_review/approved) revision and at most one `released` revision at a time.
-5. An amendment opens revision *n+1* as a copy of the released revision *n*; revision *n* stays visible to families until *n+1* is released (decision PD-9 may instead require withdrawing *n* first).
-6. Today's `unpublish` becomes **withdraw**: the released revision moves to `withdrawn` with a reason; it is not returned to draft. If the school wants to fix and re-issue, it opens an amendment.
+1. Content (snapshot, remarks, figures, template version, branding snapshot) is mutable **only in `draft`**. Submitting freezes it and computes `contentHash`. A frozen revision is never reopened.
+2. **Return creates history, not an edit.** A returned revision stays `returned` with its reason. The correction is a new revision *n+1* (`basedOnRevisionId = n`, `origin = correction`) that goes through submission again; the reviewer can compare *n* and *n+1* (proposal §6, §15 "verify the next revision"). Any approvals recorded on *n* are cancelled by appending `invalidate` actions that reference them; existing action rows are never updated or deleted (5.1).
+3. **A change after approval creates a new revision** (proposal §5 important rule): the approved revision becomes `replaced`, its approvals are invalidated by appended `invalidate` actions, and *n+1* must be reviewed again under PD-1.
+4. `released`, `superseded`, `withdrawn`, `returned`, `replaced` and `discarded` are terminal for content. A released revision is never updated except for its status transition to `superseded`/`withdrawn` and the matching timestamps.
+5. Each card has at most one open (`draft`/`submitted`/`under_review`/`approved`) revision and at most one `released` revision at a time.
+6. An amendment opens revision *n+1* as a copy of the released revision *n*; *n* stays visible to families until *n+1* is released (PD-9 may instead require withdrawing *n* first).
+7. **Approval never releases.** Release is a separate, explicitly authorised action (proposal §6, §10). Automatic release on approval is not part of this design; it would need an explicit school policy approved under PD-2.
+8. Today's `unpublish` becomes **withdraw**: the released revision moves to `withdrawn` with a reason; it is not returned to draft. To fix and re-issue, the school opens an amendment.
+9. Whether a review step applies at all, and how many steps, is PD-1. The model supports one or several steps; it does not assume either.
 
 ### 2.3 Card-level (derived) status for lists and dashboards
 
 | Derived status | Condition |
 |---|---|
-| `not_generated` | no revision |
-| `draft` / `in_review` / `approved` | latest open revision state, no released revision |
+| `not_started` | slot expected (student on the class list) but no revision — the proposal's "expected / not started" counts |
+| `draft` / `submitted` / `under_review` / `approved` | latest open revision state, no released revision |
+| `returned` | latest revision `returned` and no newer open revision yet |
+| `resubmitted` | open revision is `submitted`/`under_review` and based on a `returned` revision |
+| `ready_for_publication` | open revision `approved` and readiness (8.1) passes |
 | `released` | released revision exists, no open revision |
 | `amendment_in_progress` | released revision exists **and** an open revision exists |
 | `withdrawn` | latest revision withdrawn, nothing released |
@@ -162,9 +206,10 @@ Delivery (`sent`) stops being a card state; it becomes notification records per 
 flowchart LR
     A[Mark sheets: enter → submit → approve → publish/lock<br/>grades module, unchanged] --> B[Generate drafts<br/>class teacher / admin]
     B --> C[Remarks<br/>teacher + principal]
-    C --> D{Review step<br/>enabled? PD-1}
-    D -- yes --> E[Submit → Review desk<br/>approve or return] --> F
-    D -- no --> F[Readiness check<br/>section 8]
+    C --> D[Submit<br/>content frozen]
+    D --> E{Review desk<br/>steps per PD-1}
+    E -- return with reason --> R[New revision n+1<br/>correction] --> C
+    E -- approve --> F[Ready for publication<br/>readiness, section 8]
     F --> G[Release batch<br/>manual v1, PD-2]
     G --> H[Issued document stored<br/>section 6]
     G --> I[Notify families<br/>section 9]
@@ -173,6 +218,17 @@ flowchart LR
     K -- yes --> L[Open amendment → revision n+1 draft] --> C
     K -- withdraw --> M[Withdraw with reason]
 ```
+
+### 2.5 Relationship to the Grades module (teacher results workspace)
+
+| Level | Owner module | Who | Workflow | Authoritative data |
+|---|---|---|---|---|
+| Subject results | **Grades** (existing) | subject teacher enters; approver approves; leader publishes/locks; `grades.reopen` reopens | mark sheet `draft → submitted → approved → published → locked`, reopen with reason | `ResultSheet`, `Grade`, `GradeScore`, frozen per-sheet `scale` |
+| Assembled report | **Report Cards** (this design) | class teacher generates and remarks; principal remarks; reviewer approves/returns (PD-1); leader releases | revision lifecycle (2.2) | `ReportCardRevision.snapshot` built only from published/locked sheets |
+
+- Report cards never write marks and never duplicate grade entry (proposal §11). A correction to a mark is made by reopening the mark sheet in Grades; the report then needs a new revision (rule 3).
+- Teacher-workspace items in proposal §9 that already exist at subject level (class grid, batch save with feedback, completion progress, blocked incomplete submission) are reused. Items not verified in source (autosave, keyboard navigation, spreadsheet paste/import) are frontend work under R1.1/Stage B, not R2.2.
+- `REQUIRE_APPROVAL` for mark sheets is a code constant (`grades/domain/sheet.policy.ts`). Whether it becomes a school setting is part of PD-1 because it interacts with report-level approval.
 
 ---
 
@@ -201,11 +257,12 @@ Names are **provisional technical proposals**; which roles receive them is produ
 | View cards and history | `report_cards.view` (existing) | ALL, BRANCH, ASSIGNED, OWN | OWN reads released revisions only |
 | Generate / rebuild draft, teacher remark | `report_cards.generate` (existing) | ALL, ASSIGNED (+ BRANCH if PD-12) | |
 | Principal remark | `report_cards.principal_remark` (existing) | ALL (+ BRANCH if PD-12) | |
-| Submit for review | covered by `report_cards.generate` | as generate | only when review enabled |
+| Submit for review | covered by `report_cards.generate` | as generate | |
+| Claim for review (Under Review) | `report_cards.review` (**proposed**) | as review | |
 | Approve / return | `report_cards.review` (**proposed**) | ALL (+ BRANCH if PD-12) | Separation of duties PD-4 |
 | Release | `report_cards.publish` (existing, renamed in UI "release") | ALL (+ BRANCH if PD-12) | |
 | Release with missing subjects | `report_cards.publish_incomplete` (existing) | ALL | REM-012 decision retained |
-| Release a partial class | `report_cards.publish_partial_class` (**proposed, only if PD-3 chooses a permission**) | ALL | |
+| Release a partial class | none until PD-3 is decided; `report_cards.publish_partial_class` (**proposed, only if PD-3 approves partial-class release controlled by a permission**) | ALL | Default is no partial-class release (section 8.2) |
 | Open amendment on released card | `report_cards.amend` (**proposed**, sensitive) | ALL | Could reuse `publish`; PD-9 |
 | Withdraw released card | `report_cards.publish` (existing) or `report_cards.withdraw` (**proposed**) | ALL | PD-9 |
 | Manage templates and assignments | `report_cards.templates.manage` (**proposed**) or existing `school_settings.manage` | ALL | Today the template choice is a school setting |
@@ -222,12 +279,15 @@ Rollout implication: any new key must be added to role templates **and** to exis
 |---|---|---|
 | Generate | class teacher (ASSIGNED) or ALL | as today; creates/rebuilds the open draft revision; never touches released revisions |
 | Remarks | teacher / principal | draft only |
-| Submit | generate holder | readiness checks R1–R3 (section 8) must pass; freezes content; records `submit` action with `contentHash` |
-| Approve | review holder | revision must be `in_review` and `contentHash` unchanged; records `approve`; multi-step if PD-1 = configurable |
-| Return | review holder | reason required (min length as for unpublish today: 5); revision → `draft`; earlier approve actions marked invalidated |
-| Recall | submitter | optional: pull back own submission before review (PD-5) |
+| Submit | generate holder | submission validations (R1–R3, R5 of 8.1) pass and the submitter confirms (proposal §9); freezes content; `draft → submitted`; records `submit` with `contentHash` |
+| Claim | review holder | `submitted → under_review`; records `claim` (shows who is reviewing, proposal §5 "Under Review") |
+| Approve | review holder | revision `under_review`, `contentHash` unchanged; records `approve` with its `step`; becomes `approved` when every step required by PD-1 is effective |
+| Return | review holder | reason required (min length as for unpublish today: 5); `submitted`/`under_review → returned`; appends `return`, plus one `invalidate` action per approval already recorded on it |
+| Correct | generate holder | opens revision *n+1* (`draft`, `basedOnRevisionId = n`, `origin = correction`) from the returned revision; its next submission is shown as "Resubmitted" |
+| Request clarification | review holder | optional (proposal §6 "where supported"); a comment action without a status change — deferred to R2.3 |
+| Recall | submitter | optional: `submitted → draft` before anyone claims it (R2.3, with PD-4) |
 
-**Approval invalidation:** an approval is bound to the `contentHash` it approved. Any content change requires a return to draft, which invalidates it. A mark-sheet change that makes the source fingerprint differ moves an `approved` revision back to `draft` at release time (release re-checks the fingerprint transactionally — section 8.3), so an approval of stale content can never be released.
+**Approval invalidation:** an approval is bound to the revision and the `contentHash` it approved; a frozen revision never changes, so an approval can only be cancelled, never "go stale silently". It is cancelled by an appended `invalidate` action that references it — on return, or when an approved revision is `replaced` because its content must change (source change detected at release, or a correction). The approval row itself is never changed. An approval is *effective* only if no `invalidate` action references it. Release re-checks the source fingerprint inside its transaction (8.3); a stale approved revision is refused and must be replaced by a new revision, so an approval of stale content can never be released.
 
 **Separation of duties (PD-4):** whether the person who generated/edited may approve their own revision. Recommended default: allowed, but recorded; enforce separation only if the school enables it.
 
@@ -240,6 +300,8 @@ Rollout implication: any new key must be added to role templates **and** to exis
 | Card must be hidden immediately | withdraw (reason required) | *n* → `withdrawn`; families no longer see it; history retained |
 | Amendment released | release *n+1* | *n* → `superseded`; families see *n+1* as current and *n* in history (PD-11 on labelling) |
 | Amendment abandoned | discard | *n+1* → `discarded`; *n* unaffected |
+
+An amendment revision follows the same review path as any revision (proposal §5: "route the new revision through the required review"); PD-1 decides whether amendments may use a shorter path.
 
 Every transition writes a review/history action (actor, reason, from/to status, revision ids, content hashes) **inside the same transaction** as the state change, using the audit outbox (REM-077) by calling `auditService.log` within the transaction.
 
@@ -271,9 +333,9 @@ erDiagram
 
 | Table | Key columns | Mutability |
 |---|---|---|
-| `ReportCard` (existing, becomes slot) | `id`, `studentId`, `termId`, `classId`, **`releasedRevisionId`** (nullable FK), **`openRevisionId`** (nullable FK); legacy columns kept until the contract step | pointers change; identity stable |
-| `ReportCardRevision` (new) | `id`, `reportCardId` FK, `revisionNumber` (unique with `reportCardId`), `status` (`draft, in_review, approved, released, superseded, withdrawn, discarded`), `basedOnRevisionId`, `snapshot` JSONB (carries `snapshot.version`), `sourceFingerprint`, `teacherRemark`, `principalRemark`, `totalScore`, `averageScore`, `position`, `totalStudents`, `templateVersionId`, `brandingSnapshotId`, `contentHash`, `incompleteOverride`, `missingSubjects` JSONB, `amendmentReason`, `withdrawReason`, `releaseId`, `createdById/At`, `submittedById/At`, `approvedById/At`, `releasedById/At`, `supersededAt`, `withdrawnById/At`, `origin` (`generated`, `amendment`, `backfill`) | content columns writable only while `draft` |
-| `ReportCardAction` (new, append-only) | `id`, `revisionId`, `action` (`generate, rebuild, remark, submit, return, approve, recall, release, withdraw, amend_open, discard, supersede`), `step`, `actorId`, `reason`, `fromStatus`, `toStatus`, `contentHash`, `invalidatedAt`, `createdAt` | insert only |
+| `ReportCard` (existing, becomes slot) | `id`, `studentId`, `termId`, `classId`, **`releasedRevisionId`** (nullable), **`openRevisionId`** (nullable), each covered by a **composite** foreign key (section 5.2); legacy columns kept until the contract step | pointers change; identity stable |
+| `ReportCardRevision` (new) | `id`, `reportCardId` FK, `revisionNumber` (unique with `reportCardId`), `status` (`draft, submitted, under_review, returned, approved, released, superseded, withdrawn, replaced, discarded`), `basedOnRevisionId`, `snapshot` JSONB (carries `snapshot.version`), `sourceFingerprint`, `teacherRemark`, `principalRemark`, `totalScore`, `averageScore`, `position`, `totalStudents`, `templateVersionId`, `brandingSnapshotId`, `contentHash`, `incompleteOverride`, `missingSubjects` JSONB, `amendmentReason`, `withdrawReason`, `releaseId`, `createdById/At`, `submittedById/At`, `approvedById/At`, `releasedById/At`, `supersededAt`, `withdrawnById/At`, `origin` (`generated`, `correction`, `amendment`, `backfill`) | content columns writable only while `draft` |
+| `ReportCardAction` (new, append-only) | `id`, `revisionId`, `action` (`generate, rebuild, remark, submit, claim, return, approve, invalidate, clarify, recall, correct_open, replace, release, withdraw, amend_open, discard, supersede`), `step`, `actorId` (null for system actions), `reason`, `fromStatus`, `toStatus`, `contentHash`, **`refersToActionId`** (FK to `ReportCardAction.id`; required for `invalidate`, which names the approval it cancels), `createdAt` | insert only; no column is ever updated, no row deleted (enforced by trigger, invariant 8) |
 | `ReportRelease` (new) | `id`, `classId`, `termId`, `mode` (`manual`, `scheduled`), `scheduledFor`, `policy` (`all_required`, `partial_cards`, `partial_class`), `readiness` JSONB summary, `actorId`, `createdAt` | insert only |
 | `ReportTemplate` / `ReportTemplateVersion` / `ReportTemplateAssignment` (new) | section 7 | versions immutable |
 | `ReportBrandingSnapshot` (new) | `id`, `hash` unique, `schoolName`, `motto`, `address`, colours, immutable asset references (logo, stamp, signature, letterhead + offsets), `createdAt` | immutable, content-addressed |
@@ -282,13 +344,18 @@ erDiagram
 
 ### 5.2 Invariants (to be enforced and tested in R2.2)
 
-1. At most one `released` and at most one open revision per card — enforced by partial unique indexes (`WHERE status = 'released'`, `WHERE status IN ('draft','in_review','approved')`).
+1. At most one `released` and at most one open revision per card — enforced by partial unique indexes (`WHERE status = 'released'`, `WHERE status IN ('draft','submitted','under_review','approved')`).
 2. Content columns of a non-draft revision cannot change — enforced in the repository **and** by a database trigger (TD-2) so no code path, script or future module can mutate released history.
-3. `ReportCard.releasedRevisionId` points to a revision of the same card whose status is `released`.
-4. Family reads go through `releasedRevisionId` (current) and revisions with status in (`released`, `superseded`) (history). Draft, in-review, approved, withdrawn and discarded revisions are never returned to OWN scope.
+3. **Same-card pointers are enforced by the database, not by application code alone.**
+   - `ReportCardRevision` gets `UNIQUE ("reportCardId", "id")` (in addition to its primary key).
+   - `ReportCard` gets two composite foreign keys: `("id", "releasedRevisionId") REFERENCES "ReportCardRevision" ("reportCardId", "id")` and `("id", "openRevisionId") REFERENCES "ReportCardRevision" ("reportCardId", "id")`, both `ON DELETE RESTRICT`. With the default `MATCH SIMPLE`, a null pointer is not checked and a non-null pointer must name a revision **of the same card**.
+   - Status coherence (the released pointer names a `released` revision; the open pointer names a `draft`/`submitted`/`under_review`/`approved` revision) cannot be expressed as a plain foreign key because the target status changes. It is enforced by a `DEFERRABLE INITIALLY DEFERRED` constraint trigger on both tables that re-checks the pointers at commit, so a release transaction may move statuses and pointers in any order but cannot commit an inconsistent state.
+   - If the Prisma schema cannot express a composite relation that reuses `ReportCard.id`, the constraints are written in the SQL migration (as other hand-written tenant migrations already do) and a migration test asserts they exist, so `prisma migrate diff` drift is detected (TD-11).
+4. Family reads go through `releasedRevisionId` (current) and revisions with status in (`released`, `superseded`) (history). No other status is ever returned to OWN scope.
 5. Notification idempotency keys use the revision id, not a timestamp.
 6. Release, supersede and the `ReportCard` pointer update happen in one transaction.
 7. Revision status uses a new enum or text + CHECK constraint; the existing `ReportCardStatus` enum is not extended (TD-3).
+8. `ReportCardAction` rows are immutable: a trigger rejects `UPDATE` and `DELETE` (and the application role is not granted them, where the deployment's role model allows). Corrections to history are new rows (`invalidate`, `withdraw`, `supersede`), never edits.
 
 ### 5.3 How current behaviour maps
 
@@ -398,7 +465,7 @@ Branding assets currently live at reused paths, so a stored URL does not pin the
 | R1 | At least one scored subject | `publishBlockers` | keep |
 | R2 | All class subjects published/locked | `publishBlockers` unless override | keep; override per PD-3 |
 | R3 | Not stale vs current published sheets | publish use case | keep, but check **inside** the release transaction (8.3) |
-| R4 | Approved (all required steps) | — | when review enabled (PD-1) |
+| R4 | Approved (all required steps effective) | — | always; steps per PD-1 |
 | R5 | Required sections present (teacher remark, principal remark, attendance…) | — | per PD-6 |
 | R6 | Template/branding resolvable | renderer fallback | freeze must succeed |
 | R7 | Student still on class list for the term | generation only | recheck at release (withdrawn/transferred students) |
@@ -409,20 +476,59 @@ Class readiness summary (for the review desk/overview): counts per derived statu
 
 | Dimension | Today | Options for PD-3 |
 |---|---|---|
-| **Partial card** (card released with missing subjects) | allowed per action with `allowMissing` + `report_cards.publish_incomplete`, audited (REM-012 decision 2026-11-20) | (a) keep as is — **recommended default**, already decided; (b) additionally require a persisted school policy flag; (c) disallow |
-| **Partial class** (some students released, others not) | implicitly allowed: `publish` accepts any list of card ids | (a) allow with `report_cards.publish` (current behaviour); (b) allow only with a separate permission; (c) require all eligible cards in the class unless an explicit reason is given; (d) disallow |
+| **Partial card** (card released with missing subjects) | allowed per action with `allowMissing` + `report_cards.publish_incomplete`, audited (REM-012 decision 2026-11-20) | Already decided (REM-012). Kept as is; this design does not reopen it. |
+| **Partial class** (some students released, others not) | possible only as a side effect: `publish` accepts any subset of card ids and does not look at the rest of the class | **Undecided — PD-3.** Options: (a) not allowed; (b) allowed only under an explicit, persisted school policy; (c) allowed only with a separate sensitive permission; (d) (b) and (c) together. Each permitted partial release records a reason and the students left out. |
 
-Recommended default for partial class: keep current behaviour (a) but record it on the `ReportRelease` (`policy`, and the list of cards not released with their failing checks), so the choice is visible and auditable without inventing a new rule. The lead decides whether stricter control is wanted.
+| **Partial period** (some classes of the reporting period released while others are pending — proposal §17) | possible: publishing is per class | **Undecided — PD-3.** Same options as partial class. |
+| **Subject results before report release** (each subject visible to families once its mark sheet is published) | happens today through `GET /grades` (1.4) | **Undecided — PD-18.** (a) keep (subject results are released subject by subject, the report is a later consolidated document); (b) hide subject results from families until the report card containing them is released; (c) school policy. |
 
-### 8.3 Transactional release (closes REM-010 when implemented)
+The dimensions are independent. `allowMissing` + `report_cards.publish_incomplete` answers "may one card go out with subjects missing?"; it does **not** answer "may some students' cards go out while classmates' do not?", and must not be used as authority for the second.
 
-Within one tenant transaction per class/term batch:
+**Recommended safe default until PD-3 is approved: all-required, no partial release within a class or across the classes of a reporting period** (proposal §10: "Default to all-required-reports readiness before release"; the proposal makes release a leader action "for a reporting period"). The existing endpoint's acceptance of an arbitrary id subset is an implementation side effect, not approved policy (PR #98 §7 decision 3; the proposal requires partial release to be an intentional school policy). Under this default:
 
-1. `SELECT … FROM "ResultSheet" rs JOIN "ClassSubject" cs … WHERE cs."classId" = $1 AND cs."termId" = $2 FOR SHARE` — conflicts with the `FOR UPDATE` that every sheet transition already takes (`lockSheet`), so a reopen/publish cannot interleave.
-2. Recompute the current fingerprint from the locked rows; reject revisions whose `sourceFingerprint` differs (`stale`).
-3. Lock the card rows (`FOR UPDATE`), re-check revision status and readiness.
-4. Update revision statuses, supersede previous released revisions, update `ReportCard` pointers, insert `ReportRelease` and `ReportCardAction` rows, `auditService.log` (outbox).
+- A first release for a reporting period (term), within the releaser's scope (the school; a branch only if PD-12 enables branch operation), is accepted only when **every** expected card in that scope has a revision that passes readiness (8.1); otherwise the whole request is refused with the per-class and per-student blockers, and nothing is released. Large periods are released as one logical release processed in bounded batches (R0.6), each batch transactional per class (8.3); the release reports successful, failed and pending cards (proposal §10).
+- Card-level `allowMissing` still applies inside an all-required release (a card may lack subjects if REM-012 permits it), because that is a separate, already-approved decision.
+- Releasing an **amendment** of an already-released card, and releasing the card of a student who joined the class list after the class was released, are not partial-class releases (the class has already been released as a whole). Whether the lead agrees with these two carve-outs is part of PD-3.
+- `ReportRelease.policy` records `all_required` (or, once approved, `partial_class` with the reason and the excluded students).
+
+Implication: schools that today publish class by class, or card by card, would lose that ability until PD-3 approves a policy. PD-18 is related but separate: it concerns subject results shown through Grades, not report cards. The lead should also confirm that the REM-012 permission (`report_cards.publish_incomplete`) is the explicit approval that proposal §14 requires for releasing a card with subjects missing. This is the intended effect of a safe default and should be communicated before R2.2 ships.
+
+### 8.3 Transactional release (closes REM-010 when implemented and proved)
+
+> **Status: unresolved.** The synchronisation protocol below is a proposal. It is not claimed to prevent interleaving until the two-connection PostgreSQL tests in VR-7 pass against the real grade write paths.
+
+**Why row locks on `ResultSheet` are not enough.** A `SELECT … FOR SHARE` over the class's `ResultSheet` rows locks only rows that already exist. A sheet created concurrently is a phantom to that query, and so is a class subject added concurrently. Source check of the write paths:
+
+| Write path | Affects report-card inputs | Current locking |
+|---|---|---|
+| Sheet transitions publish / lock / reopen (`grades/usecases/sheet-transition.usecase.ts`) | yes: fingerprint, scores, scale | `lockSheet` → `SELECT … FROM "ResultSheet" WHERE id = … FOR UPDATE`, inside a transaction |
+| First sheet creation (`grades/repositories/grades-sheets.repository.ts#createSheet`, called from `save-scores.usecase.ts` **before** its transaction) | creates a `draft` sheet; not itself in the fingerprint, but it is the row later transitions lock | none; plain `create` outside any transaction, unique-violation retry |
+| Score saves on a draft sheet (`save-scores.usecase.ts`) | no (draft sheets are never read by report cards) | `lockSheet` inside a transaction |
+| Class-subject create / update / delete (`classes/repositories/class.repository.impl.ts` lines 197, 208, 217, 530, 545, 556; `sessions/services/term-rollover.ts` line 66) | yes: the set of subjects, hence the missing list | none for report cards |
+| Enrolment changes for the class and term | yes: class list, positions, `outOf` | none for report cards |
+
+**Proposed protocol (TD-7): one transaction-scoped advisory lock per class and term.**
+
+- Key: `hashtextextended('report-sources:' || classId || ':' || termId, 0)`, in the tenant schema's transaction. (Keys are per tenant connection/schema; the class id is a UUID, so collisions across tenants do not matter for correctness, only for contention.)
+- **Every writer** of a report-card input takes `pg_advisory_xact_lock_shared(key)` inside its transaction **before** reading or writing: sheet transitions, first-sheet creation (moved into a transaction that takes the lock), class-subject create/update/delete/rollover, and enrolment changes that alter the class list. Writers do not block each other.
+- **Release** takes `pg_advisory_xact_lock(key)` (exclusive) as its first statement. It waits for in-flight writers and blocks new ones until commit.
+- Call it with `$executeRaw`, not `$queryRaw`/`$queryRawUnsafe`: PR #101 showed that `pg_advisory_xact_lock` returns `void`, which the Prisma pg adapter cannot deserialise (R3.1).
+
+Release transaction, per class and term:
+
+1. Take the exclusive advisory lock above.
+2. Recompute the current source fingerprint — extended (TD-12) to cover the published sheets **and** the class-subject set **and** the class-list membership — and reject revisions whose `sourceFingerprint` differs (`stale`).
+3. Lock the card rows (`FOR UPDATE`); re-check revision status, readiness (8.1) and the partial-class policy (8.2).
+4. Update revision statuses, supersede previous released revisions, update `ReportCard` pointers, insert `ReportRelease` and `ReportCardAction` rows, call `auditService.log` (outbox).
 5. Commit; then enqueue issued-PDF rendering and notifications (outside the transaction, idempotent by revision id).
+
+Alternatives considered (TD-7 records the choice):
+
+- **Lock the stable parent `Class` row** (`FOR UPDATE` in release, `FOR SHARE` in writers). Works for phantoms, but a `FOR UPDATE` on `Class` also blocks every unrelated insert that takes `FOR KEY SHARE` on it through a foreign key (attendance, enrolment, and so on) for the length of the release.
+- **Lock all `ClassSubject` rows of the class and term.** Covers first-sheet creation (the parent row exists) but not a class subject inserted concurrently, so it does not close the subject-set phantom.
+- **`SERIALIZABLE` isolation for the release transaction.** Correct without a protocol, but every writer path must tolerate serialization failures and retries; higher operational risk.
+
+Until VR-7 proves the chosen protocol, REM-010 stays **open**.
 
 Batch size and lock duration must fit the connection/lock budget (R0.5). With up to 200 cards per request (`MAX_CARDS_PER_REQUEST`) the transaction does only row updates; rendering is never inside it.
 
@@ -468,7 +574,7 @@ Frontend family endpoints (`/report-cards/me`, `/my-children`) do not exist in t
 | Item | State on `2ceb3b4` | Design response | Implemented in |
 |---|---|---|---|
 | **REM-009** class-PDF job id not tenant-namespaced | Open. `jobId = hash`; hash excludes tenant (`report-card-render.usecases.ts` l.117, `pdfHash`) | Tenant-scoped `ReportPdfJob` row; BullMQ id `"{schoolId}:{reportPdfJobId}"` (or `"{schoolId}:{hash}"` if no row); cache key stays the content hash; two-tenant test with identical payloads | R2.4 |
-| **REM-010** publish races with sheet changes | Open. No lock or in-transaction recheck | Section 8.3: `FOR SHARE` on the class's sheets + fingerprint recheck + pointer update in one transaction; concurrency test on PostgreSQL (two connections, as done for Events in PR #101) | R2.2 (release path is rebuilt there) |
+| **REM-010** publish races with sheet changes | Open. No lock or in-transaction recheck; first-sheet creation and class-subject changes take no lock at all | Section 8.3 (unresolved until proved): per class/term advisory lock — shared in every source writer, exclusive in release — plus an extended fingerprint recheck in the release transaction. Two-connection PostgreSQL tests for reopen, publish, first-sheet creation and class-subject insertion (VR-7) | R2.2 (release path and the grade/class writers are changed there) |
 | **REM-011** status polling not bound to tenant/class | Open. `ClassPdfStatusUseCase` takes only `jobId` | Poll by `ReportPdfJob.id` looked up in the tenant schema (ownership is implied by schema), check `mayViewClass` for its class, then read the queue state; unknown ids → 404 | R2.4 |
 | **REM-012** caller-controlled override | **Resolved** 2026-11-20 (`report_cards.publish_incomplete`, audited, tested) | Not re-implemented. Carried into `ReportRelease.policy` and `ReportCardRevision.incompleteOverride`. PD-3 only asks whether anything **beyond** it is wanted | — |
 | **REM-013** no migration or HTTP tests | Partly open. One DB test exists (`class-branch.db.test.ts`); no populated-migration test; no route tests | R2.2 acceptance includes: populated-schema migration test for B1–B4 backfill; HTTP tests for visibility, release, withdraw, amendment, history, family scope; R2.4 adds queue/worker tests with disposable Redis | R2.2, R2.4 |
@@ -501,27 +607,39 @@ Frontend family endpoints (`/report-cards/me`, `/my-children`) do not exist in t
 | Approval step adds friction | slower release, adoption risk | PD-1 option to disable per school |
 | Storage growth from issued PDFs | cost | PD-13 retention; content-addressed branding dedup |
 | Ranking consistency across amendments | an amendment for one student changes class positions of others | Position is part of the frozen snapshot; amending one card does **not** recompute others' released positions. PD-17 confirms whether a re-rank amendment of the whole class is required |
-| Lock contention at release | sheet transitions wait during release | `FOR SHARE` held only for row updates of ≤200 cards; rendering outside |
+| Lock contention at release | grade and class-subject writers for that class/term wait during release | exclusive advisory lock held only for row updates of ≤200 cards; rendering outside; writers share the lock among themselves |
+| Missed writer in the lock protocol | a write path that skips the shared lock reopens the race | VR-7 enumerates every write path; an architecture test (like `tests/architecture/teaching-ownership.test.ts`) asserts writers call the shared-lock helper |
 | Permission rollout to custom roles | users lose or lack abilities | explicit migration plan in R2.3, as done for REM-012 |
 | Legacy columns hold unknown data | silent loss when contracted | inventory first (VR-3) |
 
 ### 11.3 Acceptance criteria
 
+This section follows the R2.1 acceptance in PR #98 (§4 Phase 2): *"approved product decisions, workflow diagrams, permission matrix, data model proposal and migration/backfill plan. No schema implementation before design approval."* It does not enlarge that gate. Section 12.4 says which decision belongs to which gate.
+
 **R2.1 (this document) is accepted when:**
 
-1. Every decision in section 12.1 has a recorded answer (or an explicit "use recommended default").
-2. The lead confirms the requirement source (VR-1).
-3. The inventory of section 6.3 step 1 has been run on at least one non-empty tenant, or the lead confirms no school has released cards yet (VR-2, VR-3).
+1. The seven Report Cards product decisions in PR #98 §7 are approved and recorded. They correspond to PD-1, PD-2, PD-3 + PD-18, PD-5, PD-6 + PD-7, PD-8 and PD-15 (mapping in 12.4). The template-assignment rules named in the R2.1 work list (PD-14, at the level of granularity) are recorded with them.
+2. The workflow (sections 2 and 4), permission matrix (section 3), data-model proposal (section 5) and migration/backfill design (section 6) are approved, including the technical decisions marked "R2.1" in 12.2.
+
+**Gates before R2.2 implementation or migration (not conditions for reviewing or approving this document):**
+
+1. Decisions classified "before R2.2" in 12.4 are recorded (PD-9, PD-10, PD-11, PD-17).
+2. **Mandatory pre-migration gate:** the read-only inventory of section 6.3 step 1 has been run on every tenant that will be migrated (VR-2, VR-3), and its results are reviewed against PD-8 before any expand/backfill migration is applied.
+3. The VR-7 concurrency tests are written and pass before the release path ships (REM-010).
+4. R0.2 proof, or manual per-tenant verification, before migrations are applied to live tenants (11.1).
 
 **R2.2 must then demonstrate (proposed, refines PR #98 R2.2 acceptance):**
 
 1. Changing, amending or withdrawing a released card never updates the released revision's content (repository test **and** DB trigger test).
-2. Families can list and open the current and prior released revisions; never drafts, in-review, approved, withdrawn or discarded revisions (HTTP tests for student and guardian, including another family's child → 404).
+2. Families can list and open the current and prior released revisions; never revisions in any other status (HTTP tests for student and guardian, including another family's child → 404).
 3. Every transition writes an action row and an audit outbox event in the same transaction (actor, reason, from/to, revision ids).
-4. A concurrent sheet reopen and card release cannot produce a released revision whose fingerprint differs from the published sheets at commit (two-connection PostgreSQL test) — closes REM-010.
-5. Backfill on a populated schema with B1–B4 fixtures produces the expected revisions and pointers, is idempotent on a second run, and leaves legacy columns intact — part of REM-013.
-6. Notification keys are revision-based; re-releasing does not double-send the same revision.
-7. New repositories compile against generated Prisma types (REM-014).
+4. Concurrent source writes (sheet reopen, sheet publish, first-sheet creation, class-subject insertion/deletion, enrolment change) and a card release cannot produce a released revision whose source fingerprint differs from the committed sources (two-connection PostgreSQL tests, VR-7) — closes REM-010.
+5. The database rejects a `ReportCard` pointer to another card's revision (composite FK test) and an update or delete of a `ReportCardAction` row (trigger test).
+6. While PD-3 is undecided or decided as "not allowed", a first release for a reporting period that does not cover every expected card in the releaser's scope is refused and releases nothing.
+7. A returned revision is never edited: a correction is a new revision, and approvals on the returned or replaced revision are cancelled by appended `invalidate` actions (repository test + trigger test).
+8. Backfill on a populated schema with B1–B4 fixtures produces the expected revisions and pointers, is idempotent on a second run, and leaves legacy columns intact — part of REM-013.
+9. Notification keys are revision-based; re-releasing does not double-send the same revision.
+10. New repositories compile against generated Prisma types (REM-014).
 
 ---
 
@@ -533,9 +651,9 @@ Recommended defaults are offered only where the current system already behaves t
 
 | # | Decision | Options | Recommended default and implication |
 |---|---|---|---|
-| **PD-1** | Is a report-level approval needed beyond mark-sheet approval? Which roles approve? How many steps? (roadmap §7 item 1) | (a) no — mark-sheet approval + `publish` permission is enough; (b) one review step; (c) configurable steps | **No default proposed for roles.** Data model supports (a)–(c). If undecided for v1, (a) preserves current behaviour and R2.2 can ship without R2.3. Who approves must be named by the lead. |
-| **PD-2** | Manual only for v1, or scheduled release? (roadmap §7 item 2) | manual; scheduled after readiness recheck | **Manual for v1** (current behaviour; roadmap keeps scheduled out of the first slice). Scheduled depends on R0.6/R0.7. |
-| **PD-3** | Partial release policy (roadmap §7 item 3) | see 8.2 for partial card and partial class | Partial card: **keep REM-012 decision**. Partial class: **keep current behaviour, recorded on the release**; stricter control only if requested. |
+| **PD-1** | Approval levels: which steps are required by default and which can schools configure; who approves; whether mark-sheet approval (`REQUIRE_APPROVAL`, a constant today) becomes a school setting; whether amendments take the same path (roadmap §7 item 1; proposal §17 q1) | (a) mark-sheet approval only, report goes straight from submission to approval by the releaser; (b) one report-level review step; (c) configurable steps | **No default proposed for roles or levels.** The proposal puts "teacher submission and school-leader approval" in first-release scope (§14) and separates approval from publication (§6); the model supports (a)–(c). |
+| **PD-2** | Manual only for v1, or scheduled release? Is automatic release on approval ever allowed? (roadmap §7 item 2; proposal §6, §10, §17 q2) | manual; scheduled with readiness recheck; auto-release by explicit school policy | **Manual for v1**, no auto-release on approval (current behaviour; proposal "manual release first"; roadmap keeps scheduled out of the first slice). Scheduled depends on R0.6/R0.7. |
+| **PD-3** | Partial release within a class and across the classes of a reporting period (roadmap §7 item 3; proposal §10, §17 q5) | not allowed; persisted school policy; separate permission; both (8.2) | **Undecided.** Safe default until approved: **all-required, no partial release** within a class or period. Separate from the per-card missing-subject override (REM-012), which stays as decided. Lead also confirms the two carve-outs in 8.2 (amendments; students added after release). |
 | **PD-4** | Separation of duties: may the preparer approve or release their own cards? | allow; allow but flag; forbid | Allow and record (no new rule invented); forbid only if the lead requires it. |
 | **PD-5** | Peak school size and batch expectations (roadmap §7 item 5): students per class, classes per term, cards per release, concurrent releases | numbers | No default. Needed for R0.5 budget, release batch size and PDF capacity tests. |
 | **PD-6** | Required sections before release (roadmap §7 item 4): teacher remark, principal remark, attendance, others | per section: required / optional / school setting | No default; today all are optional. |
@@ -546,9 +664,10 @@ Recommended defaults are offered only where the current system already behaves t
 | **PD-11** | What families see for amended/withdrawn cards: labels, whether the amendment reason is shown, whether withdrawn placeholders appear | | Show "Amended on {date}", hide internal reason, hide withdrawn cards entirely — needs confirmation. |
 | **PD-12** | Branch-level operation: should BRANCH scope apply to generate/review/release (e.g. Branch Principal)? | | No default; today Branch Principal has no report-card permissions. |
 | **PD-13** | Store issued PDFs at release, and retention period | store / render on demand; retention years | Store (recommended technically, TD-6); retention period is the lead's call (may be a legal/records question). |
-| **PD-14** | Template assignment granularity: school, branch, level, class, per term | | School default + level + class, per term — confirm; branch only if PD-12 enables branch operation. Template editor limited to configuration, not layout design (roadmap non-goal). |
+| **PD-14** | Template assignment rules and mandatory/optional/configurable template sections (R2.1 work list; proposal §7, §17 q4) | | Proposal already specifies assignment by **class, level, branch or reporting period** with a school default; precedence class → level → branch → school is proposed in 7.3 and needs confirmation. Template configuration only, no free-form designer (proposal §14). |
 | **PD-15** | Notification channels and events (roadmap §7 item 7): release, amendment, withdrawal; guardians only or students too | | Release → guardians via existing channel policy (current). Amendment/withdrawal/students: no default. |
 | **PD-16** | Access to report history after a student graduates or leaves | keep / remove / time-limited | No default. |
+| **PD-18** | May families see individual subject results (published mark sheets, via Grades) before the report card is released? (roadmap §7 item 3 partial release; proposal §10, §14) | keep; hide until report release; school policy (8.2) | **Undecided.** Today they can (1.4). The proposal's wording favours hiding, but that changes current, live behaviour of the Grades module and would be added to R2.2 scope; the lead decides. |
 | **PD-17** | Positions after an amendment: re-rank only the amended card's snapshot, or require a whole-class re-release? | | Frozen positions per revision (no cascading changes to other families' released cards); confirm. |
 
 ### 12.2 Technical decisions (backend architect; listed for review, not product sign-off)
@@ -561,24 +680,52 @@ Recommended defaults are offered only where the current system already behaves t
 | TD-4 | API compatibility | Keep existing routes mapped to the new model through R2.2; final contract in Stage B |
 | TD-5 | Partially backfilled tenants at runtime | Refuse with a clear error (preferred) rather than lazy backfill on read |
 | TD-6 | Historical rendering | Store issued PDF + keep renderer addressable by `renderVersion` (current and previous) |
-| TD-7 | Release concurrency | `FOR SHARE` on the class's `ResultSheet` rows + in-transaction fingerprint recheck (8.3) |
+| TD-7 | Release concurrency | **Unresolved.** Proposed: per class/term advisory lock, shared in all source writers, exclusive in release, plus in-transaction fingerprint recheck (8.3). Alternatives listed in 8.3. Decided only after VR-7 |
 | TD-8 | Class-PDF job identity | Tenant-scoped `ReportPdfJob` + namespaced BullMQ id (REM-009/011) |
 | TD-9 | Audit | Log inside transactions to use the REM-077 outbox |
 | TD-10 | Branding assets | Content-addressed immutable copies at freeze |
+| TD-11 | Same-card pointer constraints | Composite FKs on `(ReportCard.id, pointer)` → `ReportCardRevision(reportCardId, id)` plus a deferred constraint trigger for status coherence (5.2); written in SQL if Prisma cannot express them |
+| TD-12 | Fingerprint scope | Extend `sourceFingerprint` to the class-subject set and class-list membership, not only published sheets (1.2 gap) |
 
 ### 12.3 Unresolved technical questions and verification requirements
 
 | # | Item |
 |---|---|
-| VR-1 | Confirm the proposal text matches PR #98 §3 (proposal file not available to this review). |
 | VR-2 | Has any school released report cards on the current module in a live environment? Determines urgency of interim guidance and backfill scope. |
 | VR-3 | Run the read-only inventory (6.3 step 1) on representative tenants, including legacy `pdfUrl` / `emailSentAt` / `smsSentAt` values and rows with `snapshot IS NULL`. |
 | VR-4 | Runtime-verify the class-PDF queue and worker against disposable Redis and storage (REM-013; not covered by CI). |
 | VR-5 | Measure render time and PDF size for a full class at PD-5 sizes to size issued-PDF archiving and release batches. |
 | VR-6 | Confirm Supabase storage supports the immutable archive path layout and retention controls needed by PD-13. |
-| VR-7 | Confirm whether `FOR SHARE` on `ResultSheet` rows is sufficient when a class subject has no sheet row yet (a sheet row is created on first score entry and starts in `draft`, so it cannot change the fingerprint before a locked transition; to be proven by the REM-010 test). |
+| VR-7 | Prove the 8.3 protocol with two-connection PostgreSQL tests: (1) sheet reopen vs release; (2) sheet publish vs release; (3) **first-sheet creation** followed by publish vs release; (4) class-subject insertion/deletion vs release; (5) enrolment change vs release. Confirm every write path in the 8.3 table takes the shared lock (and that `createSheet` moves inside a transaction). Until these pass, REM-010 stays open and TD-7 undecided. |
 | TQ-1 | Whether the review desk (R2.3) needs a per-class "batch submit" record in addition to per-revision actions. |
 | TQ-2 | Whether the snapshot schema should move to `version: 2` to carry template/branding ids inside the JSON as well as in columns (redundant but self-describing). |
+
+### 12.4 Decision gates and mapping to PR #98 §7
+
+PR #98 §7 lists seven Report Cards product decisions; they are the proposal's §17 open questions (the proposal's "which grading patterns are already supported" is answered in 1.6). The PD items in 12.1 refine them; items without a §7 counterpart are classified by when they are needed so that none silently enlarges the R2.1 gate.
+
+| PR #98 §7 decision | PD items | Gate |
+|---|---|---|
+| 1. Approval levels; whether assembled cards need approval beyond mark-sheet approval | PD-1 (PD-4 deferred) | **Required for R2.1 approval** |
+| 2. Manual-only v1 or scheduled release | PD-2 | **Required for R2.1 approval** |
+| 3. Partial class release and the policy/permission controlling it | PD-3, PD-18 | **Required for R2.1 approval** (safe default stands until decided) |
+| 4. Required/optional sections; supported grading and assessment patterns | PD-6, PD-7 | **Required for R2.1 approval** |
+| 5. Peak school size and batch expectations | PD-5 | **Required for R2.1 approval** (figures may be provisional; they size R2.2/R2.4 tests) |
+| 6. Historical documents/records to migrate | PD-8 | **Required for R2.1 approval** as a policy; the tenant inventory is a pre-R2.2 migration gate |
+| 7. Notification channels for release and amendments | PD-15 | **Required for R2.1 approval** |
+
+| Additional item | Why it is not a §7 decision | Gate |
+|---|---|---|
+| PD-14 template assignment granularity | Named in the R2.1 *work* list ("template assignment rules"), not in §7 | Granularity recorded with R2.1; detailed design deferred to **R2.4** |
+| PD-9 amendment and withdrawal rules | Detail of R2.2's "amendment creates a new revision" | **Before R2.2 implementation** |
+| PD-10 effect of a sheet reopen after release | Detail of R2.2 revision behaviour | **Before R2.2 implementation** |
+| PD-11 what families see for amended/withdrawn cards | Detail of R2.2 family history | **Before R2.2 implementation** |
+| PD-17 class positions after an amendment | Detail of R2.2 snapshot semantics | **Before R2.2 implementation** |
+| PD-4 separation of duties | Review-desk rule | **Deferred to R2.3** |
+| PD-12 branch-level operation | Permission scoping for the review desk and release | **Deferred to R2.3** |
+| PD-13 issued-PDF storage and retention | Document storage | **Deferred to R2.4** (R2.2 keeps the `ReportDocument` table in the model) |
+| PD-16 access after a student leaves | Family-access follow-up; current behaviour continues meanwhile | **Deferred** (after R2.2; no current behaviour changes) |
+| VR-2 to VR-7, TQ-1, TQ-2 | Verification, not product choice | **Technical verification**; VR-2/VR-3 are the pre-R2.2 migration gate, VR-7 gates the release path |
 
 ---
 
@@ -597,3 +744,5 @@ Recommended defaults are offered only where the current system already behaves t
 - `apps/web/src/features/report-cards/services/report-card.api.ts`, `packages/contracts/src/report-cards.ts`
 - `docs/backend/modules/report-cards.md`, `docs/REPORT_CARDS_NOTES.md`, `docs/backend/BACKEND_REMEDIATION_REGISTER.md` (REM-009–REM-014, REM-077)
 - PR #98 `docs/audit/06-independent-review-and-roadmap.md` (sections 3, 4, 5, 7, 9, 10)
+- Proposal *Report Cards & Academic Reporting System* (`multi_school_portal_report_cards_proposal(1).docx`), all sections
+- `apps/api/src/modules/grades/` (`grades.policy.ts`, `grades-scope.ts`, `routes/grades-sheets.routes.ts`, `save-scores.usecase.ts`, `repositories/grades-sheets.repository.ts`), `classes/repositories/class.repository.impl.ts`, `sessions/services/term-rollover.ts`
