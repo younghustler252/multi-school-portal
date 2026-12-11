@@ -1,5 +1,6 @@
 import { planTermAssignments } from "../../classes/services/class-subject-plan";
 import { wouldOverflow } from "../../enrolment/services/class-seats";
+import { lockReportSourcesShared, RawExecutor } from "../../../infrastructure/database/report-source-lock";
 
 /*
 | TERM ROLL-OVER: what happens when a new term becomes current.
@@ -10,7 +11,7 @@ import { wouldOverflow } from "../../enrolment/services/class-seats";
 | Set-based: a handful of queries for the whole school, inside the caller's transaction (so a failure also undoes
 | the term switch). Safe to run again: anything already there is skipped, nothing is overwritten.
 */
-export interface RolloverTx {
+export interface RolloverTx extends RawExecutor {
     enrolment:      { findMany(a: any): Promise<any[]>; createMany(a: any): Promise<{ count: number }> };
     class:          { findMany(a: any): Promise<any[]> };
     subject:        { findMany(a: any): Promise<any[]> };
@@ -40,6 +41,10 @@ export function planEnrolmentCarryForward(previous: Array<{ studentId: string; c
 }
 
 export async function rolloverInTx(tx: RolloverTx, fromTermId: string | null, toTermId: string): Promise<RolloverResult> {
+    // REM-010: the new term's class lists and class subjects are report card sources; take every class's shared lock before writing them
+    const classes  = await tx.class.findMany({ select: { id: true, name: true, capacity: true, classTeacherId: true } });
+    await lockReportSourcesShared(tx, classes.map((c: { id: string }) => ({ classId: c.id, termId: toTermId })));
+
     let enrolmentsCarried = 0;
     if (fromTermId) {
         const previous = await tx.enrolment.findMany({ where: { termId: fromTermId, status: "active", student: { isActive: true, graduatedAt: null } }, select: { studentId: true, classId: true } });
@@ -50,7 +55,6 @@ export async function rolloverInTx(tx: RolloverTx, fromTermId: string | null, to
         })).count;
     }
 
-    const classes  = await tx.class.findMany({ select: { id: true, name: true, capacity: true, classTeacherId: true } });
     let overCapacity: OverCapacityClass[] = [];
     if (enrolmentsCarried > 0) {
         const active = await tx.enrolment.findMany({ where: { termId: toTermId, status: "active" }, select: { classId: true } });

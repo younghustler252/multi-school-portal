@@ -1,3 +1,5 @@
+import { lockReportSourcesShared } from "../../../infrastructure/database/report-source-lock";
+import { lockEnrolmentSources } from "../../enrolment/services/enrolment-source-lock";
 import { BaseTenantRepository, PaginateParams, PaginatedResult } from "../../../infrastructure/repository/base.repository";
 import { StudentMapper } from "../mappers/student.mapper";
 import { StudentEntity } from "../domain/student.entity";
@@ -56,6 +58,7 @@ export class StudentRepositoryImpl extends BaseTenantRepository<StudentEntity> i
                     const cls = await tx.class.findUnique({ where: { id: old.classId }, select: { name: true, capacity: true } });
                     const enrolled = await activeInClass(tx as any, old.classId, reopen.termId);
                     if (wouldOverflow(cls?.capacity, enrolled, 1)) throw new Abort({ status: "class_full", className: cls?.name ?? "The class" });
+                    await lockReportSourcesShared(tx, [{ classId: old.classId, termId: reopen.termId }]);
                     await tx.enrolment.update({ where: { id: old.id }, data: { status: "active" } });
                     reopenedClass = cls?.name ?? null;
                 }
@@ -74,12 +77,17 @@ export class StudentRepositoryImpl extends BaseTenantRepository<StudentEntity> i
         return this.prisma.$transaction(async raw => work({
             lockAndCount: async (classId, termId) => { await lockClass(raw as any, classId); return activeInClass(raw as any, classId, termId); },
             createStudent: async (data, generate) => raw.student.create({ data: { ...(data as any), admissionNumber: (data as any).admissionNumber ?? await generate(raw) } }),
-            enrol: async (studentId, classId, termId) => { await raw.enrolment.create({ data: { studentId, classId, termId, status: "active" } }); },
+            enrol: async (studentId, classId, termId) => {
+                await lockReportSourcesShared(raw, [{ classId, termId }]);
+                await raw.enrolment.create({ data: { studentId, classId, termId, status: "active" } });
+            },
             linkGuardian: (guardian, link) => createOrReuseGuardianInTx(raw as any, guardian, link),
             moveBranch: async (studentId, fromBranchId, toBranchId) =>
                 (await raw.student.updateMany({ where: { id: studentId, branchId: fromBranchId, graduatedAt: null }, data: { branchId: toBranchId } })).count === 1,
-            moveEnrolment: async (enrolmentId, fromClassId, toClassId) =>
-                (await raw.enrolment.updateMany({ where: { id: enrolmentId, classId: fromClassId, status: "active" }, data: { classId: toClassId } })).count === 1,
+            moveEnrolment: async (enrolmentId, fromClassId, toClassId) => {
+                await lockEnrolmentSources(raw, { id: enrolmentId }, { classId: toClassId });
+                return (await raw.enrolment.updateMany({ where: { id: enrolmentId, classId: fromClassId, status: "active" }, data: { classId: toClassId } })).count === 1;
+            },
             recordTransfer: data => raw.studentBranchTransfer.create({ data: data as any }),
         }), limits);
     }

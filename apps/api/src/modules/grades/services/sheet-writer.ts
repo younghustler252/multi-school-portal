@@ -1,6 +1,7 @@
 import { Band } from "../repositories/grades-sheets.repository";
 import { gradeFor } from "../domain/grades.policy";
 import { SheetPart, StoredScore, rankPositions, sumByKind, totalOf } from "../domain/sheet.policy";
+import { lockReportSourcesShared } from "../../../infrastructure/database/report-source-lock";
 
 /* The writes behind a mark sheet. Everything here runs inside the caller's transaction. */
 
@@ -11,6 +12,22 @@ export function evaluate(parts: SheetPart[], scores: StoredScore[], bands: Band[
     const total = totalOf(parts, scores);
     const band = total === null ? undefined : gradeFor(bands, total);
     return { total, grade: band?.grade ?? null, remark: band?.remark ?? null, caScore: sumByKind(parts, scores, "ca"), examScore: sumByKind(parts, scores, "exam") };
+}
+
+/**
+ * REM-010: a mark sheet is a report card source. Every sheet write takes the shared report-source lock of its class and term
+ * (inside the caller's transaction, before the sheet is read or written), so a report card release never interleaves with it.
+ * The class-subject row is read FOR SHARE first: its class and term cannot change while the key is in use.
+ */
+export async function lockSheetSources(tx: any, classSubjectId: string): Promise<void> {
+    const rows: Array<{ classId: string; termId: string }> = await tx.$queryRaw`SELECT "classId", "termId" FROM "ClassSubject" WHERE "id" = ${classSubjectId} FOR SHARE`;
+    await lockReportSourcesShared(tx, rows);
+}
+
+/** The sheet of a class-subject, created on first use inside the caller's transaction (two people opening it at once get the same sheet). */
+export async function ensureSheet(tx: any, classSubjectId: string, parts: SheetPart[]): Promise<{ id: string; status: string; components: unknown }> {
+    await tx.resultSheet.createMany({ data: [{ classSubjectId, components: parts as any }], skipDuplicates: true });
+    return tx.resultSheet.findUniqueOrThrow({ where: { classSubjectId }, select: { id: true, status: true, components: true } });
 }
 
 /** One sheet row is locked while it is changed, so two people saving the same sheet are handled one after the other. */

@@ -391,6 +391,7 @@ model Term {
   feeInvoices    FeeInvoice[]
   enrolments     Enrolment[]
   reportCards    ReportCard[]
+  reportReleases ReportRelease[]
   journalEntries JournalEntry[]
   feeStructures  FeeStructure[]
 }
@@ -598,36 +599,140 @@ model GradingConfig {
 }
 
 model ReportCard {
-  id              String           @id @default(uuid())
-  studentId       String
-  termId          String
-  status          ReportCardStatus @default(draft)
-  teacherRemark   String?
-  principalRemark String?
-  totalScore      Float?
-  averageScore    Float?
-  position        Int?
-  totalStudents   Int?
-  pdfUrl          String?
-  emailSentAt     DateTime?
-  smsSentAt       DateTime?
-  generatedAt     DateTime?
-  classId         String? // the class the card was made for
-  snapshot        Json? // everything the card shows, frozen when it is generated (see report-cards/domain/report-card.policy.ts)
-  generatedById   String?
-  publishedAt     DateTime?
-  publishedById   String?
-  unpublishReason String?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
+  id                 String           @id @default(uuid())
+  studentId          String
+  termId             String
+  status             ReportCardStatus @default(draft)
+  teacherRemark      String?
+  principalRemark    String?
+  totalScore         Float?
+  averageScore       Float?
+  position           Int?
+  totalStudents      Int?
+  pdfUrl             String?
+  emailSentAt        DateTime?
+  smsSentAt          DateTime?
+  generatedAt        DateTime?
+  classId            String? // the class the card was made for
+  snapshot           Json? // everything the card shows, frozen when it is generated (see report-cards/domain/report-card.policy.ts)
+  generatedById      String?
+  publishedAt        DateTime?
+  publishedById      String?
+  unpublishReason    String?
+  createdAt          DateTime         @default(now())
+  updatedAt          DateTime         @updatedAt
+  // R2.2: the card is a stable slot; its content lives in ReportCardRevision. The columns above are legacy (dual-written until the contract migration).
+  releasedRevisionId String? // the revision families see; composite FK (id, releasedRevisionId) -> ReportCardRevision(reportCardId, id)
+  openRevisionId     String? // the revision being prepared (draft); composite FK (id, openRevisionId) -> ReportCardRevision(reportCardId, id)
 
-  student Student @relation(fields: [studentId], references: [id])
-  term    Term    @relation(fields: [termId], references: [id])
-  class   Class?  @relation(fields: [classId], references: [id], onDelete: SetNull)
+  student          Student              @relation(fields: [studentId], references: [id])
+  term             Term                 @relation(fields: [termId], references: [id])
+  class            Class?               @relation(fields: [classId], references: [id], onDelete: SetNull)
+  revisions        ReportCardRevision[] @relation("CardRevisions")
+  releasedRevision ReportCardRevision?  @relation("CardReleasedRevision", fields: [id, releasedRevisionId], references: [reportCardId, id], onDelete: Restrict, onUpdate: NoAction, map: "ReportCard_releasedRevision_fkey")
+  openRevision     ReportCardRevision?  @relation("CardOpenRevision", fields: [id, openRevisionId], references: [reportCardId, id], onDelete: Restrict, onUpdate: NoAction, map: "ReportCard_openRevision_fkey")
+  actions          ReportCardAction[]
 
   @@unique([studentId, termId])
   @@index([termId, classId])
   @@index([status])
+}
+
+// One version of a report card (R2.2). Content columns change only while status = draft (database trigger); a card has at most one
+// released and at most one open (draft/submitted/under_review/approved) revision (partial unique indexes in the migration).
+// status and origin are text with CHECK constraints (the ReportCardStatus enum is not altered).
+model ReportCardRevision {
+  id                 String    @id @default(uuid())
+  reportCardId       String
+  revisionNumber     Int
+  status             String    @default("draft") // draft, submitted, under_review, returned, approved, released, superseded, withdrawn, replaced, discarded
+  origin             String // generated, correction, amendment, backfill
+  basedOnRevisionId  String?
+  snapshot           Json
+  sourceFingerprint  String[]  @default([]) // sheets, class subjects and class list it was built from (empty = unknown, e.g. backfilled)
+  teacherRemark      String?
+  principalRemark    String?
+  totalScore         Float?
+  averageScore       Float?
+  position           Int?
+  totalStudents      Int?
+  templateVersionId  String? // R2.4 (no FK yet)
+  brandingSnapshotId String? // R2.4 (no FK yet)
+  contentHash        String?
+  incompleteOverride Boolean   @default(false)
+  missingSubjects    Json?
+  amendmentReason    String?
+  withdrawReason     String?
+  releaseId          String?
+  createdById        String?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @default(now()) @updatedAt
+  submittedById      String?
+  submittedAt        DateTime?
+  approvedById       String?
+  approvedAt         DateTime?
+  releasedById       String?
+  releasedAt         DateTime?
+  supersededAt       DateTime?
+  withdrawnById      String?
+  withdrawnAt        DateTime?
+
+  reportCard  ReportCard           @relation("CardRevisions", fields: [reportCardId], references: [id], onDelete: Restrict)
+  basedOn     ReportCardRevision?  @relation("RevisionBasedOn", fields: [basedOnRevisionId], references: [id], onDelete: Restrict)
+  followedBy  ReportCardRevision[] @relation("RevisionBasedOn")
+  release     ReportRelease?       @relation(fields: [releaseId], references: [id], onDelete: Restrict)
+  releasedFor ReportCard[]         @relation("CardReleasedRevision")
+  openFor     ReportCard[]         @relation("CardOpenRevision")
+  actions     ReportCardAction[]
+
+  @@unique([reportCardId, revisionNumber])
+  @@unique([reportCardId, id])
+  @@index([releaseId])
+}
+
+// What happened to a revision: append-only (a trigger rejects UPDATE and DELETE). Corrections to history are new rows.
+model ReportCardAction {
+  id               String   @id @default(uuid())
+  reportCardId     String
+  revisionId       String
+  action           String // generate, rebuild, remark, submit, claim, return, approve, invalidate, clarify, recall, correct_open, replace, release, withdraw, amend_open, discard, supersede
+  step             String?
+  actorId          String?
+  reason           String?
+  fromStatus       String?
+  toStatus         String?
+  contentHash      String?
+  refersToActionId String? // required for invalidate: the approval it cancels
+  releaseId        String?
+  createdAt        DateTime @default(now())
+
+  reportCard ReportCard         @relation(fields: [reportCardId], references: [id], onDelete: Restrict)
+  revision   ReportCardRevision @relation(fields: [reportCardId, revisionId], references: [reportCardId, id], onDelete: Restrict, map: "ReportCardAction_revision_fkey")
+  refersTo   ReportCardAction?  @relation("ActionRefersTo", fields: [refersToActionId], references: [id], onDelete: Restrict)
+  referredBy ReportCardAction[] @relation("ActionRefersTo")
+  release    ReportRelease?     @relation(fields: [releaseId], references: [id], onDelete: Restrict)
+
+  @@index([revisionId, createdAt])
+  @@index([reportCardId, createdAt])
+}
+
+// One release of report cards for a class and term (insert only). classId is plain text: the record must survive a class being deleted.
+model ReportRelease {
+  id           String    @id @default(uuid())
+  classId      String
+  termId       String
+  mode         String    @default("manual") // manual, scheduled
+  scheduledFor DateTime?
+  policy       String // all_required, partial_cards, partial_class
+  readiness    Json?
+  actorId      String?
+  createdAt    DateTime  @default(now())
+
+  term      Term                 @relation(fields: [termId], references: [id], onDelete: Restrict)
+  revisions ReportCardRevision[]
+  actions   ReportCardAction[]
+
+  @@index([classId, termId])
 }
 
 enum ReportCardStatus {

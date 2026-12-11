@@ -3,7 +3,7 @@ import { AuditService } from "../../audit/services/audit.service";
 import { GradesSheetsRepository } from "../repositories/grades-sheets.repository";
 import { StudentRef, studentRef } from "../services/grades-presenter";
 import { mayWorkOnSheet } from "../services/grades-scope";
-import { evaluate, lockSheet, recomputeSheet } from "../services/sheet-writer";
+import { ensureSheet, evaluate, lockSheet, lockSheetSources, recomputeSheet } from "../services/sheet-writer";
 import { gradesErrors } from "../domain/grades.errors";
 import { SheetPart, StoredScore, canEditScores, mergeScores, problemWithScore } from "../domain/sheet.policy";
 import { SaveScoresDtoType } from "../dtos/grades-sheets.dto";
@@ -41,7 +41,6 @@ export class SaveScoresUseCase {
         const onList = new Map(students.map(e => [e.studentId, studentRef(e.student)]));
         const existing = await repo.sheetOf(classSubjectId);
         if (existing && !canEditScores(existing.status)) throw gradesErrors.notEditable(existing.status);
-        const sheet = existing ?? await repo.createSheet(classSubjectId, currentParts);
 
         const skipped: SaveScoresResult["skipped"] = []; const seen = new Set<string>(); const valid: SaveScoresDtoType["entries"] = [];
         for (const e of dto.entries) {
@@ -51,11 +50,14 @@ export class SaveScoresUseCase {
             valid.push(e);
         }
 
-        let saved = 0, unchanged = 0; let status = sheet.status as string;
+        let saved = 0, unchanged = 0; let status: string = existing?.status ?? "draft";
         const changes: Array<{ student: string; part: string; from: string; to: string }> = [];
-        let parts: SheetPart[] = sheet.components as unknown as SheetPart[];
+        let parts: SheetPart[] = (existing?.components ?? currentParts) as unknown as SheetPart[];
+        let sheet: { id: string } = { id: existing?.id ?? "" };
 
         await repo.transaction(async tx => {
+            await lockSheetSources(tx, classSubjectId);
+            sheet = existing ?? await ensureSheet(tx, classSubjectId, currentParts);
             await lockSheet(tx, sheet.id);
             const fresh = await tx.resultSheet.findUnique({ where: { id: sheet.id } });
             if (!fresh || !canEditScores(fresh.status)) throw gradesErrors.notEditable(fresh?.status ?? "missing");

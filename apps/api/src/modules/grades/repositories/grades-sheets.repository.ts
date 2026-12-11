@@ -38,12 +38,6 @@ export class GradesSheetsRepository {
 
     sheetOf(classSubjectId: string) { return this.db.resultSheet.findUnique({ where: { classSubjectId } }); }
 
-    /** Create the sheet for a class-subject, copying the school's scheme for that level. Two people opening it at once get the same sheet. */
-    async createSheet(classSubjectId: string, parts: SheetPart[]) {
-        try { return await this.db.resultSheet.create({ data: { classSubjectId, components: parts as any } }); }
-        catch (e: any) { if (e?.code === "P2002") { const s = await this.sheetOf(classSubjectId); if (s) return s; } throw e; }
-    }
-
     /** Students on the class list for the term (withdrawn and transferred students are not on it), by name. */
     studentsOnList(classId: string, termId: string) {
         return this.db.enrolment.findMany({

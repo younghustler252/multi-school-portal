@@ -2,7 +2,7 @@ import type { Access } from "../../../foundation/access.service";
 import { AuditService } from "../../audit/services/audit.service";
 import { GradesSheetsRepository } from "../repositories/grades-sheets.repository";
 import { mayWorkOnSheet } from "../services/grades-scope";
-import { lockSheet, recomputeSheet } from "../services/sheet-writer";
+import { lockSheet, lockSheetSources, recomputeSheet } from "../services/sheet-writer";
 import { gradesErrors } from "../domain/grades.errors";
 import { SheetAction, SheetPart, StoredScore, isComplete, nextStatus, reopenPermission } from "../domain/sheet.policy";
 
@@ -52,6 +52,7 @@ export class SheetTransitionUseCase {
         const now = new Date(); let regraded = 0;
 
         const to = await repo.transaction(async tx => {
+            await lockSheetSources(tx, classSubjectId);
             await lockSheet(tx, sheet.id);
             const fresh = await tx.resultSheet.findUnique({ where: { id: sheet.id } });
             const target = fresh ? nextStatus(action, fresh.status) : null;

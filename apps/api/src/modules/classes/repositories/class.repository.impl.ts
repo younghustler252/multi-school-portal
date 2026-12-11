@@ -1,3 +1,4 @@
+import { lockReportSourcesShared } from "../../../infrastructure/database/report-source-lock";
 import { classUsage } from "../services/class-rules";
 import { Prisma } from "../../../generated/tenant";
 import { BaseTenantRepository } from "../../../infrastructure/repository/base.repository";
@@ -18,6 +19,17 @@ import { IClassRepository } from "./class.repository";
 import { ClassSubjectAssignmentSource } from "../domain/class.enums";
 
 import { classLedBy } from "../services/teaching-access";
+/**
+ * REM-010: a class subject is a report card source (the set of subjects decides what a card lists as missing). Lock the row first
+ * (its class and term cannot change underneath), then take the shared report-source lock of its class and term, and of the new
+ * class and term when the update moves it.
+ */
+async function lockClassSubjectSources(tx: any, id: string, next?: { classId?: unknown; termId?: unknown }): Promise<void> {
+    const rows: Array<{ classId: string; termId: string }> = await tx.$queryRaw`SELECT "classId", "termId" FROM "ClassSubject" WHERE "id" = ${id} FOR UPDATE`;
+    const moved = rows.map(r => ({ classId: typeof next?.classId === "string" ? next.classId : r.classId, termId: typeof next?.termId === "string" ? next.termId : r.termId }));
+    await lockReportSourcesShared(tx, [...rows, ...moved]);
+}
+
 export class ClassRepositoryImpl
     extends BaseTenantRepository<ClassEntity>
     implements IClassRepository
@@ -194,8 +206,9 @@ export class ClassRepositoryImpl
         termId: string;
         assignedVia: ClassSubjectAssignmentSource;
     }): Promise<ClassSubjectEntity> {
-        const raw = await this.prisma.classSubject.create({
-            data,
+        const raw = await this.prisma.$transaction(async tx => {
+            await lockReportSourcesShared(tx, [data]);
+            return tx.classSubject.create({ data });
         });
 
         return this.classSubjectMapper.toDomain(raw);
@@ -205,17 +218,18 @@ export class ClassRepositoryImpl
         id: string,
         data: Prisma.ClassSubjectUncheckedUpdateInput,
     ): Promise<ClassSubjectEntity> {
-        const raw = await this.prisma.classSubject.update({
-            where: { id },
-            data,
+        const raw = await this.prisma.$transaction(async tx => {
+            await lockClassSubjectSources(tx, id, data);
+            return tx.classSubject.update({ where: { id }, data });
         });
 
         return this.classSubjectMapper.toDomain(raw);
     }
 
     async removeSubject(id: string): Promise<void> {
-        await this.prisma.classSubject.delete({
-            where: { id },
+        await this.prisma.$transaction(async tx => {
+            await lockClassSubjectSources(tx, id);
+            await tx.classSubject.delete({ where: { id } });
         });
     }
 
@@ -527,7 +541,10 @@ export class ClassRepositoryImpl
 
     // ClassRepositoryImpl — new method
     async clearManualOverride(id: string): Promise<void> {
-        await this.prisma.classSubject.delete({ where: { id } });
+        await this.prisma.$transaction(async tx => {
+            await lockClassSubjectSources(tx, id);
+            await tx.classSubject.delete({ where: { id } });
+        });
     }
 
     async deleteClassIfUnused(id: string): Promise<Record<string, number> | null> {
@@ -542,7 +559,10 @@ export class ClassRepositoryImpl
 
     async createClassSubjects(rows: Array<{ classId: string; subjectId: string; staffId: string | null; termId: string; assignedVia: string }>): Promise<number> {
         if (!rows.length) return 0;
-        return (await this.prisma.classSubject.createMany({ data: rows as any, skipDuplicates: true })).count;
+        return this.prisma.$transaction(async tx => {
+            await lockReportSourcesShared(tx, rows);
+            return (await tx.classSubject.createMany({ data: rows as any, skipDuplicates: true })).count;
+        });
     }
 
     countGradesForAssignment(classSubjectId: string): Promise<number> {
@@ -552,8 +572,10 @@ export class ClassRepositoryImpl
     async seedTermAssignments(termId: string, plan: (existing: Array<{ classId: string; subjectId: string }>) => Array<Record<string, any>>): Promise<number> {
         return this.prisma.$transaction(async tx => {
             const existing = await tx.classSubject.findMany({ where: { termId }, select: { classId: true, subjectId: true } });
-            const rows = plan(existing);
-            return rows.length ? (await tx.classSubject.createMany({ data: rows.map(r => ({ ...r, termId })) as any, skipDuplicates: true })).count : 0;
+            const rows = plan(existing).map(r => ({ ...r, termId }));
+            if (!rows.length) return 0;
+            await lockReportSourcesShared(tx, rows as Array<{ classId: string; termId: string }>);
+            return (await tx.classSubject.createMany({ data: rows as any, skipDuplicates: true })).count;
         }, { maxWait: 5000, timeout: 30000 });
     }
 }
