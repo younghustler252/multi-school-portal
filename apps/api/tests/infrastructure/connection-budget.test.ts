@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { evaluateDeploymentBudget, DeploymentManifest, computeConnectionBudget, maxTenantPoolsWithinBudget, processWorstCase } from "../../src/infrastructure/database/prisma/pool/connection-budget";
+import { PROVISION_JOB_CONCURRENCY } from "../../src/infrastructure/database/prisma/pool/unmanaged-pool";
+import { assertExtraConnectionsDeclared, evaluateDeploymentBudget, requiredExtraConnections, REQUIRED_PROCESS_KINDS, DeploymentManifest, computeConnectionBudget, maxTenantPoolsWithinBudget, processWorstCase } from "../../src/infrastructure/database/prisma/pool/connection-budget";
 import { DEFAULT_POOL_SETTINGS, resolvePoolSettings } from "../../src/infrastructure/database/prisma/pool/pool.settings";
 
 describe("connection budget (pure arithmetic)", () => {
@@ -87,34 +88,114 @@ describe("deployment-wide budget gate (config/db-connection-budget.json)", () =>
     const manifest = JSON.parse(readFileSync(join(process.cwd(), "config", "db-connection-budget.json"), "utf8")) as DeploymentManifest;
     const d = DEFAULT_POOL_SETTINGS;
     const group = (over: Record<string, unknown> = {}) => ({ name: "api", kind: "api" as const, replicas: 2, rollingSurge: 1, publicPoolMax: 20, maxTenantPools: 10, tenantPoolMax: 5, extraConnections: 0, processBudget: 70, ...over });
+    const small = (kind: "worker" | "maintenance-script" | "migration-job", over: Record<string, unknown> = {}) =>
+        ({ name: kind, kind, replicas: 1, rollingSurge: 0, publicPoolMax: 1, maxTenantPools: kind === "worker" ? 1 : 0, tenantPoolMax: 1, extraConnections: 0, processBudget: 2, ...over });
+    /** A complete, valid fleet around one api group: every required kind exactly once (the three small groups commit 6 connections). */
+    const fleet = (api: Record<string, unknown> = {}) => [group(api), small("worker"), small("maintenance-script"), small("migration-job")];
     const reserved = { superuser: 3, backupAndRestore: 10, adminSessions: 10, monitoring: 5 };
+    const valid = (over: Record<string, unknown> = {}) => ({ postgresMaxConnections: 300, reserved, groups: fleet(), ...over }) as unknown as DeploymentManifest;
+    const errorsOf = (m: unknown) => evaluateDeploymentBudget(m as DeploymentManifest);
 
+    it("a complete valid fleet passes (the helper itself is sound)", () => { assert.deepEqual(evaluateDeploymentBudget(valid()).errors, []); });
     it("the committed manifest satisfies the budget (this is what CI and the deploy gate run)", () => {
         const report = evaluateDeploymentBudget(manifest);
         assert.deepEqual(report.errors, []);
         assert.ok(report.headroom >= 0);
+        assert.deepEqual(manifest.groups.map(g => g.kind).sort(), [...REQUIRED_PROCESS_KINDS].sort(), "each required kind appears exactly once");
     });
     it("counts the rolling-deploy overlap: the same replicas fit without a surge and fail with one", () => {
-        const base = { postgresMaxConnections: 300, reserved, groups: [group({ replicas: 3, rollingSurge: 0 })] };      // 3 x 70 = 210 <= 272
-        assert.equal(evaluateDeploymentBudget(base).ok, true);
-        const surged = { ...base, groups: [group({ replicas: 3, rollingSurge: 2 })] };                                  // 5 x 70 = 350 > 272
-        const r = evaluateDeploymentBudget(surged);
-        assert.equal(r.ok, false); assert.equal(r.committed, 350); assert.match(r.errors.join(), /350.*272/);
+        assert.equal(evaluateDeploymentBudget(valid({ groups: fleet({ replicas: 3, rollingSurge: 0 }) })).ok, true);      // 3 x 70 + 6 = 216 <= 272
+        const r = evaluateDeploymentBudget(valid({ groups: fleet({ replicas: 3, rollingSurge: 2 }) }));                    // 5 x 70 + 6 = 356 > 272
+        assert.equal(r.ok, false); assert.equal(r.committed, 356); assert.match(r.errors.join(), /356.*272/);
     });
     it("fails when a group's configured pools exceed the ceiling it is deployed with", () => {
-        const r = evaluateDeploymentBudget({ postgresMaxConnections: 1000, reserved, groups: [group({ maxTenantPools: 12 })] });   // 20 + 60 = 80 > 70
+        const r = evaluateDeploymentBudget(valid({ postgresMaxConnections: 1000, groups: fleet({ maxTenantPools: 12 }) }));   // 20 + 60 = 80 > 70
         assert.equal(r.ok, false); assert.match(r.errors.join(), /80.*processBudget is 70/);
     });
     it("makes backup/restore and admin sessions part of the reserve: every part must be declared", () => {
-        const r = evaluateDeploymentBudget({ postgresMaxConnections: 300, reserved: { ...reserved, backupAndRestore: 0 }, groups: [group()] });
+        const r = evaluateDeploymentBudget(valid({ reserved: { ...reserved, backupAndRestore: 0 } }));
         assert.equal(r.ok, false); assert.match(r.errors.join(), /backupAndRestore/);
-        assert.equal(evaluateDeploymentBudget({ postgresMaxConnections: 300, reserved, groups: [group(), group()] }).ok, false, "a duplicated group is refused");
+        assert.equal(evaluateDeploymentBudget(valid({ groups: [...fleet(), group({ name: "api-2" })] })).ok, false, "a second api group is refused");
+        assert.equal(evaluateDeploymentBudget(valid({ groups: [...fleet(), group()] })).ok, false, "a duplicated group name is refused");
     });
+
+    describe("fail closed: malformed values are refused, never counted as a smaller number", () => {
+        const fields = ["replicas", "rollingSurge", "publicPoolMax", "maxTenantPools", "tenantPoolMax", "extraConnections", "processBudget"] as const;
+        for (const field of fields) {
+            for (const [label, bad] of [["negative", -1], ["fractional", 1.5], ["text", "5"], ["missing", undefined], ["not a number", Number.NaN], ["infinite", Number.POSITIVE_INFINITY]] as const) {
+                it(`api.${field} = ${label} fails the gate`, () => {
+                    const r = errorsOf(valid({ groups: fleet({ [field]: bad }) }));
+                    assert.equal(r.ok, false); assert.match(r.errors.join(), new RegExp(`api\\.${field} must be`));
+                });
+            }
+        }
+        it("the review example: a negative extraConnections that would LOWER the worst case is an error, not a saving", () => {
+            const r = errorsOf(valid({ groups: fleet({ extraConnections: -50, processBudget: 40 }) }));        // would compute 20 + 50 - 50 = 20 <= 40
+            assert.equal(r.ok, false); assert.match(r.errors.join(), /extraConnections must be/);
+        });
+        it("a group that failed validation adds nothing to the arithmetic (no NaN sneaks into the sum)", () => {
+            const r = errorsOf(valid({ groups: fleet({ publicPoolMax: "x" }) }));
+            assert.equal(r.ok, false); assert.ok(Number.isFinite(r.committed) && Number.isFinite(r.headroom));
+        });
+        it("a process that runs nowhere (replicas 0) is refused instead of counted as zero", () => {
+            assert.match(errorsOf(valid({ groups: fleet({ replicas: 0 }) })).errors.join(), /api\.replicas must be/);
+        });
+        it("PostgreSQL and reserve values must be whole numbers; the reserve cannot swallow max_connections", () => {
+            for (const bad of [0, -300, 300.5, "300", undefined]) assert.equal(errorsOf(valid({ postgresMaxConnections: bad })).ok, false, `postgresMaxConnections ${String(bad)}`);
+            for (const part of Object.keys(reserved)) for (const bad of [-1, 0, 2.5, "3"]) assert.equal(errorsOf(valid({ reserved: { ...reserved, [part]: bad } })).ok, false, `reserved.${part} ${String(bad)}`);
+            assert.match(errorsOf(valid({ postgresMaxConnections: 28 })).errors.join(), /leaves no connections/);
+            assert.equal(errorsOf(valid({ reserved: { ...reserved, extraPart: 5 } })).ok, false, "an unknown reserve part is refused (typos must not hide)");
+        });
+        it("a malformed manifest never crashes the gate and is never ok", () => {
+            for (const bad of [null, undefined, 42, "x", [], {}, { postgresMaxConnections: 300, reserved }, { postgresMaxConnections: 300, reserved, groups: "api" }, { postgresMaxConnections: 300, reserved, groups: [null, 7] }])
+                assert.equal(errorsOf(bad).ok, false, JSON.stringify(bad));
+        });
+    });
+
+    describe("fail closed: every process kind must be declared exactly once", () => {
+        for (const kind of REQUIRED_PROCESS_KINDS) {
+            it(`removing the "${kind}" group fails the gate (it would otherwise be counted as zero connections)`, () => {
+                const r = errorsOf(valid({ groups: fleet().filter(g => g.kind !== kind) }));
+                assert.equal(r.ok, false); assert.match(r.errors.join(), new RegExp(`no "${kind}" group`));
+            });
+            it(`two "${kind}" groups (different names) fail the gate`, () => {
+                const r = errorsOf(valid({ groups: [...fleet(), { ...fleet().find(g => g.kind === kind)!, name: `${kind}-copy` }] }));
+                assert.equal(r.ok, false); assert.match(r.errors.join(), new RegExp(`"${kind}" kind is listed 2 times`));
+            });
+        }
+        it("an unknown or misspelled kind is refused, and does not count as one of the required kinds", () => {
+            const r = errorsOf(valid({ groups: [...fleet().filter(g => g.kind !== "worker"), small("worker", { kind: "wroker" })] }));
+            assert.equal(r.ok, false); assert.match(r.errors.join(), /kind must be one of/); assert.match(r.errors.join(), /no "worker" group/);
+        });
+        it("an empty group list fails", () => { assert.equal(errorsOf(valid({ groups: [] })).ok, false); });
+    });
+
+    describe("the worker must declare the connections its provisioning pools can hold", () => {
+        const required = requiredExtraConnections({ jobConcurrency: 2, poolMaxPerJob: 2 });
+        it("is concurrency x pool size", () => { assert.equal(required, 4); });
+        it("refuses to start when a budget is set and DB_EXTRA_CONNECTIONS is lower than that", () => {
+            assert.throws(() => assertExtraConnectionsDeclared({ budgetConfigured: true, declared: 0, required, what: "the schema-provisioning jobs" }), /DB_EXTRA_CONNECTIONS is 0.*at least 4/);
+            assert.throws(() => assertExtraConnectionsDeclared({ budgetConfigured: true, declared: 3, required, what: "x" }));
+        });
+        it("the provisioning worker really performs this check and sizes its concurrency from the same constant", () => {
+            const worker = readFileSync(join(process.cwd(), "src", "infrastructure", "jobs", "workers", "provision-schema.worker.ts"), "utf8");
+            assert.match(worker, /assertExtraConnectionsDeclared\(/);
+            assert.match(worker, /jobConcurrency: PROVISION_JOB_CONCURRENCY, poolMaxPerJob: env\.unmanagedPools\.provisionPoolMax/);
+            assert.match(worker, /concurrency: PROVISION_JOB_CONCURRENCY/);
+            assert.doesNotMatch(worker, /concurrency: \d/, "no literal concurrency that could drift from the check");
+        });
+        it("accepts exactly enough or more, and does not nag when no budget is configured (development)", () => {
+            assert.doesNotThrow(() => assertExtraConnectionsDeclared({ budgetConfigured: true, declared: 4, required, what: "x" }));
+            assert.doesNotThrow(() => assertExtraConnectionsDeclared({ budgetConfigured: true, declared: 9, required, what: "x" }));
+            assert.doesNotThrow(() => assertExtraConnectionsDeclared({ budgetConfigured: false, declared: 0, required, what: "x" }));
+        });
+    });
+
     it("the manifest matches what the code actually does, so a default cannot change without the gate noticing", () => {
         const byKind = (k: string) => manifest.groups.find(g => g.kind === k)!;
         assert.equal(byKind("api").publicPoolMax, d.publicPoolMax);  assert.equal(byKind("api").tenantPoolMax, d.tenantPoolMax);
         assert.equal(byKind("api").maxTenantPools, d.maxTenantPools);
-        assert.equal(byKind("worker").extraConnections, 2 * 2, "provisioning concurrency 2 x DB_PROVISION_POOL_MAX default 2");
+        assert.equal(byKind("worker").extraConnections, requiredExtraConnections({ jobConcurrency: PROVISION_JOB_CONCURRENCY, poolMaxPerJob: 2 }), "provisioning concurrency x DB_PROVISION_POOL_MAX default (2)");
         assert.equal(byKind("maintenance-script").extraConnections, 3, "DB_SCRIPT_POOL_MAX default");
         assert.ok(byKind("maintenance-script").publicPoolMax >= d.publicPoolMax, "scripts import the public Prisma client (pool max 20), so they are classified with it");
     });

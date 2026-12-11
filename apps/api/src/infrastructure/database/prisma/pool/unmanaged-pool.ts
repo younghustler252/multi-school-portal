@@ -11,6 +11,9 @@ import pg from "pg";
 | (see docs/backend/DATABASE_CONNECTIONS.md). Always end() the pool when the job or script is finished.
 |--------------------------------------------------------------------------
 */
+/** How many provisioning jobs the worker runs at once. Each opens one bounded pool, so the worker's extra connections = this x DB_PROVISION_POOL_MAX. */
+export const PROVISION_JOB_CONCURRENCY = 2;
+
 export interface BoundedPoolOptions {
     connectionString:     string;
     /** Short label, shown as application_name "<app>:<purpose>" in pg_stat_activity. */

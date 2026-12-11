@@ -1,6 +1,7 @@
 import * as Sentry from "@sentry/node";
 import { Worker, Job } from "bullmq";
-import { acquireClientOrEnd, createBoundedPool } from "../../database/prisma/pool/unmanaged-pool";
+import { acquireClientOrEnd, createBoundedPool, PROVISION_JOB_CONCURRENCY } from "../../database/prisma/pool/unmanaged-pool";
+import { assertExtraConnectionsDeclared, requiredExtraConnections } from "../../database/prisma/pool/connection-budget";
 import { randomUUID } from "crypto";
 import { join } from "path";
 import { redisConnection } from "../connection";
@@ -298,7 +299,7 @@ export const provisionSchemaWorker = new Worker<ProvisionSchemaJobData>(
 		}
 	},
 
-	{ connection: redisConnection, concurrency: 2 },
+	{ connection: redisConnection, concurrency: PROVISION_JOB_CONCURRENCY },
 );
 
 provisionSchemaWorker.on("completed", (job) => {
@@ -312,4 +313,12 @@ provisionSchemaWorker.on("failed", (job, err) => {
 
 provisionSchemaWorker.on("error", (err) => {
 	console.error("❌ Worker error:", err.message);
+// The worker opens up to PROVISION_JOB_CONCURRENCY plain pools next to the managed ones: its budget must count them (R0.5).
+assertExtraConnectionsDeclared({
+    budgetConfigured: env.databasePool.processConnectionBudget !== undefined,
+    declared:         env.databasePool.extraConnections,
+    required:         requiredExtraConnections({ jobConcurrency: PROVISION_JOB_CONCURRENCY, poolMaxPerJob: env.unmanagedPools.provisionPoolMax }),
+    what:             "the schema-provisioning jobs",
+});
+
 });

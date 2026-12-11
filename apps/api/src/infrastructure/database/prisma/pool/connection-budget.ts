@@ -109,25 +109,90 @@ export interface DeploymentBudgetReport {
     groups:    Array<{ name: string; kind: string; concurrent: number; configuredWorstCase: number; processBudget: number; committed: number }>;
 }
 
+/** The process kinds this deployment runs. The gate requires each exactly once: a kind missing from the manifest would be counted as zero connections. */
+export const REQUIRED_PROCESS_KINDS = ["api", "worker", "maintenance-script", "migration-job"] as const;
+const RESERVED_PARTS = ["superuser", "backupAndRestore", "adminSessions", "monitoring"] as const;
+const isInt = (v: unknown, min: number): v is number => typeof v === "number" && Number.isSafeInteger(v) && v >= min;
+
+/**
+ * Fails closed: the manifest is data from a JSON file, so every number is checked to be a whole number in a valid range before it
+ * is used. A negative, fractional, missing or non-numeric value is an error (never silently counted as a smaller or zero number),
+ * and a manifest with errors is never `ok`, whatever the arithmetic would have said.
+ */
 export function evaluateDeploymentBudget(m: DeploymentManifest): DeploymentBudgetReport {
     const errors: string[] = [];
-    const reserved = Object.values(m.reserved).reduce((a, b) => a + b, 0);
-    for (const key of ["superuser", "backupAndRestore", "adminSessions", "monitoring"] as const) {
-        if (!Number.isInteger(m.reserved?.[key]) || m.reserved[key] < 1) errors.push(`reserved.${key} must be declared as a whole number of at least 1 (backup, restore and admin sessions must be represented).`);
+    const empty = (): DeploymentBudgetReport => ({ ok: false, errors, available: 0, reserved: 0, committed: 0, headroom: 0, groups: [] });
+    if (!m || typeof m !== "object" || Array.isArray(m)) { errors.push("the manifest must be a JSON object"); return empty(); }
+
+    let valid = true;
+    if (!isInt(m.postgresMaxConnections, 1)) { errors.push("postgresMaxConnections must be a whole number of at least 1"); valid = false; }
+    let reserved = 0;
+    if (!m.reserved || typeof m.reserved !== "object") { errors.push("reserved must be an object declaring superuser, backupAndRestore, adminSessions and monitoring"); valid = false; }
+    else {
+        for (const key of RESERVED_PARTS) {
+            const v = (m.reserved as Record<string, unknown>)[key];
+            if (!isInt(v, 1)) { errors.push(`reserved.${key} must be declared as a whole number of at least 1 (backup, restore and admin sessions must be represented).`); valid = false; }
+            else reserved += v;
+        }
+        for (const key of Object.keys(m.reserved)) if (!(RESERVED_PARTS as readonly string[]).includes(key)) errors.push(`reserved.${key} is not a known reserve part (${RESERVED_PARTS.join(", ")})`);
     }
+    if (!Array.isArray(m.groups)) { errors.push("groups must be a list of process groups"); return { ...empty(), reserved }; }
+
     const names = new Set<string>();
-    const groups = m.groups.map(g => {
-        if (names.has(g.name)) errors.push(`group "${g.name}" is listed twice`);
-        names.add(g.name);
-        for (const f of ["replicas", "rollingSurge"] as const) if (!Number.isInteger(g[f]) || g[f] < 0) errors.push(`${g.name}.${f} must be a whole number, 0 or more`);
-        if (!Number.isInteger(g.processBudget) || g.processBudget < 1) errors.push(`${g.name}.processBudget must be a whole number of at least 1 (it is the value deployed as DB_PROCESS_CONNECTION_BUDGET)`);
+    const kindCount = new Map<string, number>();
+    const groups: DeploymentBudgetReport["groups"] = [];
+    for (const [index, g] of m.groups.entries()) {
+        const label = g && typeof g.name === "string" && g.name ? g.name : `groups[${index}]`;
+        if (!g || typeof g !== "object") { errors.push(`${label} must be an object`); continue; }
+        if (typeof g.name !== "string" || !g.name) errors.push(`${label}.name must be a non-empty text`);
+        else if (names.has(g.name)) errors.push(`group "${g.name}" is listed twice`);
+        else names.add(g.name);
+        const kindOk = (REQUIRED_PROCESS_KINDS as readonly string[]).includes(g.kind);
+        if (!kindOk) errors.push(`${label}.kind must be one of ${REQUIRED_PROCESS_KINDS.join(", ")} (got ${JSON.stringify(g.kind)})`);
+        else kindCount.set(g.kind, (kindCount.get(g.kind) ?? 0) + 1);
+
+        const poolKind = g.kind === "api" || g.kind === "worker";
+        const checks: Array<[string, unknown, number, string]> = [
+            ["replicas", g.replicas, 1, "a whole number of at least 1 (a process kind that runs nowhere must be removed from the deployment, not set to 0)"],
+            ["rollingSurge", g.rollingSurge, 0, "a whole number, 0 or more"],
+            ["publicPoolMax", g.publicPoolMax, 1, "a whole number of at least 1"],
+            ["maxTenantPools", g.maxTenantPools, poolKind ? 1 : 0, `a whole number of at least ${poolKind ? 1 : 0}`],
+            ["tenantPoolMax", g.tenantPoolMax, 1, "a whole number of at least 1"],
+            ["extraConnections", g.extraConnections, 0, "a whole number, 0 or more (a negative value would hide real connections)"],
+            ["processBudget", g.processBudget, 1, "a whole number of at least 1 (it is the value deployed as DB_PROCESS_CONNECTION_BUDGET)"],
+        ];
+        let groupValid = kindOk;
+        for (const [field, value, min, rule] of checks) if (!isInt(value, min)) { errors.push(`${label}.${field} must be ${rule}`); groupValid = false; }
+        if (!groupValid) continue;                                    // never do arithmetic on a group that failed validation
+
         const configuredWorstCase = processWorstCase(g);
-        if (configuredWorstCase > g.processBudget) errors.push(`${g.name}: configured pools allow ${configuredWorstCase} connections per process but its processBudget is ${g.processBudget}`);
+        if (configuredWorstCase > g.processBudget) errors.push(`${label}: configured pools allow ${configuredWorstCase} connections per process but its processBudget is ${g.processBudget}`);
         const concurrent = g.replicas + g.rollingSurge;
-        return { name: g.name, kind: g.kind, concurrent, configuredWorstCase, processBudget: g.processBudget, committed: concurrent * g.processBudget };
-    });
+        groups.push({ name: g.name, kind: g.kind, concurrent, configuredWorstCase, processBudget: g.processBudget, committed: concurrent * g.processBudget });
+    }
+    for (const kind of REQUIRED_PROCESS_KINDS) {
+        const n = kindCount.get(kind) ?? 0;
+        if (n === 0) errors.push(`no "${kind}" group: every process kind that opens connections must be declared, or it is counted as zero`);
+        else if (n > 1) errors.push(`the "${kind}" kind is listed ${n} times; declare it once and use replicas for scale`);
+    }
+
     const committed = groups.reduce((a, g) => a + g.committed, 0);
-    const available = m.postgresMaxConnections - reserved;
-    if (committed > available) errors.push(`committed ceilings total ${committed} (rolling-deploy overlap included) but only ${available} connections are available (${m.postgresMaxConnections} max_connections - ${reserved} reserved)`);
+    const available = valid ? m.postgresMaxConnections - reserved : 0;
+    if (valid && available < 1) errors.push(`the reserve (${reserved}) leaves no connections for the application (max_connections ${m.postgresMaxConnections})`);
+    else if (valid && committed > available) errors.push(`committed ceilings total ${committed} (rolling-deploy overlap included) but only ${available} connections are available (${m.postgresMaxConnections} max_connections - ${reserved} reserved)`);
     return { ok: errors.length === 0, errors, available, reserved, committed, headroom: available - committed, groups };
+}
+
+/**
+ * The extra connections a process must DECLARE (DB_EXTRA_CONNECTIONS) so its budget counts the plain pools it opens outside the
+ * managed ones. Checked at worker start-up whenever a process budget is set, so raising DB_PROVISION_POOL_MAX cannot silently
+ * outgrow the budget.
+ */
+export function requiredExtraConnections(parts: { jobConcurrency: number; poolMaxPerJob: number }): number {
+    return parts.jobConcurrency * parts.poolMaxPerJob;
+}
+export function assertExtraConnectionsDeclared(opts: { budgetConfigured: boolean; declared: number; required: number; what: string }): void {
+    if (opts.budgetConfigured && opts.declared < opts.required) {
+        throw new Error(`DB_EXTRA_CONNECTIONS is ${opts.declared} but ${opts.what} can hold ${opts.required} connections outside the managed pools. Raise DB_EXTRA_CONNECTIONS to at least ${opts.required} so DB_PROCESS_CONNECTION_BUDGET counts them.`);
+    }
 }
