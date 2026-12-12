@@ -178,6 +178,21 @@ describe("report card backfill on a populated school", { skip: dbTestsEnabled ? 
 		assert.equal(rec.ok, true);
 	});
 
+	it("reconcile fails a published/sent B4 card even when a released revision and releasedRevisionId exist (a pointer never overrides B4)", async () => {
+		await open(true);
+		const id = await seed({ status: "published", publishedAt, publishedById: "u", unpublishReason: "Wrong marks" });
+		const rev = randomUUID();
+		await c.query("BEGIN");
+		await c.query(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot,"releasedAt","releasedById") VALUES ($1,$2,1,'released','backfill',$3,$4,'u')`, [rev, id, JSON.stringify(VALID), publishedAt]);
+		await c.query(`UPDATE "ReportCard" SET "releasedRevisionId" = $2 WHERE id = $1`, [id, rev]);
+		await c.query("COMMIT");
+		const rec = await reconcile(db);
+		assert.equal(rec.ok, false);
+		assert.deepEqual(rec.checks.find(x => x.name === "published_without_released_revision")?.count, 1);
+		await c.query(`UPDATE "ReportCard" SET "unpublishReason" = NULL WHERE id = $1`, [id]);
+		assert.equal((await reconcile(db)).ok, true);
+	});
+
 	it("reconcile fails for a published/sent card with no valid released revision and passes once every one has one", async () => {
 		await open(true);
 		const good = await seed({ status: "published", publishedAt, publishedById: "u" });

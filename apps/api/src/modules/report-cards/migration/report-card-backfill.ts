@@ -226,7 +226,8 @@ export async function reconcile(db: SqlClient): Promise<ReconcileReport> {
 				AND EXISTS (SELECT 1 FROM "ReportCardRevision" r WHERE r."reportCardId" = c."id" AND r."revisionNumber" = 1 AND r."origin" = '${BACKFILL_ORIGIN}')) AS b1_cards,
 			count(*) FILTER (WHERE ${VALID_SNAPSHOT} AND NOT (${IS_RELEASED_STATUS} AND c."unpublishReason" IS NULL)
 				AND EXISTS (SELECT 1 FROM "ReportCardRevision" r WHERE r."reportCardId" = c."id" AND r."revisionNumber" = 1 AND r."origin" = '${BACKFILL_ORIGIN}')) AS draft_cards,
-			count(*) FILTER (WHERE ${IS_RELEASED_STATUS} AND NOT EXISTS (SELECT 1 FROM "ReportCardRevision" r WHERE r."id" = c."releasedRevisionId" AND r."reportCardId" = c."id" AND r."status" = 'released')) AS published_unresolved,
+			count(*) FILTER (WHERE ${IS_RELEASED_STATUS} AND (c."unpublishReason" IS NOT NULL OR NOT ${VALID_SNAPSHOT}
+				OR NOT EXISTS (SELECT 1 FROM "ReportCardRevision" r WHERE r."id" = c."releasedRevisionId" AND r."reportCardId" = c."id" AND r."status" = 'released'))) AS published_unresolved,
 			count(*) FILTER (WHERE ${EMPTY_SNAPSHOT} AND ${NO_REVISION}) AS b3_remaining,
 			count(*) FILTER (WHERE ${EMPTY_SNAPSHOT} AND ${NO_REVISION} AND NOT ${IS_RELEASED_STATUS}) AS b3_draft_remaining
 		FROM "ReportCard" c`);
@@ -251,7 +252,7 @@ export async function reconcile(db: SqlClient): Promise<ReconcileReport> {
 		check("valid_cards_without_pointer", n(r.no_pointer), 0, "cards with a valid snapshot whose released and open pointers are both NULL"),
 		check("released_revisions_match_b1", n(v.released_revs), n(r.b1_cards), "backfilled released revisions equal published/sent cards that were backfilled"),
 		check("open_revisions_match_drafts", n(v.draft_revs), n(r.draft_cards), "backfilled draft revisions equal draft/generated cards that were backfilled"),
-		check("published_without_released_revision", n(r.published_unresolved), 0, "published/sent cards with no valid released revision (B3, invalid snapshot, or unpublishReason set): remediate, then re-run"),
+		check("published_without_released_revision", n(r.published_unresolved), 0, "published/sent cards that are B3, have an invalid snapshot, have an unpublishReason (B4), or have no valid released revision, whatever pointer exists: remediate, then re-run"),
 		check("released_revisions_unpointed", n(v.released_unpointed), 0, "released revisions not named by their card's releasedRevisionId"),
 		check("open_revisions_unpointed", n(v.open_unpointed), 0, "open revisions not named by their card's openRevisionId"),
 		check("invented_provenance", n(v.invented), 0, "backfilled revisions carrying submission, approval, release id, hash, template or branding data"),
