@@ -1,11 +1,11 @@
 import * as Sentry from "@sentry/node";
-import { Worker } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 import { container } from "../../../container";
 import { AuditOutboxRelay } from "../../../modules/audit/services/audit-outbox-relay.service";
 import { ISchoolRepository } from "../../../modules/school/repositories/school.repository";
 
-export const auditOutboxWorker = new Worker(
+export const auditOutboxWorker = createWorker(
     "audit-outbox",
     async () => {
         const scope = container.createScope();

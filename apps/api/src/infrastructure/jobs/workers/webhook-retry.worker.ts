@@ -1,10 +1,10 @@
 import * as Sentry from "@sentry/node";
-import { Worker } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 import { container } from "../../../container";
 import { AutoRetryWebhooksUseCase } from "../../../modules/webhooks/usecases/auto-retry.usecase";
 
-export const webhookRetryWorker = new Worker(
+export const webhookRetryWorker = createWorker(
     "webhook-retry",
     async () => {
         const scope = container.createScope();

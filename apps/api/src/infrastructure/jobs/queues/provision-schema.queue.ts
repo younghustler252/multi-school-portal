@@ -1,4 +1,4 @@
-import { Queue } from "bullmq";
+import { createQueue } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 
 /*
@@ -16,7 +16,7 @@ export interface ProvisionSchemaJobData {
     schoolName: string;
 }
 
-export const provisionSchemaQueue = new Queue<ProvisionSchemaJobData>(
+export const provisionSchemaQueue = createQueue<ProvisionSchemaJobData>(
     "provision-schema",
     { connection: redisConnection },
 );

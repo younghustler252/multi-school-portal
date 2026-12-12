@@ -1,4 +1,4 @@
-import { Worker } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 import { prisma, getTenantClient } from "../../database/prisma/prisma.client";
 import { TenantContext } from "../../database/prisma/tenant.context";
@@ -13,7 +13,7 @@ import { BillingEngine } from "../../../modules/subscriptions/services/billing-e
 |    (the old version looked at the billing-history table, which no longer exists as the source of truth).
 |    The hourly billing job does the same; this job exists so the check can also run more often.
 */
-export const paymentReconciliationWorker = new Worker(
+export const paymentReconciliationWorker = createWorker(
     "payment-reconciliation",
     async () => {
         const confirmOnlinePayment = container.resolve<ConfirmOnlinePaymentUseCase>("confirmOnlinePaymentUseCase");

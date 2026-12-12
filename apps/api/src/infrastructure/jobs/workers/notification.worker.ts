@@ -1,4 +1,5 @@
-import { Worker, Job } from "bullmq";
+import type { Job } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import * as Sentry from "@sentry/node";
 import { redisConnection } from "../connection";
 import { NotificationDeliveryJob } from "../queues/notification.queue";
@@ -15,7 +16,7 @@ import type { NotificationDeliveryService } from "../../../modules/notifications
 | (This file used to be a copy of the payment reconciliation worker, listening on that queue by mistake.)
 |--------------------------------------------------------------------------
 */
-export const notificationWorker = new Worker<NotificationDeliveryJob>(
+export const notificationWorker = createWorker<NotificationDeliveryJob>(
     "notification",
     async (job: Job<NotificationDeliveryJob>) => {
         const { kind, recipientId, schoolId, tenantSchema } = job.data;

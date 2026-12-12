@@ -10,18 +10,24 @@ import { scheduleAuditOutbox } from "../queues/audit-outbox.queue";
 import { scheduleWebhookRetry } from "../queues/webhook-retry.queue";
 import { scheduleRecurringExpenses } from "../queues/recurring-expenses.queue";
 
-export const initSchedulers = async (): Promise<void> => {
-    await schedulePaymentReconciliation();
-    await retireSubscriptionExpiry();
-    await scheduleBilling();
-    await scheduleSchoolLifecycle();
-    await scheduleTermLifecycle();
-    await scheduleAutomationTick();
-    await scheduleEventReminderTick();
-    await scheduleLedgerIntegrity();
-    await scheduleRecurringExpenses();
-    await scheduleAuditOutbox();
-    await scheduleWebhookRetry();
+/**
+ * Registers every recurring scheduler, one after the other. With `signal`, it checks for cancellation before each registration, so a
+ * shutdown that arrives mid-way stops after the registration that is already running (which is awaited, never abandoned).
+ */
+export const initSchedulers = async ({ signal }: { signal?: AbortSignal } = {}): Promise<void> => {
+    const stopIfCancelled = () => signal?.throwIfAborted();
+
+    stopIfCancelled(); await schedulePaymentReconciliation();
+    stopIfCancelled(); await retireSubscriptionExpiry();
+    stopIfCancelled(); await scheduleBilling();
+    stopIfCancelled(); await scheduleSchoolLifecycle();
+    stopIfCancelled(); await scheduleTermLifecycle();
+    stopIfCancelled(); await scheduleAutomationTick();
+    stopIfCancelled(); await scheduleEventReminderTick();
+    stopIfCancelled(); await scheduleLedgerIntegrity();
+    stopIfCancelled(); await scheduleRecurringExpenses();
+    stopIfCancelled(); await scheduleAuditOutbox();
+    stopIfCancelled(); await scheduleWebhookRetry();
 
     console.log("⏰ Job schedulers initialized");
 };

@@ -1,4 +1,4 @@
-import { Queue } from "bullmq";
+import { createQueue } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 
 /*
@@ -12,7 +12,7 @@ export interface PaymentReconciliationJobData {
 }
 
 export const paymentReconciliationQueue =
-    new Queue<PaymentReconciliationJobData>(
+    createQueue<PaymentReconciliationJobData>(
         "payment-reconciliation",
         {
             connection: redisConnection,

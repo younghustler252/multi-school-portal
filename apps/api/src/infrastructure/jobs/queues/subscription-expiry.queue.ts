@@ -1,4 +1,4 @@
-import { Queue } from "bullmq";
+import { createQueue } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 
 /*
@@ -14,7 +14,7 @@ export interface SubscriptionExpiryJobData {
 }
 
 export const subscriptionExpiryQueue =
-    new Queue<SubscriptionExpiryJobData>(
+    createQueue<SubscriptionExpiryJobData>(
         "subscription-expiry",
         {
             connection: redisConnection,

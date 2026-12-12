@@ -1,4 +1,4 @@
-import { Queue } from "bullmq";
+import { createQueue } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 
 /*
@@ -6,7 +6,7 @@ import { redisConnection } from "../connection";
 | Call scheduleLedgerIntegrity() once at start-up (it updates the schedule, it never duplicates it).
 | The job is read-only, so running it twice is harmless. Needs BullMQ 5.16 or newer (upsertJobScheduler).
 */
-export const ledgerIntegrityQueue = new Queue("ledger-integrity", { connection: redisConnection });
+export const ledgerIntegrityQueue = createQueue("ledger-integrity", { connection: redisConnection });
 
 export async function scheduleLedgerIntegrity(): Promise<void> {
     await ledgerIntegrityQueue.upsertJobScheduler(

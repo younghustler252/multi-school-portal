@@ -1,10 +1,10 @@
 import * as Sentry from "@sentry/node";
-import { Worker } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 import { container } from "../../../container";
 import { RunAutomationsForAllSchoolsUseCase } from "../../../modules/automation/usecases/automation.usecases";
 
-export const automationWorker = new Worker(
+export const automationWorker = createWorker(
     "automation",
     async () => {
         const useCase = container.createScope().resolve<RunAutomationsForAllSchoolsUseCase>("runAutomationsForAllSchoolsUseCase");

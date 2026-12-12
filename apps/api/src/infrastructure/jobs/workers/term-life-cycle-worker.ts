@@ -1,4 +1,4 @@
-import { Worker } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 import { TenantContext } from "../../database/prisma/tenant.context";
 import { getTenantClient } from "../../database/prisma/prisma.client";
@@ -8,7 +8,7 @@ import { NotificationService } from "../../../modules/notifications/services/not
 
 const ACTOR_ID = "SYSTEM_TERM_LIFECYCLE";
 
-export const termLifecycleWorker = new Worker(
+export const termLifecycleWorker = createWorker(
     "term-lifecycle",
     async () => {
         const notificationService = container.resolve<NotificationService>("notificationService");

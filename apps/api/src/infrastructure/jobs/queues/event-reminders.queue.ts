@@ -1,4 +1,4 @@
-import { Queue } from "bullmq";
+import { createQueue } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 
 /*
@@ -6,7 +6,7 @@ import { redisConnection } from "../connection";
 | (calendar_event reminders whose time has come) and sends them, so a reminder due at 08:00 goes out between 08:00 and 08:05.
 | A tick that finds nothing due does almost nothing. Call scheduleEventReminderTick() once at start-up (it updates the schedule, never duplicates it).
 */
-export const eventRemindersQueue = new Queue("event-reminders", { connection: redisConnection });
+export const eventRemindersQueue = createQueue("event-reminders", { connection: redisConnection });
 
 export async function scheduleEventReminderTick(): Promise<void> {
     await eventRemindersQueue.upsertJobScheduler(

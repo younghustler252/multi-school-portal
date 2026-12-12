@@ -1,10 +1,10 @@
 import * as Sentry from "@sentry/node";
-import { Worker } from "bullmq";
+import { createWorker } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 import { container } from "../../../container";
 import { RunLedgerIntegrityForAllSchoolsUseCase } from "../../../modules/ledger/usecases/ledger-integrity.usecases";
 
-export const ledgerIntegrityWorker = new Worker(
+export const ledgerIntegrityWorker = createWorker(
     "ledger-integrity",
     async () => {
         // Scoped registrations need a scope when resolved outside a request

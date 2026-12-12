@@ -1,4 +1,4 @@
-import { Queue } from "bullmq";
+import { createQueue } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 
 /*
@@ -22,7 +22,7 @@ export interface ClassPdfJob {
     include:      "published" | "all";
 }
 
-export const classPdfQueue = new Queue<ClassPdfJob>("report-card-class-pdf", { connection: redisConnection });
+export const classPdfQueue = createQueue<ClassPdfJob>("report-card-class-pdf", { connection: redisConnection });
 
 export async function enqueueClassPdf(jobId: string, data: ClassPdfJob): Promise<void> {
     await classPdfQueue.add("render", data, {

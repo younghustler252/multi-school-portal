@@ -90,6 +90,14 @@ const envSchema = z.object({
     DB_PROVISION_POOL_MAX:            z.coerce.number().int().min(1).default(2),    // pool of ONE schema-provisioning job (the worker runs 2 jobs at once)
     DB_SCRIPT_POOL_MAX:               z.coerce.number().int().min(1).default(3),    // pool of a maintenance script (scripts/*.ts)
 
+    // ── Worker lifecycle (R0.7; see docs/architecture/background-processing.md) ──────────────────────────────
+    // Whole shutdown budget, from the signal to exit. Keep it BELOW the platform's kill timeout (Kubernetes terminationGracePeriodSeconds, default 30 s).
+    WORKER_SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().min(2_000).max(120_000).default(25_000),
+    // Part of that budget in which running jobs may finish. The rest is kept for closing workers, queues, Redis, the databases and Sentry.
+    WORKER_DRAIN_TIMEOUT_MS:    z.coerce.number().int().min(0).max(117_000).default(15_000),
+    // Start-up (workers ready + schedulers registered) must finish within this, or the process fails and cleans up.
+    WORKER_STARTUP_TIMEOUT_MS:  z.coerce.number().int().min(1_000).max(300_000).default(30_000),
+
     //brevo 
     BREVO_API_KEY:      z.string().min(1).optional(),
     BREVO_SENDER_EMAIL: z.string().email().optional(),
@@ -216,6 +224,12 @@ export const env = {
     },
 
     sentryDsn: parsed.data.SENTRY_DSN,
+
+    workerLifecycle: {
+        shutdownTimeoutMs: parsed.data.WORKER_SHUTDOWN_TIMEOUT_MS,
+        drainTimeoutMs:    parsed.data.WORKER_DRAIN_TIMEOUT_MS,
+        startupTimeoutMs:  parsed.data.WORKER_STARTUP_TIMEOUT_MS,
+    },
 
     qoreId: {
         baseUrl:  parsed.data.QOREID_BASE_URL,
