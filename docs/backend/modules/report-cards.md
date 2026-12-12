@@ -126,6 +126,55 @@ Tenant model: `ReportCard`, related to Student, Term and optionally Class. The r
 
 The repository currently uses a hand-typed `CardTable` adapter for columns introduced by that migration. The committed generated tenant client (`src/generated/tenant/index.d.ts`) now carries those columns, so the adapter is no longer needed for compilation, but it still declares its own types with `Record<string, unknown>` arguments and is not checked against the generated delegate (REM-014). This is a maintainability and schema-drift watch item, not proof of a runtime defect.
 
+## Rollout: revisions backfill (R2.2 piece 2)
+
+Code: `apps/api/src/modules/report-cards/migration/report-card-backfill.ts`; operator script `apps/api/scripts/report-card-backfill.ts` (`npm run report-cards:backfill -- --schema <tenant_schema> --inventory | --apply | --reconcile`). The script handles exactly one school per run and refuses a schema where `20261211090000_report_card_revisions` is not recorded as applied. There is deliberately no all-schools mode.
+
+### Sequence (expand, backfill, switch, contract)
+
+1. **Expand** (`20261211090000_report_card_revisions`): additive only; no existing row changes. Applied per tenant by the existing runner.
+2. **Inventory** (read-only, per tenant): `--inventory`. Review B3, `invalid` and the anomaly counts before step 3.
+3. **Backfill**: `--apply`. One transaction per term; each inserts revision 1 and sets the pointers together (the deferred pointer triggers are checked at COMMIT). Safe to re-run.
+4. **Reconcile**: `--reconcile` (exit code 1 on any failed check). Must be clean before the application switch.
+5. **Switch** (a later piece, a separate release): use cases read and write revisions and dual-write the legacy columns, so the application can be rolled back.
+6. **Contract**: a separate, later, separately controlled migration. Never combined with steps 1-3.
+
+### Classification
+
+| Class | Condition (cards with no revision yet) | Result |
+|---|---|---|
+| B1 | valid snapshot, status `published`/`sent` | revision 1 `released`, `origin='backfill'`, `releasedRevisionId` set |
+| B2 | valid snapshot, status `draft`/`generated`, no `unpublishReason` | revision 1 `draft`, `openRevisionId` set |
+| B4 | as B2 but `unpublishReason` not null | same as B2: the latest snapshot as a draft; the earlier released content was overwritten at unpublish time and is NOT recreated |
+| B3 | `snapshot` NULL or JSON null | no revision, no pointer, row untouched; listed in the inventory |
+| invalid | snapshot present but not `{fingerprint: array, result: object}` | no revision, no pointer, row untouched; listed in `unclassified` |
+
+A valid snapshot is the object shape `snapshotOf` accepts. A card that already has any revision is never touched (`alreadyHaveRevisions`).
+
+Copied: snapshot, fingerprint (as `sourceFingerprint`), remarks, figures, `generatedById` as `createdById`, `generatedAt` (else the card's `createdAt`) as `createdAt`. Left NULL: `releasedAt`/`releasedById` when the card has no `publishedAt`/`publishedById`, `releaseId`, `contentHash`, `templateVersionId`, `brandingSnapshotId`, all submission/approval/supersession/withdrawal stamps. No `ReportCardAction` and no `ReportRelease` rows are written. Pointers are only set while NULL.
+
+Not safely classifiable (reported, never guessed): published/sent card with no snapshot (`published_without_snapshot`), malformed snapshot (`snapshot_invalid`). Anomalies still backfilled and counted: published card with `unpublishReason` (classified by status, as families see it today), published card with no `publishedAt` or `publishedById` (released with empty stamps), draft card carrying publication stamps (stamps ignored).
+
+### Deviations from the design
+
+- Design 6.2 suggested `releasedAt = publishedAt` falling back to `updatedAt`, and a backfilled template/branding version. Decision for R2.2: no fallback, no fabricated date; template and branding stay NULL with no link until R2.4. A released backfilled revision without `releasedAt` is expected for legacy rows missing `publishedAt`.
+- B4 is not given a released revision: prior release history is lost, not reconstructed.
+
+### Operational checks and rollback
+
+- Run `--inventory` before and `--reconcile` after each tenant. Reconcile checks: no valid-snapshot card without a revision or pointer; released revisions equal published/sent backfilled cards; open revisions equal draft/generated backfilled cards; no unpointed released/open revision; no invented provenance; no submit/approve/release/claim action on a backfilled revision (a pre-switch check; it is expected to fail after the lifecycle ships). `contentDrift` counts cards whose legacy snapshot differs from revision 1 (informational).
+- A failed term rolls back fully; completed terms stay; re-run to continue (`BackfillFailedError` names the term).
+- Rollback before the switch: revisions are append-only and guarded, so do not delete them. Stop the rollout; the legacy columns are untouched and remain authoritative, and the new pointers are ignored by the current application. Dropping the expand objects (see the migration header) is only possible while no revision exists, i.e. before step 3 on that tenant.
+- Concurrent publishing: each batch locks the term's candidate card rows (`FOR UPDATE`). Run inside a maintenance window per tenant anyway; the source-writer locks are a later piece.
+
+### B3 remediation
+
+B3 draft cards have no content to preserve: regenerating the class/term produces a snapshot (and, after the switch, a revision 1). Decide per school (PD-8) whether to regenerate, hide or delete the empty rows. B3 or invalid cards in status published/sent need a human: they are visible nowhere reliable; regenerate and republish, or return them to draft.
+
+### Tenant-safety limitation (R0.2)
+
+The fail-closed tenant migration gate is a mandatory dependency and is NOT proven in this repository. `scripts/apply-migration-to-existing-schools.ts` catches a per-school failure, logs it, attempts `ROLLBACK` (which may itself throw) and always ends with `process.exit(0)`, so a failed or partial rollout is not detectable from its exit status. Until R0.2 lands and is verified: do not run the expand or the backfill across live tenants; apply to one tenant at a time, confirm `_tenant_migrations_applied` contains the migration, run `--inventory`, `--apply`, `--reconcile` and keep the output. No live multi-tenant run was performed for this piece. `prisma validate` could not run in the authoring environment (schema-engine download blocked), so CI must run it.
+
 ## Tests and verification status
 
 Test source inspected:
