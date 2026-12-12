@@ -131,6 +131,15 @@ BEGIN
         IF NEW."status" <> 'draft' AND NOT (NEW."origin" = 'backfill' AND NEW."status" = 'released') THEN
             RAISE EXCEPTION 'a new report card revision starts as a draft (got %, origin %)', NEW."status", NEW."origin" USING ERRCODE = 'check_violation';
         END IF;
+        -- no status-specific metadata without the transition: a new draft carries none, and a backfilled released revision
+        -- carries only its release stamps (never submission, approval, supersession or withdrawal it did not go through here)
+        IF NEW."submittedById" IS NOT NULL OR NEW."submittedAt" IS NOT NULL
+           OR NEW."approvedById" IS NOT NULL OR NEW."approvedAt" IS NOT NULL
+           OR NEW."supersededAt" IS NOT NULL
+           OR NEW."withdrawnById" IS NOT NULL OR NEW."withdrawnAt" IS NOT NULL OR NEW."withdrawReason" IS NOT NULL
+           OR (NEW."status" = 'draft' AND (NEW."releasedById" IS NOT NULL OR NEW."releasedAt" IS NOT NULL OR NEW."releaseId" IS NOT NULL)) THEN
+            RAISE EXCEPTION 'a new % report card revision cannot carry status metadata of a transition it has not made', NEW."status" USING ERRCODE = 'restrict_violation';
+        END IF;
         RETURN NEW;
     END IF;
 

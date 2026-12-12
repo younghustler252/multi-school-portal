@@ -226,6 +226,25 @@ describe("report card revision integrity", { skip: dbTestsEnabled ? false : skip
 		assert.deepEqual([row.approvedAt, row.releasedAt, row.withdrawnAt, row.releaseId, row.t], [null, null, null, null, "first"]);
 	});
 
+	it("a revision cannot be inserted with metadata of a transition it has not made", async () => {
+		const cid = await card(); const rel = randomUUID();
+		await q(`INSERT INTO "ReportRelease"(id,"classId","termId",policy) VALUES ($1,'c',$2,'all_required')`, [rel, randomUUID()]);
+		const insert = (status: string, origin: string, col: string, val: string) =>
+			q(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot,${col}) VALUES ($1,$2,1,$3,$4,'{}',${val})`, [randomUUID(), cid, status, origin]);
+		const premature: Array<[string, string]> = [
+			[`"approvedById"`, `'u1'`], [`"approvedAt"`, `now()`], [`"releasedById"`, `'u1'`], [`"releasedAt"`, `now()`], [`"releaseId"`, `'${rel}'`],
+			[`"withdrawnById"`, `'u1'`], [`"withdrawnAt"`, `now()`], [`"withdrawReason"`, `'why'`], [`"submittedById"`, `'u1'`], [`"submittedAt"`, `now()`], [`"supersededAt"`, `now()`],
+		];
+		for (const [col, val] of premature) {
+			await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot,${col}) VALUES ($1,$2,1,'draft','generated','{}',${val})`, [randomUUID(), cid], "23001");
+		}
+		for (const [col, val] of premature.filter(([c]) => !/released|releaseId/.test(c))) {
+			await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot,${col}) VALUES ($1,$2,1,'released','backfill','{}',${val})`, [randomUUID(), cid], "23001");
+		}
+		await insert("released", "backfill", `"releasedAt"`, "now()");                      // the one legitimate history insert still works
+		void insert;
+	});
+
 	it("a draft can still be edited repeatedly, then submitted with its own stamps and contentHash", async () => {
 		const cid = await card(); const r = await revision(cid, 1);
 		await q(`UPDATE "ReportCardRevision" SET snapshot = '{"v":2}', "teacherRemark" = 'two', "totalScore" = 10, "contentHash" = 'draft-hash' WHERE id = $1`, [r]);
