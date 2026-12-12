@@ -7,7 +7,15 @@ import type { JobResourceRegistry, InFlightJob } from "./resource-registry";
 |             is cleaned up and the ORIGINAL error is rethrown, so the caller's process-level handler (worker.ts) reports it and exits.
 | shutdown(): one idempotent coordinator for SIGTERM, SIGINT and start-up failure. Every caller gets the same promise.
 |
+| Start-up and shutdown never overlap. The start-up work is tracked as one promise and gets a cancel signal (`ctx.signal`). If a signal or the
+| start-up deadline arrives while it is still running, the signal is aborted and shutdown first WAITS (bounded) for that work to stop - an
+| in-flight scheduler registration finishes while Redis and the queues are still open - and only then starts closing anything.
+| Exit contract for a signal that arrives DURING start-up: it is a requested stop, not a failure. start() rejects with
+| StartupInterruptedError, cleanup runs, and the exit code follows the cleanup (0 = clean, 1 = not clean). A start-up that FAILS or times
+| out rejects with its original error and worker.ts exits 1.
+|
 | Shutdown order (each later step waits for the one before, so nothing is closed while jobs still use it):
+|   0 settle start-up        only when start-up was still running: abort it and wait (at most 30% of what is left) for it to stop
 |   1 stop accepting work   every Worker is paused: no new job is fetched, running jobs continue
 |   2 drain                 wait for running jobs, at most `drainTimeoutMs`
 |   3 close workers         if the drain finished: normal close. If the deadline passed: FORCED close (the unfinished jobs are
@@ -83,6 +91,18 @@ const withTimeout = <T>(work: Promise<T>, ms: number, what: string): Promise<T> 
     ]).finally(() => clearTimeout(timer));
 };
 
+/** What start() hands to the start-up function. Every awaited step should observe `signal` (or call throwIfCancelled) between its operations. */
+export interface StartupContext {
+    /** Aborted when start-up must stop: the deadline passed or a shutdown signal arrived. `signal.reason` is the error to throw. */
+    signal: AbortSignal;
+    throwIfCancelled(): void;
+}
+
+/** Shutdown (SIGTERM/SIGINT) began while start-up was still running. This is a requested stop, not a start-up failure. */
+export class StartupInterruptedError extends Error {
+    constructor(reason: string) { super(`Shutdown began during start-up (${reason})`); this.name = "StartupInterruptedError"; }
+}
+
 export class StartupTimeoutError extends Error {
     constructor(ms: number) { super(`Worker start-up did not finish within ${ms} ms (WORKER_STARTUP_TIMEOUT_MS)`); this.name = "StartupTimeoutError"; }
 }
@@ -93,6 +113,7 @@ export class WorkerLifecycle {
     private shutdownPromise?: Promise<ShutdownResult>;
     private uninstall: Array<() => void> = [];
     private started = false;
+    private startup?: { abort: AbortController; settled: Promise<void>; done: boolean };
 
     constructor(private readonly deps: LifecycleDeps, config: WorkerLifecycleConfig) {
         this.config = validateLifecycleConfig(config);
@@ -107,22 +128,54 @@ export class WorkerLifecycle {
      * was created is cleaned up first, then the original error is thrown. Signal handlers are installed first, so a SIGTERM during
      * start-up also cleans up.
      */
-    async start(init: () => Promise<void>): Promise<void> {
+    async start(init: (ctx: StartupContext) => Promise<void>): Promise<void> {
         if (this.started || this.isShuttingDown) throw new Error("WorkerLifecycle.start() can only run once");
         this.installSignalHandlers();
+
+        const abort = new AbortController();
+        const ctx: StartupContext = { signal: abort.signal, throwIfCancelled: () => abort.signal.throwIfAborted() };
+        // The one tracked start-up promise. Run it from a microtask so a synchronous throw in `init` is also a rejection.
+        const running = Promise.resolve().then(() => init(ctx));
+        const state = { abort, done: false, settled: Promise.resolve() };
+        state.settled = running.then(
+            () => { state.done = true; },
+            (err) => { state.done = true; if (!abort.signal.aborted) return; this.deps.log.warn("Start-up work stopped after cancellation", err instanceof Error ? err.message : err); },
+        );
+        this.startup = state;
+
+        let timer: NodeJS.Timeout | undefined;
+        const deadline = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => {
+                const err = new StartupTimeoutError(this.config.startupTimeoutMs);
+                abort.abort(err);                     // tell the in-flight work to stop; cleanup waits for it before closing anything
+                reject(err);
+            }, this.config.startupTimeoutMs);
+        });
+        const interrupted = new Promise<never>((_, reject) => { this.onStartupInterrupted = (why) => reject(new StartupInterruptedError(why)); });
+        interrupted.catch(() => {});                // may never be awaited if start-up wins the race
         try {
-            let timer: NodeJS.Timeout;
-            await Promise.race([
-                init(),
-                new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new StartupTimeoutError(this.config.startupTimeoutMs)), this.config.startupTimeoutMs); }),
-            ]).finally(() => clearTimeout(timer));
-            if (this.isShuttingDown) throw new Error("Shutdown began during start-up");
+            await Promise.race([running, deadline, interrupted]);
+            if (this.isShuttingDown) throw new StartupInterruptedError("signal arrived as start-up finished");
             this.started = true;
         } catch (err) {
-            this.deps.log.error("Worker start-up failed; cleaning up what was already created", err);
-            await this.runShutdown("startup-failure");
+            if (err instanceof StartupInterruptedError) this.deps.log.warn(`Start-up interrupted: ${err.message}`);
+            else this.deps.log.error("Worker start-up failed; cleaning up what was already created", err);
+            await this.runShutdown(err instanceof StartupInterruptedError ? "interrupted-startup" : "startup-failure");
             throw err;
+        } finally {
+            if (timer) clearTimeout(timer);
+            this.onStartupInterrupted = undefined;
         }
+    }
+
+    private onStartupInterrupted?: (reason: string) => void;
+
+    /** Called at the very start of every cleanup: if start-up is still running, tell it to stop. */
+    private cancelStartup(reason: string): void {
+        const s = this.startup;
+        if (!s || s.done) return;
+        if (!s.abort.signal.aborted) s.abort.abort(new StartupInterruptedError(reason));
+        this.onStartupInterrupted?.(reason);
     }
 
     installSignalHandlers(): void {
@@ -149,6 +202,7 @@ export class WorkerLifecycle {
     /** The cleanup itself, without exit(). Used directly by start() so the caller's error handler decides the exit. */
     private runShutdown(reason: string): Promise<ShutdownResult> {
         if (this.shutdownPromise) return this.shutdownPromise;
+        this.cancelStartup(reason);           // synchronous, before cleanup's first await
         const run = this.cleanup(reason);
         this.shutdownPromise = run;
         return run;
@@ -173,6 +227,16 @@ export class WorkerLifecycle {
         });
 
         const sequence = async (): Promise<ShutdownResult> => {
+            // 0. start-up still running? Let it stop (it observes the abort signal) BEFORE anything is closed, so no start-up
+            //    operation (a scheduler registration, say) can still be using Redis or a queue while they are torn down.
+            const startup = this.startup;
+            if (startup && !startup.done) {
+                deps.log.info(`Shutdown requested (${reason}) while start-up is still running; waiting for it to stop before closing anything`);
+                try { await withTimeout(startup.settled, Math.max(1, Math.floor(remaining() * 0.3)), "start-up to stop"); }
+                catch (err) { note("start-up did not stop in time (closing anyway)", err); }
+            }
+
+            // Logged here, after step 0, so "started" means the teardown itself (pausing, closing) begins now.
             deps.log.info(`Shutdown started (${reason}); drain ${config.drainTimeoutMs} ms of ${config.shutdownTimeoutMs} ms`);
 
             // 1. stop accepting work

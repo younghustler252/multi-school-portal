@@ -74,9 +74,20 @@ export class JobResourceRegistry {
         return wrapper;
     }
 
-    /** Resolves when every registered worker has connected to Redis. Rejects if one cannot. */
-    async waitUntilWorkersReady(): Promise<void> {
-        await Promise.all(this.workers().map(w => w.waitUntilReady()));
+    /**
+     * Resolves when every registered worker has connected to Redis. Rejects if one cannot. With `signal`, it also rejects as soon as the
+     * signal aborts (with the signal's reason). The readiness checks themselves cannot be cancelled; they are cleaned up when the workers close.
+     */
+    async waitUntilWorkersReady(opts: { signal?: AbortSignal } = {}): Promise<void> {
+        const { signal } = opts;
+        signal?.throwIfAborted();
+        const ready = Promise.all(this.workers().map(w => w.waitUntilReady())).then(() => undefined);
+        if (!signal) return ready;
+        await new Promise<void>((resolve, reject) => {
+            const onAbort = () => reject(signal.reason);
+            signal.addEventListener("abort", onAbort, { once: true });
+            ready.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+        });
     }
 
     /** Stops handing out new work: every worker stops fetching jobs. Jobs already running continue. Creating resources is still allowed. */

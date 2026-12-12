@@ -34,7 +34,7 @@ describe("job resource guard", () => {
     });
     it("worker.ts awaits scheduler initialisation inside the lifecycle's start()", () => {
         const src = strip(readFileSync(join(SRC, "worker.ts"), "utf8"));
-        assert.match(src, /await\s+initSchedulers\(\)/);
+        assert.match(src, /await\s+initSchedulers\(/);
         assert.match(src, /lifecycle\.start\(/);
         assert.match(src, /process\.exit\(1\)/, "the process-level handler for start-up errors is kept");
     });

@@ -33,6 +33,10 @@ New queue or worker: use the factory, add the worker file to `initWorkers()` in 
 
 `worker.ts` runs `lifecycle.start()`: create the workers, wait until each is connected to Redis, then `await initSchedulers()`. "Worker process started" is logged only after all of that has finished. Start-up is bounded by `WORKER_STARTUP_TIMEOUT_MS` (default 30 s; Redis being unreachable would otherwise wait forever). If any step fails or times out, everything already created (workers, queues, the Redis connection, database pools) is closed, the original error is rethrown into the `startWorker().catch(...)` handler in `worker.ts`, which logs "Worker process failed to start" and exits 1. Scheduler registrations that succeeded before the failure stay in Redis; they are upserts, so the next start replaces them.
 
+Start-up and shutdown never overlap. The start-up work is tracked as one promise and receives a cancel signal (`ctx.signal`); `initSchedulers({ signal })` and `waitUntilWorkersReady({ signal })` observe it, and the signal is checked before each scheduler registration. If a SIGTERM/SIGINT or the start-up deadline arrives while start-up is still running, the signal is aborted and shutdown first **waits for the start-up work to stop**, bounded to 30% of the remaining shutdown budget. A registration that is already in flight is allowed to finish while Redis and the queues are still open, the next one never begins, and only then are workers paused and queues, Redis and the databases closed. If the work still has not stopped when the wait ends, that is recorded as an error (exit 1) and teardown continues, so a stuck start-up can never block shutdown; the registry already refuses to create queues or workers once closing has begun.
+
+**Exit code for a signal during start-up:** it is a requested stop, not a failure. The process cleans up and exits **0** if the cleanup was clean, **1** if it was not. A start-up that fails or times out always exits **1**.
+
 ### Shutdown (SIGTERM, SIGINT)
 
 One idempotent coordinator. Repeated signals or calls return the same shutdown and never run cleanup twice. Order, where each step waits for the previous one so nothing is closed while jobs still use it:
@@ -52,7 +56,7 @@ One idempotent coordinator. Repeated signals or calls return the same shutdown a
 | `WORKER_DRAIN_TIMEOUT_MS` | 15000 | Part of that budget in which running jobs may finish. Must leave at least 2000 ms of the total for closing connections; the worker refuses to start with a value that does not. |
 | `WORKER_STARTUP_TIMEOUT_MS` | 30000 | Start-up deadline (1000 to 300000). |
 
-Exit codes: **0** = every job finished and everything closed cleanly. **1** = jobs were abandoned at the drain deadline, a close failed or timed out, or the budget ran out (also start-up failure). A non-zero exit after SIGTERM is expected in the forced case; read the log lines "Drain deadline ... passed with N job(s) unfinished" (worker name, job id, running time) to see what was abandoned.
+Exit codes: **0** = every job finished and everything closed cleanly (this includes a SIGTERM/SIGINT during start-up whose cleanup was clean). **1** = jobs were abandoned at the drain deadline, a close failed or timed out, or the budget ran out (also start-up failure or start-up timeout). A non-zero exit after SIGTERM is expected in the forced case; read the log lines "Drain deadline ... passed with N job(s) unfinished" (worker name, job id, running time) to see what was abandoned.
 
 ### Drain deadline expired: recovery
 

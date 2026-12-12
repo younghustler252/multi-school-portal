@@ -4,7 +4,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import {
-    WorkerLifecycle, StartupTimeoutError, validateLifecycleConfig, closeSharedRedis, MIN_CLEANUP_RESERVE_MS,
+    WorkerLifecycle, StartupTimeoutError, StartupInterruptedError, validateLifecycleConfig, closeSharedRedis, MIN_CLEANUP_RESERVE_MS,
     type LifecycleDeps, type WorkerLifecycleConfig,
 } from "../../src/infrastructure/jobs/lifecycle/worker-lifecycle";
 
@@ -21,6 +21,9 @@ function harness(over: { config?: Partial<WorkerLifecycleConfig>; active?: Array
     const closeAllArgs: any[] = [];
     const flushBudgets: number[] = [];
     const dbArgs: any[] = [];
+    let torn = false;                                       // true from the first moment anything is closed
+    /** What a start-up step calls when it uses Redis/a queue. Using it after teardown began is recorded as LATE-USE. */
+    const useResource = (label: string) => { calls.push(torn ? `LATE-USE(${label})` : `use(${label})`); };
 
     const deps: LifecycleDeps = {
         registry: {
@@ -34,9 +37,9 @@ function harness(over: { config?: Partial<WorkerLifecycleConfig>; active?: Array
                 });
             },
             activeJobs: () => active,
-            closeAll: async (o: any) => { closeAllArgs.push(o); calls.push(`close-all(force=${o.force})`); return over.closeAll ? over.closeAll(o) : { failed: [] }; },
+            closeAll: async (o: any) => { torn = true; closeAllArgs.push(o); calls.push(`close-all(force=${o.force})`); return over.closeAll ? over.closeAll(o) : { failed: [] }; },
         } as any,
-        closeRedis: async () => { calls.push("redis"); },
+        closeRedis: async () => { torn = true; calls.push("redis"); },
         disconnectRedisNow: () => { calls.push("redis-hard"); },
         disconnectDatabase: async (o) => { dbArgs.push(o); calls.push("prisma"); },
         flushTelemetry: async (ms) => { flushBudgets.push(ms); calls.push("sentry"); },
@@ -45,7 +48,7 @@ function harness(over: { config?: Partial<WorkerLifecycleConfig>; active?: Array
         signals,
     };
     const lifecycle = new WorkerLifecycle(deps, { ...CONFIG, ...over.config });
-    return { lifecycle, deps, calls, exits, signals, closeAllArgs, flushBudgets, dbArgs, finishJobs: () => idleResolve?.() };
+    return { lifecycle, deps, calls, exits, signals, useResource, closeAllArgs, flushBudgets, dbArgs, finishJobs: () => idleResolve?.() };
 }
 
 describe("start-up", () => {
@@ -81,9 +84,53 @@ describe("start-up", () => {
     it("a start-up that never finishes is stopped by the start-up deadline, cleaned up, and reported as a StartupTimeoutError", async () => {
         const h = harness({ config: { startupTimeoutMs: 60 } });
         const began = Date.now();
-        await assert.rejects(h.lifecycle.start(() => new Promise<void>(() => {})), (e) => e instanceof StartupTimeoutError);
+        await assert.rejects(
+            h.lifecycle.start(({ signal }) => new Promise<void>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)))),
+            (e) => e instanceof StartupTimeoutError,
+        );
         assert.ok(Date.now() - began < 1_000);
         assert.ok(h.calls.includes("close-all(force=false)") && h.calls.includes("redis") && h.calls.includes("prisma"));
+    });
+
+    it("START-UP TIMEOUT while a scheduler registration is still pending: the work is told to stop, teardown WAITS for it, and nothing is used after closure", async () => {
+        const h = harness({ config: { startupTimeoutMs: 40 } });
+        let finishRegistration!: () => void;
+        const registrationGate = new Promise<void>(r => { finishRegistration = r; });
+        let sawAbort: unknown;
+        const p = h.lifecycle.start(async ({ signal }) => {
+            h.calls.push("register-1:begin");
+            await registrationGate;                       // a registration that is slow to answer (cannot be cancelled mid-flight)
+            h.useResource("register-1:upsert-reply");     // still uses Redis/the queue after the deadline passed
+            h.calls.push("register-1:end");
+            sawAbort = signal.reason;
+            signal.throwIfAborted();                      // the next registration must never begin
+            h.useResource("register-2");
+        });
+        const outcome = p.then(() => "resolved", (e) => e);
+
+        await tick(120);                                  // deadline (40 ms) has passed; the registration is still pending
+        assert.deepEqual(h.calls, ["register-1:begin"], "no teardown step ran while the registration was still pending");
+        assert.deepEqual(h.exits, []);
+        assert.equal(h.lifecycle.isStarted, false);
+
+        finishRegistration();
+        const err = await outcome;
+        assert.ok(err instanceof StartupTimeoutError, "start() rejects with the ORIGINAL timeout error");
+        assert.ok(sawAbort instanceof StartupTimeoutError, "the running work saw the cancel signal, with the timeout as its reason");
+        assert.deepEqual(h.calls, [
+            "register-1:begin", "use(register-1:upsert-reply)", "register-1:end",   // the in-flight registration finished against open resources
+            "pause", "drain-wait", "close-all(force=false)", "redis", "prisma", "sentry",
+        ]);
+        assert.ok(!h.calls.some(c => c.startsWith("LATE-USE")) && !h.calls.includes("use(register-2)"), "nothing was used or created after closure began");
+        assert.deepEqual(h.exits, [], "a start-up failure leaves the exit to worker.ts (exit 1)");
+    });
+
+    it("a start-up that ignores the cancel signal and never stops cannot hold shutdown hostage: the wait is bounded, the problem is recorded, teardown still runs", async () => {
+        const h = harness({ config: { startupTimeoutMs: 30, shutdownTimeoutMs: 2_100, drainTimeoutMs: 50 } });   // stop-wait = 30% of what is left, ~630 ms
+        const began = Date.now();
+        await assert.rejects(h.lifecycle.start(() => new Promise<void>(() => {})), (e) => e instanceof StartupTimeoutError);
+        assert.ok(Date.now() - began < 1_500, "bounded");
+        assert.deepEqual(h.calls, ["pause", "drain-wait", "close-all(force=false)", "redis", "prisma", "sentry"]);
     });
 
     it("can only be started once", async () => {
@@ -128,16 +175,63 @@ describe("signals", () => {
         assert.equal(h.signals.listenerCount("SIGTERM"), 0, "handlers are removed only after cleanup has finished");
         assert.equal(h.signals.listenerCount("SIGINT"), 0);
     });
-    it("a signal that arrives during start-up also cleans up", async () => {
+    it("SIGTERM during a deliberately delayed scheduler registration: the registration finishes first, teardown starts only afterwards, the next registration never begins, exit follows cleanup (0 when clean)", async () => {
         const h = harness();
-        let release!: () => void;
-        const p = h.lifecycle.start(() => new Promise<void>(r => { release = r; }));
-        await tick(10);
+        let finishRegistration!: () => void;
+        const registrationGate = new Promise<void>(r => { finishRegistration = r; });
+        const p = h.lifecycle.start(async ({ signal }) => {
+            h.calls.push("register-1:begin");
+            await registrationGate;
+            h.useResource("register-1:upsert-reply");
+            h.calls.push("register-1:end");
+            signal.throwIfAborted();                      // aborted by the SIGTERM -> the next registration never begins
+            h.useResource("register-2");
+        });
+        const outcome = p.then(() => "resolved", (e) => e);
+        await tick(20);
+
+        h.signals.emit("SIGTERM");
+        await tick(100);
+        assert.deepEqual(h.calls, ["register-1:begin"], "SIGTERM arrived, but nothing is paused, closed or disconnected while the registration is in flight");
+        assert.deepEqual(h.exits, []);
+
+        h.signals.emit("SIGINT");                         // a repeat signal in the same window joins the same shutdown
+        await tick(30);
+        assert.deepEqual(h.calls, ["register-1:begin"]);
+
+        finishRegistration();
+        const err = await outcome;
+        assert.ok(err instanceof StartupInterruptedError, "start() rejects with StartupInterruptedError");
+        assert.match((err as Error).message, /Shutdown began during start-up/);
+        assert.deepEqual(h.calls, [
+            "register-1:begin", "use(register-1:upsert-reply)", "register-1:end",
+            "pause", "drain-wait", "close-all(force=false)", "redis", "prisma", "sentry", "exit(0)",
+        ]);
+        assert.ok(!h.calls.some(c => c.startsWith("LATE-USE")) && !h.calls.includes("use(register-2)"), "no resource used or created after closure began");
+        assert.equal(h.calls.filter(c => c === "redis").length, 1, "cleanup ran once");
+        assert.deepEqual(h.exits, [0]);
+        assert.equal(h.lifecycle.isStarted, false);
+    });
+
+    it("EXIT CONTRACT: a signal during start-up is a requested stop - exit 0 when the cleanup was clean, exit 1 when it was not", async () => {
+        const clean = harness();
+        const p1 = clean.lifecycle.start(({ signal }) => new Promise<void>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))));
+        await tick(10); clean.signals.emit("SIGTERM");
+        await assert.rejects(p1, (e) => e instanceof StartupInterruptedError);
+        assert.deepEqual(clean.exits, [0]);
+
+        const dirty = harness({ closeAll: async () => ({ failed: [{ kind: "queue", name: "billing", error: "boom" }] }) });
+        const p2 = dirty.lifecycle.start(({ signal }) => new Promise<void>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason))));
+        await tick(10); dirty.signals.emit("SIGTERM");
+        await assert.rejects(p2, (e) => e instanceof StartupInterruptedError);
+        assert.deepEqual(dirty.exits, [1]);
+    });
+
+    it("a signal that arrives right after start-up finished is an ordinary shutdown", async () => {
+        const h = harness();
+        await h.lifecycle.start(async () => {});
         h.signals.emit("SIGTERM");
         await tick(50);
-        release();
-        await assert.rejects(p, /Shutdown began during start-up/);
-        assert.equal(h.calls.filter(c => c === "redis").length, 1, "cleanup ran once");
         assert.deepEqual(h.exits, [0]);
     });
 });
