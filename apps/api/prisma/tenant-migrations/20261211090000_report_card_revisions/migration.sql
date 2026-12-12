@@ -121,6 +121,7 @@ ALTER TABLE "ReportCard" ADD CONSTRAINT "ReportCard_openRevision_fkey" FOREIGN K
 CREATE FUNCTION "report_card_revision_guard"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     moved boolean;
+    editing boolean;
 BEGIN
     IF TG_OP = 'DELETE' THEN
         RAISE EXCEPTION 'report card revision % cannot be deleted: revisions are history', OLD."id" USING ERRCODE = 'restrict_violation';
@@ -141,11 +142,11 @@ BEGIN
 
     moved := NEW."status" <> OLD."status";
 
-    IF OLD."status" = 'draft' AND NOT moved THEN
-        RETURN NEW;
-    END IF;
+    -- A draft that stays a draft may have its content edited, and nothing else: status-specific metadata (submitted, approved,
+    -- released, superseded, withdrawn stamps, releaseId, withdrawReason) is checked below for every update, drafts included.
+    editing := OLD."status" = 'draft' AND NOT moved;
 
-    IF OLD."status" = 'draft' AND NEW."status" NOT IN ('submitted', 'released', 'discarded') THEN
+    IF OLD."status" = 'draft' AND moved AND NEW."status" NOT IN ('submitted', 'released', 'discarded') THEN
         RAISE EXCEPTION 'report card revision %: % -> % is not allowed', OLD."id", OLD."status", NEW."status" USING ERRCODE = 'check_violation';
     END IF;
 
@@ -155,13 +156,13 @@ BEGIN
         RAISE EXCEPTION 'report card revision % is % and its content cannot change', OLD."id", OLD."status" USING ERRCODE = 'restrict_violation';
     END IF;
 
-    IF NEW."snapshot" IS DISTINCT FROM OLD."snapshot" OR NEW."sourceFingerprint" IS DISTINCT FROM OLD."sourceFingerprint"
+    IF NOT editing AND (NEW."snapshot" IS DISTINCT FROM OLD."snapshot" OR NEW."sourceFingerprint" IS DISTINCT FROM OLD."sourceFingerprint"
        OR NEW."teacherRemark" IS DISTINCT FROM OLD."teacherRemark" OR NEW."principalRemark" IS DISTINCT FROM OLD."principalRemark"
        OR NEW."totalScore" IS DISTINCT FROM OLD."totalScore" OR NEW."averageScore" IS DISTINCT FROM OLD."averageScore"
        OR NEW."position" IS DISTINCT FROM OLD."position" OR NEW."totalStudents" IS DISTINCT FROM OLD."totalStudents"
        OR NEW."templateVersionId" IS DISTINCT FROM OLD."templateVersionId" OR NEW."brandingSnapshotId" IS DISTINCT FROM OLD."brandingSnapshotId"
        OR NEW."incompleteOverride" IS DISTINCT FROM OLD."incompleteOverride"
-       OR NEW."missingSubjects" IS DISTINCT FROM OLD."missingSubjects" OR NEW."amendmentReason" IS DISTINCT FROM OLD."amendmentReason" THEN
+       OR NEW."missingSubjects" IS DISTINCT FROM OLD."missingSubjects" OR NEW."amendmentReason" IS DISTINCT FROM OLD."amendmentReason") THEN
         RAISE EXCEPTION 'report card revision % is % and its content cannot change', OLD."id", OLD."status" USING ERRCODE = 'restrict_violation';
     END IF;
 

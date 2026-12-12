@@ -209,6 +209,32 @@ describe("report card revision integrity", { skip: dbTestsEnabled ? false : skip
 		await rejects(`UPDATE "ReportCardRevision" SET status = 'approved' WHERE id = $1`, [r], "23514");
 	});
 
+	it("a draft that stays a draft cannot receive approval, release or withdrawal metadata", async () => {
+		const cid = await card(); const r = await revision(cid, 1);
+		const rel = randomUUID();
+		await q(`INSERT INTO "ReportRelease"(id,"classId","termId",policy) VALUES ($1,'c',$2,'all_required')`, [rel, randomUUID()]);
+		for (const set of [
+			`"approvedById" = 'u1'`, `"approvedAt" = now()`, `"approvedById" = 'u1', "approvedAt" = now()`,
+			`"releasedById" = 'u1'`, `"releasedAt" = now()`, `"releaseId" = '${rel}'`, `"releasedById" = 'u1', "releasedAt" = now(), "releaseId" = '${rel}'`,
+			`"withdrawnById" = 'u1'`, `"withdrawnAt" = now()`, `"withdrawReason" = 'why'`, `"withdrawnById" = 'u1', "withdrawnAt" = now(), "withdrawReason" = 'why'`,
+			`"submittedById" = 'u1'`, `"submittedAt" = now()`, `"supersededAt" = now()`,
+		]) {
+			await rejects(`UPDATE "ReportCardRevision" SET ${set} WHERE id = $1`, [r], "23001");
+		}
+		await rejects(`UPDATE "ReportCardRevision" SET "teacherRemark" = 'edited', "approvedAt" = now() WHERE id = $1`, [r], "23001");      // an edit cannot carry it in
+		const row = (await q(`SELECT "approvedAt", "releasedAt", "withdrawnAt", "releaseId", "teacherRemark" t FROM "ReportCardRevision" WHERE id = $1`, [r])).rows[0];
+		assert.deepEqual([row.approvedAt, row.releasedAt, row.withdrawnAt, row.releaseId, row.t], [null, null, null, null, "first"]);
+	});
+
+	it("a draft can still be edited repeatedly, then submitted with its own stamps and contentHash", async () => {
+		const cid = await card(); const r = await revision(cid, 1);
+		await q(`UPDATE "ReportCardRevision" SET snapshot = '{"v":2}', "teacherRemark" = 'two', "totalScore" = 10, "contentHash" = 'draft-hash' WHERE id = $1`, [r]);
+		await q(`UPDATE "ReportCardRevision" SET "principalRemark" = 'good', position = 3, "updatedAt" = now() WHERE id = $1`, [r]);
+		await q(`UPDATE "ReportCardRevision" SET status = 'submitted', "submittedById" = 'u1', "submittedAt" = now(), "contentHash" = 'final' WHERE id = $1`, [r]);
+		const row = (await q(`SELECT status, "teacherRemark" t, "contentHash" h, "submittedById" s FROM "ReportCardRevision" WHERE id = $1`, [r])).rows[0];
+		assert.deepEqual([row.status, row.t, row.h, row.s], ["submitted", "two", "final", "u1"]);
+	});
+
 	it("basedOnRevisionId must name a revision of the same card", async () => {
 		const a = await card(); const b = await card(); const ra = await revision(a, 1, "released", { origin: "backfill" }); const rb = await revision(b, 1);
 		await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot,"basedOnRevisionId") VALUES ($1,$2,2,'draft','amendment','{}',$3)`, [randomUUID(), a, rb], "23503");
