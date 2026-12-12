@@ -9,7 +9,7 @@ import { Pool, PoolClient } from "pg";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
-import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-database";
+import { connectSafeTestDatabase, dbTestsEnabled, skipReason } from "../helpers/test-database";
 
 describe("report card revision integrity", { skip: dbTestsEnabled ? false : skipReason }, () => {
 	const schema = `test_rc_rev_${randomBytes(4).toString("hex")}`;
@@ -47,7 +47,7 @@ describe("report card revision integrity", { skip: dbTestsEnabled ? false : skip
 	const setStatus = (id: string, to: string, stamps = "") => q(`UPDATE "ReportCardRevision" SET status = $2 ${stamps} WHERE id = $1`, [id, to]);
 
 	before(async () => {
-		pool = new Pool({ connectionString: testDatabaseUrl, max: 1 }); c = await pool.connect();
+		({ pool, client: c } = await connectSafeTestDatabase());
 		await c.query(`CREATE SCHEMA "${schema}"`); await c.query(`SET search_path TO "${schema}"`);
 		for (const m of readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort()) {
 			await c.query(readFileSync(join(dir, m, "migration.sql"), "utf8"));
@@ -58,8 +58,9 @@ describe("report card revision integrity", { skip: dbTestsEnabled ? false : skip
 		}
 	});
 	after(async () => {
-		c.release(); await pool.end();
-		const p = new Pool({ connectionString: testDatabaseUrl, max: 1 }); await p.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); await p.end();
+		if (c) c.release();
+		if (pool) await pool.end();
+		const safe = await connectSafeTestDatabase(); await safe.client.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`); safe.client.release(); await safe.pool.end();
 	});
 	beforeEach(async () => { await q("ROLLBACK"); await q("BEGIN"); });
 

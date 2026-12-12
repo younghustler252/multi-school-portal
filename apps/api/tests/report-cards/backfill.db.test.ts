@@ -10,7 +10,7 @@ import { Pool, PoolClient } from "pg";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes, randomUUID } from "node:crypto";
-import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-database";
+import { connectSafeTestDatabase, dbTestsEnabled, skipReason } from "../helpers/test-database";
 import { backfill, backfillTerm, BackfillFailedError, clientRunner, inventory, reconcile, SqlRunner } from "../../src/modules/report-cards/migration/report-card-backfill";
 
 const EXPAND = "20261211090000_report_card_revisions";
@@ -30,8 +30,8 @@ describe("report card backfill on a populated school", { skip: dbTestsEnabled ? 
 
 	const open = async (applyExpand: boolean) => {
 		const schema = `test_rc_bf_${randomBytes(4).toString("hex")}`; schemas.push(schema);
-		const pool = new Pool({ connectionString: testDatabaseUrl, max: 1 }); pools.push(pool);
-		c = await pool.connect(); clients.push(c);
+		const conn = await connectSafeTestDatabase(); pools.push(conn.pool);
+		c = conn.client; clients.push(c);
 		await c.query(`CREATE SCHEMA "${schema}"`); await c.query(`SET search_path TO "${schema}"`);
 		for (const m of all.filter(m => m < EXPAND)) await c.query(sql(m));
 		if (applyExpand) await c.query(sql(EXPAND));
@@ -56,9 +56,10 @@ describe("report card backfill on a populated school", { skip: dbTestsEnabled ? 
 	after(async () => {
 		for (const k of clients) k.release();
 		for (const p of pools) await p.end();
-		const p = new Pool({ connectionString: testDatabaseUrl, max: 1 });
-		for (const s of schemas) await p.query(`DROP SCHEMA IF EXISTS "${s}" CASCADE`);
-		await p.end();
+		if (!schemas.length) return;
+		const { pool, client } = await connectSafeTestDatabase();
+		for (const s of schemas) await client.query(`DROP SCHEMA IF EXISTS "${s}" CASCADE`);
+		client.release(); await pool.end();
 	});
 
 	it("classifies B1 to B4, a published card without snapshot and an invalid snapshot, and lists what it cannot classify", async () => {
@@ -205,6 +206,44 @@ describe("report card backfill on a populated school", { skip: dbTestsEnabled ? 
 		assert.equal(rec.ok, true);
 		assert.deepEqual([rec.b3Remaining, rec.b3DraftRemaining], [1, 1]);
 		assert.equal((await cardRow(good)).releasedRevisionId, (await revisions(good))[0].id);
+	});
+
+	it("B4 precedence: every non-null unpublishReason is B4 whatever the status or snapshot; a B4 without a usable snapshot is surfaced and never backfilled", async () => {
+		await open(true);
+		const draftNull = await seed({ status: "draft", snapshot: null, unpublishReason: "Wrong marks" });
+		const draftBad = await seed({ status: "generated", snapshot: { fingerprint: "x" }, unpublishReason: "Wrong marks" });
+		const pubNull = await seed({ status: "published", snapshot: null, publishedAt, publishedById: "u", unpublishReason: "Wrong marks" });
+		const sentBad = await seed({ status: "sent", snapshot: { result: {} }, publishedAt, publishedById: "u", unpublishReason: "Wrong marks" });
+		const good = await seed({ status: "published", publishedAt, publishedById: "u", unpublishReason: "Wrong marks" });
+		const plainNull = await seed({ status: "draft", snapshot: null });
+		const inv = await inventory(db);
+		assert.deepEqual([inv.totalCards, inv.B4, inv.b4Backfillable, inv.b4Unusable, inv.B3, inv.invalid, inv.B1, inv.B2], [6, 5, 1, 4, 1, 0, 0, 0]);
+		assert.equal(inv.anomalies.publishedWithUnpublishReason, 3);
+		assert.equal(inv.anomalies.b3PublishedOrSent, 0);
+		assert.equal(inv.unclassifiedTotal, 4);
+		assert.deepEqual(inv.unclassified.map(u => [u.cardId, u.reason]).sort(), [
+			[draftNull, "b4_snapshot_missing"], [draftBad, "b4_snapshot_invalid"], [pubNull, "b4_snapshot_missing"], [sentBad, "b4_snapshot_invalid"]].sort());
+		const before = await Promise.all([draftNull, draftBad, pubNull, sentBad, plainNull].map(cardRow));
+		const report = await backfill(db);
+		assert.deepEqual([report.drafts, report.released], [1, 0]);
+		for (const id of [draftNull, draftBad, pubNull, sentBad, plainNull]) assert.equal((await revisions(id)).length, 0);
+		assert.deepEqual(await Promise.all([draftNull, draftBad, pubNull, sentBad, plainNull].map(cardRow)), before);
+		assert.equal((await revisions(good))[0].status, "draft");
+		const rec = await reconcile(db);
+		assert.equal(rec.checks.find(x => x.name === "published_without_released_revision")?.count, 3);
+		assert.equal(rec.ok, false);
+		assert.deepEqual([rec.b4Unusable, rec.b3Remaining, rec.b3DraftRemaining], [4, 1, 1]);
+	});
+
+	it("a published B4 with a missing snapshot still fails reconcile even if a released revision and pointer exist", async () => {
+		await open(true);
+		const id = await seed({ status: "published", snapshot: null, publishedAt, publishedById: "u", unpublishReason: "Wrong marks" });
+		const rev = randomUUID();
+		await c.query("BEGIN");
+		await c.query(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot,"releasedAt","releasedById") VALUES ($1,$2,1,'released','backfill',$3,$4,'u')`, [rev, id, JSON.stringify(VALID), publishedAt]);
+		await c.query(`UPDATE "ReportCard" SET "releasedRevisionId" = $2 WHERE id = $1`, [id, rev]);
+		await c.query("COMMIT");
+		assert.equal((await reconcile(db)).checks.find(x => x.name === "published_without_released_revision")?.count, 1);
 	});
 
 	it("is idempotent: a second and third run change nothing", async () => {

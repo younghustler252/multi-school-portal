@@ -128,7 +128,7 @@ The repository currently uses a hand-typed `CardTable` adapter for columns intro
 
 ## Rollout: revisions backfill (R2.2 piece 2)
 
-Code: `apps/api/src/modules/report-cards/migration/report-card-backfill.ts`; operator script `apps/api/scripts/report-card-backfill.ts` (`npm run report-cards:backfill -- --schema <tenant_schema> --inventory | --apply | --reconcile`). The script handles exactly one school per run and refuses a schema where `20261211090000_report_card_revisions` is not recorded as applied. There is deliberately no all-schools mode.
+Code: `apps/api/src/modules/report-cards/migration/report-card-backfill.ts`; operator script `apps/api/scripts/report-card-backfill.ts` (`npm run report-cards:backfill -- --schema <tenant_schema> --inventory | --apply | --reconcile`). The DB tests call a shared guard (`assertSafeDatabase` in `tests/helpers/test-database.ts`, via `connectSafeTestDatabase`) that refuses any database whose name does not contain `test` before a connection, schema or migration is attempted. The script handles exactly one school per run and refuses a schema where `20261211090000_report_card_revisions` is not recorded as applied. There is deliberately no all-schools mode.
 
 ### Sequence (expand, backfill, switch, contract)
 
@@ -145,15 +145,15 @@ Code: `apps/api/src/modules/report-cards/migration/report-card-backfill.ts`; ope
 |---|---|---|
 | B1 | valid snapshot, status `published`/`sent`, `unpublishReason` NULL | revision 1 `released`, `origin='backfill'`, `releasedRevisionId` set |
 | B2 | valid snapshot, status `draft`/`generated`, `unpublishReason` NULL | revision 1 `draft`, `openRevisionId` set |
-| B4 | valid snapshot and `unpublishReason` not null, **whatever the status** (checked before B1) | revision 1 `draft` with the latest snapshot, `openRevisionId` set, no release stamps; the earlier released content was overwritten at unpublish time and is NOT recreated |
-| B3 | `snapshot` NULL or JSON null | no revision, no pointer, row untouched; listed in the inventory |
-| invalid | snapshot present but not `{fingerprint: array, result: object}` | no revision, no pointer, row untouched; listed in `unclassified` |
+| B4 | `unpublishReason` not null, **whatever the status and whatever the snapshot** (checked first) | with a usable snapshot: revision 1 `draft` with the latest snapshot, `openRevisionId` set, no release stamps; the earlier released content was overwritten at unpublish time and is NOT recreated. With a missing or malformed snapshot: nothing is inserted, the card is untouched, and it is listed in `unclassified` as `b4_snapshot_missing` / `b4_snapshot_invalid` (`b4Unusable`) for remediation |
+| B3 | `unpublishReason` NULL and `snapshot` NULL or JSON null | no revision, no pointer, row untouched; listed in the inventory |
+| invalid | `unpublishReason` NULL and snapshot present but not `{fingerprint: array, result: object}` | no revision, no pointer, row untouched; listed in `unclassified` |
 
 A valid snapshot is the object shape `snapshotOf` accepts. A card that already has any revision is never touched (`alreadyHaveRevisions`).
 
 Copied: snapshot, fingerprint (as `sourceFingerprint`), remarks, figures, `generatedById` as `createdById`, `generatedAt` (else the card's `createdAt`) as `createdAt`. Left NULL: `releasedAt`/`releasedById` when the card has no `publishedAt`/`publishedById`, `releaseId`, `contentHash`, `templateVersionId`, `brandingSnapshotId`, all submission/approval/supersession/withdrawal stamps. No `ReportCardAction` and no `ReportRelease` rows are written. Pointers are only set while NULL.
 
-Not safely classifiable (reported, never guessed): published/sent card with no snapshot (`published_without_snapshot`), malformed snapshot (`snapshot_invalid`). Anomalies still backfilled and counted: published/sent card with `unpublishReason` (B4: backfilled as a draft, so it has no released revision and reconciliation fails until it is resolved; `publishedWithUnpublishReason`), published card with no `publishedAt` or `publishedById` (released with empty stamps), draft card carrying publication stamps (stamps ignored).
+Not safely classifiable (reported, never guessed): published/sent card with no snapshot (`published_without_snapshot`), malformed snapshot (`snapshot_invalid`), B4 with no usable snapshot (`b4_snapshot_missing`, `b4_snapshot_invalid`). `publishedWithUnpublishReason` counts every published/sent B4, whatever its snapshot. Reconciliation fails every published/sent B4, including one with a missing or malformed snapshot and including one that has a released pointer; an unusable B4 draft stays informational (`reconcile.b4Unusable`). Anomalies still backfilled and counted: published/sent card with `unpublishReason` (B4: backfilled as a draft, so it has no released revision and reconciliation fails until it is resolved; `publishedWithUnpublishReason`), published card with no `publishedAt` or `publishedById` (released with empty stamps), draft card carrying publication stamps (stamps ignored).
 
 ### Deviations from the design
 
