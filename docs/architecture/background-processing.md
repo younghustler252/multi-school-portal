@@ -27,7 +27,7 @@ Source: `apps/api/src/infrastructure/jobs/lifecycle/` (`resource-registry.ts`, `
 
 Every BullMQ `Queue` and `Worker` is created through `createQueue()` / `createWorker()` from `resource-registry.ts`, never with `new Queue` / `new Worker`. The registry records each one when it is created, so shutdown can close all of them, including queues that are created late (for example by a dynamic import inside a job that is still draining). `tests/infrastructure/job-resource-guard.test.ts` fails the build if `new Queue(` / `new Worker(` / `new QueueEvents(` / `new FlowProducer(` appears anywhere else in `src/`. Inventory at R0.7: 14 queues and 13 workers (one of the queues, `subscription-expiry`, exists only so its retired scheduler can be removed at start-up). `createWorker` wraps the processor only to count running jobs; the job, token and abort signal are passed through unchanged and the processor's declared arity is kept. Queue names, worker options (concurrency, lock settings) and scheduler definitions are unchanged.
 
-New queue or worker: use the factory, add the worker file to `initWorkers()` in `jobs/index.ts`. Once shutdown has begun, creating a queue or worker throws, because nothing would close it.
+New queue or worker: use the factory, add the worker file to `initWorkers()` in `jobs/index.ts`. Workers can only be created while the registry is `open`; creation is rejected as soon as draining begins. Queues may still be created while existing jobs drain, and late queues are re-checked and closed before Redis disconnects. Once the registry enters `closing`, creation of either resource is rejected.
 
 ### Start-up
 
