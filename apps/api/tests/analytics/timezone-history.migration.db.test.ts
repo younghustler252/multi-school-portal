@@ -34,7 +34,12 @@ describe("school timezone history migration (real PostgreSQL)", { skip: dbTestsE
             ('s5','Europe/London','2026-01-01'),           -- a log entry with no old value
             ('s6','Europe/London','2026-03-01'),           -- a log entry dated before the school existed
             ('s7','Africa/Lagos','2026-01-01'),            -- audit rows about other fields only
-            ('s8','Europe/London','2026-01-01')            -- the school's current zone disagrees with the last logged change
+            ('s8','Europe/London','2026-01-01'),           -- the school's current zone disagrees with the last logged change
+            ('s9','Asia/Tokyo','2026-01-01'),              -- REGRESSION 1: first of several logged changes has no old zone
+            ('s10','Asia/Tokyo','2026-01-01'),             -- REGRESSION 2: discontinuous chain (London is followed by a change from Paris)
+            ('s11','Asia/Tokyo','2026-01-01'),             -- an old zone that is blank text is unusable, not a zone
+            ('s12','Asia/Tokyo','2026-01-01'),             -- two changes logged at the same instant: their order cannot be proven
+            ('s13','Asia/Tokyo','2026-01-01')              -- a complete, continuous chain of three changes (must still be trusted)
         `);
         await client.query(`INSERT INTO "AuditLog"(id,"schoolId","userId",action,"oldValue","newValue","createdAt") VALUES
             ('a1','s2','u1','school.updated','{"timezone":"Africa/Lagos"}','{"timezone":"America/New_York"}','2026-06-01 10:00:00'),
@@ -44,7 +49,18 @@ describe("school timezone history migration (real PostgreSQL)", { skip: dbTestsE
             ('a5','s6','u1','school.updated','{"timezone":"Africa/Lagos"}','{"timezone":"Europe/London"}','2026-02-01 09:00:00'),
             ('a6','s7','u1','school.updated','{"name":"x"}','{"name":"y"}','2026-05-01 09:00:00'),
             ('a7','s1','u1','school.updated','{"name":"a"}','{"name":"b"}','2026-05-01 09:00:00'),
-            ('a8','s8','u1','school.updated','{"timezone":"Africa/Lagos"}','{"timezone":"Asia/Tokyo"}','2026-04-01 09:00:00')
+            ('a8','s8','u1','school.updated','{"timezone":"Africa/Lagos"}','{"timezone":"Asia/Tokyo"}','2026-04-01 09:00:00'),
+            ('a9','s9','u1','school.updated',NULL,'{"timezone":"Europe/London"}','2026-03-01 09:00:00'),
+            ('a10','s9','u2','school.updated','{"timezone":"Europe/London"}','{"timezone":"Asia/Tokyo"}','2026-07-01 09:00:00'),
+            ('a11','s10','u1','school.updated','{"timezone":"Africa/Lagos"}','{"timezone":"Europe/London"}','2026-03-01 09:00:00'),
+            ('a12','s10','u2','school.updated','{"timezone":"Europe/Paris"}','{"timezone":"Asia/Tokyo"}','2026-07-01 09:00:00'),
+            ('a13','s11','u1','school.updated','{"timezone":""}','{"timezone":"Europe/London"}','2026-03-01 09:00:00'),
+            ('a14','s11','u2','school.updated','{"timezone":"Europe/London"}','{"timezone":"Asia/Tokyo"}','2026-07-01 09:00:00'),
+            ('a15','s12','u1','school.updated','{"timezone":"Africa/Lagos"}','{"timezone":"Europe/London"}','2026-03-01 09:00:00'),
+            ('a16','s12','u2','school.updated','{"timezone":"Europe/London"}','{"timezone":"Asia/Tokyo"}','2026-03-01 09:00:00'),
+            ('a17','s13','u1','school.updated','{"timezone":"Africa/Lagos"}','{"timezone":"Europe/London"}','2026-03-01 09:00:00'),
+            ('a18','s13','u2','school.updated','{"timezone":"Europe/London"}','{"timezone":"America/New_York"}','2026-05-01 09:00:00'),
+            ('a19','s13','u3','school.updated','{"timezone":"America/New_York"}','{"timezone":"Asia/Tokyo"}','2026-08-01 09:00:00')
         `);
         await client.query(readFileSync(MIGRATION, "utf8"));
     });
@@ -77,8 +93,35 @@ describe("school timezone history migration (real PostgreSQL)", { skip: dbTestsE
         assert.deepEqual(await rows("s4"), [{ timezone: "Pacific/Auckland", from: "2026-01-01 00:00:00", to: null, changedById: null }]);
     });
 
-    it("a log entry with no old value does not invent a second row for the same zone", async () => {
-        assert.deepEqual((await rows("s5")).map(x => x.timezone), ["Europe/London"]);
+    it("a single logged change with no old value cannot be proven: the current zone applies from creation", async () => {
+        assert.deepEqual(await rows("s5"), [{ timezone: "Europe/London", from: "2026-01-01 00:00:00", to: null, changedById: null }]);
+    });
+
+    const currentZoneFromCreation = { timezone: "Asia/Tokyo", from: "2026-01-01 00:00:00", to: null, changedById: null };
+
+    it("REGRESSION 1: the first of several logged changes has no old zone -> the whole chain fails closed (no false London start, no invented Lagos)", async () => {
+        // Chain: ? -> London (03-01), London -> Tokyo (07-01); school is Tokyo. The first zone is unknown, so no history may be reconstructed.
+        assert.deepEqual(await rows("s9"), [currentZoneFromCreation]);
+    });
+
+    it("REGRESSION 2: a discontinuous chain (a change's old zone differs from the previous change's new zone) fails closed for the whole school", async () => {
+        // Chain: Lagos -> London (03-01), then Paris -> Tokyo (07-01). Where was the school between? Unknown, so do not trust any of it.
+        assert.deepEqual(await rows("s10"), [currentZoneFromCreation]);
+    });
+
+    it("a blank old zone is unusable and fails the chain closed", async () => {
+        assert.deepEqual(await rows("s11"), [currentZoneFromCreation]);
+    });
+
+    it("two changes logged at the same instant cannot be ordered, so the chain fails closed (no change is silently dropped)", async () => {
+        assert.deepEqual(await rows("s12"), [currentZoneFromCreation]);
+    });
+
+    it("a complete, continuous chain whose last zone equals School.timezone IS still reconstructed in full", async () => {
+        const r = await rows("s13");
+        assert.deepEqual(r.map(x => x.timezone), ["Africa/Lagos", "Europe/London", "America/New_York", "Asia/Tokyo"]);
+        assert.deepEqual(r.map(x => x.changedById), [null, "u1", "u2", "u3"]);
+        assert.equal(r[0].to, r[1].from); assert.equal(r[1].to, r[2].from); assert.equal(r[2].to, r[3].from); assert.equal(r[3].to, null);
     });
 
     it("an audit trail that disagrees with the school's current zone is not trusted (current zone from creation)", async () => {
