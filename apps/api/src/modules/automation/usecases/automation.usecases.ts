@@ -13,6 +13,8 @@ import type { NotificationDispatchService } from "../../notifications/services/n
 import type { UpdateAutomationDtoType } from "../dtos/automation.dto";
 import { AUTOMATION_ACTOR_ID } from "../services/automation-runner.service";
 import { ActorType } from "../../audit/domain/audit.enums";
+import { runSchoolSweep, listSweepSource, SweepRunControl, SweepSchool } from "../../../infrastructure/jobs/sweep/school-sweep";
+import { sweepDefaults } from "../../../infrastructure/jobs/sweep/sweep-settings";
 
 interface Deps {
     automationRuleRepository: IAutomationRuleRepository; automationRunRepository: IAutomationRunRepository;
@@ -196,29 +198,32 @@ export interface AllSchoolsSummary { schools: number; ran: number; skipped: numb
 export class RunAutomationsForAllSchoolsUseCase {
     constructor(
         private readonly d: { runDueAutomationsUseCase: RunDueAutomationsUseCase; auditService: AuditService; schoolRepository?: ISchoolRepository },
-        private readonly listSchools: () => Promise<SchoolRef[]> = async () =>
-            // schools whose own schema is built and that are switched on
-            (await this.d.schoolRepository!.findMany({ isActive: true, schemaProvisionedAt: { not: null } }))
-                .filter(s => !!s.schemaName).map(s => ({ id: s.id, name: s.name, schemaName: s.schemaName! })),
-        private readonly inSchool: <T>(school: SchoolRef, fn: () => Promise<T>) => Promise<T> = async (school, fn) => {
-            const { TenantContext } = await import("../../../infrastructure/database/prisma/tenant.context");
-            return TenantContext.run({ tenantSchema: school.schemaName, schoolId: school.id } as any, fn);
-        },
+        /** Tests only: a plain list instead of the paginated school source. */
+        private readonly listSchools?: () => Promise<SchoolRef[]>,
+        /** Tests only: replaces the tenant-context opener. */
+        private readonly inSchool?: <T>(school: SweepSchool, fn: () => Promise<T>) => Promise<T>,
     ) {}
 
-    async execute(): Promise<AllSchoolsSummary> {
+    /** One sweep occurrence (R0.6): schools in keyset pages, bounded concurrency, one school failing or being slow never stops the others. */
+    async execute(control: SweepRunControl = {}): Promise<AllSchoolsSummary> {
         const out: AllSchoolsSummary = { schools: 0, ran: 0, skipped: 0, failed: 0, crashed: [] };
-        for (const school of await this.listSchools()) {
-            out.schools++;
-            try {
-                const t = await this.inSchool(school, () => this.d.runDueAutomationsUseCase.execute(school.id));
+        const report = await runSchoolSweep({
+            sweep: "automation",
+            source: this.listSchools ? listSweepSource(this.listSchools) : this.d.schoolRepository!,
+            ...(this.inSchool ? { inSchool: this.inSchool } : {}),
+            ...sweepDefaults(control), job: control.job, shouldStop: control.shouldStop,
+            runSchool: async (school) => {
+                const t = await this.d.runDueAutomationsUseCase.execute(school.id);
                 out.ran += t.ran; out.skipped += t.skipped; out.failed += t.failed;
-            } catch (e) {
+            },
+            onFailure: async (school, e, ctx) => {
                 const error = e instanceof Error ? e.message : String(e);
                 out.crashed.push({ schoolId: school.id, error });
-                await this.d.auditService.log({ userId: AUTOMATION_ACTOR_ID, schoolId: school.id, actorType: ActorType.SYSTEM, action: "automation.tick_failed", entity: "School", entityId: school.id, newValue: { error: error.slice(0, 500) } });
-            }
-        }
+                await this.d.auditService.log({ userId: AUTOMATION_ACTOR_ID, schoolId: school.id, actorType: ActorType.SYSTEM, action: "automation.tick_failed", entity: "School", entityId: school.id, newValue: { error: error.slice(0, 500) }, idempotencyKey: ctx.idempotencyKey });
+            },
+        });
+        out.schools = report.discovered;
+        out.crashed.sort((x, y) => x.schoolId.localeCompare(y.schoolId));
         return out;
     }
 }

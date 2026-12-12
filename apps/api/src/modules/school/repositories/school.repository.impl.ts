@@ -31,6 +31,14 @@ export class SchoolRepositoryImpl extends BasePublicRepository<SchoolEntity> imp
         return this.findOne({ email, deletedAt: null });
     }
 
+    async findSweepPage({ after, limit }: { after?: string; limit: number }): Promise<Array<{ id: string; name: string; schemaName: string }>> {
+        const rows: Array<{ id: string; name: string; schemaName: string | null }> = await (this as any).model().findMany({
+            where: { isActive: true, schemaProvisionedAt: { not: null }, schemaName: { not: null }, ...(after ? { id: { gt: after } } : {}) },
+            orderBy: { id: "asc" }, take: limit, select: { id: true, name: true, schemaName: true },
+        });
+        return rows.filter(r => !!r.schemaName).map(r => ({ id: r.id, name: r.name, schemaName: r.schemaName! }));
+    }
+
     async findBySchemaName(schemaName: string): Promise<SchoolEntity | null> {
         return this.findOne({ schemaName });
     }
