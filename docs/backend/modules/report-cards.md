@@ -143,9 +143,9 @@ Code: `apps/api/src/modules/report-cards/migration/report-card-backfill.ts`; ope
 
 | Class | Condition (cards with no revision yet) | Result |
 |---|---|---|
-| B1 | valid snapshot, status `published`/`sent` | revision 1 `released`, `origin='backfill'`, `releasedRevisionId` set |
-| B2 | valid snapshot, status `draft`/`generated`, no `unpublishReason` | revision 1 `draft`, `openRevisionId` set |
-| B4 | as B2 but `unpublishReason` not null | same as B2: the latest snapshot as a draft; the earlier released content was overwritten at unpublish time and is NOT recreated |
+| B1 | valid snapshot, status `published`/`sent`, `unpublishReason` NULL | revision 1 `released`, `origin='backfill'`, `releasedRevisionId` set |
+| B2 | valid snapshot, status `draft`/`generated`, `unpublishReason` NULL | revision 1 `draft`, `openRevisionId` set |
+| B4 | valid snapshot and `unpublishReason` not null, **whatever the status** (checked before B1) | revision 1 `draft` with the latest snapshot, `openRevisionId` set, no release stamps; the earlier released content was overwritten at unpublish time and is NOT recreated |
 | B3 | `snapshot` NULL or JSON null | no revision, no pointer, row untouched; listed in the inventory |
 | invalid | snapshot present but not `{fingerprint: array, result: object}` | no revision, no pointer, row untouched; listed in `unclassified` |
 
@@ -153,7 +153,7 @@ A valid snapshot is the object shape `snapshotOf` accepts. A card that already h
 
 Copied: snapshot, fingerprint (as `sourceFingerprint`), remarks, figures, `generatedById` as `createdById`, `generatedAt` (else the card's `createdAt`) as `createdAt`. Left NULL: `releasedAt`/`releasedById` when the card has no `publishedAt`/`publishedById`, `releaseId`, `contentHash`, `templateVersionId`, `brandingSnapshotId`, all submission/approval/supersession/withdrawal stamps. No `ReportCardAction` and no `ReportRelease` rows are written. Pointers are only set while NULL.
 
-Not safely classifiable (reported, never guessed): published/sent card with no snapshot (`published_without_snapshot`), malformed snapshot (`snapshot_invalid`). Anomalies still backfilled and counted: published card with `unpublishReason` (classified by status, as families see it today), published card with no `publishedAt` or `publishedById` (released with empty stamps), draft card carrying publication stamps (stamps ignored).
+Not safely classifiable (reported, never guessed): published/sent card with no snapshot (`published_without_snapshot`), malformed snapshot (`snapshot_invalid`). Anomalies still backfilled and counted: published/sent card with `unpublishReason` (B4: backfilled as a draft, so it has no released revision and reconciliation fails until it is resolved; `publishedWithUnpublishReason`), published card with no `publishedAt` or `publishedById` (released with empty stamps), draft card carrying publication stamps (stamps ignored).
 
 ### Deviations from the design
 
@@ -162,14 +162,14 @@ Not safely classifiable (reported, never guessed): published/sent card with no s
 
 ### Operational checks and rollback
 
-- Run `--inventory` before and `--reconcile` after each tenant. Reconcile checks: no valid-snapshot card without a revision or pointer; released revisions equal published/sent backfilled cards; open revisions equal draft/generated backfilled cards; no unpointed released/open revision; no invented provenance; no submit/approve/release/claim action on a backfilled revision (a pre-switch check; it is expected to fail after the lifecycle ships). `contentDrift` counts cards whose legacy snapshot differs from revision 1 (informational).
+- Run `--inventory` before and `--reconcile` after each tenant. Reconcile checks: every published/sent card must have a valid released revision (`published_without_released_revision`; fails for B3, invalid-snapshot and B4-published cards until each is remediated, e.g. regenerated and republished or returned to draft, then re-run); no valid-snapshot card without a revision or pointer; released revisions equal published/sent backfilled cards; open revisions equal draft/generated backfilled cards; no unpointed released/open revision; no invented provenance; no submit/approve/release/claim action on a backfilled revision (a pre-switch check; it is expected to fail after the lifecycle ships). `contentDrift` counts cards whose legacy snapshot differs from revision 1 (informational).
 - A failed term rolls back fully; completed terms stay; re-run to continue (`BackfillFailedError` names the term).
 - Rollback before the switch: revisions are append-only and guarded, so do not delete them. Stop the rollout; the legacy columns are untouched and remain authoritative, and the new pointers are ignored by the current application. Dropping the expand objects (see the migration header) is only possible while no revision exists, i.e. before step 3 on that tenant.
 - Concurrent publishing: each batch locks the term's candidate card rows (`FOR UPDATE`). Run inside a maintenance window per tenant anyway; the source-writer locks are a later piece.
 
 ### B3 remediation
 
-B3 draft cards have no content to preserve: regenerating the class/term produces a snapshot (and, after the switch, a revision 1). Decide per school (PD-8) whether to regenerate, hide or delete the empty rows. B3 or invalid cards in status published/sent need a human: they are visible nowhere reliable; regenerate and republish, or return them to draft.
+B3 draft cards stay inventoried (`inventory.b3Draft`; `reconcile.b3Remaining`/`b3DraftRemaining`, informational, never failing) until remediated. They have no content to preserve: regenerating the class/term produces a snapshot (and, after the switch, a revision 1). Decide per school (PD-8) whether to regenerate, hide or delete the empty rows. B3 or invalid cards in status published/sent need a human: they are visible nowhere reliable; regenerate and republish, or return them to draft.
 
 ### Tenant-safety limitation (R0.2)
 

@@ -42,8 +42,8 @@ const CLASS_SQL = `CASE
 	WHEN NOT ${NO_REVISION} THEN 'migrated'
 	WHEN ${EMPTY_SNAPSHOT} THEN 'B3'
 	WHEN NOT ${VALID_SNAPSHOT} THEN 'invalid'
-	WHEN ${IS_RELEASED_STATUS} THEN 'B1'
 	WHEN c."unpublishReason" IS NOT NULL THEN 'B4'
+	WHEN ${IS_RELEASED_STATUS} THEN 'B1'
 	ELSE 'B2' END`;
 
 export type UnclassifiedReason = "snapshot_invalid" | "published_without_snapshot";
@@ -53,13 +53,14 @@ export interface Inventory {
 	totalCards: number;
 	alreadyHaveRevisions: number;
 	B1: number; B2: number; B3: number; B4: number; invalid: number;
+	b3Draft: number;
 	termsToBackfill: number;
 	maxCardsPerTerm: number;
 	snapshotBytes: number;
 	anomalies: {
 		releasedWithoutPublishedAt: number;
 		releasedWithoutPublishedById: number;
-		releasedWithUnpublishReason: number;
+		publishedWithUnpublishReason: number;
 		draftWithPublicationStamps: number;
 		b3PublishedOrSent: number;
 	};
@@ -82,7 +83,8 @@ export async function inventory(db: SqlClient): Promise<Inventory> {
 			coalesce(sum(pg_column_size(c."snapshot")) FILTER (WHERE ${NO_REVISION}), 0) AS bytes,
 			count(*) FILTER (WHERE ${CLASS_SQL} = 'B1' AND c."publishedAt" IS NULL) AS no_published_at,
 			count(*) FILTER (WHERE ${CLASS_SQL} = 'B1' AND c."publishedById" IS NULL) AS no_published_by,
-			count(*) FILTER (WHERE ${CLASS_SQL} = 'B1' AND c."unpublishReason" IS NOT NULL) AS released_with_reason,
+			count(*) FILTER (WHERE ${CLASS_SQL} = 'B4' AND ${IS_RELEASED_STATUS}) AS published_with_reason,
+			count(*) FILTER (WHERE ${CLASS_SQL} = 'B3' AND NOT ${IS_RELEASED_STATUS}) AS b3_draft,
 			count(*) FILTER (WHERE ${CLASS_SQL} IN ('B2', 'B4') AND (c."publishedAt" IS NOT NULL OR c."publishedById" IS NOT NULL)) AS draft_with_stamps,
 			count(*) FILTER (WHERE ${CLASS_SQL} = 'B3' AND ${IS_RELEASED_STATUS}) AS b3_published,
 			count(*) FILTER (WHERE c."pdfUrl" IS NOT NULL) AS pdf,
@@ -102,11 +104,11 @@ export async function inventory(db: SqlClient): Promise<Inventory> {
 	const n = (v: string | null | undefined) => Number(v ?? 0);
 	return {
 		totalCards: n(t.total), alreadyHaveRevisions: n(t.migrated),
-		B1: n(t.b1), B2: n(t.b2), B3: n(t.b3), B4: n(t.b4), invalid: n(t.invalid),
+		B1: n(t.b1), B2: n(t.b2), B3: n(t.b3), B4: n(t.b4), invalid: n(t.invalid), b3Draft: n(t.b3_draft),
 		termsToBackfill: n(terms.terms), maxCardsPerTerm: n(terms.largest), snapshotBytes: n(t.bytes),
 		anomalies: {
 			releasedWithoutPublishedAt: n(t.no_published_at), releasedWithoutPublishedById: n(t.no_published_by),
-			releasedWithUnpublishReason: n(t.released_with_reason), draftWithPublicationStamps: n(t.draft_with_stamps),
+			publishedWithUnpublishReason: n(t.published_with_reason), draftWithPublicationStamps: n(t.draft_with_stamps),
 			b3PublishedOrSent: n(t.b3_published),
 		},
 		legacyColumns: { pdfUrl: n(t.pdf), emailSentAt: n(t.email), smsSentAt: n(t.sms) },
@@ -144,13 +146,13 @@ const INSERT_REVISIONS = `
 			"teacherRemark", "principalRemark", "totalScore", "averageScore", "position", "totalStudents",
 			"createdById", "createdAt", "releasedById", "releasedAt")
 		SELECT gen_random_uuid()::text, c."id", 1,
-			CASE WHEN ${IS_RELEASED_STATUS} THEN 'released' ELSE 'draft' END,
+			CASE WHEN ${IS_RELEASED_STATUS} AND c."unpublishReason" IS NULL THEN 'released' ELSE 'draft' END,
 			'${BACKFILL_ORIGIN}', c."snapshot",
 			ARRAY(SELECT jsonb_array_elements_text(c."snapshot"->'fingerprint')),
 			c."teacherRemark", c."principalRemark", c."totalScore", c."averageScore", c."position", c."totalStudents",
 			c."generatedById", coalesce(c."generatedAt", c."createdAt"),
-			CASE WHEN ${IS_RELEASED_STATUS} THEN c."publishedById" END,
-			CASE WHEN ${IS_RELEASED_STATUS} THEN c."publishedAt" END
+			CASE WHEN ${IS_RELEASED_STATUS} AND c."unpublishReason" IS NULL THEN c."publishedById" END,
+			CASE WHEN ${IS_RELEASED_STATUS} AND c."unpublishReason" IS NULL THEN c."publishedAt" END
 		FROM "ReportCard" c
 		WHERE c."termId" = $1 AND ${VALID_SNAPSHOT} AND ${NO_REVISION}
 		ORDER BY c."id"
@@ -213,17 +215,20 @@ export async function backfill(db: SqlRunner, options: BackfillOptions = {}): Pr
 }
 
 export interface ReconcileCheck { name: string; ok: boolean; count: number; expected: number; detail: string }
-export interface ReconcileReport { ok: boolean; checks: ReconcileCheck[]; contentDrift: number }
+export interface ReconcileReport { ok: boolean; checks: ReconcileCheck[]; contentDrift: number; b3Remaining: number; b3DraftRemaining: number }
 
 export async function reconcile(db: SqlClient): Promise<ReconcileReport> {
 	const { rows: [r] } = await db.query<Record<string, string>>(`
 		SELECT
 			count(*) FILTER (WHERE ${VALID_SNAPSHOT} AND ${NO_REVISION}) AS unmigrated,
 			count(*) FILTER (WHERE ${VALID_SNAPSHOT} AND c."releasedRevisionId" IS NULL AND c."openRevisionId" IS NULL) AS no_pointer,
-			count(*) FILTER (WHERE ${VALID_SNAPSHOT} AND ${IS_RELEASED_STATUS}
+			count(*) FILTER (WHERE ${VALID_SNAPSHOT} AND ${IS_RELEASED_STATUS} AND c."unpublishReason" IS NULL
 				AND EXISTS (SELECT 1 FROM "ReportCardRevision" r WHERE r."reportCardId" = c."id" AND r."revisionNumber" = 1 AND r."origin" = '${BACKFILL_ORIGIN}')) AS b1_cards,
-			count(*) FILTER (WHERE ${VALID_SNAPSHOT} AND NOT ${IS_RELEASED_STATUS}
-				AND EXISTS (SELECT 1 FROM "ReportCardRevision" r WHERE r."reportCardId" = c."id" AND r."revisionNumber" = 1 AND r."origin" = '${BACKFILL_ORIGIN}')) AS draft_cards
+			count(*) FILTER (WHERE ${VALID_SNAPSHOT} AND NOT (${IS_RELEASED_STATUS} AND c."unpublishReason" IS NULL)
+				AND EXISTS (SELECT 1 FROM "ReportCardRevision" r WHERE r."reportCardId" = c."id" AND r."revisionNumber" = 1 AND r."origin" = '${BACKFILL_ORIGIN}')) AS draft_cards,
+			count(*) FILTER (WHERE ${IS_RELEASED_STATUS} AND NOT EXISTS (SELECT 1 FROM "ReportCardRevision" r WHERE r."id" = c."releasedRevisionId" AND r."reportCardId" = c."id" AND r."status" = 'released')) AS published_unresolved,
+			count(*) FILTER (WHERE ${EMPTY_SNAPSHOT} AND ${NO_REVISION}) AS b3_remaining,
+			count(*) FILTER (WHERE ${EMPTY_SNAPSHOT} AND ${NO_REVISION} AND NOT ${IS_RELEASED_STATUS}) AS b3_draft_remaining
 		FROM "ReportCard" c`);
 	const { rows: [v] } = await db.query<Record<string, string>>(`
 		SELECT
@@ -246,10 +251,11 @@ export async function reconcile(db: SqlClient): Promise<ReconcileReport> {
 		check("valid_cards_without_pointer", n(r.no_pointer), 0, "cards with a valid snapshot whose released and open pointers are both NULL"),
 		check("released_revisions_match_b1", n(v.released_revs), n(r.b1_cards), "backfilled released revisions equal published/sent cards that were backfilled"),
 		check("open_revisions_match_drafts", n(v.draft_revs), n(r.draft_cards), "backfilled draft revisions equal draft/generated cards that were backfilled"),
+		check("published_without_released_revision", n(r.published_unresolved), 0, "published/sent cards with no valid released revision (B3, invalid snapshot, or unpublishReason set): remediate, then re-run"),
 		check("released_revisions_unpointed", n(v.released_unpointed), 0, "released revisions not named by their card's releasedRevisionId"),
 		check("open_revisions_unpointed", n(v.open_unpointed), 0, "open revisions not named by their card's openRevisionId"),
 		check("invented_provenance", n(v.invented), 0, "backfilled revisions carrying submission, approval, release id, hash, template or branding data"),
 		check("invented_actions", n(a.n), 0, "submit/approve/release/claim actions on backfilled revisions"),
 	];
-	return { ok: checks.every(c => c.ok), checks, contentDrift: n(d.n) };
+	return { ok: checks.every(c => c.ok), checks, contentDrift: n(d.n), b3Remaining: n(r.b3_remaining), b3DraftRemaining: n(r.b3_draft_remaining) };
 }

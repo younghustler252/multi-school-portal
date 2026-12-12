@@ -68,15 +68,18 @@ describe("report card backfill on a populated school", { skip: dbTestsEnabled ? 
 		await seed({ status: "draft" });
 		await seed({ status: "generated" });
 		await seed({ status: "draft", unpublishReason: "Wrong marks for maths" });
+		await seed({ status: "published", publishedAt, publishedById: "pub-user", unpublishReason: "Still set" });
 		await seed({ status: "draft", snapshot: null });
 		await seed({ status: "generated", snapshot: null });
 		const noSnap = await seed({ status: "published", snapshot: null, publishedAt });
 		const bad = await seed({ status: "draft", snapshot: { version: 1, fingerprint: "nope" } });
 		const inv = await inventory(db);
-		assert.deepEqual([inv.totalCards, inv.B1, inv.B2, inv.B3, inv.B4, inv.invalid, inv.alreadyHaveRevisions], [9, 2, 2, 3, 1, 1, 0]);
+		assert.deepEqual([inv.totalCards, inv.B1, inv.B2, inv.B3, inv.B4, inv.invalid, inv.alreadyHaveRevisions], [10, 2, 2, 3, 2, 1, 0]);
 		assert.deepEqual(inv.legacyColumns, { pdfUrl: 1, emailSentAt: 1, smsSentAt: 0 });
 		assert.equal(inv.termsToBackfill, 1);
-		assert.equal(inv.maxCardsPerTerm, 5);
+		assert.equal(inv.maxCardsPerTerm, 6);
+		assert.equal(inv.b3Draft, 2);
+		assert.equal(inv.anomalies.publishedWithUnpublishReason, 1);
 		assert.equal(inv.anomalies.b3PublishedOrSent, 1);
 		assert.equal(inv.anomalies.releasedWithoutPublishedAt, 0);
 		assert.equal(inv.unclassifiedTotal, 2);
@@ -145,15 +148,48 @@ describe("report card backfill on a populated school", { skip: dbTestsEnabled ? 
 		assert.equal(report.termsProcessed, 0);
 		assert.equal(await count("ReportCardRevision"), 0);
 		assert.deepEqual(await Promise.all(ids.map(cardRow)), before);
-		assert.equal((await reconcile(db)).ok, true);
+		const rec = await reconcile(db);
+		assert.equal(rec.ok, false);
+		assert.deepEqual(rec.checks.filter(x => !x.ok).map(x => [x.name, x.count]), [["published_without_released_revision", 1]]);
+		assert.deepEqual([rec.b3Remaining, rec.b3DraftRemaining], [2, 1]);
 	});
 
-	it("a published card that still has an unpublishReason is released (families see it today), and is reported as an anomaly", async () => {
+	it("B4: any card with an unpublishReason becomes a draft revision, published or not; no released history is invented; reconcile fails until a published one is resolved", async () => {
 		await open(true);
-		const id = await seed({ status: "published", publishedAt, publishedById: "pub-user", unpublishReason: "stale reason" });
-		assert.equal((await inventory(db)).anomalies.releasedWithUnpublishReason, 1);
+		const published = await seed({ status: "published", publishedAt, publishedById: "pub-user", unpublishReason: "stale reason" });
+		const sent = await seed({ status: "sent", publishedAt, publishedById: "pub-user", unpublishReason: "stale reason" });
+		const draft = await seed({ status: "generated", unpublishReason: "Wrong marks" });
+		const inv = await inventory(db);
+		assert.deepEqual([inv.B1, inv.B4, inv.anomalies.publishedWithUnpublishReason], [0, 3, 2]);
 		await backfill(db);
-		assert.equal((await revisions(id))[0].status, "released");
+		for (const id of [published, sent, draft]) {
+			const [rev] = await revisions(id);
+			assert.deepEqual([rev.status, rev.releasedAt, rev.releasedById, rev.releaseId], ["draft", null, null, null]);
+			assert.deepEqual(rev.snapshot, VALID);
+			const card = await cardRow(id);
+			assert.deepEqual([card.releasedRevisionId, card.openRevisionId], [null, rev.id]);
+			assert.equal(card.unpublishReason, id === draft ? "Wrong marks" : "stale reason");
+		}
+		assert.equal(await count("ReportCardAction"), 0);
+		let rec = await reconcile(db);
+		assert.deepEqual(rec.checks.filter(x => !x.ok).map(x => [x.name, x.count]), [["published_without_released_revision", 2]]);
+		await c.query(`UPDATE "ReportCard" SET status = 'draft', "publishedAt" = NULL, "publishedById" = NULL WHERE id IN ($1, $2)`, [published, sent]);
+		rec = await reconcile(db);
+		assert.equal(rec.ok, true);
+	});
+
+	it("reconcile fails for a published/sent card with no valid released revision and passes once every one has one", async () => {
+		await open(true);
+		const good = await seed({ status: "published", publishedAt, publishedById: "u" });
+		const missing = await seed({ status: "sent", snapshot: null, publishedAt });
+		await backfill(db);
+		let rec = await reconcile(db);
+		assert.deepEqual(rec.checks.filter(x => !x.ok).map(x => [x.name, x.count]), [["published_without_released_revision", 1]]);
+		await c.query(`UPDATE "ReportCard" SET status = 'draft' WHERE id = $1`, [missing]);
+		rec = await reconcile(db);
+		assert.equal(rec.ok, true);
+		assert.deepEqual([rec.b3Remaining, rec.b3DraftRemaining], [1, 1]);
+		assert.equal((await cardRow(good)).releasedRevisionId, (await revisions(good))[0].id);
 	});
 
 	it("is idempotent: a second and third run change nothing", async () => {
