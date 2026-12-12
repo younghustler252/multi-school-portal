@@ -8,14 +8,18 @@ import type { JobResourceRegistry, InFlightJob } from "./resource-registry";
 | shutdown(): one idempotent coordinator for SIGTERM, SIGINT and start-up failure. Every caller gets the same promise.
 |
 | Start-up and shutdown never overlap. The start-up work is tracked as one promise and gets a cancel signal (`ctx.signal`). If a signal or the
-| start-up deadline arrives while it is still running, the signal is aborted and shutdown first WAITS (bounded) for that work to stop - an
-| in-flight scheduler registration finishes while Redis and the queues are still open - and only then starts closing anything.
+| start-up deadline arrives while it is still running, the signal is aborted and shutdown WAITS for that work to finish before it pauses,
+| closes or disconnects ANYTHING. An operation that is already running (an `upsertJobScheduler` call, say) cannot be cancelled, so it is
+| awaited, against Redis and queues that are still open. The wait lasts until only MIN_CLEANUP_RESERVE_MS of the shutdown budget is left.
+| If start-up has still not stopped by then, shutdown does NOT tear anything down underneath it: it HARD-EXITS with code 1 and leaves the
+| resources to the operating system (process exit closes every socket). Teardown therefore only ever runs when start-up is finished.
 | Exit contract for a signal that arrives DURING start-up: it is a requested stop, not a failure. start() rejects with
 | StartupInterruptedError, cleanup runs, and the exit code follows the cleanup (0 = clean, 1 = not clean). A start-up that FAILS or times
 | out rejects with its original error and worker.ts exits 1.
 |
 | Shutdown order (each later step waits for the one before, so nothing is closed while jobs still use it):
-|   0 settle start-up        only when start-up was still running: abort it and wait (at most 30% of what is left) for it to stop
+|   0 settle start-up        only when start-up was still running: abort it and wait for it to stop (until MIN_CLEANUP_RESERVE_MS is left);
+|                           if it has not stopped by then: hard exit 1, no teardown at all
 |   1 stop accepting work   every Worker is paused: no new job is fetched, running jobs continue
 |   2 drain                 wait for running jobs, at most `drainTimeoutMs`
 |   3 close workers         if the drain finished: normal close. If the deadline passed: FORCED close (the unfinished jobs are
@@ -227,13 +231,24 @@ export class WorkerLifecycle {
         });
 
         const sequence = async (): Promise<ShutdownResult> => {
-            // 0. start-up still running? Let it stop (it observes the abort signal) BEFORE anything is closed, so no start-up
-            //    operation (a scheduler registration, say) can still be using Redis or a queue while they are torn down.
+            // 0. start-up still running? It must be completely finished BEFORE anything is closed: a running Redis command (for example an
+            //    upsertJobScheduler) cannot be cancelled, so it is awaited with Redis and the queues still open. If it has not finished by the
+            //    time only the cleanup reserve is left, do NOT tear down underneath it: hard exit (exit 1), the OS closes the sockets.
             const startup = this.startup;
             if (startup && !startup.done) {
-                deps.log.info(`Shutdown requested (${reason}) while start-up is still running; waiting for it to stop before closing anything`);
-                try { await withTimeout(startup.settled, Math.max(1, Math.floor(remaining() * 0.3)), "start-up to stop"); }
-                catch (err) { note("start-up did not stop in time (closing anyway)", err); }
+                const waitMs = Math.max(1, remaining() - MIN_CLEANUP_RESERVE_MS);
+                deps.log.info(`Shutdown requested (${reason}) while start-up is still running; waiting up to ${waitMs} ms for it to finish before closing anything`);
+                let waitTimer: NodeJS.Timeout | undefined;
+                const stopped = await Promise.race([
+                    startup.settled.then(() => true),
+                    new Promise<boolean>(resolve => { waitTimer = setTimeout(() => resolve(false), waitMs); }),
+                ]);
+                if (waitTimer) clearTimeout(waitTimer);
+                if (!stopped) {
+                    note("start-up work still running at the shutdown deadline", new Error(`not finished after ${waitMs} ms; hard exit, nothing was closed underneath it`));
+                    deps.log.error("Start-up work cannot be cancelled and is still running; exiting now WITHOUT closing workers, queues, Redis or the databases (the operating system closes them)");
+                    return { reason, clean: false, forced: true, unfinished: deps.registry.activeJobs(), errors, durationMs: this.now() - startedAt, exitCode: 1 };
+                }
             }
 
             // Logged here, after step 0, so "started" means the teardown itself (pausing, closing) begins now.

@@ -101,6 +101,40 @@ describe("job resource registry + lifecycle against real BullMQ/Redis", () => {
         assert.ok((lateQueue as any).closing, "the late queue was closed as well");
     });
 
+    redisIt("a Worker cannot be created once shutdown has begun (a job that is still draining tries): it is rejected, queues are still allowed, and every worker that exists is closed before Redis", async () => {
+        const x = world();
+        const first = x.q("wlate-first");
+        let lateWorkerError: Error | undefined; let lateQueue: Queue | undefined;
+        x.w("wlate-first", async () => {
+            await sleep(150);
+            try { x.w("wlate-never", async () => 1); } catch (e) { lateWorkerError = e as Error; }
+            lateQueue = x.registry.createQueue("wlate-queue", { connection: x.connection as any, prefix: PREFIX });
+        });
+        await x.registry.waitUntilWorkersReady();
+        await first.add("go", {});
+        await until("job to start", () => x.registry.activeJobs().length === 1);
+
+        const result = await x.lifecycle.shutdown("SIGTERM");
+        assert.equal(result.exitCode, 0);
+        assert.match(lateWorkerError?.message ?? "", /Cannot create worker "wlate-never".*shutdown has begun/, "the late worker was rejected, not silently left running");
+        assert.deepEqual(x.registry.workerNames(), ["wlate-first"], "no worker exists that the registry does not close");
+        assert.ok(lateQueue && (lateQueue as any).closing, "the late QUEUE is still allowed and was closed");
+        for (const w of x.registry.workers()) assert.equal(w.isRunning(), false);
+        assert.ok(x.events.indexOf("redis-close") >= 0 && x.connection.status === "end");
+    });
+
+    redisIt("a Worker cannot be added while closeAll() is already closing the existing workers (the registry leaves 'open' at the very start of closeAll)", async () => {
+        const x = world();
+        x.q("wclose-a"); x.w("wclose-a", async () => "ok");
+        await x.registry.waitUntilWorkersReady();
+        const closing = x.registry.closeAll({ force: false, perCloseTimeoutMs: 3_000 });   // no stopAcceptingWork() first
+        assert.equal(x.registry.state, "draining");
+        assert.throws(() => x.w("wclose-sneak", async () => 1), /Cannot create worker "wclose-sneak".*shutdown has begun/);
+        await closing;
+        assert.deepEqual(x.registry.workerNames(), ["wclose-a"]);
+        await x.connection.quit().catch(() => {});
+    });
+
     redisIt("closing the queues does NOT delete the recurring scheduler definitions (they must survive a restart)", async () => {
         const x = world();
         const queue = x.q("sched");

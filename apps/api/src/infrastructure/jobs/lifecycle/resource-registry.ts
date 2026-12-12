@@ -8,8 +8,10 @@ import { Queue, Worker, type Job, type QueueOptions, type WorkerOptions, type Pr
 | (for example by a dynamic import inside a running job).
 |
 | States:   open -> draining -> closing -> closed
-|   open / draining : creating a Queue or Worker is allowed (a job that is still draining may need a queue it has not used yet)
-|   closing / closed: creating one throws, because nothing would ever close it
+|   open             : creating a Queue or a Worker is allowed
+|   draining         : creating a Queue is still allowed (a job that is still draining may need a queue it has not used yet) but creating a
+|                      WORKER throws: shutdown has begun, the worker list is closed once and a late worker would never be closed
+|   closing / closed: creating either throws, because nothing would ever close it
 | A test (tests/infrastructure/job-resource-registry.test.ts) fails if `new Queue(` / `new Worker(` appears anywhere else in src/.
 |--------------------------------------------------------------------------
 */
@@ -34,6 +36,9 @@ export class JobResourceRegistry {
     private assertCanCreate(kind: string, name: string): void {
         if (this.current === "closing" || this.current === "closed") {
             throw new Error(`Cannot create ${kind} "${name}": job resources are ${this.current} (the process is shutting down)`);
+        }
+        if (kind === "worker" && this.current !== "open") {
+            throw new Error(`Cannot create worker "${name}": job resources are ${this.current} (shutdown has begun; workers can only be created before it starts, queues may still be created while jobs drain)`);
         }
     }
 
@@ -127,6 +132,8 @@ export class JobResourceRegistry {
             finally { if (timer) clearTimeout(timer); }
         };
 
+        // From here no new worker can be registered (see assertCanCreate), so this one pass covers every worker that will ever exist.
+        if (this.current === "open") this.current = "draining";
         await Promise.all(this.workers().map(w => bounded("worker", w.name, () => w.close(opts.force))));
         // A job that was still draining may have created a queue after the loop above began, so repeat until nothing new appears.
         this.current = "draining";

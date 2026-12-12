@@ -125,12 +125,65 @@ describe("start-up", () => {
         assert.deepEqual(h.exits, [], "a start-up failure leaves the exit to worker.ts (exit 1)");
     });
 
-    it("a start-up that ignores the cancel signal and never stops cannot hold shutdown hostage: the wait is bounded, the problem is recorded, teardown still runs", async () => {
-        const h = harness({ config: { startupTimeoutMs: 30, shutdownTimeoutMs: 2_100, drainTimeoutMs: 50 } });   // stop-wait = 30% of what is left, ~630 ms
-        const began = Date.now();
-        await assert.rejects(h.lifecycle.start(() => new Promise<void>(() => {})), (e) => e instanceof StartupTimeoutError);
-        assert.ok(Date.now() - began < 1_500, "bounded");
-        assert.deepEqual(h.calls, ["pause", "drain-wait", "close-all(force=false)", "redis", "prisma", "sentry"]);
+    it("START-UP STILL PENDING PAST THE WAIT ALLOWANCE (timeout path): teardown NEVER begins underneath it - hard exit path, nothing closed, and the late completion finds Redis and the queues still open", async () => {
+        const h = harness({ config: { startupTimeoutMs: 30, shutdownTimeoutMs: 2_150, drainTimeoutMs: 50 } });   // wait allowance = 2150 - 2000 = ~150 ms
+        let finishRegistration!: () => void;
+        const gate = new Promise<void>(r => { finishRegistration = r; });
+        const outcome = h.lifecycle.start(async () => {
+            h.calls.push("register:begin");
+            await gate;                                       // an upsertJobScheduler that is still waiting for Redis well after the allowance
+            h.useResource("register:upsert-reply");
+            h.calls.push("register:end");
+        }).then(() => "resolved", (e) => e);
+
+        const err = await outcome;                            // deadline (30 ms) + allowance (~150 ms) pass; start() gives up
+        assert.ok(err instanceof StartupTimeoutError, "start() rejects with the ORIGINAL timeout error");
+        assert.deepEqual(h.calls, ["register:begin"], "the allowance ran out while the registration was still pending: NOTHING was paused, closed or disconnected");
+        assert.deepEqual(h.exits, [], "worker.ts's catch handler is what exits (1); the lifecycle did not tear anything down");
+
+        finishRegistration();                                 // the registration finally answers
+        await tick(50);
+        assert.deepEqual(h.calls, ["register:begin", "use(register:upsert-reply)", "register:end"], "it used Redis/the queue while they were still OPEN (no LATE-USE), and no teardown started afterwards either");
+    });
+
+    it("START-UP STILL PENDING PAST THE WAIT ALLOWANCE (signal path): exit 1 straight away, nothing torn down underneath the registration, repeat signals change nothing", async () => {
+        const h = harness({ config: { startupTimeoutMs: 5_000, shutdownTimeoutMs: 2_150, drainTimeoutMs: 50 } });
+        let finishRegistration!: () => void;
+        const gate = new Promise<void>(r => { finishRegistration = r; });
+        const outcome = h.lifecycle.start(async () => {
+            h.calls.push("register:begin");
+            await gate;
+            h.useResource("register:upsert-reply");
+        }).then(() => "resolved", (e) => e);
+        await tick(20);
+
+        h.signals.emit("SIGTERM");
+        await tick(80);                                       // inside the allowance (~150 ms): still waiting, nothing closed, no exit
+        h.signals.emit("SIGTERM");
+        assert.deepEqual(h.calls, ["register:begin"]);
+        assert.deepEqual(h.exits, []);
+
+        await tick(250);                                      // allowance exhausted -> hard exit
+        assert.deepEqual(h.exits, [1], "hard exit with code 1");
+        assert.deepEqual(h.calls, ["register:begin", "exit(1)"], "no pause, no close, no Redis or Prisma teardown, no flush - exit only");
+        assert.ok((await outcome) instanceof StartupInterruptedError);
+
+        finishRegistration();
+        await tick(50);
+        assert.deepEqual(h.calls, ["register:begin", "exit(1)", "use(register:upsert-reply)"], "teardown did not start later either; the registration was never cut off");
+        assert.ok(!h.calls.some(c => c.startsWith("LATE-USE")));
+    });
+
+    it("a registration that finishes INSIDE the wait allowance gets a normal, complete teardown afterwards (exit 0)", async () => {
+        const h = harness({ config: { startupTimeoutMs: 5_000, shutdownTimeoutMs: 2_600, drainTimeoutMs: 50 } });   // allowance ~600 ms
+        let finishRegistration!: () => void;
+        const gate = new Promise<void>(r => { finishRegistration = r; });
+        const outcome = h.lifecycle.start(async () => { await gate; h.useResource("register:upsert-reply"); }).then(() => "resolved", (e) => e);
+        await tick(10); h.signals.emit("SIGTERM");
+        await tick(200); finishRegistration();
+        assert.ok((await outcome) instanceof StartupInterruptedError);
+        await tick(30);
+        assert.deepEqual(h.calls, ["use(register:upsert-reply)", "pause", "drain-wait", "close-all(force=false)", "redis", "prisma", "sentry", "exit(0)"]);
     });
 
     it("can only be started once", async () => {

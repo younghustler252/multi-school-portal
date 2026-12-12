@@ -121,6 +121,37 @@ describe("real worker process (src/worker.ts)", { concurrency: false }, () => {
         assert.match(out, /Shutdown finished \(clean\)/);
     });
 
+    it("SIGTERM while a scheduler registration stays pending LONGER than the wait allowance: hard exit 1, no teardown underneath it (nothing closed, no Shutdown started), no use of a closed connection", async (t) => {
+        if (!redisUp) return t.skip("Redis is not reachable");
+        const w = run({ DELAY_SCHEDULER_QUEUE: "ledger-integrity", DELAY_SCHEDULER_MS: "9000", WORKER_SHUTDOWN_TIMEOUT_MS: "4000", WORKER_DRAIN_TIMEOUT_MS: "1000" }, [join(ROOT, "tests/helpers/delay-one-scheduler.cjs")]);   // allowance = 4000 - 2000 = 2 s
+        await w.waitFor("SCHEDULER_HELD ledger-integrity");
+        const sentAt = Date.now();
+        w.child.kill("SIGTERM");
+        const { code, signal } = await w.exited;
+        const out = w.out();
+        assert.equal(signal, null, out.slice(-1500));
+        assert.equal(code, 1, out.slice(-2000));
+        assert.ok(Date.now() - sentAt < 6_000, "exited at the end of the allowance, not after the 9 s registration");
+        assert.match(out, /WITHOUT closing workers, queues, Redis or the databases/);
+        assert.doesNotMatch(out, /Shutdown started \(/, "teardown never began");
+        assert.doesNotMatch(out, /Shutdown finished/);
+        assert.doesNotMatch(out, /SCHEDULER_DONE|LATE_USE_AFTER_CLOSE|Connection is closed/i);
+    });
+
+    it("START-UP TIMEOUT while a registration stays pending longer than the wait allowance: the original timeout error is reported, exit 1, and nothing was closed underneath the registration", async (t) => {
+        if (!redisUp) return t.skip("Redis is not reachable");
+        const w = run({ DELAY_SCHEDULER_QUEUE: "ledger-integrity", DELAY_SCHEDULER_MS: "12000", WORKER_STARTUP_TIMEOUT_MS: "1000", WORKER_SHUTDOWN_TIMEOUT_MS: "4000", WORKER_DRAIN_TIMEOUT_MS: "1000" }, [join(ROOT, "tests/helpers/delay-one-scheduler.cjs")]);
+        const { code, ms } = await w.exited;
+        const out = w.out();
+        assert.equal(code, 1, out.slice(-2000));
+        assert.ok(ms < 9_000, "did not wait for the 12 s registration");
+        assert.match(out, /did not finish within 1000 ms/);
+        assert.match(out, /Worker process failed to start:/);
+        assert.match(out, /WITHOUT closing workers, queues, Redis or the databases/);
+        assert.doesNotMatch(out, /Shutdown started \(|Shutdown finished/);
+        assert.doesNotMatch(out, /SCHEDULER_DONE|LATE_USE_AFTER_CLOSE|Connection is closed|Worker process started/i);
+    });
+
     it("START-UP FAILURE: Redis unreachable -> start-up fails at WORKER_STARTUP_TIMEOUT_MS instead of hanging, cleans up and exits 1", async (t) => {
         if (!redisUp) return t.skip("Redis is not reachable");
         const w = run({ REDIS_PORT: "1", WORKER_STARTUP_TIMEOUT_MS: "1500", WORKER_SHUTDOWN_TIMEOUT_MS: "5000", WORKER_DRAIN_TIMEOUT_MS: "1000" });
