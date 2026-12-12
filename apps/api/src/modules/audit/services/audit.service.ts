@@ -3,7 +3,7 @@ import { ActorType }        from "../domain/audit.enums";
 import { RequestContext } from "../../../shared/context/request-context";
 import { auditFailureSink } from "./audit-failure-reporter";
 import { redactAuditValue } from "./audit-redaction";
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { TenantContext } from "../../../infrastructure/database/prisma/tenant.context";
 import { IAuditOutboxRepository } from "../repositories/audit-outbox.repository";
 
@@ -28,6 +28,14 @@ import { IAuditOutboxRepository } from "../repositories/audit-outbox.repository"
 |--------------------------------------------------------------------------
 */
 
+/** A UUID that depends only on `key` (sha-256 shaped into the UUID layout, version 5 style). */
+function deterministicUuid(key: string): string {
+    const h = createHash("sha256").update(`audit:${key}`).digest();
+    h[6] = (h[6] & 0x0f) | 0x50; h[8] = (h[8] & 0x3f) | 0x80;
+    const x = h.subarray(0, 16).toString("hex");
+    return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
+}
+
 export interface LogParams {
     userId?:            string;
     schoolId?:          string | null;
@@ -44,6 +52,8 @@ export interface LogParams {
     ipAddress?:         string;
     userAgent?:         string;
     metadata?:          any;
+    /** Background jobs: the same key always produces the same entry id, so a replayed job cannot write the entry twice. */
+    idempotencyKey?:    string;
 }
 
 export class AuditService {
@@ -66,7 +76,9 @@ export class AuditService {
             return;
         }
         try {
-            await this.auditRepository.create(this.buildRow(params));
+            const row = this.buildRow(params);
+            if (params.idempotencyKey) await this.auditRepository.createManyIdempotent([row]);   // same key, same id: a replay is skipped
+            else await this.auditRepository.create(row);
         } catch (err) {
             // Never let audit logging crash the main request, but say why it failed
             console.error(`⚠️  Audit log failed (${params.action}): ${(err as Error).message}`);
@@ -91,7 +103,7 @@ export class AuditService {
             };
 
             return {
-                id:                randomUUID(),
+                id:                params.idempotencyKey ? deterministicUuid(params.idempotencyKey) : randomUUID(),
                 createdAt:         new Date().toISOString(),
                 userId:            params.userId ?? (inherit ? ctx?.userId : undefined) ?? null,
                 actorMembershipId: params.actorMembershipId ?? (inherit ? ctx?.membershipId : undefined) ?? null,

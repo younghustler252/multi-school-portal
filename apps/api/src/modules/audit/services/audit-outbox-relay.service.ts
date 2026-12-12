@@ -3,6 +3,8 @@ import { IAuditRepository } from "../repositories/audit.repository";
 import { IAuditOutboxRepository, OutboxRow } from "../repositories/audit-outbox.repository";
 import { auditFailureSink } from "./audit-failure-reporter";
 import { TenantContext } from "../../../infrastructure/database/prisma/tenant.context";
+import { runSchoolSweep, SweepRunControl, SweepSource } from "../../../infrastructure/jobs/sweep/school-sweep";
+import { sweepDefaults } from "../../../infrastructure/jobs/sweep/sweep-settings";
 
 /*
 |--------------------------------------------------------------------------
@@ -54,6 +56,31 @@ export class AuditOutboxRelay {
                 auditFailureSink.report(err, { source: "audit", action: "audit.outbox.relay", schoolId: s.id });
             }
         }
+        return out;
+    }
+
+    /**
+     * One sweep occurrence (R0.6): every eligible school's outbox is drained, schools read in keyset pages and worked a few at a
+     * time (never more than the shared sweep limit). One school failing or being slow never stops the others. Replay-safe: rows are
+     * claimed with a lease and delivered idempotently, so a retry after a restart only does the work that is still left.
+     */
+    async drainSweep(source: SweepSource, control: SweepRunControl = {}): Promise<RelaySummary> {
+        const out: RelaySummary = { schools: 0, delivered: 0, failed: 0, crashedSchools: [] };
+        const report = await runSchoolSweep({
+            sweep: "audit-outbox", source,
+            ...sweepDefaults(control), job: control.job, shouldStop: control.shouldStop,
+            runSchool: async () => {
+                const r = await this.drainCurrentSchool();
+                out.delivered += r.delivered; out.failed += r.failed;
+            },
+            onFailure: async (school, err) => {
+                out.crashedSchools.push(school.id);
+                console.error(`⚠️  Audit outbox relay failed for school ${school.id}: ${(err as Error).message}`);
+                auditFailureSink.report(err, { source: "audit", action: "audit.outbox.relay", schoolId: school.id });
+            },
+        });
+        out.schools = report.discovered;
+        out.crashedSchools.sort();
         return out;
     }
 

@@ -7,6 +7,7 @@ import { env } from "./config/env";
 import { initContainer } from "./container";
 import { initWorkers } from "./infrastructure/jobs/index";
 import { initSentry, Sentry } from "./infrastructure/monitoring/sentry";
+import { getSweepRuntime } from "./infrastructure/jobs/sweep/sweep-settings";
 import { initSchedulers } from "./infrastructure/jobs/schedulers";
 import { redisConnection } from "./infrastructure/jobs/connection";
 import { jobResources } from "./infrastructure/jobs/lifecycle/resource-registry";
@@ -39,6 +40,7 @@ const startWorker = async (): Promise<void> => {
 
         initSentry("worker");
 
+        getSweepRuntime();                       // bad sweep settings stop start-up with a clear message (R0.6)
         throwIfCancelled();                      // nothing new is created once a stop has been requested
         initWorkers();
         await jobResources.waitUntilWorkersReady({ signal });
