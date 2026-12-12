@@ -30,3 +30,23 @@ There are no non-database backfill tests: all backfill tests need PostgreSQL. Ru
 ## 4. Limits
 
 `prisma validate` and the migrate drift check could not run locally (Prisma schema-engine download returns HTTP 403); CI must run them. No tenant migration was run anywhere. The R0.2 fail-closed gate remains unproven (see the Rollout section of `docs/backend/modules/report-cards.md`).
+
+---
+
+## Deep review follow-up (code commit `d1441fa4978e9d433715d7b57a96a5a77a12e936`)
+
+Corrections: (1) both report-card DB test files and their cleanup now open the database only through `connectSafeTestDatabase`, which calls the exported `assertSafeDatabase` (database name must contain `test`) before any Pool, connection, schema or migration; (2) inventory classifies every non-null `unpublishReason` as B4 regardless of status or snapshot, reports `b4Backfillable`/`b4Unusable` and lists unusable B4 cards (`b4_snapshot_missing`/`b4_snapshot_invalid`); they are never inserted. While testing, a defect was found and fixed: the snapshot-validity predicate evaluated to NULL (not false) for NULL snapshots, so `NOT valid` was not true for them; it is now `coalesce(..., false)`.
+
+Environment: PostgreSQL 16, disposable database `schoolos_test`, timezone UTC. No live school database and no tenant migration were used. 48 leftover `test_rc_*` schemas from earlier interrupted local runs were dropped from the disposable test database.
+
+| Command (from `apps/api`) | Result |
+|---|---|
+| `npx tsx --import ./tests/setup/env.ts --test --test-reporter=spec tests/helpers/test-database-guard.test.ts tests/report-cards/backfill.db.test.ts tests/report-cards/revision-integrity.db.test.ts` | tests 44, pass 44, fail 0, skipped 0 (4 guard + 18 backfill + 22 integrity) |
+| `TEST_DATABASE_URL=postgres://...:5432/schoolos` (unsafe name) with the two DB files | refused with `Refusing to run: the database name "schoolos" must contain the word "test"`; pass 0; no schema created |
+| `npm run typecheck` | exit 0 |
+| `npx tsc --outDir /tmp/claude-0/build-check` (build check) | exit 0 |
+| `npm test` | tests 2296, pass 2296, fail 0, skipped 0 |
+
+New tests: guard (unsafe names refused for every URL shape, safe names accepted, `connectSafeTestDatabase` refuses before connecting, and reaches the network only for a safe name); B4 precedence (draft/generated/published/sent B4 with NULL or malformed snapshots: inventory totals, anomaly count, unclassified reasons, no revision or pointer fabricated, reconcile count); published B4 with a NULL snapshot still fails reconcile despite a released revision and pointer. All earlier B1-B4, idempotency, pointer and B4-with-pointer tests are retained and pass.
+
+Still blocked: `prisma validate` and the migrate drift check cannot run locally (schema-engine download returns HTTP 403); not marked passed. R0.2 remains unproven.
