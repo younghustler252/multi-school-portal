@@ -95,7 +95,7 @@ export class JobResourceRegistry {
         });
     }
 
-    /** Stops handing out new work: every worker stops fetching jobs. Jobs already running continue. Creating resources is still allowed. */
+    /** Stops handing out new work: every worker stops fetching jobs. Jobs already running continue. Creating queues is still allowed during draining, but creating workers is rejected once draining begins. */
     async stopAcceptingWork(): Promise<void> {
         if (this.current === "open") this.current = "draining";
         const results = await Promise.allSettled(this.workers().map(w => w.pause(true)));
