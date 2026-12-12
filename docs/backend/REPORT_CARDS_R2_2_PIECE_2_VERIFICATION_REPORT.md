@@ -1,0 +1,32 @@
+# R2.2 Piece 2 - verification report
+
+Code under test: commit `c6b6165` (B4 reconciliation correction). No implementation change was made for this report.
+
+## Environment (no secrets)
+
+- PostgreSQL 16, local disposable database `schoolos_test` (name contains `test`), timezone UTC. Variables used: `TEST_DATABASE_URL` (plus `DATABASE_URL`, `NODE_ENV=test`, `TZ=UTC`). Redis is not installed; the suite does not need it. No school database was touched.
+- Each backfill test creates its own throwaway schema, applies every tenant migration older than `20261211090000_report_card_revisions`, seeds legacy cards, applies ONLY the expand migration, then runs the backfill with real `BEGIN`/`COMMIT`. The deferred pointer constraint triggers therefore fire at real commit. Schemas are dropped afterwards.
+
+## 1. Populated-school PostgreSQL suite (run from `apps/api`)
+
+`npx tsx --import ./tests/setup/env.ts --test --test-reporter=spec tests/report-cards/backfill.db.test.ts tests/report-cards/revision-integrity.db.test.ts`
+
+Result: tests 38, suites 2, pass 38, fail 0, cancelled 0, skipped 0, todo 0 (16 backfill + 22 integrity).
+
+## 2. The B4 regression test executes and is effective
+
+- Executed (not skipped): `reconcile fails a published/sent B4 card even when a released revision and releasedRevisionId exist (a pointer never overrides B4)` - passed. It builds a published card with an `unpublishReason`, a valid released revision and `releasedRevisionId`; asserts `published_without_released_revision` count = 1; clears `unpublishReason`; asserts reconcile passes.
+- Mutation check: with the pre-correction predicate temporarily restored, that test failed (pass 0, fail 1). The fix was restored afterwards (working tree clean before this report).
+- The B4 backfill test `B4: any card with an unpublishReason becomes a draft revision, published or not...` passed: published, sent and generated B4 cards get a `draft` revision, no released pointer, no `releasedAt`/`releasedById`/`releaseId`, and no actions.
+
+## 3. Non-DB commands
+
+There are no non-database backfill tests: all backfill tests need PostgreSQL. Run instead:
+
+- `npm run typecheck` (`tsc --noEmit`): exit 0, no errors.
+- Build check: `npx tsc --outDir /tmp/claude-0/build-check` (the `npm run build` command, emitted outside the repo): exit 0; `report-card-backfill.js` emitted.
+- Full suite `npm test` (`tsx --test`, `tests/**/*.test.ts`): tests 2290, pass 2290, fail 0, skipped 0.
+
+## 4. Limits
+
+`prisma validate` and the migrate drift check could not run locally (Prisma schema-engine download returns HTTP 403); CI must run them. No tenant migration was run anywhere. The R0.2 fail-closed gate remains unproven (see the Rollout section of `docs/backend/modules/report-cards.md`).
