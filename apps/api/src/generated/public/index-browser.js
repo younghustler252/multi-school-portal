@@ -159,6 +159,16 @@ exports.Prisma.SchoolScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.SchoolTimezoneHistoryScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  timezone: 'timezone',
+  effectiveFrom: 'effectiveFrom',
+  effectiveTo: 'effectiveTo',
+  changedById: 'changedById',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.SchoolDocumentScalarFieldEnum = {
   id: 'id',
   schoolId: 'schoolId',
@@ -991,6 +1001,7 @@ exports.LedgerAccountType = exports.$Enums.LedgerAccountType = {
 
 exports.Prisma.ModelName = {
   School: 'School',
+  SchoolTimezoneHistory: 'SchoolTimezoneHistory',
   SchoolDocument: 'SchoolDocument',
   User: 'User',
   UserSchool: 'UserSchool',

@@ -1,0 +1,132 @@
+# Analytics API Contract (Proposal)
+
+> **Status:** Revision 6 (R5.1 Part 1: Foundation). **Implemented now: `GET /analytics/capabilities` only**, with the registries, entitlement defaults, time zone history and access guard behind it. The report endpoints (basic school reports, academics, finance, CSV exports) are **specified here and not implemented**; they arrive in R5.1 Parts 2 and 3, one reviewed and merged PR at a time. Platform analytics is Stage 4 and not started. Envelopes verified against `shared/utils/api-response.ts`. Part numbers map to the earlier checkpoint stages: Part 1 = stage 1, Part 2 = stage 2, Part 3 = stage 3.
+
+## Routes
+
+School (host-resolved tenant; guards: `authenticate`, `requireTenant`, `requirePermission`, entitlement):
+
+| Route | Entitlement | Permission |
+|---|---|---|
+| `GET /analytics/capabilities` | none (authenticated) | `analytics.view` or any analytics key |
+| `GET /analytics/overview` | `analytics.basic` | `analytics.view` |
+| `GET /analytics/students` | `analytics.basic` | `analytics.view` + `students.view` |
+| `GET /analytics/staff` | `analytics.basic` | `analytics.view` + `staff.view` |
+| `GET /analytics/attendance` | `analytics.basic` (trends/class: `analytics.attendance`) | `analytics.view` + `attendance.view` |
+| `GET /analytics/academics` | `analytics.academic` | `analytics.view` + `grades.view` |
+| `GET /analytics/finance` | `analytics.finance` + `modules.fees` | `analytics.finance.view` + `fees.reports.view` |
+| `GET /analytics/admissions` | n/a | returns `available: false` until a source exists |
+| `GET /analytics/exports/:key` | `analytics.exports` | `analytics.export` + the report's own permission |
+
+Platform (admin host, **Stage 4, not implemented**): `GET /platform/analytics/{overview,users,schools,subscriptions}`. Its permission, `platform.analytics.view`, is **not registered** yet: it is an open owner decision (R-07) and is added together with Stage 4.
+
+## Query parameters (school)
+
+`from`, `to` (school-local `YYYY-MM-DD`, half-open `[from, to)`), `granularity` (`day|week|month`), `weekStart` (`monday` default), `branchId`, `classId`, `termId`, `compareTo` (`previous_period`), `page`, `limit` for detail lists (existing convention: default 20, max 100). `schoolId` is **never** accepted; tenant comes from the host.
+
+## Response shape
+
+Success follows the existing envelope `{ success, message, data }`; paginated detail lists add `meta { total, page, limit, totalPages, hasNext, hasPrev }`.
+
+```json
+{
+  "success": true,
+  "message": "Attendance analytics retrieved successfully",
+  "data": {
+    "period": { "from": "2026-11-01", "to": "2026-12-01", "timezone": "Africa/Lagos", "utcFrom": "2026-10-31T23:00:00.000Z", "utcTo": "2026-11-30T23:00:00.000Z" },
+    "scope": { "level": "ALL|BRANCH|ASSIGNED", "branchIds": [] },
+    "metrics": { "attendanceRate": { "value": 94.2, "available": true } },
+    "series": [],
+    "dataQuality": [],
+    "generatedAt": "2026-11-21T09:00:00.000Z"
+  }
+}
+```
+
+- Money: integer kobo strings. Unavailable metric: `{ value: null, available: false, reason }`. Zero is `value: 0`.
+- Platform responses add `coverage: { schoolsTotal, schoolsReadable, schoolsFailed }` and `partial: true` when any school could not be read; failed school ids are returned to platform admins only.
+- Admissions returns `available: false, reason: "no_source_data"`.
+
+Error responses follow `{ success: false, message, code, details? }`; clients branch on `code`.
+
+## Error codes (stable)
+
+| Code | HTTP | When |
+|---|---|---|
+| `FEATURE_NOT_AVAILABLE` | 403 | entitlement missing (existing) |
+| `PERMISSION_DENIED` | 403 | permission missing (existing) |
+| `ANALYTICS_LOOKBACK_EXCEEDED` | 403 | `from` earlier than plan lookback; details: `limitDays` |
+| `ANALYTICS_RANGE_TOO_LARGE` | 403 | range longer than plan maximum; details: `limitDays` |
+| `ANALYTICS_EXPORT_ROWS_EXCEEDED` | 403 | export larger than plan row limit; details: `limitRows` |
+| `ANALYTICS_INVALID_RANGE` | 400 | bad dates, `from >= to`, future period |
+| `ANALYTICS_TIMEZONE_CHANGE_IN_RANGE` | 409 | range spans a school timezone change and splitting is not requested (decision D5) |
+| `ANALYTICS_PARTIAL_RESULT` | n/a | not an error: `partial: true` on platform responses |
+| `ANALYTICS_BRANCH_FORBIDDEN` | 403 | branch outside the caller's scope |
+| `VALIDATION_ERROR` | 400 | existing |
+| `RATE_LIMITED` | 429 | existing |
+
+## Capabilities (`GET /analytics/capabilities`)
+
+Returns, for the current school and caller: which analytics areas are entitled, the numeric limits (`lookbackDays`, `maxDateRangeDays`, `maxExportRows`), which analytics permissions and scopes the caller holds, and the school's timezone. `/users/me/permissions` is **not changed**.
+
+## Open items
+
+- **D5:** ranges spanning a timezone change: recommend splitting by effective period and returning one series per zone; reject only if the caller asks for a single bucket.
+- **D13:** branch-scoped Finance Analytics (needs a new scoped permission); v1 is school-wide finance only.
+- **D14:** payment day source: `paidAt` rule in audit section 14, or the journal entry date.
+
+## Implementation status
+
+| Route | Part | State |
+|---|---|---|
+| `GET /analytics/capabilities` | 1 | **implemented** (any analytics permission; not plan-gated) |
+| `GET /analytics/overview`, `/students`, `/enrolments`, `/staff`, `/attendance` | 2 | specified, **not implemented** (404 today) |
+| `GET /analytics/academics`, `/finance`, `/exports/:key` | 3 | specified, **not implemented** (404 today) |
+| `GET /platform/analytics/*` | 4 | not started; `platform.analytics.view` not registered |
+
+**Capabilities until the reports exist:** every area the person is permitted and the plan includes reads `{ available: false, reason: "not_released" }`, so a client never links to a screen that returns 404. Precedence: `permission_missing`, then `plan_not_included`, then `not_released`. Each later part releases its areas by adding them to `RELEASED_AREAS`.
+
+**Guard order for every report route:** `authenticate`, `requireTenant`, `requireAnalytics(area)` (permission, then plan entitlement), then `resolveRange` (lookback, maximum range, future dates) **before** any query runs.
+
+**Error codes implemented (Part 1):** `ANALYTICS_INVALID_RANGE` (400), `ANALYTICS_LOOKBACK_EXCEEDED` (403), `ANALYTICS_RANGE_TOO_LARGE` (403), `ANALYTICS_TOO_MANY_BUCKETS` (400), `ANALYTICS_BRANCH_FORBIDDEN` (403), `ANALYTICS_EXPORT_ROWS_EXCEEDED` (403, used from Part 3), plus the existing `FEATURE_NOT_AVAILABLE` and `PERMISSION_DENIED`. `ANALYTICS_TIMEZONE_CHANGE_IN_RANGE` is **not used**: decision 3 splits such ranges into segments instead of refusing them.
+
+**Period shape (final):** responses carry `period.segments[]`, one per time zone the school used in the range, each with its local dates and half-open UTC bounds; segments tile time exactly. Types are in `packages/contracts/src/analytics.ts`.
+
+**Capabilities response:** see `AnalyticsCapabilities` in the contracts package. Day grouping is capped at 400 points per report.
+
+**Role grants (staged; accurate for the whole rollout):** Part 1 introduces **no role-template grants** and does not modify role templates. The keys `analytics.view`, `analytics.finance.view` and `analytics.export` are registered; the school admin holds them through the all-access template and any other role receives them through the role editor. Later parts propose exactly these template grants, **each pending owner approval** and each with an exact entry in the Events regression guard: Part 2 `principal` `analytics.view` `ALL` and `branch_principal` `analytics.view` `BRANCH`; Part 3 `bursar` `analytics.finance.view` `ALL`. No template receives `analytics.export`. Templates are editable, so existing schools do not receive a new grant automatically: it needs `sync:registries` then `sync:school-roles` (dry-run first). The earlier statement that no role template was changed described only the checkpoint's first stage and must not be read as covering the full rollout.
+
+## Part 2 (specification, not implemented): basic school reports
+
+All take the query `from`, `to` (school-local `YYYY-MM-DD`, `to` exclusive; omit both for the month so far), optional `granularity` (`day|week|month`, trend series), `weekStart`, and `branchId` (narrows only). Types: `packages/contracts/src/analytics.ts`.
+
+| Endpoint | Area | Also needs | Returns |
+|---|---|---|---|
+| `GET /analytics/overview` | overview | nothing (each section needs its own module permission) | `sections.students / staff / attendance / accounts`; a section the caller may not see is `{ available:false, reason }` |
+| `GET /analytics/students` | students | `students.view` | headcount snapshot (active, inactive, graduated) and `byBranch` |
+| `GET /analytics/enrolments` | enrolments | `enrolment.view`, `students.view` | `newEnrolments` with previous-period comparison, current-term status counts, optional `series`, `dataQuality` |
+| `GET /analytics/staff` | staff | `staff.view` at all-school or branch scope | active staff, `newStaff` comparison, exits, `byBranch`, optional `series` |
+| `GET /analytics/attendance` | attendance | `attendance.view` | summary, `rate` comparison, `byBranch`, optional `series`, `dataQuality` |
+
+**Rules that apply to every report**
+- **Authorization order:** authenticate, tenant, analytics permission, plan entitlement, then the underlying module permission, then the range checks. A person sees the **intersection** of the analytics scope and the module scope. A branch filter outside the caller's branches is `ANALYTICS_BRANCH_FORBIDDEN`; a class-scoped teacher cannot choose a branch.
+- **Plan limits run before any query:** lookback and maximum range are separate limits; an out-of-range request is refused with the limit in the error, never shortened.
+- **Trend `series` is an advanced feature:** requesting `granularity` on a plan without `analytics.advanced` (staff, enrolments) or `analytics.attendance` (attendance) returns `FEATURE_NOT_AVAILABLE`. Without `granularity` the report is the basic summary. Series are returned per timezone segment; day groupings are capped at 400 points.
+- **Previous period** is the same length immediately before. If it is older than the plan's lookback the comparison is withheld (`previousAvailable:false`, `previousReason:"beyond_plan_lookback"`), never shown partly. A previous value of 0 gives `changePct: null`.
+- **Zero vs unavailable:** a real zero is `{ value: 0, available: true }`. A school with no current term gets `currentTerm: { available:false, reason:"no_current_term" }`. No attendance in the period gives `rate: null` with zero counts.
+- **Enrolments are recorded data, not a definitive admission figure.** The response says so: `basis: "first_recorded_enrolment"`, `isDefinitiveAdmissionFigure: false`, and `dataQuality` carries `ENROLMENT_RECORDED_NOT_ADMISSION` (always), `ENROLMENT_STATUS_HAS_NO_HISTORY` (always) and `ENROLMENT_BULK_RECORDING_DETECTED` (when one day holds at least half of at least 20 records). Display those notes next to the figure.
+- **Capabilities** marks areas whose endpoints are not built yet as `not_released` (in force from Part 1; see Implementation status).
+
+## Part 3 (specification, not implemented): academics, finance, exports
+
+| Endpoint | Area | Also needs | Notes |
+|---|---|---|---|
+| `GET /analytics/academics?termId&branchId&classId&subjectId` | academics (`analytics.academic`) | `grades.view` | one term, not a date range; default the current term |
+| `GET /analytics/finance?from&to&granularity&weekStart` | finance (`analytics.finance` and fee management) | `analytics.finance.view` and `fees.reports.view`, both school-wide | strict query: `branchId` is refused; money is whole kobo as strings |
+| `GET /analytics/exports/:key` | export (`analytics.exports`) | `analytics.export` plus the exported report's own access | returns `text/csv`, not the JSON envelope |
+
+**Export keys:** `enrolments-trend`, `staff-trend`, `attendance-trend`, `attendance-by-branch`, `academics-by-class`, `academics-by-subject`, `finance-collections`, `finance-summary`. Trend exports default to monthly. Headers: `Content-Disposition`, `Cache-Control: no-store`, `X-Analytics-Generated-At`, `X-Analytics-Period`, `X-Analytics-Rows`, `X-Analytics-Time-Zone`. Errors: `NOT_FOUND` for an unknown key, `ANALYTICS_EXPORT_ROWS_EXCEEDED` above the plan's row limit (never truncated), the usual range and permission errors. Rate limit: 10 per user per minute.
+
+**Academics rules:** only published and locked sheets count (`overall.sheetsNotPublished` says how many do not); a pass is decided by the scale frozen on the sheet; a term that ended before the plan's lookback is `ANALYTICS_LOOKBACK_EXCEEDED`; earlier terms beyond it are hidden from `trend` with `ACADEMICS_TREND_LIMITED_BY_PLAN`; an unknown `termId` is `NOT_FOUND`; no current term returns `term: null`.
+
+**Finance rules:** `dateBasis: "journal_entry_date"` (see audit section 26). Received, reversed and refunded are each counted on the day they are posted; `netReceivedKobo` = received - reversed - refunded. `collectionRate` is null with `nothing_invoiced` when nothing was invoiced. A school with no finance data returns zeros, not an error.

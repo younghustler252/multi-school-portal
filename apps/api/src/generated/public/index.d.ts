@@ -19,6 +19,11 @@ export type PrismaPromise<T> = $Public.PrismaPromise<T>
  */
 export type School = $Result.DefaultSelection<Prisma.$SchoolPayload>
 /**
+ * Model SchoolTimezoneHistory
+ * 
+ */
+export type SchoolTimezoneHistory = $Result.DefaultSelection<Prisma.$SchoolTimezoneHistoryPayload>
+/**
  * Model SchoolDocument
  * 
  */
@@ -854,6 +859,16 @@ export class PrismaClient<
   get school(): Prisma.SchoolDelegate<ExtArgs, ClientOptions>;
 
   /**
+   * `prisma.schoolTimezoneHistory`: Exposes CRUD operations for the **SchoolTimezoneHistory** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more SchoolTimezoneHistories
+    * const schoolTimezoneHistories = await prisma.schoolTimezoneHistory.findMany()
+    * ```
+    */
+  get schoolTimezoneHistory(): Prisma.SchoolTimezoneHistoryDelegate<ExtArgs, ClientOptions>;
+
+  /**
    * `prisma.schoolDocument`: Exposes CRUD operations for the **SchoolDocument** model.
     * Example usage:
     * ```ts
@@ -1650,6 +1665,7 @@ export namespace Prisma {
 
   export const ModelName: {
     School: 'School',
+    SchoolTimezoneHistory: 'SchoolTimezoneHistory',
     SchoolDocument: 'SchoolDocument',
     User: 'User',
     UserSchool: 'UserSchool',
@@ -1700,7 +1716,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "school" | "schoolDocument" | "user" | "userSchool" | "otp" | "refreshToken" | "invite" | "plan" | "subscription" | "coupon" | "subscriptionInvoice" | "subscriptionInvoiceItem" | "paymentAttempt" | "capturedPaymentException" | "paymentMethod" | "webhookEvent" | "billingNotice" | "platformSequence" | "platformRole" | "platformRolePermission" | "platformMember" | "platformMemberRole" | "permissionDefinition" | "roleTemplate" | "roleTemplatePermission" | "featureDefinition" | "planEntitlement" | "schoolEntitlementOverride" | "settingDefinition" | "messageTemplate" | "auditLog" | "platformNotification" | "platformNotificationRecipient" | "platformSettings" | "feedback" | "ledgerAccountTemplate"
+      modelProps: "school" | "schoolTimezoneHistory" | "schoolDocument" | "user" | "userSchool" | "otp" | "refreshToken" | "invite" | "plan" | "subscription" | "coupon" | "subscriptionInvoice" | "subscriptionInvoiceItem" | "paymentAttempt" | "capturedPaymentException" | "paymentMethod" | "webhookEvent" | "billingNotice" | "platformSequence" | "platformRole" | "platformRolePermission" | "platformMember" | "platformMemberRole" | "permissionDefinition" | "roleTemplate" | "roleTemplatePermission" | "featureDefinition" | "planEntitlement" | "schoolEntitlementOverride" | "settingDefinition" | "messageTemplate" | "auditLog" | "platformNotification" | "platformNotificationRecipient" | "platformSettings" | "feedback" | "ledgerAccountTemplate"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -1775,6 +1791,80 @@ export namespace Prisma {
           count: {
             args: Prisma.SchoolCountArgs<ExtArgs>
             result: $Utils.Optional<SchoolCountAggregateOutputType> | number
+          }
+        }
+      }
+      SchoolTimezoneHistory: {
+        payload: Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>
+        fields: Prisma.SchoolTimezoneHistoryFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.SchoolTimezoneHistoryFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.SchoolTimezoneHistoryFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          findFirst: {
+            args: Prisma.SchoolTimezoneHistoryFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.SchoolTimezoneHistoryFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          findMany: {
+            args: Prisma.SchoolTimezoneHistoryFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>[]
+          }
+          create: {
+            args: Prisma.SchoolTimezoneHistoryCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          createMany: {
+            args: Prisma.SchoolTimezoneHistoryCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.SchoolTimezoneHistoryCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>[]
+          }
+          delete: {
+            args: Prisma.SchoolTimezoneHistoryDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          update: {
+            args: Prisma.SchoolTimezoneHistoryUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          deleteMany: {
+            args: Prisma.SchoolTimezoneHistoryDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.SchoolTimezoneHistoryUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.SchoolTimezoneHistoryUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>[]
+          }
+          upsert: {
+            args: Prisma.SchoolTimezoneHistoryUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$SchoolTimezoneHistoryPayload>
+          }
+          aggregate: {
+            args: Prisma.SchoolTimezoneHistoryAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateSchoolTimezoneHistory>
+          }
+          groupBy: {
+            args: Prisma.SchoolTimezoneHistoryGroupByArgs<ExtArgs>
+            result: $Utils.Optional<SchoolTimezoneHistoryGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.SchoolTimezoneHistoryCountArgs<ExtArgs>
+            result: $Utils.Optional<SchoolTimezoneHistoryCountAggregateOutputType> | number
           }
         }
       }
@@ -4492,6 +4582,7 @@ export namespace Prisma {
   }
   export type GlobalOmitConfig = {
     school?: SchoolOmit
+    schoolTimezoneHistory?: SchoolTimezoneHistoryOmit
     schoolDocument?: SchoolDocumentOmit
     user?: UserOmit
     userSchool?: UserSchoolOmit
@@ -4616,6 +4707,7 @@ export namespace Prisma {
     feedback: number
     subscriptionInvoices: number
     paymentMethods: number
+    timezoneHistory: number
   }
 
   export type SchoolCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -4628,6 +4720,7 @@ export namespace Prisma {
     feedback?: boolean | SchoolCountOutputTypeCountFeedbackArgs
     subscriptionInvoices?: boolean | SchoolCountOutputTypeCountSubscriptionInvoicesArgs
     paymentMethods?: boolean | SchoolCountOutputTypeCountPaymentMethodsArgs
+    timezoneHistory?: boolean | SchoolCountOutputTypeCountTimezoneHistoryArgs
   }
 
   // Custom InputTypes
@@ -4702,6 +4795,13 @@ export namespace Prisma {
    */
   export type SchoolCountOutputTypeCountPaymentMethodsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: PaymentMethodWhereInput
+  }
+
+  /**
+   * SchoolCountOutputType without action
+   */
+  export type SchoolCountOutputTypeCountTimezoneHistoryArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SchoolTimezoneHistoryWhereInput
   }
 
 
@@ -5561,6 +5661,7 @@ export namespace Prisma {
     feedback?: boolean | School$feedbackArgs<ExtArgs>
     subscriptionInvoices?: boolean | School$subscriptionInvoicesArgs<ExtArgs>
     paymentMethods?: boolean | School$paymentMethodsArgs<ExtArgs>
+    timezoneHistory?: boolean | School$timezoneHistoryArgs<ExtArgs>
     _count?: boolean | SchoolCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["school"]>
 
@@ -5692,6 +5793,7 @@ export namespace Prisma {
     feedback?: boolean | School$feedbackArgs<ExtArgs>
     subscriptionInvoices?: boolean | School$subscriptionInvoicesArgs<ExtArgs>
     paymentMethods?: boolean | School$paymentMethodsArgs<ExtArgs>
+    timezoneHistory?: boolean | School$timezoneHistoryArgs<ExtArgs>
     _count?: boolean | SchoolCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type SchoolIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
@@ -5709,6 +5811,7 @@ export namespace Prisma {
       feedback: Prisma.$FeedbackPayload<ExtArgs>[]
       subscriptionInvoices: Prisma.$SubscriptionInvoicePayload<ExtArgs>[]
       paymentMethods: Prisma.$PaymentMethodPayload<ExtArgs>[]
+      timezoneHistory: Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -6150,6 +6253,7 @@ export namespace Prisma {
     feedback<T extends School$feedbackArgs<ExtArgs> = {}>(args?: Subset<T, School$feedbackArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$FeedbackPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     subscriptionInvoices<T extends School$subscriptionInvoicesArgs<ExtArgs> = {}>(args?: Subset<T, School$subscriptionInvoicesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SubscriptionInvoicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     paymentMethods<T extends School$paymentMethodsArgs<ExtArgs> = {}>(args?: Subset<T, School$paymentMethodsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PaymentMethodPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    timezoneHistory<T extends School$timezoneHistoryArgs<ExtArgs> = {}>(args?: Subset<T, School$timezoneHistoryArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -6824,6 +6928,30 @@ export namespace Prisma {
   }
 
   /**
+   * School.timezoneHistory
+   */
+  export type School$timezoneHistoryArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    where?: SchoolTimezoneHistoryWhereInput
+    orderBy?: SchoolTimezoneHistoryOrderByWithRelationInput | SchoolTimezoneHistoryOrderByWithRelationInput[]
+    cursor?: SchoolTimezoneHistoryWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: SchoolTimezoneHistoryScalarFieldEnum | SchoolTimezoneHistoryScalarFieldEnum[]
+  }
+
+  /**
    * School without action
    */
   export type SchoolDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -6839,6 +6967,1095 @@ export namespace Prisma {
      * Choose, which related nodes to fetch as well
      */
     include?: SchoolInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model SchoolTimezoneHistory
+   */
+
+  export type AggregateSchoolTimezoneHistory = {
+    _count: SchoolTimezoneHistoryCountAggregateOutputType | null
+    _min: SchoolTimezoneHistoryMinAggregateOutputType | null
+    _max: SchoolTimezoneHistoryMaxAggregateOutputType | null
+  }
+
+  export type SchoolTimezoneHistoryMinAggregateOutputType = {
+    id: string | null
+    schoolId: string | null
+    timezone: string | null
+    effectiveFrom: Date | null
+    effectiveTo: Date | null
+    changedById: string | null
+    createdAt: Date | null
+  }
+
+  export type SchoolTimezoneHistoryMaxAggregateOutputType = {
+    id: string | null
+    schoolId: string | null
+    timezone: string | null
+    effectiveFrom: Date | null
+    effectiveTo: Date | null
+    changedById: string | null
+    createdAt: Date | null
+  }
+
+  export type SchoolTimezoneHistoryCountAggregateOutputType = {
+    id: number
+    schoolId: number
+    timezone: number
+    effectiveFrom: number
+    effectiveTo: number
+    changedById: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type SchoolTimezoneHistoryMinAggregateInputType = {
+    id?: true
+    schoolId?: true
+    timezone?: true
+    effectiveFrom?: true
+    effectiveTo?: true
+    changedById?: true
+    createdAt?: true
+  }
+
+  export type SchoolTimezoneHistoryMaxAggregateInputType = {
+    id?: true
+    schoolId?: true
+    timezone?: true
+    effectiveFrom?: true
+    effectiveTo?: true
+    changedById?: true
+    createdAt?: true
+  }
+
+  export type SchoolTimezoneHistoryCountAggregateInputType = {
+    id?: true
+    schoolId?: true
+    timezone?: true
+    effectiveFrom?: true
+    effectiveTo?: true
+    changedById?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type SchoolTimezoneHistoryAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SchoolTimezoneHistory to aggregate.
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SchoolTimezoneHistories to fetch.
+     */
+    orderBy?: SchoolTimezoneHistoryOrderByWithRelationInput | SchoolTimezoneHistoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: SchoolTimezoneHistoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SchoolTimezoneHistories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SchoolTimezoneHistories.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned SchoolTimezoneHistories
+    **/
+    _count?: true | SchoolTimezoneHistoryCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: SchoolTimezoneHistoryMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: SchoolTimezoneHistoryMaxAggregateInputType
+  }
+
+  export type GetSchoolTimezoneHistoryAggregateType<T extends SchoolTimezoneHistoryAggregateArgs> = {
+        [P in keyof T & keyof AggregateSchoolTimezoneHistory]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateSchoolTimezoneHistory[P]>
+      : GetScalarType<T[P], AggregateSchoolTimezoneHistory[P]>
+  }
+
+
+
+
+  export type SchoolTimezoneHistoryGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: SchoolTimezoneHistoryWhereInput
+    orderBy?: SchoolTimezoneHistoryOrderByWithAggregationInput | SchoolTimezoneHistoryOrderByWithAggregationInput[]
+    by: SchoolTimezoneHistoryScalarFieldEnum[] | SchoolTimezoneHistoryScalarFieldEnum
+    having?: SchoolTimezoneHistoryScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: SchoolTimezoneHistoryCountAggregateInputType | true
+    _min?: SchoolTimezoneHistoryMinAggregateInputType
+    _max?: SchoolTimezoneHistoryMaxAggregateInputType
+  }
+
+  export type SchoolTimezoneHistoryGroupByOutputType = {
+    id: string
+    schoolId: string
+    timezone: string
+    effectiveFrom: Date
+    effectiveTo: Date | null
+    changedById: string | null
+    createdAt: Date
+    _count: SchoolTimezoneHistoryCountAggregateOutputType | null
+    _min: SchoolTimezoneHistoryMinAggregateOutputType | null
+    _max: SchoolTimezoneHistoryMaxAggregateOutputType | null
+  }
+
+  type GetSchoolTimezoneHistoryGroupByPayload<T extends SchoolTimezoneHistoryGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<SchoolTimezoneHistoryGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof SchoolTimezoneHistoryGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], SchoolTimezoneHistoryGroupByOutputType[P]>
+            : GetScalarType<T[P], SchoolTimezoneHistoryGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type SchoolTimezoneHistorySelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    schoolId?: boolean
+    timezone?: boolean
+    effectiveFrom?: boolean
+    effectiveTo?: boolean
+    changedById?: boolean
+    createdAt?: boolean
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["schoolTimezoneHistory"]>
+
+  export type SchoolTimezoneHistorySelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    schoolId?: boolean
+    timezone?: boolean
+    effectiveFrom?: boolean
+    effectiveTo?: boolean
+    changedById?: boolean
+    createdAt?: boolean
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["schoolTimezoneHistory"]>
+
+  export type SchoolTimezoneHistorySelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    schoolId?: boolean
+    timezone?: boolean
+    effectiveFrom?: boolean
+    effectiveTo?: boolean
+    changedById?: boolean
+    createdAt?: boolean
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["schoolTimezoneHistory"]>
+
+  export type SchoolTimezoneHistorySelectScalar = {
+    id?: boolean
+    schoolId?: boolean
+    timezone?: boolean
+    effectiveFrom?: boolean
+    effectiveTo?: boolean
+    changedById?: boolean
+    createdAt?: boolean
+  }
+
+  export type SchoolTimezoneHistoryOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "schoolId" | "timezone" | "effectiveFrom" | "effectiveTo" | "changedById" | "createdAt", ExtArgs["result"]["schoolTimezoneHistory"]>
+  export type SchoolTimezoneHistoryInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }
+  export type SchoolTimezoneHistoryIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }
+  export type SchoolTimezoneHistoryIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+  }
+
+  export type $SchoolTimezoneHistoryPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "SchoolTimezoneHistory"
+    objects: {
+      school: Prisma.$SchoolPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      schoolId: string
+      timezone: string
+      effectiveFrom: Date
+      effectiveTo: Date | null
+      changedById: string | null
+      createdAt: Date
+    }, ExtArgs["result"]["schoolTimezoneHistory"]>
+    composites: {}
+  }
+
+  type SchoolTimezoneHistoryGetPayload<S extends boolean | null | undefined | SchoolTimezoneHistoryDefaultArgs> = $Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload, S>
+
+  type SchoolTimezoneHistoryCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<SchoolTimezoneHistoryFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: SchoolTimezoneHistoryCountAggregateInputType | true
+    }
+
+  export interface SchoolTimezoneHistoryDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['SchoolTimezoneHistory'], meta: { name: 'SchoolTimezoneHistory' } }
+    /**
+     * Find zero or one SchoolTimezoneHistory that matches the filter.
+     * @param {SchoolTimezoneHistoryFindUniqueArgs} args - Arguments to find a SchoolTimezoneHistory
+     * @example
+     * // Get one SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends SchoolTimezoneHistoryFindUniqueArgs>(args: SelectSubset<T, SchoolTimezoneHistoryFindUniqueArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one SchoolTimezoneHistory that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {SchoolTimezoneHistoryFindUniqueOrThrowArgs} args - Arguments to find a SchoolTimezoneHistory
+     * @example
+     * // Get one SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends SchoolTimezoneHistoryFindUniqueOrThrowArgs>(args: SelectSubset<T, SchoolTimezoneHistoryFindUniqueOrThrowArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SchoolTimezoneHistory that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryFindFirstArgs} args - Arguments to find a SchoolTimezoneHistory
+     * @example
+     * // Get one SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends SchoolTimezoneHistoryFindFirstArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryFindFirstArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first SchoolTimezoneHistory that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryFindFirstOrThrowArgs} args - Arguments to find a SchoolTimezoneHistory
+     * @example
+     * // Get one SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends SchoolTimezoneHistoryFindFirstOrThrowArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryFindFirstOrThrowArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more SchoolTimezoneHistories that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all SchoolTimezoneHistories
+     * const schoolTimezoneHistories = await prisma.schoolTimezoneHistory.findMany()
+     * 
+     * // Get first 10 SchoolTimezoneHistories
+     * const schoolTimezoneHistories = await prisma.schoolTimezoneHistory.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const schoolTimezoneHistoryWithIdOnly = await prisma.schoolTimezoneHistory.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends SchoolTimezoneHistoryFindManyArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a SchoolTimezoneHistory.
+     * @param {SchoolTimezoneHistoryCreateArgs} args - Arguments to create a SchoolTimezoneHistory.
+     * @example
+     * // Create one SchoolTimezoneHistory
+     * const SchoolTimezoneHistory = await prisma.schoolTimezoneHistory.create({
+     *   data: {
+     *     // ... data to create a SchoolTimezoneHistory
+     *   }
+     * })
+     * 
+     */
+    create<T extends SchoolTimezoneHistoryCreateArgs>(args: SelectSubset<T, SchoolTimezoneHistoryCreateArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many SchoolTimezoneHistories.
+     * @param {SchoolTimezoneHistoryCreateManyArgs} args - Arguments to create many SchoolTimezoneHistories.
+     * @example
+     * // Create many SchoolTimezoneHistories
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends SchoolTimezoneHistoryCreateManyArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many SchoolTimezoneHistories and returns the data saved in the database.
+     * @param {SchoolTimezoneHistoryCreateManyAndReturnArgs} args - Arguments to create many SchoolTimezoneHistories.
+     * @example
+     * // Create many SchoolTimezoneHistories
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many SchoolTimezoneHistories and only return the `id`
+     * const schoolTimezoneHistoryWithIdOnly = await prisma.schoolTimezoneHistory.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends SchoolTimezoneHistoryCreateManyAndReturnArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a SchoolTimezoneHistory.
+     * @param {SchoolTimezoneHistoryDeleteArgs} args - Arguments to delete one SchoolTimezoneHistory.
+     * @example
+     * // Delete one SchoolTimezoneHistory
+     * const SchoolTimezoneHistory = await prisma.schoolTimezoneHistory.delete({
+     *   where: {
+     *     // ... filter to delete one SchoolTimezoneHistory
+     *   }
+     * })
+     * 
+     */
+    delete<T extends SchoolTimezoneHistoryDeleteArgs>(args: SelectSubset<T, SchoolTimezoneHistoryDeleteArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one SchoolTimezoneHistory.
+     * @param {SchoolTimezoneHistoryUpdateArgs} args - Arguments to update one SchoolTimezoneHistory.
+     * @example
+     * // Update one SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends SchoolTimezoneHistoryUpdateArgs>(args: SelectSubset<T, SchoolTimezoneHistoryUpdateArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more SchoolTimezoneHistories.
+     * @param {SchoolTimezoneHistoryDeleteManyArgs} args - Arguments to filter SchoolTimezoneHistories to delete.
+     * @example
+     * // Delete a few SchoolTimezoneHistories
+     * const { count } = await prisma.schoolTimezoneHistory.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends SchoolTimezoneHistoryDeleteManyArgs>(args?: SelectSubset<T, SchoolTimezoneHistoryDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SchoolTimezoneHistories.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many SchoolTimezoneHistories
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends SchoolTimezoneHistoryUpdateManyArgs>(args: SelectSubset<T, SchoolTimezoneHistoryUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more SchoolTimezoneHistories and returns the data updated in the database.
+     * @param {SchoolTimezoneHistoryUpdateManyAndReturnArgs} args - Arguments to update many SchoolTimezoneHistories.
+     * @example
+     * // Update many SchoolTimezoneHistories
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more SchoolTimezoneHistories and only return the `id`
+     * const schoolTimezoneHistoryWithIdOnly = await prisma.schoolTimezoneHistory.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends SchoolTimezoneHistoryUpdateManyAndReturnArgs>(args: SelectSubset<T, SchoolTimezoneHistoryUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one SchoolTimezoneHistory.
+     * @param {SchoolTimezoneHistoryUpsertArgs} args - Arguments to update or create a SchoolTimezoneHistory.
+     * @example
+     * // Update or create a SchoolTimezoneHistory
+     * const schoolTimezoneHistory = await prisma.schoolTimezoneHistory.upsert({
+     *   create: {
+     *     // ... data to create a SchoolTimezoneHistory
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the SchoolTimezoneHistory we want to update
+     *   }
+     * })
+     */
+    upsert<T extends SchoolTimezoneHistoryUpsertArgs>(args: SelectSubset<T, SchoolTimezoneHistoryUpsertArgs<ExtArgs>>): Prisma__SchoolTimezoneHistoryClient<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of SchoolTimezoneHistories.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryCountArgs} args - Arguments to filter SchoolTimezoneHistories to count.
+     * @example
+     * // Count the number of SchoolTimezoneHistories
+     * const count = await prisma.schoolTimezoneHistory.count({
+     *   where: {
+     *     // ... the filter for the SchoolTimezoneHistories we want to count
+     *   }
+     * })
+    **/
+    count<T extends SchoolTimezoneHistoryCountArgs>(
+      args?: Subset<T, SchoolTimezoneHistoryCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], SchoolTimezoneHistoryCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a SchoolTimezoneHistory.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends SchoolTimezoneHistoryAggregateArgs>(args: Subset<T, SchoolTimezoneHistoryAggregateArgs>): Prisma.PrismaPromise<GetSchoolTimezoneHistoryAggregateType<T>>
+
+    /**
+     * Group by SchoolTimezoneHistory.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {SchoolTimezoneHistoryGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends SchoolTimezoneHistoryGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: SchoolTimezoneHistoryGroupByArgs['orderBy'] }
+        : { orderBy?: SchoolTimezoneHistoryGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, SchoolTimezoneHistoryGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetSchoolTimezoneHistoryGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the SchoolTimezoneHistory model
+   */
+  readonly fields: SchoolTimezoneHistoryFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for SchoolTimezoneHistory.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__SchoolTimezoneHistoryClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    school<T extends SchoolDefaultArgs<ExtArgs> = {}>(args?: Subset<T, SchoolDefaultArgs<ExtArgs>>): Prisma__SchoolClient<$Result.GetResult<Prisma.$SchoolPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the SchoolTimezoneHistory model
+   */
+  interface SchoolTimezoneHistoryFieldRefs {
+    readonly id: FieldRef<"SchoolTimezoneHistory", 'String'>
+    readonly schoolId: FieldRef<"SchoolTimezoneHistory", 'String'>
+    readonly timezone: FieldRef<"SchoolTimezoneHistory", 'String'>
+    readonly effectiveFrom: FieldRef<"SchoolTimezoneHistory", 'DateTime'>
+    readonly effectiveTo: FieldRef<"SchoolTimezoneHistory", 'DateTime'>
+    readonly changedById: FieldRef<"SchoolTimezoneHistory", 'String'>
+    readonly createdAt: FieldRef<"SchoolTimezoneHistory", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * SchoolTimezoneHistory findUnique
+   */
+  export type SchoolTimezoneHistoryFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter, which SchoolTimezoneHistory to fetch.
+     */
+    where: SchoolTimezoneHistoryWhereUniqueInput
+  }
+
+  /**
+   * SchoolTimezoneHistory findUniqueOrThrow
+   */
+  export type SchoolTimezoneHistoryFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter, which SchoolTimezoneHistory to fetch.
+     */
+    where: SchoolTimezoneHistoryWhereUniqueInput
+  }
+
+  /**
+   * SchoolTimezoneHistory findFirst
+   */
+  export type SchoolTimezoneHistoryFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter, which SchoolTimezoneHistory to fetch.
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SchoolTimezoneHistories to fetch.
+     */
+    orderBy?: SchoolTimezoneHistoryOrderByWithRelationInput | SchoolTimezoneHistoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SchoolTimezoneHistories.
+     */
+    cursor?: SchoolTimezoneHistoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SchoolTimezoneHistories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SchoolTimezoneHistories.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SchoolTimezoneHistories.
+     */
+    distinct?: SchoolTimezoneHistoryScalarFieldEnum | SchoolTimezoneHistoryScalarFieldEnum[]
+  }
+
+  /**
+   * SchoolTimezoneHistory findFirstOrThrow
+   */
+  export type SchoolTimezoneHistoryFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter, which SchoolTimezoneHistory to fetch.
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SchoolTimezoneHistories to fetch.
+     */
+    orderBy?: SchoolTimezoneHistoryOrderByWithRelationInput | SchoolTimezoneHistoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for SchoolTimezoneHistories.
+     */
+    cursor?: SchoolTimezoneHistoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SchoolTimezoneHistories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SchoolTimezoneHistories.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SchoolTimezoneHistories.
+     */
+    distinct?: SchoolTimezoneHistoryScalarFieldEnum | SchoolTimezoneHistoryScalarFieldEnum[]
+  }
+
+  /**
+   * SchoolTimezoneHistory findMany
+   */
+  export type SchoolTimezoneHistoryFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter, which SchoolTimezoneHistories to fetch.
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of SchoolTimezoneHistories to fetch.
+     */
+    orderBy?: SchoolTimezoneHistoryOrderByWithRelationInput | SchoolTimezoneHistoryOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing SchoolTimezoneHistories.
+     */
+    cursor?: SchoolTimezoneHistoryWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` SchoolTimezoneHistories from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` SchoolTimezoneHistories.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of SchoolTimezoneHistories.
+     */
+    distinct?: SchoolTimezoneHistoryScalarFieldEnum | SchoolTimezoneHistoryScalarFieldEnum[]
+  }
+
+  /**
+   * SchoolTimezoneHistory create
+   */
+  export type SchoolTimezoneHistoryCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * The data needed to create a SchoolTimezoneHistory.
+     */
+    data: XOR<SchoolTimezoneHistoryCreateInput, SchoolTimezoneHistoryUncheckedCreateInput>
+  }
+
+  /**
+   * SchoolTimezoneHistory createMany
+   */
+  export type SchoolTimezoneHistoryCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many SchoolTimezoneHistories.
+     */
+    data: SchoolTimezoneHistoryCreateManyInput | SchoolTimezoneHistoryCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * SchoolTimezoneHistory createManyAndReturn
+   */
+  export type SchoolTimezoneHistoryCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * The data used to create many SchoolTimezoneHistories.
+     */
+    data: SchoolTimezoneHistoryCreateManyInput | SchoolTimezoneHistoryCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * SchoolTimezoneHistory update
+   */
+  export type SchoolTimezoneHistoryUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * The data needed to update a SchoolTimezoneHistory.
+     */
+    data: XOR<SchoolTimezoneHistoryUpdateInput, SchoolTimezoneHistoryUncheckedUpdateInput>
+    /**
+     * Choose, which SchoolTimezoneHistory to update.
+     */
+    where: SchoolTimezoneHistoryWhereUniqueInput
+  }
+
+  /**
+   * SchoolTimezoneHistory updateMany
+   */
+  export type SchoolTimezoneHistoryUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update SchoolTimezoneHistories.
+     */
+    data: XOR<SchoolTimezoneHistoryUpdateManyMutationInput, SchoolTimezoneHistoryUncheckedUpdateManyInput>
+    /**
+     * Filter which SchoolTimezoneHistories to update
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * Limit how many SchoolTimezoneHistories to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * SchoolTimezoneHistory updateManyAndReturn
+   */
+  export type SchoolTimezoneHistoryUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * The data used to update SchoolTimezoneHistories.
+     */
+    data: XOR<SchoolTimezoneHistoryUpdateManyMutationInput, SchoolTimezoneHistoryUncheckedUpdateManyInput>
+    /**
+     * Filter which SchoolTimezoneHistories to update
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * Limit how many SchoolTimezoneHistories to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * SchoolTimezoneHistory upsert
+   */
+  export type SchoolTimezoneHistoryUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * The filter to search for the SchoolTimezoneHistory to update in case it exists.
+     */
+    where: SchoolTimezoneHistoryWhereUniqueInput
+    /**
+     * In case the SchoolTimezoneHistory found by the `where` argument doesn't exist, create a new SchoolTimezoneHistory with this data.
+     */
+    create: XOR<SchoolTimezoneHistoryCreateInput, SchoolTimezoneHistoryUncheckedCreateInput>
+    /**
+     * In case the SchoolTimezoneHistory was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<SchoolTimezoneHistoryUpdateInput, SchoolTimezoneHistoryUncheckedUpdateInput>
+  }
+
+  /**
+   * SchoolTimezoneHistory delete
+   */
+  export type SchoolTimezoneHistoryDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
+    /**
+     * Filter which SchoolTimezoneHistory to delete.
+     */
+    where: SchoolTimezoneHistoryWhereUniqueInput
+  }
+
+  /**
+   * SchoolTimezoneHistory deleteMany
+   */
+  export type SchoolTimezoneHistoryDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which SchoolTimezoneHistories to delete
+     */
+    where?: SchoolTimezoneHistoryWhereInput
+    /**
+     * Limit how many SchoolTimezoneHistories to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * SchoolTimezoneHistory without action
+   */
+  export type SchoolTimezoneHistoryDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the SchoolTimezoneHistory
+     */
+    select?: SchoolTimezoneHistorySelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the SchoolTimezoneHistory
+     */
+    omit?: SchoolTimezoneHistoryOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: SchoolTimezoneHistoryInclude<ExtArgs> | null
   }
 
 
@@ -48338,6 +49555,19 @@ export namespace Prisma {
   export type SchoolScalarFieldEnum = (typeof SchoolScalarFieldEnum)[keyof typeof SchoolScalarFieldEnum]
 
 
+  export const SchoolTimezoneHistoryScalarFieldEnum: {
+    id: 'id',
+    schoolId: 'schoolId',
+    timezone: 'timezone',
+    effectiveFrom: 'effectiveFrom',
+    effectiveTo: 'effectiveTo',
+    changedById: 'changedById',
+    createdAt: 'createdAt'
+  };
+
+  export type SchoolTimezoneHistoryScalarFieldEnum = (typeof SchoolTimezoneHistoryScalarFieldEnum)[keyof typeof SchoolTimezoneHistoryScalarFieldEnum]
+
+
   export const SchoolDocumentScalarFieldEnum: {
     id: 'id',
     schoolId: 'schoolId',
@@ -49680,6 +50910,7 @@ export namespace Prisma {
     feedback?: FeedbackListRelationFilter
     subscriptionInvoices?: SubscriptionInvoiceListRelationFilter
     paymentMethods?: PaymentMethodListRelationFilter
+    timezoneHistory?: SchoolTimezoneHistoryListRelationFilter
   }
 
   export type SchoolOrderByWithRelationInput = {
@@ -49728,6 +50959,7 @@ export namespace Prisma {
     feedback?: FeedbackOrderByRelationAggregateInput
     subscriptionInvoices?: SubscriptionInvoiceOrderByRelationAggregateInput
     paymentMethods?: PaymentMethodOrderByRelationAggregateInput
+    timezoneHistory?: SchoolTimezoneHistoryOrderByRelationAggregateInput
   }
 
   export type SchoolWhereUniqueInput = Prisma.AtLeast<{
@@ -49779,6 +51011,7 @@ export namespace Prisma {
     feedback?: FeedbackListRelationFilter
     subscriptionInvoices?: SubscriptionInvoiceListRelationFilter
     paymentMethods?: PaymentMethodListRelationFilter
+    timezoneHistory?: SchoolTimezoneHistoryListRelationFilter
   }, "id" | "subdomain" | "email" | "schemaName">
 
   export type SchoolOrderByWithAggregationInput = {
@@ -49863,6 +51096,72 @@ export namespace Prisma {
     settlementAccountLast4?: StringNullableWithAggregatesFilter<"School"> | string | null
     createdAt?: DateTimeWithAggregatesFilter<"School"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"School"> | Date | string
+  }
+
+  export type SchoolTimezoneHistoryWhereInput = {
+    AND?: SchoolTimezoneHistoryWhereInput | SchoolTimezoneHistoryWhereInput[]
+    OR?: SchoolTimezoneHistoryWhereInput[]
+    NOT?: SchoolTimezoneHistoryWhereInput | SchoolTimezoneHistoryWhereInput[]
+    id?: StringFilter<"SchoolTimezoneHistory"> | string
+    schoolId?: StringFilter<"SchoolTimezoneHistory"> | string
+    timezone?: StringFilter<"SchoolTimezoneHistory"> | string
+    effectiveFrom?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+    effectiveTo?: DateTimeNullableFilter<"SchoolTimezoneHistory"> | Date | string | null
+    changedById?: StringNullableFilter<"SchoolTimezoneHistory"> | string | null
+    createdAt?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+    school?: XOR<SchoolScalarRelationFilter, SchoolWhereInput>
+  }
+
+  export type SchoolTimezoneHistoryOrderByWithRelationInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    timezone?: SortOrder
+    effectiveFrom?: SortOrder
+    effectiveTo?: SortOrderInput | SortOrder
+    changedById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    school?: SchoolOrderByWithRelationInput
+  }
+
+  export type SchoolTimezoneHistoryWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    schoolId_effectiveFrom?: SchoolTimezoneHistorySchoolIdEffectiveFromCompoundUniqueInput
+    AND?: SchoolTimezoneHistoryWhereInput | SchoolTimezoneHistoryWhereInput[]
+    OR?: SchoolTimezoneHistoryWhereInput[]
+    NOT?: SchoolTimezoneHistoryWhereInput | SchoolTimezoneHistoryWhereInput[]
+    schoolId?: StringFilter<"SchoolTimezoneHistory"> | string
+    timezone?: StringFilter<"SchoolTimezoneHistory"> | string
+    effectiveFrom?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+    effectiveTo?: DateTimeNullableFilter<"SchoolTimezoneHistory"> | Date | string | null
+    changedById?: StringNullableFilter<"SchoolTimezoneHistory"> | string | null
+    createdAt?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+    school?: XOR<SchoolScalarRelationFilter, SchoolWhereInput>
+  }, "id" | "schoolId_effectiveFrom">
+
+  export type SchoolTimezoneHistoryOrderByWithAggregationInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    timezone?: SortOrder
+    effectiveFrom?: SortOrder
+    effectiveTo?: SortOrderInput | SortOrder
+    changedById?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    _count?: SchoolTimezoneHistoryCountOrderByAggregateInput
+    _max?: SchoolTimezoneHistoryMaxOrderByAggregateInput
+    _min?: SchoolTimezoneHistoryMinOrderByAggregateInput
+  }
+
+  export type SchoolTimezoneHistoryScalarWhereWithAggregatesInput = {
+    AND?: SchoolTimezoneHistoryScalarWhereWithAggregatesInput | SchoolTimezoneHistoryScalarWhereWithAggregatesInput[]
+    OR?: SchoolTimezoneHistoryScalarWhereWithAggregatesInput[]
+    NOT?: SchoolTimezoneHistoryScalarWhereWithAggregatesInput | SchoolTimezoneHistoryScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"SchoolTimezoneHistory"> | string
+    schoolId?: StringWithAggregatesFilter<"SchoolTimezoneHistory"> | string
+    timezone?: StringWithAggregatesFilter<"SchoolTimezoneHistory"> | string
+    effectiveFrom?: DateTimeWithAggregatesFilter<"SchoolTimezoneHistory"> | Date | string
+    effectiveTo?: DateTimeNullableWithAggregatesFilter<"SchoolTimezoneHistory"> | Date | string | null
+    changedById?: StringNullableWithAggregatesFilter<"SchoolTimezoneHistory"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"SchoolTimezoneHistory"> | Date | string
   }
 
   export type SchoolDocumentWhereInput = {
@@ -53229,6 +54528,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateInput = {
@@ -53277,6 +54577,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUpdateInput = {
@@ -53325,6 +54626,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateInput = {
@@ -53373,6 +54675,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolCreateManyInput = {
@@ -53490,6 +54793,75 @@ export namespace Prisma {
     settlementAccountLast4?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SchoolTimezoneHistoryCreateInput = {
+    id?: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
+    school: SchoolCreateNestedOneWithoutTimezoneHistoryInput
+  }
+
+  export type SchoolTimezoneHistoryUncheckedCreateInput = {
+    id?: string
+    schoolId: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type SchoolTimezoneHistoryUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    school?: SchoolUpdateOneRequiredWithoutTimezoneHistoryNestedInput
+  }
+
+  export type SchoolTimezoneHistoryUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SchoolTimezoneHistoryCreateManyInput = {
+    id?: string
+    schoolId: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type SchoolTimezoneHistoryUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SchoolTimezoneHistoryUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type SchoolDocumentCreateInput = {
@@ -57448,6 +58820,12 @@ export namespace Prisma {
     none?: PaymentMethodWhereInput
   }
 
+  export type SchoolTimezoneHistoryListRelationFilter = {
+    every?: SchoolTimezoneHistoryWhereInput
+    some?: SchoolTimezoneHistoryWhereInput
+    none?: SchoolTimezoneHistoryWhereInput
+  }
+
   export type SortOrderInput = {
     sort: SortOrder
     nulls?: NullsOrder
@@ -57486,6 +58864,10 @@ export namespace Prisma {
   }
 
   export type PaymentMethodOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type SchoolTimezoneHistoryOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -57718,6 +59100,46 @@ export namespace Prisma {
     _max?: NestedDateTimeFilter<$PrismaModel>
   }
 
+  export type SchoolScalarRelationFilter = {
+    is?: SchoolWhereInput
+    isNot?: SchoolWhereInput
+  }
+
+  export type SchoolTimezoneHistorySchoolIdEffectiveFromCompoundUniqueInput = {
+    schoolId: string
+    effectiveFrom: Date | string
+  }
+
+  export type SchoolTimezoneHistoryCountOrderByAggregateInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    timezone?: SortOrder
+    effectiveFrom?: SortOrder
+    effectiveTo?: SortOrder
+    changedById?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type SchoolTimezoneHistoryMaxOrderByAggregateInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    timezone?: SortOrder
+    effectiveFrom?: SortOrder
+    effectiveTo?: SortOrder
+    changedById?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type SchoolTimezoneHistoryMinOrderByAggregateInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    timezone?: SortOrder
+    effectiveFrom?: SortOrder
+    effectiveTo?: SortOrder
+    changedById?: SortOrder
+    createdAt?: SortOrder
+  }
+
   export type EnumDocumentTypeFilter<$PrismaModel = never> = {
     equals?: $Enums.DocumentType | EnumDocumentTypeFieldRefInput<$PrismaModel>
     in?: $Enums.DocumentType[] | ListEnumDocumentTypeFieldRefInput<$PrismaModel>
@@ -57760,11 +59182,6 @@ export namespace Prisma {
     gt?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
     gte?: InputJsonValue | JsonFieldRefInput<$PrismaModel>
     not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
-  }
-
-  export type SchoolScalarRelationFilter = {
-    is?: SchoolWhereInput
-    isNot?: SchoolWhereInput
   }
 
   export type SchoolDocumentCountOrderByAggregateInput = {
@@ -60557,6 +61974,13 @@ export namespace Prisma {
     connect?: PaymentMethodWhereUniqueInput | PaymentMethodWhereUniqueInput[]
   }
 
+  export type SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput = {
+    create?: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput> | SchoolTimezoneHistoryCreateWithoutSchoolInput[] | SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput | SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput[]
+    createMany?: SchoolTimezoneHistoryCreateManySchoolInputEnvelope
+    connect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+  }
+
   export type UserSchoolUncheckedCreateNestedManyWithoutSchoolInput = {
     create?: XOR<UserSchoolCreateWithoutSchoolInput, UserSchoolUncheckedCreateWithoutSchoolInput> | UserSchoolCreateWithoutSchoolInput[] | UserSchoolUncheckedCreateWithoutSchoolInput[]
     connectOrCreate?: UserSchoolCreateOrConnectWithoutSchoolInput | UserSchoolCreateOrConnectWithoutSchoolInput[]
@@ -60618,6 +62042,13 @@ export namespace Prisma {
     connectOrCreate?: PaymentMethodCreateOrConnectWithoutSchoolInput | PaymentMethodCreateOrConnectWithoutSchoolInput[]
     createMany?: PaymentMethodCreateManySchoolInputEnvelope
     connect?: PaymentMethodWhereUniqueInput | PaymentMethodWhereUniqueInput[]
+  }
+
+  export type SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput = {
+    create?: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput> | SchoolTimezoneHistoryCreateWithoutSchoolInput[] | SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput | SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput[]
+    createMany?: SchoolTimezoneHistoryCreateManySchoolInputEnvelope
+    connect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
   }
 
   export type StringFieldUpdateOperationsInput = {
@@ -60782,6 +62213,20 @@ export namespace Prisma {
     deleteMany?: PaymentMethodScalarWhereInput | PaymentMethodScalarWhereInput[]
   }
 
+  export type SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput = {
+    create?: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput> | SchoolTimezoneHistoryCreateWithoutSchoolInput[] | SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput | SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput[]
+    upsert?: SchoolTimezoneHistoryUpsertWithWhereUniqueWithoutSchoolInput | SchoolTimezoneHistoryUpsertWithWhereUniqueWithoutSchoolInput[]
+    createMany?: SchoolTimezoneHistoryCreateManySchoolInputEnvelope
+    set?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    disconnect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    delete?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    connect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    update?: SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput | SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput[]
+    updateMany?: SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput | SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput[]
+    deleteMany?: SchoolTimezoneHistoryScalarWhereInput | SchoolTimezoneHistoryScalarWhereInput[]
+  }
+
   export type UserSchoolUncheckedUpdateManyWithoutSchoolNestedInput = {
     create?: XOR<UserSchoolCreateWithoutSchoolInput, UserSchoolUncheckedCreateWithoutSchoolInput> | UserSchoolCreateWithoutSchoolInput[] | UserSchoolUncheckedCreateWithoutSchoolInput[]
     connectOrCreate?: UserSchoolCreateOrConnectWithoutSchoolInput | UserSchoolCreateOrConnectWithoutSchoolInput[]
@@ -60906,6 +62351,34 @@ export namespace Prisma {
     update?: PaymentMethodUpdateWithWhereUniqueWithoutSchoolInput | PaymentMethodUpdateWithWhereUniqueWithoutSchoolInput[]
     updateMany?: PaymentMethodUpdateManyWithWhereWithoutSchoolInput | PaymentMethodUpdateManyWithWhereWithoutSchoolInput[]
     deleteMany?: PaymentMethodScalarWhereInput | PaymentMethodScalarWhereInput[]
+  }
+
+  export type SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput = {
+    create?: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput> | SchoolTimezoneHistoryCreateWithoutSchoolInput[] | SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput | SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput[]
+    upsert?: SchoolTimezoneHistoryUpsertWithWhereUniqueWithoutSchoolInput | SchoolTimezoneHistoryUpsertWithWhereUniqueWithoutSchoolInput[]
+    createMany?: SchoolTimezoneHistoryCreateManySchoolInputEnvelope
+    set?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    disconnect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    delete?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    connect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+    update?: SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput | SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput[]
+    updateMany?: SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput | SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput[]
+    deleteMany?: SchoolTimezoneHistoryScalarWhereInput | SchoolTimezoneHistoryScalarWhereInput[]
+  }
+
+  export type SchoolCreateNestedOneWithoutTimezoneHistoryInput = {
+    create?: XOR<SchoolCreateWithoutTimezoneHistoryInput, SchoolUncheckedCreateWithoutTimezoneHistoryInput>
+    connectOrCreate?: SchoolCreateOrConnectWithoutTimezoneHistoryInput
+    connect?: SchoolWhereUniqueInput
+  }
+
+  export type SchoolUpdateOneRequiredWithoutTimezoneHistoryNestedInput = {
+    create?: XOR<SchoolCreateWithoutTimezoneHistoryInput, SchoolUncheckedCreateWithoutTimezoneHistoryInput>
+    connectOrCreate?: SchoolCreateOrConnectWithoutTimezoneHistoryInput
+    upsert?: SchoolUpsertWithoutTimezoneHistoryInput
+    connect?: SchoolWhereUniqueInput
+    update?: XOR<XOR<SchoolUpdateToOneWithWhereWithoutTimezoneHistoryInput, SchoolUpdateWithoutTimezoneHistoryInput>, SchoolUncheckedUpdateWithoutTimezoneHistoryInput>
   }
 
   export type SchoolCreateNestedOneWithoutDocumentsInput = {
@@ -63746,6 +65219,34 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type SchoolTimezoneHistoryCreateWithoutSchoolInput = {
+    id?: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput = {
+    id?: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
+  }
+
+  export type SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput = {
+    where: SchoolTimezoneHistoryWhereUniqueInput
+    create: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput>
+  }
+
+  export type SchoolTimezoneHistoryCreateManySchoolInputEnvelope = {
+    data: SchoolTimezoneHistoryCreateManySchoolInput | SchoolTimezoneHistoryCreateManySchoolInput[]
+    skipDuplicates?: boolean
+  }
+
   export type UserSchoolUpsertWithWhereUniqueWithoutSchoolInput = {
     where: UserSchoolWhereUniqueInput
     update: XOR<UserSchoolUpdateWithoutSchoolInput, UserSchoolUncheckedUpdateWithoutSchoolInput>
@@ -64079,6 +65580,243 @@ export namespace Prisma {
     removedAt?: DateTimeNullableFilter<"PaymentMethod"> | Date | string | null
   }
 
+  export type SchoolTimezoneHistoryUpsertWithWhereUniqueWithoutSchoolInput = {
+    where: SchoolTimezoneHistoryWhereUniqueInput
+    update: XOR<SchoolTimezoneHistoryUpdateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedUpdateWithoutSchoolInput>
+    create: XOR<SchoolTimezoneHistoryCreateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedCreateWithoutSchoolInput>
+  }
+
+  export type SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput = {
+    where: SchoolTimezoneHistoryWhereUniqueInput
+    data: XOR<SchoolTimezoneHistoryUpdateWithoutSchoolInput, SchoolTimezoneHistoryUncheckedUpdateWithoutSchoolInput>
+  }
+
+  export type SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput = {
+    where: SchoolTimezoneHistoryScalarWhereInput
+    data: XOR<SchoolTimezoneHistoryUpdateManyMutationInput, SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolInput>
+  }
+
+  export type SchoolTimezoneHistoryScalarWhereInput = {
+    AND?: SchoolTimezoneHistoryScalarWhereInput | SchoolTimezoneHistoryScalarWhereInput[]
+    OR?: SchoolTimezoneHistoryScalarWhereInput[]
+    NOT?: SchoolTimezoneHistoryScalarWhereInput | SchoolTimezoneHistoryScalarWhereInput[]
+    id?: StringFilter<"SchoolTimezoneHistory"> | string
+    schoolId?: StringFilter<"SchoolTimezoneHistory"> | string
+    timezone?: StringFilter<"SchoolTimezoneHistory"> | string
+    effectiveFrom?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+    effectiveTo?: DateTimeNullableFilter<"SchoolTimezoneHistory"> | Date | string | null
+    changedById?: StringNullableFilter<"SchoolTimezoneHistory"> | string | null
+    createdAt?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
+  }
+
+  export type SchoolCreateWithoutTimezoneHistoryInput = {
+    id?: string
+    name: string
+    subdomain: string
+    customDomain?: string | null
+    customDomainVerifiedAt?: Date | string | null
+    email: string
+    phone?: string | null
+    website?: string | null
+    logoUrl?: string | null
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    country?: string
+    timezone?: string
+    schoolCategory?: $Enums.SchoolCategory
+    schoolOwnership?: $Enums.SchoolOwnership
+    status?: $Enums.SchoolStatus
+    verificationStatus?: $Enums.VerificationStatus
+    verificationNote?: string | null
+    verifiedAt?: Date | string | null
+    verifiedById?: string | null
+    activatedAt?: Date | string | null
+    isActive?: boolean
+    suspendedAt?: Date | string | null
+    suspensionReason?: string | null
+    deletedAt?: Date | string | null
+    schemaName?: string | null
+    schemaProvisionedAt?: Date | string | null
+    paystackSubaccountCode?: string | null
+    paystackSubaccountId?: string | null
+    settlementBankCode?: string | null
+    settlementAccountNumber?: string | null
+    settlementAccountName?: string | null
+    settlementAccountLast4?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    userSchools?: UserSchoolCreateNestedManyWithoutSchoolInput
+    subscriptions?: SubscriptionCreateNestedManyWithoutSchoolInput
+    documents?: SchoolDocumentCreateNestedManyWithoutSchoolInput
+    auditLogs?: AuditLogCreateNestedManyWithoutSchoolInput
+    platformNotificationRecipients?: PlatformNotificationRecipientCreateNestedManyWithoutSchoolInput
+    entitlementOverrides?: SchoolEntitlementOverrideCreateNestedManyWithoutSchoolInput
+    feedback?: FeedbackCreateNestedManyWithoutSchoolInput
+    subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
+    paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+  }
+
+  export type SchoolUncheckedCreateWithoutTimezoneHistoryInput = {
+    id?: string
+    name: string
+    subdomain: string
+    customDomain?: string | null
+    customDomainVerifiedAt?: Date | string | null
+    email: string
+    phone?: string | null
+    website?: string | null
+    logoUrl?: string | null
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    country?: string
+    timezone?: string
+    schoolCategory?: $Enums.SchoolCategory
+    schoolOwnership?: $Enums.SchoolOwnership
+    status?: $Enums.SchoolStatus
+    verificationStatus?: $Enums.VerificationStatus
+    verificationNote?: string | null
+    verifiedAt?: Date | string | null
+    verifiedById?: string | null
+    activatedAt?: Date | string | null
+    isActive?: boolean
+    suspendedAt?: Date | string | null
+    suspensionReason?: string | null
+    deletedAt?: Date | string | null
+    schemaName?: string | null
+    schemaProvisionedAt?: Date | string | null
+    paystackSubaccountCode?: string | null
+    paystackSubaccountId?: string | null
+    settlementBankCode?: string | null
+    settlementAccountNumber?: string | null
+    settlementAccountName?: string | null
+    settlementAccountLast4?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    userSchools?: UserSchoolUncheckedCreateNestedManyWithoutSchoolInput
+    subscriptions?: SubscriptionUncheckedCreateNestedManyWithoutSchoolInput
+    documents?: SchoolDocumentUncheckedCreateNestedManyWithoutSchoolInput
+    auditLogs?: AuditLogUncheckedCreateNestedManyWithoutSchoolInput
+    platformNotificationRecipients?: PlatformNotificationRecipientUncheckedCreateNestedManyWithoutSchoolInput
+    entitlementOverrides?: SchoolEntitlementOverrideUncheckedCreateNestedManyWithoutSchoolInput
+    feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
+    subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
+    paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+  }
+
+  export type SchoolCreateOrConnectWithoutTimezoneHistoryInput = {
+    where: SchoolWhereUniqueInput
+    create: XOR<SchoolCreateWithoutTimezoneHistoryInput, SchoolUncheckedCreateWithoutTimezoneHistoryInput>
+  }
+
+  export type SchoolUpsertWithoutTimezoneHistoryInput = {
+    update: XOR<SchoolUpdateWithoutTimezoneHistoryInput, SchoolUncheckedUpdateWithoutTimezoneHistoryInput>
+    create: XOR<SchoolCreateWithoutTimezoneHistoryInput, SchoolUncheckedCreateWithoutTimezoneHistoryInput>
+    where?: SchoolWhereInput
+  }
+
+  export type SchoolUpdateToOneWithWhereWithoutTimezoneHistoryInput = {
+    where?: SchoolWhereInput
+    data: XOR<SchoolUpdateWithoutTimezoneHistoryInput, SchoolUncheckedUpdateWithoutTimezoneHistoryInput>
+  }
+
+  export type SchoolUpdateWithoutTimezoneHistoryInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    subdomain?: StringFieldUpdateOperationsInput | string
+    customDomain?: NullableStringFieldUpdateOperationsInput | string | null
+    customDomainVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    schoolCategory?: EnumSchoolCategoryFieldUpdateOperationsInput | $Enums.SchoolCategory
+    schoolOwnership?: EnumSchoolOwnershipFieldUpdateOperationsInput | $Enums.SchoolOwnership
+    status?: EnumSchoolStatusFieldUpdateOperationsInput | $Enums.SchoolStatus
+    verificationStatus?: EnumVerificationStatusFieldUpdateOperationsInput | $Enums.VerificationStatus
+    verificationNote?: NullableStringFieldUpdateOperationsInput | string | null
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    verifiedById?: NullableStringFieldUpdateOperationsInput | string | null
+    activatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    suspendedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    suspensionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    schemaName?: NullableStringFieldUpdateOperationsInput | string | null
+    schemaProvisionedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    paystackSubaccountCode?: NullableStringFieldUpdateOperationsInput | string | null
+    paystackSubaccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementBankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountLast4?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    userSchools?: UserSchoolUpdateManyWithoutSchoolNestedInput
+    subscriptions?: SubscriptionUpdateManyWithoutSchoolNestedInput
+    documents?: SchoolDocumentUpdateManyWithoutSchoolNestedInput
+    auditLogs?: AuditLogUpdateManyWithoutSchoolNestedInput
+    platformNotificationRecipients?: PlatformNotificationRecipientUpdateManyWithoutSchoolNestedInput
+    entitlementOverrides?: SchoolEntitlementOverrideUpdateManyWithoutSchoolNestedInput
+    feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
+    subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
+    paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+  }
+
+  export type SchoolUncheckedUpdateWithoutTimezoneHistoryInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    subdomain?: StringFieldUpdateOperationsInput | string
+    customDomain?: NullableStringFieldUpdateOperationsInput | string | null
+    customDomainVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    schoolCategory?: EnumSchoolCategoryFieldUpdateOperationsInput | $Enums.SchoolCategory
+    schoolOwnership?: EnumSchoolOwnershipFieldUpdateOperationsInput | $Enums.SchoolOwnership
+    status?: EnumSchoolStatusFieldUpdateOperationsInput | $Enums.SchoolStatus
+    verificationStatus?: EnumVerificationStatusFieldUpdateOperationsInput | $Enums.VerificationStatus
+    verificationNote?: NullableStringFieldUpdateOperationsInput | string | null
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    verifiedById?: NullableStringFieldUpdateOperationsInput | string | null
+    activatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    suspendedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    suspensionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    schemaName?: NullableStringFieldUpdateOperationsInput | string | null
+    schemaProvisionedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    paystackSubaccountCode?: NullableStringFieldUpdateOperationsInput | string | null
+    paystackSubaccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementBankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountLast4?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    userSchools?: UserSchoolUncheckedUpdateManyWithoutSchoolNestedInput
+    subscriptions?: SubscriptionUncheckedUpdateManyWithoutSchoolNestedInput
+    documents?: SchoolDocumentUncheckedUpdateManyWithoutSchoolNestedInput
+    auditLogs?: AuditLogUncheckedUpdateManyWithoutSchoolNestedInput
+    platformNotificationRecipients?: PlatformNotificationRecipientUncheckedUpdateManyWithoutSchoolNestedInput
+    entitlementOverrides?: SchoolEntitlementOverrideUncheckedUpdateManyWithoutSchoolNestedInput
+    feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
+    subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
+    paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+  }
+
   export type SchoolCreateWithoutDocumentsInput = {
     id?: string
     name: string
@@ -64124,6 +65862,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutDocumentsInput = {
@@ -64171,6 +65910,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutDocumentsInput = {
@@ -64234,6 +65974,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutDocumentsInput = {
@@ -64281,6 +66022,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlatformMemberCreateWithoutUserInput = {
@@ -64737,6 +66479,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutUserSchoolsInput = {
@@ -64784,6 +66527,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutUserSchoolsInput = {
@@ -64912,6 +66656,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutUserSchoolsInput = {
@@ -64959,6 +66704,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type UserCreateWithoutOtpsInput = {
@@ -65591,6 +67337,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutSubscriptionsInput = {
@@ -65638,6 +67385,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutSubscriptionsInput = {
@@ -65847,6 +67595,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutSubscriptionsInput = {
@@ -65894,6 +67643,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlanUpsertWithoutSubscriptionsInput = {
@@ -66170,6 +67920,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideCreateNestedManyWithoutSchoolInput
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutSubscriptionInvoicesInput = {
@@ -66217,6 +67968,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedCreateNestedManyWithoutSchoolInput
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutSubscriptionInvoicesInput = {
@@ -66444,6 +68196,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUpdateManyWithoutSchoolNestedInput
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutSubscriptionInvoicesInput = {
@@ -66491,6 +68244,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedUpdateManyWithoutSchoolNestedInput
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlanUpsertWithoutInvoicesInput = {
@@ -66926,6 +68680,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideCreateNestedManyWithoutSchoolInput
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutPaymentMethodsInput = {
@@ -66973,6 +68728,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedCreateNestedManyWithoutSchoolInput
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutPaymentMethodsInput = {
@@ -67036,6 +68792,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUpdateManyWithoutSchoolNestedInput
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutPaymentMethodsInput = {
@@ -67083,6 +68840,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedUpdateManyWithoutSchoolNestedInput
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlatformRolePermissionCreateWithoutRoleInput = {
@@ -68201,6 +69959,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutEntitlementOverridesInput = {
@@ -68248,6 +70007,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutEntitlementOverridesInput = {
@@ -68350,6 +70110,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutEntitlementOverridesInput = {
@@ -68397,6 +70158,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type FeatureDefinitionUpsertWithoutOverridesInput = {
@@ -68489,6 +70251,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutAuditLogsInput = {
@@ -68536,6 +70299,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutAuditLogsInput = {
@@ -68599,6 +70363,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutAuditLogsInput = {
@@ -68646,6 +70411,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlatformNotificationRecipientCreateWithoutNotificationInput = {
@@ -68792,6 +70558,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutPlatformNotificationRecipientsInput = {
@@ -68839,6 +70606,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutPlatformNotificationRecipientsInput = {
@@ -68941,6 +70709,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutPlatformNotificationRecipientsInput = {
@@ -68988,6 +70757,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type UserCreateWithoutFeedbackInput = {
@@ -69094,6 +70864,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutFeedbackInput = {
@@ -69141,6 +70912,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutFeedbackInput = {
@@ -69269,6 +71041,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutFeedbackInput = {
@@ -69316,6 +71089,7 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type UserSchoolCreateManySchoolInput = {
@@ -69469,6 +71243,15 @@ export namespace Prisma {
     isDefault?: boolean
     createdAt?: Date | string
     removedAt?: Date | string | null
+  }
+
+  export type SchoolTimezoneHistoryCreateManySchoolInput = {
+    id?: string
+    timezone: string
+    effectiveFrom: Date | string
+    effectiveTo?: Date | string | null
+    changedById?: string | null
+    createdAt?: Date | string
   }
 
   export type UserSchoolUpdateWithoutSchoolInput = {
@@ -69934,6 +71717,33 @@ export namespace Prisma {
     isDefault?: BoolFieldUpdateOperationsInput | boolean
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     removedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type SchoolTimezoneHistoryUpdateWithoutSchoolInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SchoolTimezoneHistoryUncheckedUpdateWithoutSchoolInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    effectiveFrom?: DateTimeFieldUpdateOperationsInput | Date | string
+    effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    changedById?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type UserSchoolCreateManyUserInput = {
