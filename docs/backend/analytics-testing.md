@@ -100,7 +100,7 @@ Each case has an ID so the PR can cite it. **P** = pure, **U** = use case with f
 | A9 | Platform admin reaches platform routes; school users get 403; platform admins cannot use school routes | U |
 | A10 | Check order is authentication, tenant, permission and scope, entitlement, limits (assert with spies) | U |
 | A11 | Totals, charts, drill-downs and CSV for one caller all use the same scope (same numbers) | D |
-| A12 | Role templates after rebasing on `refactor/modules` still grant the expected analytics access | U |
+| A12 | Role templates still grant the expected analytics access: Part 1 adds none (asserted: zero analytics grants outside the all-access template); the Part 2 and Part 3 grants are asserted when they are added | U |
 
 ### 3.5 Reliability and performance
 | ID | Case | Layer |
@@ -126,40 +126,34 @@ Scheduled reports, saved views and PDF export are not tested because they are no
 
 The PR description lists: commands run with pass/fail counts, tests skipped and why (for example no `TEST_DATABASE_URL`), and any case ID not covered. No result is claimed that was not executed.
 
-## 6. Stage 1 results (executed)
+## 6. Part 1 results (R5.1 Foundation), executed for the Part 1 PR
 
-Run with `tsx --import ./tests/setup/env.ts --test` on 2026-11-21. Files: `apps/api/tests/analytics/{time-zone,reporting-period,analytics-scope,access,timezone-and-defaults}.test.ts` plus the contract parity pair in `tests/contracts/parity.test.ts`.
+**Environment.** Node 22, Prisma 7.10.1, a local PostgreSQL 16 and Redis 7 started in the sandbox, with the CI database layout (`schoolos_test`, `TEST_DATABASE_URL` and the three other database URLs pointing at it). Two deviations, both caused by the sandbox network allowlist and neither changing what was tested: (1) the Prisma native schema engine cannot be downloaded, so `prisma generate` ran with `PRISMA_SCHEMA_ENGINE_BINARY=/bin/true` (generation does not need it; the result is verified by a clean `git diff --exit-code -- apps/api/src/generated`), and `prisma migrate deploy` was replaced by an equivalent script that applies each `migration.sql` in name order in one transaction and records its sha256 checksum in `_prisma_migrations`; (2) `sync:registries` was run through the test environment setup so the app's required variables had harmless dummy values. Run `npm run prisma:migrate:deploy:public -w apps/api` in CI as usual.
 
-- Analytics tests: **63 passed, 0 failed.**
-- Existing suites touched by Stage 1 (contracts, foundation registries, school, roles, architecture): **71 passed, 0 failed.**
-- Routes, security, events, subscriptions, setup, shared, infrastructure: 176 passed, **1 failed**: `events.types.migration` expects the last three tenant migrations to be the event-type ones, but later tenant migrations already exist on `refactor/api`. Pre-existing and unrelated; not changed.
-- Typecheck (`tsc --noEmit`): **3 errors, all pre-existing and outside analytics** (the committed tenant client lacks `auditOutbox`; one in `billing-engine.service.ts`). No error in any file touched by Stage 1.
-- Not run: database integration tests (no database in this environment), the full suite, lint, and the migration against a real PostgreSQL (the SQL, including the audit-log backfill, is unexecuted).
+| Check | Result |
+|---|---|
+| Baseline before changes (same environment, branch `analytics-module`) | typecheck clean; `check:db-budget` satisfied; `npm test`: 2,252 passed, 0 failed, 0 skipped |
+| `prisma:generate` then `git diff --exit-code -- apps/api/src/generated` | clean (exit 0) |
+| Public migrations on a fresh database | 27 of 27 applied, including `20261121100000_school_timezone_history` (checksum `99fe86fd7dfb2e15130be18b977f1a8ae583c4bcfa2ebcc064e70a37b979c848`) |
+| `typecheck` (`apps/api`) and `tsc --noEmit` (`packages/contracts`) | clean |
+| `check:db-budget` | satisfied (committed 448, headroom 24) |
+| `npm test` (full API suite, PostgreSQL and Redis available) | **2,356 passed, 0 failed, 0 skipped, 0 cancelled** |
+| `sync:registries` on a fresh database, run twice | both exit 0; run 2 creates nothing (see below) |
 
-Cases covered so far: T1 to T8, T10, T13 (pure, plus the school-day `today` in capabilities), E1 to E6, E9, E11, E14, A2 to A5, A7, A8, A10, the entitlement-default sync (approved matrix, additive, idempotent). Not yet covered: T9 at use-case level, T11, T12, T14, E7, E8, E10, E12, E13, E15, A1, A6, A9, A11, A12 and all M, R cases (they depend on later stages or a database).
+**Analytics tests (103, in `apps/api/tests/analytics`):** `time-zone`, `reporting-period`, `analytics-scope` (pure rules); `access` (permission, entitlement, scope, capabilities including `not_released`); `timezone-and-defaults` (registries, plan defaults, zone history rules); `entitlement-sync-policy` (R-04 failure policy, idempotence, console edits kept); `school-timezone-hook` (R-05: failure path, optional dependency, Awilix PROXY, real container); `timezone-history.migration.db` (9 cases of the backfill on real PostgreSQL, synthetic edge-case schools in a throwaway schema); `capabilities.http` (14 request-level cases through the real Express app: 200 shape, plan not included, branch scope, 401 missing and malformed token, 403 no permission, OWN-only guardian, tenant mismatch, platform session, non-school host 400, unknown host 404, suspended school 403, school id never taken from the client, no other analytics route exists).
 
-## 7. Stage 2 results (executed 2026-11-21/22)
+**Registry sync reports.** Run 1: features created 38 (0 skipped for analytics), permissions created 141, role templates created 7, plans created 4, `analyticsEntitlements` added 21 / kept 0 / `missingPlans` [] / `skippedFeatures` []. Run 2: features unchanged 37, permissions unchanged 141, role templates kept 7, plans kept 4, `analyticsEntitlements` added 0 / kept 21 / `missingPlans` [] / `skippedFeatures` []. The two non-analytics skips (`support.priority`, `branches.max`) are existing behaviour. The database then holds the three school keys `analytics.view`, `analytics.finance.view`, `analytics.export`, nine analytics feature definitions, analytics entitlements on Starter (3), Standard (9) and Premium (9) and none on Free, **no `platform.analytics.view`**, and **zero analytics rows in `RoleTemplatePermission`** (only the all-access `school_admin` template holds them).
 
-**Environment:** a real PostgreSQL 16 (installed in the sandbox, timezone `Etc/UTC`) with `TEST_DATABASE_URL`, two real tenant schemas per file, built from the repository's own tenant migrations.
+**Failure policy (R-04).** `skippedFeatures` makes `sync:registries` exit non-zero; `missingPlans` is a warning. Tested without a database in `entitlement-sync-policy.test.ts`.
 
-- **Analytics tests: 128 passed, 0 failed** (11 files; includes `school-analytics.db.test.ts` 29 tests and `timezone-history.migration.db.test.ts` 9 tests, both on real PostgreSQL).
-- **Mutation check:** removing the "no earlier enrolment" clause from the new-enrolment query made 4 tests fail; restored afterwards.
-- **DI wiring:** `wiring.test.ts` resolves every analytics registration through the real container and loads the router (5 passed). This is **not** an HTTP test.
-- **Existing suites:** a per-file sweep of all 144 test files (no database) compared with the untouched baseline: identical results for every file except `contracts/parity.test.ts` (one more passing case, mine) and `finance/period-close-race.test.ts` (one failure in a parallel sweep, 5 passes out of 5 when run alone: a timing flake). The pre-existing failures are listed in section 24 of the audit.
-- **Typecheck:** 3 errors, identical to the baseline's remaining 3 (baseline has 23; see audit section 24). `tsc` on `packages/contracts`: clean.
-- **Role matrix:** `permissions.test.ts` asserts each role's analytics grants; the events baseline guard now ignores analytics keys (asserted here instead).
+**Timezone update hook (R-05).** Decision for this stage: best-effort. The school update and its audit entry are saved first; if recording the history row throws, the request still succeeds and the failure is logged with the school id (never swallowed silently). Reports do not rewrite the past, because a zone the history has not caught up with is treated as starting now. Reviewer confirmation of this decision is requested in the PR.
 
-**Not run, and therefore not claimed:** HTTP-level tests (no running server, authentication, host-based tenant resolution or Redis here); the migration against real production-shaped data; lint; the full suite in a single run (several pre-existing tests hang or fail without their own services); load or query-plan measurements.
-**Cases now covered:** the Stage 1 list plus M1 to M3, M4 (active students), M5 and M6 (new enrolments, continuation rows), M8 and M9-style attendance rules, M20 partly, A1 to A5, A7, A8, A11, A12, T7, T9-style per-segment series, T10, E5, E6, R4-style empty periods, the tenant isolation of every report, and bulk-recording detection.
+**Not run, and therefore not claimed:** the migration against a production-shaped copy of real audit data (R-01 is open: no such environment was available, and no run against any real environment was made); lint; load or query-plan work (no report queries exist yet); the web app.
 
-## 8. Stage 3 results (executed)
+## 7. Part 2 results
 
-**Environment:** the same real PostgreSQL 16 and real tenant schemas as Stage 2.
+Not yet executed. Part 2 starts only after Part 1 is reviewed and merged.
 
-- **Analytics tests: 163 passed, 0 failed** (13 files). New: `advanced-analytics.db.test.ts` (27 tests on real PostgreSQL covering academics, finance and exports), `advanced.unit.test.ts` (5), more wiring and permission-matrix cases.
-- **Mutation checks:** making the finance range end-inclusive failed 4 tests; dropping "locked counts as published" failed 7 tests; both restored.
-- **Existing suites:** per-file sweep of all 146 test files: the only differences from Stage 2 are the new parity cases (+3 passing) and the earlier timing flake passing. The pre-existing failures are unchanged (audit section 24).
-- **Typecheck:** 3 errors, identical to the baseline's remaining 3; `packages/contracts` clean.
+## 8. Part 3 results
 
-**Covered now:** M10 to M19 (published and locked sheets, pending and failed payments excluded, reversals, refunds, partial and unallocated payments, draft/void/waived invoices, the half-open end of a range), A3, A5 to A7, A11, E4, E5, E6, E11, E12, R-empty-school, formula-injection defusing, export audit logging, plan row limits.
-**Not run, and not claimed:** HTTP tests; running an export through a real HTTP response (headers are set in the controller and unit-checked only by wiring); the rate limiter under load; a real gateway webhook flow; lint; query plans or timing at scale.
+Not yet executed. Part 3 starts only after Part 2 is reviewed and merged.
