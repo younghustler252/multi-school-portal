@@ -278,6 +278,71 @@ describe("report card revision lifecycle (real database)", { skip: dbTestsEnable
 		assert.deepEqual((await revisions(a.id)).map((x: any) => x.status), ["superseded", "released"]);
 	});
 
+	const NEW_RANKS = new Map([["a", { position: 2, outOf: 3 }], ["b", { position: 1, outOf: 3 }], ["c", { position: 3, outOf: 3 }]]);
+	const recalc = (excludeCardIds: string[]) => run(() => t.lifecycle.createPositionDrafts({ classId: "c1", termId: "term1", positions: NEW_RANKS, excludeCardIds, actor: { userId: "publisher-2" }, now: LATER }));
+
+	it("PD-17: another student's existing open DRAFT is brought up to the new ranking in place (same revision, remarks kept); no second open revision", async () => {
+		await gen(); await publishAll();
+		const a = await card("a"), b = await card("b");
+		await run(() => t.amend.execute(a.id, "Remark wording", admin(), { userId: "amender" }, LATER));
+		await run(() => t.remarks.execute(a.id, { teacherRemark: "Draft remark" }, "sch", admin(), { userId: "u" }));
+		const [, draftBefore] = await revisions(a.id);
+		assert.equal(draftBefore.position, 1);
+		const out = await recalc([b.id]);
+		assert.deepEqual([out.created.length, out.updated.length, out.blocked.length], [0, 1, 0]);
+		assert.equal(out.updated.length, 1);
+		const aRevs = await revisions(a.id);
+		assert.equal(aRevs.length, 2, "no extra revision was created");
+		assert.deepEqual([aRevs[1].id, aRevs[1].status, aRevs[1].position, (aRevs[1].snapshot as any).result.position, aRevs[1].teacherRemark], [draftBefore.id, "draft", 2, 2, "Draft remark"]);
+		assert.deepEqual([aRevs[0].status, aRevs[0].position], ["released", 1], "the released revision is never edited");
+		assert.equal((await card("a")).openRevisionId, draftBefore.id);
+		const last = (await actions(a.id)).find((x: any) => x.step === "class_positions_recalculated");
+		assert.deepEqual([last.action, last.step, last.actorId], ["rebuild", "class_positions_recalculated", "publisher-2"]);
+		assert.equal((await recalc([b.id])).updated.length, 0, "running it again changes nothing");
+	});
+
+	it("PD-17: another student's open revision that is NOT a draft is never mutated and is reported as blocked, not silently skipped", async () => {
+		await gen(); await publishAll();
+		const a = await card("a"), b = await card("b");
+		await run(() => t.amend.execute(a.id, "Remark wording", admin(), { userId: "amender" }, LATER));
+		await run(() => db().reportCardRevision.updateMany({ where: { reportCardId: a.id, status: "draft" }, data: { status: "submitted", submittedAt: LATER, submittedById: "teacher-1" } }));
+		const [, openBefore] = await revisions(a.id);
+		const out = await recalc([b.id]);
+		assert.deepEqual(out.blocked, [{ cardId: a.id, studentId: "a", status: "submitted" }]);
+		const [aRel, aOpen] = await revisions(a.id);
+		assert.deepEqual([aRel.status, aOpen.status, aOpen.position, aOpen.snapshot], ["released", "submitted", 1, openBefore.snapshot]);
+		assert.equal((await revisions(a.id)).length, 2);
+	});
+
+	it("PD-17: a blocked class makes the release throw, and the whole release (including the amended card) rolls back", async () => {
+		await gen(); await publishAll();
+		const a = await card("a"), b = await card("b");
+		await run(() => t.amend.execute(b.id, "Exam score entered wrongly", admin(), { userId: "amender" }, LATER));
+		world.scores.sm.b = [40, 59];
+		await gen(["b"], LATER);
+		const real = t.lifecycle.createPositionDrafts.bind(t.lifecycle);
+		t.lifecycle.createPositionDrafts = async i => ({ ...(await real(i)), blocked: [{ cardId: a.id, studentId: "a", status: "under_review" }] });
+		const releases = await count("reportRelease");
+		await assert.rejects(
+			run(() => t.publish.execute({ ids: [b.id] }, "sch", admin(), { userId: "publisher-2" }, LATER)),
+			(e: any) => e.code === "REPORT_CARD_POSITION_RECONCILIATION_BLOCKED" && e.details?.blocked?.[0]?.cardId === a.id,
+		);
+		assert.equal(await count("reportRelease"), releases);
+		const [bOld, bNew] = await revisions(b.id);
+		assert.deepEqual([bOld.status, bNew.status, (await card("b")).releasedRevisionId, (await card("a")).openRevisionId], ["released", "draft", bOld.id, null]);
+		assert.equal((await revisions(a.id)).length, 1, "the correction drafts created before the failure were rolled back too");
+	});
+
+	it("the tenant migrations give SchoolSettings.reportReopenPolicy as NOT NULL text defaulting to flag_outdated, limited to the two policies", async () => {
+		const [col] = await run(() => db().$queryRawUnsafe(`SELECT data_type, is_nullable, column_default FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'SchoolSettings' AND column_name = 'reportReopenPolicy'`));
+		assert.deepEqual([col.data_type, col.is_nullable, col.column_default], ["text", "NO", "'flag_outdated'::text"]);
+		const checks = await run(() => db().$queryRawUnsafe(`SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c WHERE c.conrelid = '"SchoolSettings"'::regclass AND c.contype = 'c'`));
+		assert.ok(checks.some((c: any) => /flag_outdated/.test(c.def) && /withdraw/.test(c.def)));
+		const row = await run(() => db().schoolSettings.create({ data: {} }));
+		assert.equal(row.reportReopenPolicy, "flag_outdated");
+		await assert.rejects(run(() => db().$executeRawUnsafe(`UPDATE "SchoolSettings" SET "reportReopenPolicy" = 'bogus'`)));
+	});
+
 	it("history rows are append-only through the services' own tables", async () => {
 		await gen(); await publishAll();
 		const c = await card("a");

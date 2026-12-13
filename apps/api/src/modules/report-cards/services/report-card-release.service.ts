@@ -103,7 +103,9 @@ export class ReportCardReleaseService {
 					const ctx = await this.d.reportCardBuilder.loadClass(g.classId, g.termId);
 					if (ctx) {
 						const positions = new Map([...ctx.results].map(([sid, r]) => [sid, { position: r.position, outOf: r.outOf }]));
-						positionRevisions += (await this.d.reportCardLifecycleService.createPositionDrafts({ classId: g.classId, termId: g.termId, positions, excludeCardIds: done.released.map(r => r.cardId), actor: input.actor, now: input.now })).length;
+						const recalculated = await this.d.reportCardLifecycleService.createPositionDrafts({ classId: g.classId, termId: g.termId, positions, excludeCardIds: done.released.map(r => r.cardId), actor: input.actor, now: input.now });
+						if (recalculated.blocked.length) throw reportCardErrors.positionReconciliationBlocked(recalculated.blocked);
+						positionRevisions += recalculated.created.length + recalculated.updated.length;
 					}
 				}
 			}

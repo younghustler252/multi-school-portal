@@ -216,33 +216,47 @@ export class ReportCardLifecycleService {
 	async createPositionDrafts(input: { classId: string; termId: string; positions: Map<string, { position: number | null; outOf: number }>; excludeCardIds: string[]; actor: Actor; now: Date }) {
 		return this.tx(async () => {
 			const cards = (await this.repo.cardStates({ classId: input.classId, termId: input.termId, releasedRevisionId: { not: null }, id: { notIn: input.excludeCardIds } }))
-				.filter(c => c.releasedRevision && !c.openRevision && input.positions.has(c.studentId));
+				.filter(c => c.releasedRevision && input.positions.has(c.studentId));
 			await this.repo.lockCards(cards.map(c => c.id));
 			const created: string[] = [];
+			const updated: string[] = [];
+			const blocked: { cardId: string; studentId: string; status: string }[] = [];
+			const withPosition = (snapshot: unknown, to: { position: number | null; outOf: number }) => {
+				const snap = JSON.parse(JSON.stringify(snapshot)) as CardSnapshot;
+				if (snap.result) { snap.result.position = to.position; snap.result.outOf = to.outOf; }
+				return snap;
+			};
 			for (const stub of cards) {
 				const card = (await this.repo.cardState(stub.id))!;
 				const rel = card.releasedRevision!;
-				if (card.openRevision) continue;
+				const open = card.openRevision;
 				const now = input.positions.get(card.studentId)!;
 				const outOf = now.outOf || null;
-				if (rel.position === now.position && rel.totalStudents === outOf) continue;
-				const snap = JSON.parse(JSON.stringify(rel.snapshot)) as CardSnapshot;
-				if (snap.result) { snap.result.position = now.position; snap.result.outOf = now.outOf; }
-				const latest = (await this.repo.latestRevision(card.id))!;
-				const rev = await this.repo.createRevision({
-					reportCardId: card.id, revisionNumber: latest.revisionNumber + 1, origin: "correction", basedOnRevisionId: rel.id,
-					snapshot: snap, sourceFingerprint: rel.sourceFingerprint, teacherRemark: rel.teacherRemark, principalRemark: rel.principalRemark,
-					totalScore: rel.totalScore, averageScore: rel.averageScore, position: now.position, totalStudents: outOf, missingSubjects: rel.missingSubjects, createdById: input.actor.userId,
-				});
-				await this.repo.setPointers(card.id, { openRevisionId: rev.id });
-				await this.act(card, rev, { action: "amend_open", actor: input.actor, now: input.now, to: "draft", step: "class_positions_recalculated", reason: "Class positions changed after an amendment" });
-				created.push(rev.id);
+				const current = open ?? rel;
+				if (current.position === now.position && current.totalStudents === outOf) continue;
+				if (!open) {
+					const latest = (await this.repo.latestRevision(card.id))!;
+					const rev = await this.repo.createRevision({
+						reportCardId: card.id, revisionNumber: latest.revisionNumber + 1, origin: "correction", basedOnRevisionId: rel.id,
+						snapshot: withPosition(rel.snapshot, now), sourceFingerprint: rel.sourceFingerprint, teacherRemark: rel.teacherRemark, principalRemark: rel.principalRemark,
+						totalScore: rel.totalScore, averageScore: rel.averageScore, position: now.position, totalStudents: outOf, missingSubjects: rel.missingSubjects, createdById: input.actor.userId,
+					});
+					await this.repo.setPointers(card.id, { openRevisionId: rev.id });
+					await this.act(card, rev, { action: "amend_open", actor: input.actor, now: input.now, to: "draft", step: "class_positions_recalculated", reason: "Class positions changed after an amendment" });
+					created.push(rev.id);
+				} else if (open.status === "draft") {
+					await this.repo.updateDraft(open.id, { snapshot: withPosition(open.snapshot, now) as never, position: now.position, totalStudents: outOf });
+					await this.act(card, open, { action: "rebuild", actor: input.actor, now: input.now, from: "draft", to: "draft", step: "class_positions_recalculated", reason: "Class positions changed after an amendment" });
+					updated.push(open.id);
+				} else {
+					blocked.push({ cardId: card.id, studentId: card.studentId, status: open.status });
+				}
 			}
-			if (created.length) await this.d.auditService.log({
+			if (created.length || updated.length) await this.d.auditService.log({
 				userId: input.actor.userId, action: "report_cards.position_revisions_created", entity: "ReportCard", module: "report_cards",
-				newValue: { classId: input.classId, termId: input.termId, revisions: created.slice(0, 100), count: created.length },
+				newValue: { classId: input.classId, termId: input.termId, revisions: created.slice(0, 100), updatedDrafts: updated.slice(0, 100), count: created.length, updated: updated.length },
 			});
-			return created;
+			return { created, updated, blocked };
 		});
 	}
 

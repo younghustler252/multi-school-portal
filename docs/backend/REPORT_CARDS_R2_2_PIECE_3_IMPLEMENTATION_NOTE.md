@@ -4,6 +4,8 @@ Branch `feature/report-cards-r2.2`. Scope: `REPORT_CARDS_R2_2_PIECE_3_IMPLEMENTA
 
 ## What changed
 
+Review follow-up (`..._PIECE_3_DEEP_REVIEW_FOLLOWUP.md`): finding 1 (PD-10 column migration) was already satisfied; finding 2 (PD-17 open revisions) is fixed. See the PD-10 storage section and Ranking below.
+
 | Area | Files |
 |---|---|
 | Migration | `apps/api/prisma/tenant-migrations/20261213090000_report_card_returned_is_open/migration.sql` |
@@ -49,6 +51,8 @@ Both use the existing `report_cards.publish` permission and require a non-empty 
 
 ## Source reopen (PD-10)
 
+Storage: `SchoolSettings.reportReopenPolicy` is created by the committed Piece 1 migration `20261211090000_report_card_revisions` (`TEXT NOT NULL DEFAULT 'flag_outdated'` plus a CHECK limiting it to `flag_outdated`/`withdraw`; existing rows take the default, nothing is rewritten). Piece 3 adds no second migration for it: repeating the `ADD COLUMN` would fail on every tenant. A test asserts the column type, nullability, default and CHECK on a freshly migrated school, and that a bogus value is rejected.
+
 `SheetTransitionUseCase` calls `onSourceReopened` in the same transaction as the sheet reopen. The school setting chooses:
 - `flag_outdated` (default): released reports stay visible and are marked potentially stale (derived from the source fingerprint). An audit event is recorded.
 - `withdraw`: every released card in the class/term is withdrawn with the real triggering actor.
@@ -59,7 +63,12 @@ Family list rows and the detail DTO carry `amended` and `amendedAt` (released re
 
 ## Ranking (PD-17)
 
-When releasing an amendment changes a student's average, the class is recalculated. Other students' released revisions are never modified. Students whose position or class size changed get a new `correction` draft that goes through normal release. Unchanged students get nothing.
+When releasing an amendment changes a student's average, the class is recalculated and every other student with a released revision is reconciled. Released revisions are never modified. Per student whose position or class size differs from what their current revision shows:
+- no open revision: a new `correction` draft (based on the released one) carries the new position;
+- an open `draft`: that same draft is updated in place (snapshot and position columns only; remarks, number and history kept; action `rebuild`, step `class_positions_recalculated`). No second open revision is created;
+- an open revision that is not a draft (`submitted`, `under_review`, `returned`, `approved`): it is never mutated and is returned as `blocked`. The release service then throws `REPORT_CARD_POSITION_RECONCILIATION_BLOCKED` (409, lists the blocked cards), which rolls back the whole release. Nothing is silently skipped, and a class cannot be released as reconciled while a locked revision holds an old ranking.
+
+Students whose ranking did not change get nothing. Note that all-required release already refuses a class when another enrolled student has an open revision outside the release, so the update-in-place and blocked paths are a second line of defence (non-enrolled cards, direct service callers, and the future R2.3 flow if it relaxes all-required). They are covered by tests at the service level.
 
 ## Audit outbox
 
@@ -75,10 +84,10 @@ Developer-run locally (not CI), PostgreSQL `schoolos_test` through the safe test
 
 | Command (from `apps/api`) | Result |
 |---|---|
-| `tests/report-cards/lifecycle.db.test.ts` | 14 pass, 0 fail |
+| `tests/report-cards/lifecycle.db.test.ts` | 18 pass, 0 fail |
 | `tests/report-cards/revision-lifecycle.test.ts` | 4 pass, 0 fail |
 | `tests/report-cards/revision-integrity.db.test.ts` | 24 pass, 0 fail |
-| `npm test` (full suite, includes grades, architecture, guard and backfill tests) | 2318 pass, 0 fail, 0 skipped |
+| `npm test` (full suite, includes grades, architecture, guard and backfill tests) | 2322 pass, 0 fail, 0 skipped |
 | `npm run typecheck` | clean |
 | `npx tsc --outDir /tmp/claude-0/build-check` | exit 0 |
 
