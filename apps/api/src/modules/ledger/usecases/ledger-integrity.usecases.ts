@@ -60,7 +60,7 @@ export class RunLedgerIntegrityForAllSchoolsUseCase {
         const report = await runSchoolSweep({
             sweep: "ledger-integrity",
             source: this.listSchools ? listSweepSource(this.listSchools) : this.d.schoolRepository!,
-            ...sweepDefaults(control), job: control.job, shouldStop: control.shouldStop,
+            ...sweepDefaults(control), job: control.job, shouldStop: control.shouldStop, onReport: control.onReport,
             runSchool: async (school, ctx) => {
                 const report = await this.d.runLedgerIntegrityCheckUseCase.execute();
                 if (report.ok) { summary.clean++; return; }

@@ -211,7 +211,7 @@ export class RunAutomationsForAllSchoolsUseCase {
             sweep: "automation",
             source: this.listSchools ? listSweepSource(this.listSchools) : this.d.schoolRepository!,
             ...(this.inSchool ? { inSchool: this.inSchool } : {}),
-            ...sweepDefaults(control), job: control.job, shouldStop: control.shouldStop,
+            ...sweepDefaults(control), job: control.job, shouldStop: control.shouldStop, onReport: control.onReport,
             runSchool: async (school) => {
                 const t = await this.d.runDueAutomationsUseCase.execute(school.id);
                 out.ran += t.ran; out.skipped += t.skipped; out.failed += t.failed;

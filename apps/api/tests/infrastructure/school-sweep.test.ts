@@ -5,7 +5,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SweepGate } from "../../src/infrastructure/jobs/sweep/sweep-gate";
-import { runSchoolSweep, listSweepSource, SweepInterruptedError, SweepSchool, SweepJob } from "../../src/infrastructure/jobs/sweep/school-sweep";
+import { runSchoolSweep, listSweepSource, SweepInterruptedError, SweepIncompleteError, MAX_PENDING_SCHOOLS, SweepSchool, SweepJob, SweepReport } from "../../src/infrastructure/jobs/sweep/school-sweep";
+import { beginWorkerSweep, describeSweepFailure, willBeRetried } from "../../src/infrastructure/jobs/sweep/worker-sweep";
 import { waitForRelief } from "../../src/infrastructure/jobs/sweep/sweep-pressure";
 import { resolveSweepSettings, maxSweepConcurrency, DEFAULT_SWEEP_TENANT_CONCURRENCY, DEFAULT_SWEEP_PAGE_SIZE } from "../../src/infrastructure/jobs/sweep/sweep-settings";
 import { TenantContext } from "../../src/infrastructure/database/prisma/tenant.context";
@@ -75,13 +76,13 @@ describe("failure isolation and bounded concurrency", () => {
         const report = await p;
         assert.deepEqual([...done].sort(), ["s001", "s003", "s004", "s005", "s006", "s007", "s008"]);
         assert.deepEqual(failures, ["s002"]);
-        assert.equal(report.failed, 1); assert.equal(report.completed, 7); assert.equal(report.outcome, "completed_with_failures");
+        assert.equal(report.failed, 1); assert.equal(report.completed, 7); assert.equal(report.outcome, "incomplete"); assert.equal(report.pending, 1); assert.deepEqual(report.pendingSchoolIds, ["s002"]);
         assert.deepEqual(report.failures, [{ schoolId: "s002", error: "schema missing" }]);
     });
     it("an error while recording a failure never breaks the sweep", async () => {
         const report = await runSchoolSweep({ sweep: "t", source: listSweepSource(async () => schools(3)), gate: new SweepGate(2), pageSize: 5, inSchool: direct, log: quiet, pressure: () => ({ capacityWaiters: 0, connectionsWaiting: 0 }),
             runSchool: async () => { throw new Error("x"); }, onFailure: async () => { throw new Error("audit down"); } });
-        assert.equal(report.failed, 3); assert.equal(report.outcome, "completed_with_failures");
+        assert.equal(report.failed, 3); assert.equal(report.outcome, "incomplete"); assert.equal(report.pending, 3);
     });
     it("concurrency never exceeds the gate, and TWO overlapping sweeps together never exceed it either", async () => {
         const gate = new SweepGate(3); let running = 0, peak = 0;
@@ -156,6 +157,125 @@ describe("checkpoint, resume and interruption", () => {
         const r = await runSchoolSweep({ sweep: "t", source: listSweepSource(async () => schools(5)), gate: new SweepGate(2), pageSize: 2, inSchool: direct, log: quiet, job, pressure: () => ({ capacityWaiters: 0, connectionsWaiting: 0 }), runSchool: async () => {} });
         assert.equal(r.completed, 5);
     });
+});
+
+describe("failed schools are never skipped by the cursor (R0.6 correction)", () => {
+    const calm = () => ({ capacityWaiters: 0, connectionsWaiting: 0 });
+    /** One attempt of the same occurrence over `list`; `failing` is the set of school ids whose work throws in this attempt. */
+    const attempt = (job: ReturnType<typeof fakeJob>, list: SweepSchool[], failing: Set<string>, ran: string[], extra: Partial<Parameters<typeof runSchoolSweep>[0]> = {}) =>
+        runSchoolSweep({ sweep: "ledger", source: listSweepSource(async () => list), gate: new SweepGate(2), pageSize: 3, inSchool: direct, log: quiet, job, pressure: calm,
+            runSchool: async s => { ran.push(s.id); if (failing.has(s.id)) throw new Error(`boom ${s.id}`); }, ...extra });
+
+    it("the cursor and the failed schools are saved in ONE write: the cursor passes a failed school only together with its place in `pending`", async () => {
+        const job = fakeJob("occ-f1"); const ran: string[] = [];
+        const report = await attempt(job, schools(9), new Set(["s002", "s008"]), ran);
+        assert.equal(report.outcome, "incomplete"); assert.equal(report.pending, 2); assert.deepEqual(report.pendingSchoolIds, ["s002", "s008"]);
+        assert.deepEqual(job.saved.map((p: any) => [p.after, p.pending.map((x: any) => x.id)]), [["s003", ["s002"]], ["s006", ["s002"]], ["s009", ["s002", "s008"]]]);
+        assert.deepEqual(job.saved[0].pending[0], { id: "s002", name: "School 2", schemaName: "school_2" }, "enough is stored to retry the school without asking the registry again");
+    });
+
+    it("PROPERTY: in every saved checkpoint, each school up to the cursor is either pending or succeeded (random failures, random page sizes)", async () => {
+        for (let seed = 1; seed <= 25; seed++) {
+            const n = 5 + (seed * 7) % 40, pageSize = 1 + (seed * 3) % 9;
+            const failing = new Set(schools(n).filter((_, i) => (i * 31 + seed * 17) % 5 === 0).map(s => s.id));
+            const job = fakeJob(`occ-p${seed}`); const succeeded = new Set<string>();
+            await runSchoolSweep({ sweep: "x", source: listSweepSource(async () => schools(n)), gate: new SweepGate(3), pageSize, inSchool: direct, log: quiet, job, pressure: calm,
+                runSchool: async s => { if (failing.has(s.id)) throw new Error("x"); succeeded.add(s.id); } });
+            for (const cp of job.saved as any[]) {
+                const pending = new Set(cp.pending.map((x: any) => x.id));
+                for (const sc of schools(n).filter(x => x.id <= cp.after)) assert.ok(succeeded.has(sc.id) || pending.has(sc.id), `seed ${seed}: ${sc.id} is behind the cursor ${cp.after} but neither done nor pending`);
+                for (const id of pending) assert.ok(failing.has(id as string) && (id as string) <= cp.after);
+            }
+        }
+    });
+
+    it("a retry of the same occurrence runs ONLY the pending school first, then continues after the cursor; successful schools are not run again", async () => {
+        const job = fakeJob("occ-f2"); const list = schools(9);
+        const first: string[] = [];
+        let stop = false;
+        // attempt 1: s002 fails; shutdown arrives while page 3 runs, so the cursor stays at s006
+        await assert.rejects(attempt(job, list, new Set(["s002"]), first, { shouldStop: () => stop, runSchool: async s => { first.push(s.id); if (s.id === "s002") throw new Error("boom"); if (s.id === "s007") stop = true; } }), SweepInterruptedError);
+        assert.equal(job.progress.after, "s006"); assert.deepEqual(job.progress.pending.map((x: any) => x.id), ["s002"]);
+
+        const second: string[] = [];
+        const report = await attempt(job, list, new Set(), second);
+        assert.deepEqual(second, ["s002", "s007", "s008", "s009"], "pending school first, then only the interrupted page: s001, s003 to s006 are not replayed");
+        assert.equal(report.outcome, "completed"); assert.equal(report.pending, 0); assert.equal(report.resumedPending, 1); assert.equal(report.resumedAfter, "s006");
+        assert.equal(report.completed + report.failed, report.discovered, "this attempt accounts for every school it was given");
+        const last = job.saved[job.saved.length - 1] as any;
+        assert.deepEqual(last.pending, [], "the recovered school left the checkpoint");
+    });
+
+    it("a school that fails again stays pending and the attempt is incomplete again; nothing else is re-run", async () => {
+        const job = fakeJob("occ-f3"); const list = schools(6);
+        await attempt(job, list, new Set(["s004"]), []);
+        const again: string[] = [];
+        const r = await attempt(job, list, new Set(["s004"]), again);
+        assert.deepEqual(again, ["s004"], "only the pending school ran: the walk had already finished");
+        assert.equal(r.outcome, "incomplete"); assert.deepEqual(r.pendingSchoolIds, ["s004"]); assert.equal(r.resumedPending, 1); assert.equal(r.failed, 1);
+        assert.deepEqual((job.progress as any).pending.map((x: any) => x.id), ["s004"]);
+    });
+
+    it("once everything is done, a further redelivery of the same job does no school work at all", async () => {
+        const job = fakeJob("occ-f4"); const list = schools(6);
+        await attempt(job, list, new Set(["s004"]), []);
+        await attempt(job, list, new Set(), []);
+        const third: string[] = [];
+        const r = await attempt(job, list, new Set(), third);
+        assert.deepEqual(third, []); assert.equal(r.outcome, "completed");
+    });
+
+    it("schools recovered from `pending` are recorded even when shutdown stops the attempt straight afterwards", async () => {
+        const job = fakeJob("occ-f5"); const list = schools(6);
+        await attempt(job, list, new Set(["s001", "s002"]), []);
+        let stop = false;
+        await assert.rejects(attempt(job, list, new Set(), [], { shouldStop: () => stop, gate: new SweepGate(1), runSchool: async s => { if (s.id === "s001") stop = true; } }), SweepInterruptedError);
+        assert.deepEqual((job.progress as any).pending.map((x: any) => x.id), ["s002"], "s001 succeeded and is not retried again; s002 never started and stays pending");
+    });
+
+    it("a checkpoint written before this change (cursor only, no `pending`) is still read", async () => {
+        const job = fakeJob("occ-old"); (job as any).progress = { sweep: "ledger", occurrenceId: "occ-old", after: "s003" };
+        const ran: string[] = [];
+        const r = await attempt(job, schools(6), new Set(), ran);
+        assert.deepEqual(ran, ["s004", "s005", "s006"]); assert.equal(r.resumedPending, 0);
+    });
+
+    it(`systemic failure: when more than ${MAX_PENDING_SCHOOLS} schools have failed the sweep stops, does not walk the rest into the same failure, and does not move the cursor past the page that overflowed`, async () => {
+        const job = fakeJob("occ-circuit"); const ran: string[] = [];
+        const r = await runSchoolSweep({ sweep: "x", source: listSweepSource(async () => schools(400)), gate: new SweepGate(4), pageSize: 50, inSchool: direct, log: quiet, job, pressure: calm,
+            runSchool: async s => { ran.push(s.id); throw new Error("database down"); } });
+        assert.equal(r.outcome, "incomplete"); assert.equal(r.circuitBroken, true);
+        assert.equal(ran.length, 150, "three pages were started, the rest of the 400 were never touched");
+        assert.equal(job.saved.length, 2); assert.equal((job.progress as any).after, "s100", "the durable cursor stops before the page that overflowed");
+        assert.equal((job.progress as any).pending.length, MAX_PENDING_SCHOOLS);
+    });
+
+    it("the worker fails the job (SweepIncompleteError) when schools are not done, and not otherwise", async () => {
+        const job = fakeJob("occ-w1");
+        const bad = beginWorkerSweep(job as any);
+        await attempt(job, schools(4), new Set(["s003"]), [], { onReport: bad.control.onReport, shouldStop: bad.control.shouldStop });
+        assert.throws(() => bad.assertResolved(), (e: any) => e instanceof SweepIncompleteError && /s003/.test(e.message) && e.report.pending === 1);
+        const good = beginWorkerSweep(fakeJob("occ-w2") as any);
+        await attempt(fakeJob("occ-w2"), schools(4), new Set(), [], { onReport: good.control.onReport });
+        assert.doesNotThrow(() => good.assertResolved());
+    });
+});
+
+describe("what a worker says about a sweep that did not finish follows the queue's REAL retry policy", () => {
+    const report = { sweep: "x", occurrenceId: "o", attempt: 1, pending: 1, pendingSchoolIds: ["s1"], circuitBroken: false } as unknown as SweepReport;
+    it("attempts: 1 (automation, audit-outbox): no retry of the occurrence, the next scheduled run starts a new one", () => {
+        const job = { id: "j", attemptsMade: 1, opts: {} };
+        assert.equal(willBeRetried(job), false);
+        const d = describeSweepFailure("Automation", job as any, new SweepInterruptedError({ ...report, outcome: "interrupted" } as any))!;
+        assert.equal(d.level, "warn"); assert.match(d.line, /not be retried/); assert.doesNotMatch(d.line, /resume/);
+    });
+    it("attempts: 2 (ledger-integrity): the first failure says attempt 2 resumes from the checkpoint; the last one says there is no retry", () => {
+        const first = { id: "j", attemptsMade: 1, opts: { attempts: 2 } }, last = { id: "j", attemptsMade: 2, opts: { attempts: 2 } };
+        assert.equal(willBeRetried(first), true); assert.equal(willBeRetried(last), false);
+        assert.match(describeSweepFailure("Ledger integrity", first as any, new SweepIncompleteError(report))!.line, /attempt 2 of 2 will resume this occurrence from its checkpoint/);
+        assert.match(describeSweepFailure("Ledger integrity", last as any, new SweepIncompleteError(report))!.line, /not be retried/);
+    });
+    it("any other error is left to the worker's normal reporting", () => { assert.equal(describeSweepFailure("X", { id: "j" } as any, new Error("db")), undefined); });
 });
 
 describe("idempotency keys and signals", () => {

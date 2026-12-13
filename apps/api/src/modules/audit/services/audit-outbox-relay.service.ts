@@ -68,7 +68,7 @@ export class AuditOutboxRelay {
         const out: RelaySummary = { schools: 0, delivered: 0, failed: 0, crashedSchools: [] };
         const report = await runSchoolSweep({
             sweep: "audit-outbox", source,
-            ...sweepDefaults(control), job: control.job, shouldStop: control.shouldStop,
+            ...sweepDefaults(control), job: control.job, shouldStop: control.shouldStop, onReport: control.onReport,
             runSchool: async () => {
                 const r = await this.drainCurrentSchool();
                 out.delivered += r.delivered; out.failed += r.failed;

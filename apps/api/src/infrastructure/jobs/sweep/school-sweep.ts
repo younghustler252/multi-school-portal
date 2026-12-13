@@ -9,15 +9,30 @@ import { PressureProbe, poolPressure, waitForRelief } from "./sweep-pressure";
 | school's own tenant context, at most `gate.capacity` schools run at once (shared by every sweep in the process), and one
 | school failing, or being slow, never stops the others.
 |
-| Recovery: the work done for one school is replay-safe (see docs/backend/ALL_SCHOOL_JOBS_R0_6.md, section 3), so recovery is
-| "replay the page". After a page has FINISHED (never before) the cursor is saved in the job's progress. A retry or a redelivery
-| of the same job resumes after that cursor, so a crash can replay at most one page and can never mark work done that was not.
-| Nothing is enqueued, so there is no "enqueued but not recorded" gap either.
+| CHECKPOINT CONTRACT (job.progress, one write per page):   { sweep, occurrenceId, after, pending: [school, ...] }
+|   after    every school with an id <= after has been ATTEMPTED in this occurrence.
+|   pending  the schools in that range whose work has NOT succeeded (they failed). Their identity is stored with the cursor.
+| The two are written together, in one write, only after a whole page has finished. So the cursor can never move past a school
+| that failed without that school being recorded as pending: a school is either done or in `pending`, never silently skipped.
+| A crash can replay at most one page (the work is replay-safe, see docs/backend/ALL_SCHOOL_JOBS_R0_6.md section 3) and can never
+| mark work done that was not done.
 |
-| Shutdown: when `shouldStop()` turns true no new school is started, the running ones finish, and the sweep throws
-| SweepInterruptedError so the job FAILS (and is retried from the cursor) instead of being reported complete.
+| ATTEMPT = one run of the job. A new attempt of the SAME occurrence (BullMQ retry, or redelivery of a stalled job) first retries
+| the pending schools (successes are removed from `pending` at once), then continues the walk after `after`. Schools that already
+| succeeded are not run again. A new occurrence (the next scheduler tick) starts from the beginning.
+|
+| OUTCOME
+|   completed    every school done, nothing pending.
+|   incomplete   some schools are still pending (or too many failed: see MAX_PENDING_SCHOOLS). The workers FAIL the job
+|                (SweepIncompleteError) so it is not reported as complete: BullMQ retries it from the checkpoint if the queue gives it
+|                attempts left, otherwise the next scheduled occurrence redoes everything. Nothing is retried inside one attempt.
+|   interrupted  shutdown: no new school started, running ones finished, SweepInterruptedError is thrown (same retry rules).
 |--------------------------------------------------------------------------
 */
+/** Most failed schools one occurrence will carry. More than this means something systemic (database down, bad deploy): the sweep stops
+ *  at once instead of walking every remaining school into the same failure, and the job fails. Bounded so the checkpoint stays small. */
+export const MAX_PENDING_SCHOOLS = 100;
+
 export interface SweepSchool { id: string; name: string; schemaName: string }
 
 /** Where the schools come from: one keyset page at a time, ordered by id. */
@@ -36,11 +51,18 @@ export interface SweepContext {
     idempotencyKey: string;
 }
 
-export type SweepOutcome = "completed" | "completed_with_failures" | "interrupted";
+export type SweepOutcome = "completed" | "incomplete" | "interrupted";
 
 export interface SweepReport {
     sweep: string; occurrenceId: string; attempt: number; queueLagMs: number | null;
     resumedAfter: string | null; cursor: string | null;
+    /** Schools carried over from an earlier attempt of this occurrence and retried first. */
+    resumedPending: number;
+    /** Schools still not done when this attempt ended (they stay in the checkpoint). */
+    pending: number; pendingSchoolIds: string[];            // first 20 ids
+    /** Too many schools failed, so the sweep stopped walking (see MAX_PENDING_SCHOOLS). */
+    circuitBroken: boolean;
+    checkpointWriteFailures: number;
     pages: number; discovered: number; completed: number; failed: number;
     durationMs: number; schoolMs: { avg: number; p95: number; max: number };
     peakConcurrent: number; gateCapacity: number; pageSize: number;
@@ -51,13 +73,21 @@ export interface SweepReport {
 
 export class SweepInterruptedError extends Error {
     constructor(readonly report: SweepReport) {
-        super(`Sweep "${report.sweep}" (occurrence ${report.occurrenceId}) was interrupted by shutdown after ${report.completed} schools; it resumes after cursor ${report.cursor ?? "(start)"}`);
+        super(`Sweep "${report.sweep}" (occurrence ${report.occurrenceId}) was interrupted by shutdown after ${report.completed} schools; the checkpoint is at cursor ${report.cursor ?? "(start)"} with ${report.pending} school(s) pending, for a retry of this occurrence to resume from`);
         this.name = "SweepInterruptedError";
     }
 }
 
+/** The sweep finished its attempt with schools still not done. Thrown by the WORKER (after it has logged the summary), never by the runner. */
+export class SweepIncompleteError extends Error {
+    constructor(readonly report: SweepReport) {
+        super(`Sweep "${report.sweep}" (occurrence ${report.occurrenceId}, attempt ${report.attempt}) left ${report.pending} school(s) not done${report.circuitBroken ? ` (stopped early: more than ${MAX_PENDING_SCHOOLS} failed)` : ""}: ${report.pendingSchoolIds.join(", ")}${report.pending > report.pendingSchoolIds.length ? ", ..." : ""}`);
+        this.name = "SweepIncompleteError";
+    }
+}
+
 /** What a caller (the worker) may pass to a use case that runs a sweep. Everything is optional: the shared gate and page size are the defaults. */
-export interface SweepRunControl { job?: SweepJob; shouldStop?: () => boolean; gate?: SweepGate; pageSize?: number }
+export interface SweepRunControl { job?: SweepJob; shouldStop?: () => boolean; gate?: SweepGate; pageSize?: number; onReport?: (report: SweepReport) => void }
 
 export interface RunSweepOptions {
     sweep: string;
@@ -78,6 +108,8 @@ export interface RunSweepOptions {
     now?: () => number;
     sleep?: (ms: number) => Promise<void>;
     log?: (line: string, data: SweepReport) => void;
+    /** Receives the final report (also for an interrupted sweep, just before SweepInterruptedError is thrown). */
+    onReport?: (report: SweepReport) => void;
 }
 
 const defaultInSchool = <T>(school: SweepSchool, fn: () => Promise<T>): Promise<T> =>
@@ -85,9 +117,15 @@ const defaultInSchool = <T>(school: SweepSchool, fn: () => Promise<T>): Promise<
 
 const message = (e: unknown): string => (e instanceof Error ? e.message : String(e)).slice(0, 200);
 
-function readCheckpoint(job: SweepJob | undefined, sweep: string, occurrenceId: string): string | null {
-    const p = job?.progress as { sweep?: unknown; occurrenceId?: unknown; after?: unknown } | undefined;
-    return p && typeof p === "object" && p.sweep === sweep && p.occurrenceId === occurrenceId && typeof p.after === "string" ? p.after : null;
+interface Checkpoint { after: string | null; pending: SweepSchool[] }
+
+const isSchool = (x: any): x is SweepSchool => !!x && typeof x.id === "string" && typeof x.name === "string" && typeof x.schemaName === "string";
+
+/** Reads the checkpoint of THIS sweep and occurrence from job.progress; anything else (another sweep, another occurrence, nothing) is "start from the beginning". */
+function readCheckpoint(job: SweepJob | undefined, sweep: string, occurrenceId: string): Checkpoint {
+    const p = job?.progress as { sweep?: unknown; occurrenceId?: unknown; after?: unknown; pending?: unknown } | undefined;
+    if (!p || typeof p !== "object" || p.sweep !== sweep || p.occurrenceId !== occurrenceId) return { after: null, pending: [] };
+    return { after: typeof p.after === "string" ? p.after : null, pending: Array.isArray(p.pending) ? p.pending.filter(isSchool).map(({ id, name, schemaName }) => ({ id, name, schemaName })) : [] };
 }
 
 export async function runSchoolSweep(o: RunSweepOptions): Promise<SweepReport> {
@@ -98,77 +136,108 @@ export async function runSchoolSweep(o: RunSweepOptions): Promise<SweepReport> {
     const probe = o.pressure ?? poolPressure;
     const pressureMaxWaitMs = o.pressureMaxWaitMs ?? 2_000;
 
-    const resumedAfter = readCheckpoint(o.job, o.sweep, occurrenceId);
+    const checkpoint = readCheckpoint(o.job, o.sweep, occurrenceId);
+    const resumedAfter = checkpoint.after;
     let after: string | null = resumedAfter;
+    /** Schools whose work has not succeeded in this occurrence. Everything that is not here and is <= `after` is done. */
+    const pending = new Map<string, SweepSchool>(checkpoint.pending.map(s => [s.id, s]));
+    const resumedPending = pending.size;
     const durations: number[] = [];
     const failures: SweepReport["failures"] = [];
-    let pages = 0, discovered = 0, completed = 0, failed = 0, running = 0, peak = 0;
-    let pressureWaits = 0, pressureWaitMs = 0, pressureTimeouts = 0;
-    let interrupted = false;
+    let pages = 0, discovered = resumedPending, completed = 0, failed = 0, running = 0, peak = 0;
+    let pressureWaits = 0, pressureWaitMs = 0, pressureTimeouts = 0, checkpointWriteFailures = 0;
+    let interrupted = false, circuitBroken = false;
 
-    const runOne = async (school: SweepSchool): Promise<void> => {
+    /** Runs one school. Returns whether its work succeeded; a failure is recorded and never thrown. */
+    const runOne = async (school: SweepSchool): Promise<boolean> => {
         const ctx: SweepContext = { sweep: o.sweep, occurrenceId, idempotencyKey: `${o.sweep}:${occurrenceId}:${school.id}` };
         const t0 = now();
         running++; if (running > peak) peak = running;
         try {
             await inSchool(school, () => o.runSchool(school, ctx));
             completed++;
+            return true;
         } catch (error) {
             failed++;
             if (failures.length < 20) failures.push({ schoolId: school.id, error: message(error) });
             try { await o.onFailure?.(school, error, ctx); } catch { /* recording a failure must never break the sweep */ }
+            return false;
         } finally {
             running--;
             durations.push(now() - t0);
         }
     };
 
-    for (;;) {
-        if (o.shouldStop?.()) { interrupted = true; break; }
-        const page = await o.source.findSweepPage({ ...(after ? { after } : {}), limit: o.pageSize });
-        if (!page.length) break;
-        discovered += page.length;
-
-        // At most `gate.capacity` lanes pull schools from this page; the gate also caps ALL sweeps in the process together.
+    /** Runs `list` through at most `gate.capacity` lanes. Resolves with the outcome of every school that was STARTED (a stop leaves the rest out). */
+    const runSchools = async (list: SweepSchool[]): Promise<Map<string, boolean>> => {
+        const results = new Map<string, boolean>();
         let next = 0;
         const lane = async (): Promise<void> => {
             for (;;) {
                 if (o.shouldStop?.()) { interrupted = true; return; }
                 const i = next++;
-                if (i >= page.length) return;
-                const school = page[i];
+                if (i >= list.length) return;
+                const school = list[i];
                 const relief = await waitForRelief(probe, pressureMaxWaitMs, o.sleep, now);
                 if (relief.waitedMs > 0) { pressureWaits++; pressureWaitMs += relief.waitedMs; if (relief.timedOut) pressureTimeouts++; }
                 await o.gate.run(async () => {
                     if (o.shouldStop?.()) { interrupted = true; return; }
-                    await runOne(school);
+                    results.set(school.id, await runOne(school));
                 });
             }
         };
-        await Promise.all(Array.from({ length: Math.min(page.length, o.gate.capacity) }, lane));
+        await Promise.all(Array.from({ length: Math.min(list.length, o.gate.capacity) }, lane));
+        return results;
+    };
+
+    /** One write holds BOTH the cursor and the failed schools, so they can never disagree. If it cannot be written the last good checkpoint stays and the work since is replayed. */
+    const persist = async (): Promise<void> => {
+        try { await o.job?.updateProgress({ sweep: o.sweep, occurrenceId, after, pending: [...pending.values()], pages, completed, failed }); }
+        catch { checkpointWriteFailures++; }
+    };
+
+    // 1. Schools an earlier attempt of this occurrence could not finish go first. A success is recorded right away.
+    if (pending.size) {
+        const results = await runSchools([...pending.values()]);
+        for (const [id, ok] of results) if (ok) pending.delete(id);
+        if (results.size) await persist();
+    }
+
+    // 2. Walk the rest, page by page.
+    while (!interrupted) {
+        if (o.shouldStop?.()) { interrupted = true; break; }
+        const page = await o.source.findSweepPage({ ...(after ? { after } : {}), limit: o.pageSize });
+        if (!page.length) break;
+        discovered += page.length;
+
+        const results = await runSchools(page);
         if (interrupted) break;                       // the page is not finished: the cursor stays where it was, the page is replayed later
+
+        for (const school of page) if (results.get(school.id) === false) pending.set(school.id, school);
+        if (pending.size > MAX_PENDING_SCHOOLS) { circuitBroken = true; break; }   // systemic failure: stop, do NOT move the cursor past this page
 
         pages++;
         after = page[page.length - 1].id;
-        try {
-            await o.job?.updateProgress({ sweep: o.sweep, occurrenceId, after, pages, completed, failed });
-        } catch { /* the cursor only saves work: if it cannot be written the page is simply replayed (it is replay-safe) */ }
+        await persist();                              // cursor and pending move together
         if (page.length < o.pageSize) break;
     }
 
     const sorted = [...durations].sort((a, b) => a - b);
+    const outcome: SweepOutcome = interrupted ? "interrupted" : (pending.size > 0 || circuitBroken) ? "incomplete" : "completed";
     const report: SweepReport = {
         sweep: o.sweep, occurrenceId, attempt: (o.job?.attemptsMade ?? 0) + 1,
         queueLagMs: o.job?.timestamp !== undefined && o.job.processedOn !== undefined ? Math.max(0, o.job.processedOn - o.job.timestamp) : null,
-        resumedAfter, cursor: after, pages, discovered, completed, failed,
+        resumedAfter, cursor: after, resumedPending, pending: pending.size, pendingSchoolIds: [...pending.keys()].slice(0, 20), circuitBroken, checkpointWriteFailures,
+        pages, discovered, completed, failed,
         durationMs: now() - startedAt,
         schoolMs: { avg: sorted.length ? Math.round(sorted.reduce((a, b) => a + b, 0) / sorted.length) : 0, p95: sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] : 0, max: sorted.length ? sorted[sorted.length - 1] : 0 },
         peakConcurrent: peak, gateCapacity: o.gate.capacity, pageSize: o.pageSize,
         pressureWaits, pressureWaitMs, pressureTimeouts,
-        outcome: interrupted ? "interrupted" : failed ? "completed_with_failures" : "completed",
+        outcome,
         failures,
     };
     (o.log ?? ((line, data) => console.log(line, JSON.stringify(data))))(`📊 Sweep ${o.sweep}`, report);
+    o.onReport?.(report);
     if (interrupted) throw new SweepInterruptedError(report);
     return report;
 }

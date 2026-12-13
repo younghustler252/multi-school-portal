@@ -1,30 +1,19 @@
 import * as Sentry from "@sentry/node";
-import { createWorker, jobResources } from "../lifecycle/resource-registry";
+import { createWorker } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
-import { container } from "../../../container";
-import { RunLedgerIntegrityForAllSchoolsUseCase } from "../../../modules/ledger/usecases/ledger-integrity.usecases";
+import { processLedgerIntegritySweep } from "../sweep/sweep-processors";
+import { describeSweepFailure } from "../sweep/worker-sweep";
 
+// What a job does is in sweep/sweep-processors.ts (so it can be tested as it runs). Queue policy is unchanged: see sweep/worker-sweep.ts.
 export const ledgerIntegrityWorker = createWorker(
     "ledger-integrity",
-    async (job) => {
-        // Scoped registrations need a scope when resolved outside a request
-        const useCase = container.createScope().resolve<RunLedgerIntegrityForAllSchoolsUseCase>("runLedgerIntegrityForAllSchoolsUseCase");
-        const summary = await useCase.execute({ job, shouldStop: () => jobResources.state !== "open" });
-
-        if (summary.failing.length || summary.crashed.length) {
-            console.error("❌ Ledger integrity problems:", JSON.stringify(summary));
-            Sentry.captureMessage("Ledger integrity check found problems", { level: "error", extra: { summary } });
-        } else {
-            console.log(`✅ Ledger integrity: ${summary.clean}/${summary.schools} schools clean`);
-        }
-        return summary;
-    },
+    (job) => processLedgerIntegritySweep(job),
     { connection: redisConnection, concurrency: 1 },
 );
 
 ledgerIntegrityWorker.on("failed", (job, err) => {
-    // A sweep stopped by shutdown is expected: it is retried from its cursor, so it is logged, not reported as an error (R0.6)
-    if (err.name === "SweepInterruptedError") { console.warn(`⏸️  Ledger integrity job ${job?.id} interrupted by shutdown; it resumes from its cursor`); return; }
+    const sweepOutcome = describeSweepFailure("Ledger integrity", job, err);
+    if (sweepOutcome) { console[sweepOutcome.level](sweepOutcome.line); return; }
     console.error(`❌ Ledger integrity job ${job?.id} failed:`, err.message);
     Sentry.captureException(err, { extra: { jobId: job?.id } });
 });
