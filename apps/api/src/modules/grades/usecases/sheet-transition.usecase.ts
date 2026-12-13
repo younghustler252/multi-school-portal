@@ -3,10 +3,13 @@ import { AuditService } from "../../audit/services/audit.service";
 import { GradesSheetsRepository } from "../repositories/grades-sheets.repository";
 import { mayWorkOnSheet } from "../services/grades-scope";
 import { lockSheet, recomputeSheet } from "../services/sheet-writer";
+import { withTenantTransaction } from "../../../infrastructure/database/prisma/prisma.client";
 import { gradesErrors } from "../domain/grades.errors";
 import { SheetAction, SheetPart, StoredScore, isComplete, nextStatus, reopenPermission } from "../domain/sheet.policy";
 
-interface Dependencies { gradesSheetsRepository: GradesSheetsRepository; auditService: AuditService }
+/** The report cards side of a reopen (PD-10). Optional: present in the running app, absent in unit tests that do not need it. */
+interface SourceReopenHook { onSourceReopened(input: { classId: string; termId: string; actor: { userId: string }; reason: string | null; subject?: string }): Promise<unknown> }
+interface Dependencies { gradesSheetsRepository: GradesSheetsRepository; auditService: AuditService; reportCardLifecycleService?: SourceReopenHook }
 
 const DONE: Record<SheetAction, string> = { submit: "submitted", approve: "approved", publish: "published", lock: "locked", reopen: "reopened" };
 
@@ -51,7 +54,7 @@ export class SheetTransitionUseCase {
         const onList = new Set(students.map(e => e.studentId));
         const now = new Date(); let regraded = 0;
 
-        const to = await repo.transaction(async tx => {
+        const transition = () => repo.transaction(async tx => {
             await lockSheet(tx, sheet.id);
             const fresh = await tx.resultSheet.findUnique({ where: { id: sheet.id } });
             const target = fresh ? nextStatus(action, fresh.status) : null;
@@ -86,6 +89,17 @@ export class SheetTransitionUseCase {
             await tx.resultSheet.update({ where: { id: sheet.id }, data });
             return target;
         });
+
+        // Reopening a published or locked sheet changes what its class's report cards were built from. Report cards apply the school's
+        // policy (PD-10) in the SAME transaction, so a sheet is never reopened while a report card that should have been withdrawn stays out.
+        const reportCards = action === "reopen" && (sheet.status === "published" || sheet.status === "locked") ? this.d.reportCardLifecycleService : undefined;
+        const to = reportCards
+            ? await withTenantTransaction(async () => {
+                const moved = await transition();
+                await reportCards.onSourceReopened({ classId: cs.classId, termId: cs.termId, actor, reason: input.reason ?? null, subject: cs.subject.name });
+                return moved;
+            })
+            : await transition();
 
         await this.d.auditService.log({
             userId: actor.userId, schoolId, action: `grades.sheet_${DONE[action]}`, entity: "ResultSheet", entityId: sheet.id,

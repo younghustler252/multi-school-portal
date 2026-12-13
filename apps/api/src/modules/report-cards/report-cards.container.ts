@@ -7,7 +7,10 @@ import { ReportCardNotifier } from "./services/report-card-notifier.service";
 import { ListReportCardsUseCase, GetReportCardUseCase, ClassOverviewUseCase } from "./usecases/report-cards-read.usecases";
 import { GenerateReportCardsUseCase } from "./usecases/generate-report-cards.usecase";
 import { UpdateRemarksUseCase } from "./usecases/update-remarks.usecase";
-import { PublishReportCardsUseCase, UnpublishReportCardsUseCase } from "./usecases/publish-report-cards.usecases";
+import { ReportCardRevisionsRepository } from "./repositories/report-card-revisions.repository";
+import { ReportCardLifecycleService } from "./services/report-card-lifecycle.service";
+import { ReportCardReleaseService } from "./services/report-card-release.service";
+import { PublishReportCardsUseCase, UnpublishReportCardsUseCase, AmendReportCardUseCase } from "./usecases/publish-report-cards.usecases";
 import { ReportCardPdfUseCase, ReportCardPreviewUseCase, ListTemplatesUseCase, TemplatePreviewUseCase, ClassPdfUseCase, ClassPdfStatusUseCase, ClassPdfJobRunner, bullClassPdfQueue } from "./usecases/report-card-render.usecases";
 import { ReportCardRenderer } from "./services/report-card-renderer.service";
 import { PdfCacheService, SupabasePdfCacheStore } from "./services/pdf-cache.service";
@@ -25,6 +28,10 @@ export const registerReportCards = (container: AwilixContainer): void => {
     container.register({
         pdfGeneratorService:          asClass(PdfGeneratorService).singleton(),
         reportCardsRepository:        asClass(ReportCardsRepository).scoped(),
+        reportCardRevisionsRepository: asClass(ReportCardRevisionsRepository).scoped(),
+        reportCardLifecycleService:   asClass(ReportCardLifecycleService).scoped(),   // also used by the grades module when a mark sheet is reopened (PD-10)
+        reportCardReleaseService:     asClass(ReportCardReleaseService).scoped(),
+        amendReportCardUseCase:       asClass(AmendReportCardUseCase).scoped(),
         reportCardBuilder:            asClass(ReportCardBuilder).scoped(),
         reportCardNotifier:           asClass(ReportCardNotifier).scoped(),
         listReportCardsUseCase:       asClass(ListReportCardsUseCase).scoped(),

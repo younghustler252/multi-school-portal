@@ -92,3 +92,59 @@ export function worldWith(subjects: Array<{ id: string; name: string; sheet: any
     return { students: STUDENTS, subjects, scores, ...extra };
 }
 export const auditLog = () => { const entries: any[] = []; return { entries, svc: { log: async (e: any) => { entries.push(e); } } as any }; };
+
+/* ── in-memory revisions store: the same repository interface the lifecycle services use, over the fake card rows ── */
+import { ReportCardLifecycleService } from "../../src/modules/report-cards/services/report-card-lifecycle.service";
+import { ReportCardReleaseService } from "../../src/modules/report-cards/services/report-card-release.service";
+
+export function fakeRevisions(rows: any[], table: any, opts: { policy?: { value: string | null } } = {}) {
+	const revs: any[] = [], actions: any[] = [], releases: any[] = []; let n = 0;
+	const byId = (id: string | null) => (id ? revs.find(r => r.id === id) ?? null : null);
+	const state = (c: any) => ({ releasedRevisionId: null, openRevisionId: null, ...c, releasedRevision: byId(c.releasedRevisionId ?? null), openRevision: byId(c.openRevisionId ?? null) });
+	const test = (v: any, x: any): boolean => v && typeof v === "object" && !Array.isArray(v)
+		? ("in" in v ? v.in.includes(x) : "notIn" in v ? !v.notIn.includes(x) : "not" in v ? x !== v.not : true) : x === v;
+	const match = (row: any, where: any) => Object.entries(where ?? {}).every(([k, v]) => test(v, row[k] ?? null));
+	const repo: any = {
+		lockCards: async () => {},
+		cardStates: async (w: any) => rows.filter(r => match(r, w)).map(state),
+		cardState: async (id: string) => { const r = rows.find(x => x.id === id); return r ? state(r) : null; },
+		slotOf: async (studentId: string, termId: string) => { const r = rows.find(x => x.studentId === studentId && x.termId === termId); return r ? { id: r.id } : null; },
+		createSlot: async (d: any) => { const r = await table.create({ data: { ...d, status: "draft" } }); return { id: r.id }; },
+		latestRevision: async (id: string) => revs.filter(r => r.reportCardId === id).sort((a, b) => b.revisionNumber - a.revisionNumber)[0] ?? null,
+		createRevision: async (d: any) => { const r = { id: `rev${++n}`, status: "draft", incompleteOverride: false, withdrawReason: null, releaseId: null, contentHash: null, releasedAt: null, releasedById: null, createdAt: new Date(), amendmentReason: null, ...d }; revs.push(r); return r; },
+		updateDraft: async (id: string, data: any) => { Object.assign(byId(id), data); },
+		move: async (id: string, from: string, data: any) => { const r = byId(id); if (!r || r.status !== from) return false; Object.assign(r, data); return true; },
+		setPointers: async (cid: string, p: any) => { Object.assign(rows.find(r => r.id === cid), p); },
+		updateLegacy: async (cid: string, data: any) => { Object.assign(rows.find(r => r.id === cid), data); },
+		appendAction: async (a: any) => { actions.push(a); return `act${actions.length}`; },
+		createRelease: async (d: any) => { releases.push(d); return `rel${releases.length}`; },
+		releasedOf: async (ids: string[]) => new Map(revs.filter(r => r.status === "released" && ids.includes(r.reportCardId)).map(r => [r.reportCardId, r])),
+		reopenPolicy: async () => opts.policy?.value ?? null,
+	};
+	return { repo, revs, actions, releases };
+}
+
+export function lifecycleOf(world: ReturnType<typeof fakeRepo>, audit: any, opts: { policy?: { value: string | null } } = {}) {
+	const store = fakeRevisions(world.rows, world.repo.cards, opts);
+	const tx = <T>(w: () => Promise<T>) => w();
+	const lifecycle = new ReportCardLifecycleService({ reportCardRevisionsRepository: store.repo, reportCardsRepository: world.repo, auditService: audit }, tx);
+	const release = new ReportCardReleaseService({ reportCardsRepository: world.repo, reportCardRevisionsRepository: store.repo, reportCardBuilder: world.builder, reportCardLifecycleService: lifecycle }, tx);
+	return { ...store, lifecycle, release };
+}
+
+/** A card that is already released with its revision (what the backfill leaves for a published card). */
+export function seedReleased(store: ReturnType<typeof fakeRevisions>, rows: any[], cardId: string, over: Record<string, unknown> = {}) {
+	const card = rows.find(r => r.id === cardId);
+	const rev = { id: `rev-seed-${cardId}`, reportCardId: cardId, revisionNumber: 1, status: "released", origin: "backfill", basedOnRevisionId: null, snapshot: card.snapshot, sourceFingerprint: card.snapshot?.fingerprint ?? [],
+		teacherRemark: card.teacherRemark, principalRemark: card.principalRemark, totalScore: card.totalScore, averageScore: card.averageScore, position: card.position, totalStudents: card.totalStudents,
+		incompleteOverride: false, missingSubjects: null, amendmentReason: null, withdrawReason: null, releaseId: null, contentHash: null, createdById: null, createdAt: new Date(), releasedAt: card.publishedAt ?? null, releasedById: card.publishedById ?? null, ...over };
+	store.revs.push(rev); card.releasedRevisionId = rev.id; return rev;
+}
+
+import { GenerateReportCardsUseCase } from "../../src/modules/report-cards/usecases/generate-report-cards.usecase";
+/** The generate use case wired to the in-memory revisions store. */
+export function generateUc(fr: { repo: any; rows: any[]; builder: any }, audit: any) {
+	const lc = lifecycleOf(fr as any, audit);
+	return { uc: new GenerateReportCardsUseCase({ reportCardsRepository: fr.repo, reportCardBuilder: fr.builder, reportCardLifecycleService: lc.lifecycle, auditService: audit }, w => w()), lc };
+}
+export const noRevisions: any = { releasedOf: async () => new Map() };

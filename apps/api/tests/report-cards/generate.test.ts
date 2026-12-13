@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { GenerateReportCardsUseCase } from "../../src/modules/report-cards/usecases/generate-report-cards.usecase";
-import { admin, classTeacher, access, fakeRepo, worldWith, pub, auditLog } from "./helpers";
+import { admin, classTeacher, access, fakeRepo, worldWith, pub, auditLog, lifecycleOf, seedReleased } from "./helpers";
 
 const NOW = new Date("2026-10-05T09:00:00Z");
 const twoSheets = () => worldWith(
@@ -9,8 +9,9 @@ const twoSheets = () => worldWith(
     { sm: { a: [30, 50], b: [20, 40], c: [10, 20] }, se: { a: [35, 45], b: [30, 30], c: [10, 15] } },
 );
 function build(world = twoSheets(), cards: any[] = []) {
-    const { repo, rows, builder } = fakeRepo(world, cards); const a = auditLog();
-    return { uc: new GenerateReportCardsUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, auditService: a.svc }), rows, audit: a.entries };
+    const fr = fakeRepo(world, cards); const a = auditLog(); const lc = lifecycleOf(fr, a.svc);
+    const passThrough = <T>(w: () => Promise<T>) => w();
+    return { uc: new GenerateReportCardsUseCase({ reportCardsRepository: fr.repo, reportCardBuilder: fr.builder, reportCardLifecycleService: lc.lifecycle, auditService: a.svc }, passThrough), rows: fr.rows, audit: a.entries, lc };
 }
 
 test("builds a draft for everyone on the list, with the real class position, and audits it", async () => {
@@ -25,7 +26,8 @@ test("builds a draft for everyone on the list, with the real class position, and
     const snap: any = by.a.snapshot;
     assert.equal(snap.result.missing[0].subjectName, "Science");
     assert.deepEqual(snap.attendance, { marked: 3, present: 2, absent: 1, late: 0, excused: 0 });
-    assert.equal(audit[0].action, "report_cards.generated"); assert.equal(audit[0].newValue.created, 3);
+    const g = audit.find(a => a.action === "report_cards.generated")!; assert.equal(g.newValue.created, 3);
+    assert.equal(audit.filter(a => a.action === "report_cards.revision_created").length, 3);
 });
 
 test("one student's card is ranked against the whole class, not just against itself", async () => {
@@ -35,10 +37,11 @@ test("one student's card is ranked against the whole class, not just against its
 });
 
 test("rebuilding a draft keeps its remarks; published cards are never touched; strangers are skipped", async () => {
-    const { uc, rows } = build(undefined, [
+    const { uc, rows, lc } = build(undefined, [
         { id: "k1", studentId: "a", termId: "term1", status: "draft", teacherRemark: "Good", principalRemark: "Keep going" },
         { id: "k2", studentId: "b", termId: "term1", status: "published", teacherRemark: "x", position: 9 },
     ]);
+    seedReleased(lc, rows, "k2");
     const r = await uc.execute({ classId: "c1", studentIds: ["a", "b", "zzz"] }, "sch", admin(), { userId: "u1" }, NOW);
     assert.equal(r.updated, 1); assert.equal(r.created, 0);
     assert.deepEqual(r.skipped.sort((x, y) => x.studentId.localeCompare(y.studentId)), [{ studentId: "b", reason: "already_published" }, { studentId: "zzz", reason: "not_on_class_list" }]);

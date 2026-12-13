@@ -5,7 +5,7 @@ import { PublishReportCardsUseCase, UnpublishReportCardsUseCase } from "../../sr
 import { UpdateRemarksUseCase } from "../../src/modules/report-cards/usecases/update-remarks.usecase";
 import { ReportCardNotifier } from "../../src/modules/report-cards/services/report-card-notifier.service";
 import { PublishDto, UnpublishDto, RemarksDto } from "../../src/modules/report-cards/dtos/report-card.dto";
-import { admin, classTeacher, access, fakeRepo, worldWith, pub, auditLog } from "./helpers";
+import { admin, classTeacher, access, fakeRepo, worldWith, pub, auditLog, lifecycleOf } from "./helpers";
 
 const NOW = new Date("2026-10-05T09:00:00Z");
 const allPublished = () => worldWith(
@@ -19,13 +19,15 @@ const partial = () => worldWith(
 
 async function setup(world = allPublished(), notifier?: any) {
     const { repo, rows, builder } = fakeRepo(world); const a = auditLog();
-    await new GenerateReportCardsUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, auditService: a.svc }).execute({ classId: "c1" }, "sch", admin(), { userId: "u1" }, NOW);
+    const lc = lifecycleOf({ repo, rows, builder } as any, a.svc);
+    await new GenerateReportCardsUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, reportCardLifecycleService: lc.lifecycle, auditService: a.svc }, w => w()).execute({ classId: "c1" }, "sch", admin(), { userId: "u1" }, NOW);
     const sent: any[] = [];
     const n = notifier ?? { notifyPublished: async (_s: string, _u: string, cards: any[]) => { sent.push(...cards); return { told: cards.map(c => c.id), created: cards.length, duplicates: 0 }; } };
-    const pubUc = new PublishReportCardsUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, reportCardNotifier: n, auditService: a.svc });
-    const unUc = new UnpublishReportCardsUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, reportCardNotifier: n, auditService: a.svc });
-    const remarksUc = new UpdateRemarksUseCase({ reportCardsRepository: repo, auditService: a.svc });
-    return { repo, rows, builder, pubUc, unUc, remarksUc, sent, audit: a.entries, world };
+    const deps = { reportCardsRepository: repo, reportCardReleaseService: lc.release, reportCardLifecycleService: lc.lifecycle, reportCardNotifier: n, auditService: a.svc };
+    const pubUc = new PublishReportCardsUseCase(deps);
+    const unUc = new UnpublishReportCardsUseCase(deps);
+    const remarksUc = new UpdateRemarksUseCase({ reportCardsRepository: repo, reportCardLifecycleService: lc.lifecycle, auditService: a.svc });
+    return { repo, rows, builder, pubUc, unUc, remarksUc, sent, audit: a.entries, world, lc };
 }
 
 test("publishing freezes the card, shows it, tells guardians and marks it sent", async () => {
@@ -57,14 +59,38 @@ test("missing subjects block publishing unless the school allows it", async () =
     assert.equal(s.audit.at(-1).newValue.allowMissing, true);
 });
 
-test("one bad card does not stop the others, and already published cards are reported", async () => {
+test("already published cards and unknown ids are reported, and nothing is published twice", async () => {
     const s = await setup();
     const ids = s.rows.map(x => x.id);
-    await s.pubUc.execute({ ids: [ids[0]] }, "sch", admin(), { userId: "p1" }, NOW);
+    await s.pubUc.execute({ ids }, "sch", admin(), { userId: "p1" }, NOW);
     const r = await s.pubUc.execute({ ids: [...ids, "ghost"] }, "sch", admin(), { userId: "p1" }, NOW);
-    assert.equal(r.published, 2);
+    assert.equal(r.published, 0);
     const by = Object.fromEntries(r.results.map(x => [x.id, x.reason ?? "ok"]));
-    assert.equal(by[ids[0]], "already_published"); assert.equal(by.ghost, "not_found");
+    assert.ok(ids.every(i => by[i] === "already_published")); assert.equal(by.ghost, "not_found");
+    assert.equal(s.lc.releases.length, 1);
+});
+
+test("a class is released as a whole (PD-3): asking for only some of its cards releases none", async () => {
+    const s = await setup();
+    const ids = s.rows.map(x => x.id);
+    const r = await s.pubUc.execute({ ids: [ids[0]] }, "sch", admin(), { userId: "p1" }, NOW);
+    assert.equal(r.published, 0);
+    assert.equal(r.results[0].reason, "class_not_ready"); assert.match(r.results[0].detail![0], /whole/);
+    assert.ok(s.rows.every(x => x.status === "draft" && !x.releasedRevisionId));
+    assert.equal(s.lc.releases.length, 0);
+    const all = await s.pubUc.execute({ ids }, "sch", admin(), { userId: "p1" }, NOW);
+    assert.equal(all.published, 3);
+});
+
+test("one stale card holds back the whole class, and says which", async () => {
+    const s = await setup(partial());
+    s.world.subjects[1].sheet = pub("se", "published", "2026-10-02T10:00:00Z");
+    s.world.scores.se = { a: [30, 30], b: [30, 30], c: [30, 30] };
+    await new GenerateReportCardsUseCase({ reportCardsRepository: s.repo, reportCardBuilder: s.builder, reportCardLifecycleService: s.lc.lifecycle, auditService: auditLog().svc }, w => w()).execute({ classId: "c1", studentIds: ["a", "b"] }, "sch", admin(), { userId: "u1" }, NOW);
+    const r = await s.pubUc.execute({ ids: s.rows.map(x => x.id), allowMissing: true }, "sch", admin(), { userId: "p1" }, NOW);
+    assert.equal(r.published, 0);
+    const by = Object.fromEntries(r.results.map(x => [s.rows.find(y => y.id === x.id)!.studentId, x.reason]));
+    assert.deepEqual([by.a, by.b], ["class_not_ready", "class_not_ready"]); assert.equal(by.c, "stale");
 });
 
 test("a failure while telling guardians never undoes the publishing", async () => {
@@ -72,6 +98,7 @@ test("a failure while telling guardians never undoes the publishing", async () =
     const r = await s.pubUc.execute({ ids: s.rows.map(x => x.id) }, "sch", admin(), { userId: "p1" }, NOW);
     assert.equal(r.published, 3); assert.equal(r.guardiansTold, 0); assert.equal(r.notifyError, "queue down");
     assert.ok(s.rows.every(x => x.status === "published"));
+    assert.ok(s.rows.every(x => x.releasedRevisionId && x.openRevisionId === null));
 });
 
 test("publishing and taking back need report_cards.publish", async () => {

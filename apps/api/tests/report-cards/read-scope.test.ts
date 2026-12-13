@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { cardsViewWhere, mayViewClass, mayWorkOnClass } from "../../src/modules/report-cards/services/report-card-scope";
 import { ClassOverviewUseCase, GetReportCardUseCase } from "../../src/modules/report-cards/usecases/report-cards-read.usecases";
 import { GenerateReportCardsUseCase } from "../../src/modules/report-cards/usecases/generate-report-cards.usecase";
-import { admin, classTeacher, access, fakeRepo, worldWith, pub, auditLog } from "./helpers";
+import { admin, classTeacher, access, fakeRepo, worldWith, pub, auditLog, generateUc, noRevisions } from "./helpers";
 
 test("who sees which cards: all, the classes I lead, my own (published only), my children's (published only), nobody", () => {
     assert.deepEqual(cardsViewWhere(admin()), {});
@@ -35,9 +35,9 @@ test("class screens: administrators and the class teacher only; families never",
 const world = () => worldWith([{ id: "m", name: "Maths", sheet: pub("sm") }, { id: "e", name: "English", sheet: null }], { sm: { a: [30, 50], b: [20, 40], c: [10, 20] } });
 
 test("overview: live position for everyone, card status and staleness per student, counts, and what the viewer may do", async () => {
-    const { repo, builder } = fakeRepo(world()); const a = auditLog();
-    await new GenerateReportCardsUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, auditService: a.svc }).execute({ classId: "c1", studentIds: ["a"] }, "sch", admin(), { userId: "u" });
-    const uc = new ClassOverviewUseCase({ reportCardsRepository: repo, reportCardBuilder: builder });
+    const { repo, rows, builder } = fakeRepo(world()); const a = auditLog();
+    await generateUc({ repo, rows, builder }, a.svc).uc.execute({ classId: "c1", studentIds: ["a"] }, "sch", admin(), { userId: "u" });
+    const uc = new ClassOverviewUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, reportCardRevisionsRepository: noRevisions });
     const r = await uc.execute({ classId: "c1" }, admin());
     assert.deepEqual(r.subjects, { published: 1, total: 2, list: [{ classSubjectId: "m", name: "Maths", published: true }, { classSubjectId: "e", name: "English", published: false }] });
     assert.deepEqual(r.students.map(s => s.live.position), [1, 2, 3]);
@@ -50,7 +50,7 @@ test("overview: live position for everyone, card status and staleness per studen
 
 test("overview under BRANCH scope: the class's branch decides (the loaded class carries its branchId)", async () => {
     const { repo, builder } = fakeRepo(world());
-    const uc = new ClassOverviewUseCase({ reportCardsRepository: repo, reportCardBuilder: builder });
+    const uc = new ClassOverviewUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, reportCardRevisionsRepository: noRevisions });
     const viewer = (branches: string[]) => access({ can: ["report_cards.view"], scopes: { "report_cards.view": "BRANCH" }, branches });
     const r = await uc.execute({ classId: "c1" }, viewer(["b1"]));              // c1 is in branch b1 (see helpers.ts classOf)
     assert.equal(r.counts.students, 3);
@@ -63,8 +63,8 @@ test("overview under BRANCH scope: the class's branch decides (the loaded class 
 
 test("opening a card: staff get stale flag and abilities, families get the card and the download only", async () => {
     const { repo, rows, builder } = fakeRepo(world()); const a = auditLog();
-    await new GenerateReportCardsUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, auditService: a.svc }).execute({ classId: "c1" }, "sch", admin(), { userId: "u" });
-    const uc = new GetReportCardUseCase({ reportCardsRepository: repo, reportCardBuilder: builder });
+    await generateUc({ repo, rows, builder }, a.svc).uc.execute({ classId: "c1" }, "sch", admin(), { userId: "u" });
+    const uc = new GetReportCardUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, reportCardRevisionsRepository: noRevisions });
     const staff: any = await uc.execute(rows[0].id, admin());
     assert.equal(staff.stale, false); assert.equal(staff.can.publish, true); assert.equal(staff.can.editPrincipalRemark, true); assert.equal(staff.snapshot.result.subjects[0].subjectName, "Maths");
     const teacher: any = await uc.execute(rows[0].id, classTeacher("t1"));

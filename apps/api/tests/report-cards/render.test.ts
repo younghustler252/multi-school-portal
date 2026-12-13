@@ -5,7 +5,7 @@ import { ReportCardRenderer, sampleData, templateDataFor } from "../../src/modul
 import { PdfCacheService, PdfCacheStore } from "../../src/modules/report-cards/services/pdf-cache.service";
 import { ReportCardPreviewUseCase, ReportCardPdfUseCase, ListTemplatesUseCase, TemplatePreviewUseCase, ClassPdfUseCase, ClassPdfStatusUseCase, ClassPdfJobRunner, ClassPdfQueuePort } from "../../src/modules/report-cards/usecases/report-card-render.usecases";
 import { GenerateReportCardsUseCase } from "../../src/modules/report-cards/usecases/generate-report-cards.usecase";
-import { admin, access, fakeRepo, worldWith, pub, auditLog } from "./helpers";
+import { admin, access, fakeRepo, worldWith, pub, auditLog, generateUc, noRevisions } from "./helpers";
 
 const ctx = { school: { name: "Alpha", logoUrl: "https://files.example.test/logo.png", motto: "Be good", address: "1 Road" }, branding: { primaryColor: "#1f6f43", secondaryColor: null, stampUrl: null, signatureUrl: null }, letterhead: undefined };
 
@@ -86,7 +86,7 @@ const NOW = new Date("2026-10-05T09:00:00Z");
 async function setup(opts: { settings?: any; plan?: boolean } = {}) {
     const world = worldWith([{ id: "m", name: "Maths", sheet: pub("sm") }], { sm: { a: [30, 50], b: [20, 40], c: [10, 20] } });
     const { repo, rows, builder } = fakeRepo(world); const a = auditLog();
-    await new GenerateReportCardsUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, auditService: a.svc }).execute({ classId: "c1" }, "sch", admin(), { userId: "u1" }, NOW);
+    await generateUc({ repo, rows, builder }, a.svc).uc.execute({ classId: "c1" }, "sch", admin(), { userId: "u1" }, NOW);
     const pdfCalls: any[] = [];
     const settings = { reportCardTemplate: "classic", primaryColor: "#1f6f43", ...opts.settings };
     const cacheStore = fakeCacheStore();

@@ -243,7 +243,7 @@ export async function reconcile(db: SqlClient): Promise<ReconcileReport> {
 			count(*) FILTER (WHERE r."origin" = '${BACKFILL_ORIGIN}' AND r."status" = 'released') AS released_revs,
 			count(*) FILTER (WHERE r."origin" = '${BACKFILL_ORIGIN}' AND r."status" = 'draft') AS draft_revs,
 			count(*) FILTER (WHERE r."status" = 'released' AND NOT EXISTS (SELECT 1 FROM "ReportCard" c WHERE c."id" = r."reportCardId" AND c."releasedRevisionId" = r."id")) AS released_unpointed,
-			count(*) FILTER (WHERE r."status" IN ('draft', 'submitted', 'under_review', 'approved') AND NOT EXISTS (SELECT 1 FROM "ReportCard" c WHERE c."id" = r."reportCardId" AND c."openRevisionId" = r."id")) AS open_unpointed,
+			count(*) FILTER (WHERE r."status" IN ('draft', 'submitted', 'under_review', 'returned', 'approved') AND NOT EXISTS (SELECT 1 FROM "ReportCard" c WHERE c."id" = r."reportCardId" AND c."openRevisionId" = r."id")) AS open_unpointed,
 			count(*) FILTER (WHERE r."origin" = '${BACKFILL_ORIGIN}' AND (r."submittedAt" IS NOT NULL OR r."submittedById" IS NOT NULL OR r."approvedAt" IS NOT NULL OR r."approvedById" IS NOT NULL
 				OR r."releaseId" IS NOT NULL OR r."contentHash" IS NOT NULL OR r."templateVersionId" IS NOT NULL OR r."brandingSnapshotId" IS NOT NULL)) AS invented
 		FROM "ReportCardRevision" r`);

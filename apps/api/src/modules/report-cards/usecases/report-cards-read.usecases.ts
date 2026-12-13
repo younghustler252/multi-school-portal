@@ -5,10 +5,15 @@ import { CARD_INCLUDE, CardWithRefs, snapshotOf } from "../repositories/card-tab
 import type { ReportCardBuilder } from "../services/report-card-builder.service";
 import { cardsViewWhere, isFamily, mayViewClass, mayWorkOnClass } from "../services/report-card-scope";
 import { reportCardErrors } from "../domain/report-cards.errors";
+import type { ReportCardRevisionsRepository } from "../repositories/report-card-revisions.repository";
+import { isAmendedOrigin } from "../domain/revision-lifecycle";
 import { isEditableCard, isVisibleCard, nextCardStatus, staleness } from "../domain/report-card.policy";
 import { ListCardsQueryType, OverviewQueryType } from "../dtos/report-card.dto";
 
-interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardBuilder: ReportCardBuilder }
+interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardBuilder: ReportCardBuilder; reportCardRevisionsRepository: ReportCardRevisionsRepository }
+
+/** PD-11: what a family may learn about a re-issued report: that it was amended and when. Never why. */
+const amendment = (rev: { origin: string; releasedAt: Date | null } | undefined) => rev && isAmendedOrigin(rev.origin) ? { amended: true, amendedAt: rev.releasedAt } : { amended: false, amendedAt: null };
 
 const nameOf = (s: { firstName: string; lastName: string }) => `${s.firstName} ${s.lastName}`.trim();
 
@@ -40,6 +45,7 @@ export class ListReportCardsUseCase {
             repo.cards.findMany({ where, include: CARD_INCLUDE, orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }], skip: (query.page - 1) * query.limit, take: query.limit }),
         ]);
         const stale = isFamily(access) ? null : await staleMap(this.d.reportCardBuilder, rows);
+        const released = isFamily(access) ? await this.d.reportCardRevisionsRepository.releasedOf(rows.map(r => r.id)) : null;
         return {
             data: rows.map(r => {
                 const snap = snapshotOf(r);
@@ -49,6 +55,7 @@ export class ListReportCardsUseCase {
                     totalScore: r.totalScore, averageScore: r.averageScore, position: r.position, outOf: r.totalStudents,
                     subjects: snap?.result.subjectsCounted ?? 0, missingSubjects: snap?.result.missing.length ?? 0, publishedAt: r.publishedAt,
                     ...(stale ? { stale: stale.get(r.id)!.stale } : {}),
+                    ...(released ? amendment(released.get(r.id)) : {}),
                 };
             }),
             meta: buildPaginationMeta(total, query.page, query.limit),
@@ -72,7 +79,7 @@ export class GetReportCardUseCase {
             totalScore: row.totalScore, averageScore: row.averageScore, position: row.position, outOf: row.totalStudents,
             publishedAt: row.publishedAt, generatedAt: row.generatedAt, snapshot: snap,
         };
-        if (family) return { ...base, can: { download: isVisibleCard(row.status) } };
+        if (family) return { ...base, ...amendment((await this.d.reportCardRevisionsRepository.releasedOf([row.id])).get(row.id)), can: { download: isVisibleCard(row.status) } };
         const st = row.classId ? staleness(snap, await this.d.reportCardBuilder.currentFingerprint(row.classId, row.termId)) : { stale: false, reason: null };
         const editable = isEditableCard(row.status);
         return {
