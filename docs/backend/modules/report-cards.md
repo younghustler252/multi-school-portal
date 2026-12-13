@@ -4,6 +4,8 @@
 >
 > **Corrected 2026-12-11 (R2.1)** against `refactor/modules` at `2ceb3b4`: BRANCH view scope, the `report_cards.publish_incomplete` permission, the test inventory, the generated-client state of REM-014 and the audit path were out of date and are fixed below. The `api` CI job (which runs this module's tests, including the PostgreSQL-backed `class-branch.db.test.ts`) passed on `2ceb3b4`. The proposed revision, approval, template-versioning and release design is in [`../REPORT_CARDS_PHASE0_DESIGN.md`](../REPORT_CARDS_PHASE0_DESIGN.md) (awaiting approval; not implemented).
 
+> **R2.2 Piece 3 (2026-12-13):** card state changes now go through `ReportCardLifecycleService` and `ReportCardReleaseService` over the revision tables (migration `20261213090000` makes `returned` an open status). Generate, remarks, release, withdraw and amend write revisions, actions and pointers and mirror the legacy columns. Publishing a class is all-or-nothing. See [`../REPORT_CARDS_R2_2_PIECE_3_IMPLEMENTATION_NOTE.md`](../REPORT_CARDS_R2_2_PIECE_3_IMPLEMENTATION_NOTE.md).
+
 ## Responsibility and boundaries
 
 The report-cards module builds a term report for one student from the class's published subject mark sheets. It owns:
