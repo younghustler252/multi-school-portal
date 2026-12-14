@@ -10,8 +10,10 @@ import { beginWorkerSweep, describeSweepFailure, willBeRetried } from "../../src
 import { waitForRelief } from "../../src/infrastructure/jobs/sweep/sweep-pressure";
 import { resolveSweepSettings, maxSweepConcurrency, DEFAULT_SWEEP_TENANT_CONCURRENCY, DEFAULT_SWEEP_PAGE_SIZE } from "../../src/infrastructure/jobs/sweep/sweep-settings";
 import { TenantContext } from "../../src/infrastructure/database/prisma/tenant.context";
+import { workerArithmetic } from "../helpers/worker-inventory";
 
 const tick = (ms: number) => new Promise(r => setTimeout(r, ms));
+const until = async (fn: () => boolean, ms = 2000) => { const end = Date.now() + ms; while (Date.now() < end) { if (fn()) return; await tick(2); } assert.fail("timed out"); };
 const schools = (n: number): SweepSchool[] => Array.from({ length: n }, (_, i) => ({ id: `s${String(i + 1).padStart(3, "0")}`, name: `School ${i + 1}`, schemaName: `school_${i + 1}` }));
 const quiet = () => {};
 /** A job whose progress really is stored, like BullMQ's. */
@@ -33,6 +35,34 @@ describe("SweepGate", () => {
         }).catch(() => undefined)));
         assert.equal(peak, 3);
         assert.deepEqual(gate.snapshot(), { capacity: 3, active: 0, waiting: 0, peak: 3 });
+    });
+    it("one-at-a-time fallback: lowers the limit to 1 for everyone, lets running schools finish, never exceeds the reduced limit, and gives full capacity back (and wakes the waiters) when the last owner leaves", async () => {
+        const gate = new SweepGate(4);
+        const a = {}, b = {};
+        const releases: Array<() => void> = []; let running = 0, peak = 0;
+        const start = () => gate.run(() => new Promise<void>(res => { running++; peak = Math.max(peak, running); releases.push(() => { running--; res(); }); }));
+        // three schools are already running at full capacity
+        const first = [start(), start(), start()]; await tick(1);
+        assert.equal(running, 3); assert.equal(gate.limit, 4);
+        assert.equal(gate.enterFallback(a), true); assert.equal(gate.enterFallback(a), false, "a second request from the same owner is a no-op");
+        assert.equal(gate.inFallback, true); assert.equal(gate.limit, 1);
+        const later = [start(), start(), start()]; await tick(1);
+        assert.equal(running, 3, "nothing new starts while 3 are still running under a limit of 1");
+        releases.shift()!(); releases.shift()!(); await tick(1);
+        assert.equal(running, 1 + 0, "one still running: still not below the limit, so nobody new has started"); // the third original
+        releases.shift()!(); await tick(1);
+        assert.equal(running, 1, "now exactly one of the waiters runs");
+        assert.equal(gate.enterFallback(b), true);
+        gate.leaveFallback(a); await tick(1);
+        assert.equal(gate.inFallback, true, "still one at a time: another sweep still holds the fallback"); assert.equal(running, 1);
+        gate.leaveFallback(b); await tick(1);
+        assert.equal(gate.limit, 4); assert.equal(running, 3, "full capacity is back and both remaining waiters started at once");
+        while (releases.length) { releases.shift()!(); await tick(1); }
+        await Promise.all([...first, ...later]);
+        assert.equal(gate.snapshot().active, 0); assert.equal(gate.snapshot().waiting, 0);
+        assert.ok(peak <= 4 && peak >= 3);
+        gate.leaveFallback(a);   // leaving when not holding is harmless
+        assert.equal(gate.limit, 4);
     });
     it("rejects a capacity that is not a whole number of at least 1", () => {
         for (const bad of [0, -1, 1.5, NaN]) assert.throws(() => new SweepGate(bad), /capacity/);
@@ -308,10 +338,91 @@ describe("backpressure", () => {
         assert.equal(stuck.timedOut, true); assert.ok(stuck.waitedMs >= 300);
         assert.deepEqual(await waitForRelief(() => ({ capacityWaiters: 0, connectionsWaiting: 0 }), 300), { waitedMs: 0, timedOut: false });
     });
-    it("a sweep under constant pressure still completes every school, and counts the waits and timeouts", async () => {
+    it("a sweep under constant pressure still completes every school; after the bounded wait it falls back to one school at a time instead of waiting again for every school", async () => {
         const r = await runSchoolSweep({ sweep: "t", source: listSweepSource(async () => schools(4)), gate: new SweepGate(2), pageSize: 4, inSchool: direct, log: quiet,
             pressure: () => ({ capacityWaiters: 1, connectionsWaiting: 0 }), pressureMaxWaitMs: 30, runSchool: async () => {} });
-        assert.equal(r.completed, 4); assert.equal(r.pressureTimeouts, 4); assert.ok(r.pressureWaits === 4 && r.pressureWaitMs >= 4 * 30 - 5);
+        assert.equal(r.completed, 4);
+        assert.equal(r.pressureFallbacks, 1, "one pressure episode, one fallback");
+        assert.ok(r.pressureTimeouts >= 1 && r.pressureTimeouts <= 2, `only the lanes that were already waiting timed out (saw ${r.pressureTimeouts}), not one timeout per school`);
+        assert.ok(r.pressureWaits === r.pressureTimeouts && r.pressureWaitMs >= 30 - 5);
+        assert.equal(r.fallbackSchools, 4, "every school was started one at a time");
+    });
+});
+
+/* R0.6 re-review point 1: after the pressure wait expires the documented fallback is REAL (one school at a time), not just a counter. */
+describe("backpressure fallback: one school at a time while the pressure lasts", () => {
+    const squeezed = () => ({ capacityWaiters: 1, connectionsWaiting: 0 });
+    const calm = () => ({ capacityWaiters: 0, connectionsWaiting: 0 });
+    /** Work that records how many schools were running at the moment each one started, and the highest number ever. */
+    const tracked = (ms = 4) => {
+        const st = { running: 0, peak: 0, atStart: [] as number[], order: [] as string[] };
+        const work = async (s: SweepSchool) => { st.running++; st.peak = Math.max(st.peak, st.running); st.atStart.push(st.running); st.order.push(s.id); await tick(ms); st.running--; };
+        return { st, work };
+    };
+
+    it("pressure kept ACTIVE beyond the timeout: peak concurrent schools is 1 although the gate allows 4, and every school still completes", async () => {
+        const gate = new SweepGate(4); const { st, work } = tracked();
+        const r = await runSchoolSweep({ sweep: "t", source: listSweepSource(async () => schools(16)), gate, pageSize: 8, inSchool: direct, log: quiet, pressure: squeezed, pressureMaxWaitMs: 30, runSchool: work });
+        assert.equal(st.peak, 1, "peak concurrency while the pressure lasts");
+        assert.equal(r.peakConcurrent, 1); assert.equal(gate.snapshot().peak, 1);
+        assert.equal(r.gateCapacity, 4, "the configured capacity is untouched: the fallback only lowers what is used");
+        assert.equal(r.completed, 16); assert.equal(r.outcome, "completed");
+        assert.equal(r.pressureFallbacks, 1); assert.equal(r.fallbackSchools, 16);
+        assert.equal(gate.inFallback, false, "the fallback is given back when the sweep ends"); assert.equal(gate.limit, 4);
+    });
+
+    it("the waiting is BOUNDED: after the first timeout no school waits again, so a 16-school sweep under constant pressure waits about one timeout, not sixteen", async () => {
+        const gate = new SweepGate(4); const { work } = tracked(1);
+        const t0 = Date.now();
+        const r = await runSchoolSweep({ sweep: "t", source: listSweepSource(async () => schools(16)), gate, pageSize: 8, inSchool: direct, log: quiet, pressure: squeezed, pressureMaxWaitMs: 100, runSchool: work });
+        const took = Date.now() - t0;
+        assert.ok(r.pressureTimeouts <= 4, `at most one timeout per lane (saw ${r.pressureTimeouts})`);
+        assert.ok(took < 16 * 100, `did not wait the full timeout for each school (took ${took} ms)`);
+    });
+
+    it("when the pressure ENDS the full capacity comes back; schools started before were one at a time, schools started after run up to the gate capacity", async () => {
+        const gate = new SweepGate(4); const { st, work } = tracked(6);
+        const probe = () => (st.order.length < 6 ? squeezed() : calm());          // squeezed until six schools have started
+        const r = await runSchoolSweep({ sweep: "t", source: listSweepSource(async () => schools(30)), gate, pageSize: 10, inSchool: direct, log: quiet, pressure: probe, pressureMaxWaitMs: 20, runSchool: work });
+        assert.equal(r.completed, 30);
+        assert.deepEqual(st.atStart.slice(0, 6), [1, 1, 1, 1, 1, 1], "during the pressure every school started alone");
+        assert.ok(Math.max(...st.atStart.slice(8)) > 1, "after the pressure it went back to several at a time");
+        assert.ok(st.peak <= 4, "never above the gate capacity");
+        assert.equal(r.pressureFallbacks, 1); assert.ok(r.fallbackSchools >= 6 && r.fallbackSchools < 30);
+        assert.equal(gate.inFallback, false);
+    });
+
+    it("the gate is shared: while ONE sweep is in the fallback, TWO sweeps together run at most one school, and both finish", async () => {
+        const gate = new SweepGate(4); const shared = { running: 0, peakAfter: 0, armed: false };
+        const work = async () => { shared.running++; if (shared.armed) shared.peakAfter = Math.max(shared.peakAfter, shared.running); await tick(4); shared.running--; };
+        const stressed = runSchoolSweep({ sweep: "a", source: listSweepSource(async () => schools(30)), gate, pageSize: 10, inSchool: direct, log: quiet, pressure: squeezed, pressureMaxWaitMs: 20, runSchool: work });
+        await tick(60); await until(() => gate.inFallback);
+        await tick(15); shared.armed = true;                       // the running schools of the first moments have drained
+        const healthy = runSchoolSweep({ sweep: "b", source: listSweepSource(async () => schools(10)), gate, pageSize: 10, inSchool: direct, log: quiet, pressure: calm, runSchool: work });
+        const [ra, rb] = await Promise.all([stressed, healthy]);
+        assert.equal(ra.completed, 30); assert.equal(rb.completed, 10);
+        assert.equal(shared.peakAfter, 1, "both sweeps together never ran more than one school while the other held the fallback");
+        assert.equal(gate.inFallback, false);
+    });
+
+    it("the fallback is released even if the sweep dies with an unexpected error, so the shared gate is never left reduced", async () => {
+        const gate = new SweepGate(4); let calls = 0;
+        const source = { async findSweepPage(p: { after?: string; limit: number }) { if (++calls === 2) throw new Error("page read failed"); return listSweepSource(async () => schools(20)).findSweepPage(p); } };
+        await assert.rejects(runSchoolSweep({ sweep: "t", source, gate, pageSize: 5, inSchool: direct, log: quiet, pressure: squeezed, pressureMaxWaitMs: 10, runSchool: async () => {} }), /page read failed/);
+        assert.equal(gate.inFallback, false); assert.equal(gate.limit, 4);
+    });
+
+    it("shutdown during the fallback also releases it (and the sweep still ends as interrupted)", async () => {
+        const gate = new SweepGate(4); let stop = false;
+        await assert.rejects(runSchoolSweep({ sweep: "t", source: listSweepSource(async () => schools(20)), gate, pageSize: 5, inSchool: direct, log: quiet, pressure: squeezed, pressureMaxWaitMs: 10, shouldStop: () => stop,
+            runSchool: async s => { if (s.id === "s003") stop = true; } }), SweepInterruptedError);
+        assert.equal(gate.inFallback, false);
+    });
+
+    it("pressure that clears inside the wait never triggers the fallback", async () => {
+        const gate = new SweepGate(3); let polls = 0;
+        const r = await runSchoolSweep({ sweep: "t", source: listSweepSource(async () => schools(6)), gate, pageSize: 6, inSchool: direct, log: quiet, pressure: () => (++polls <= 2 ? squeezed() : calm()), pressureMaxWaitMs: 1000, runSchool: async () => {} });
+        assert.equal(r.pressureFallbacks, 0); assert.equal(r.pressureTimeouts, 0); assert.equal(r.fallbackSchools, 0);
     });
 });
 
@@ -334,6 +445,16 @@ describe("limits are derived from the R0.5 connection budget", () => {
         assert.throws(() => resolveSweepSettings({ tenantConcurrency: 2, pageSize: 0, maxTenantPools: 16 }), /PAGE_SIZE/);
         assert.throws(() => resolveSweepSettings({ tenantConcurrency: 2, pageSize: 501, maxTenantPools: 16 }), /PAGE_SIZE/);
         assert.equal(maxSweepConcurrency(1), 1, "a one-pool process still gets one slot");
+    });
+    it("the arithmetic in the design document is what the worker files declare: 18 jobs can run at once, 3 are the sweeps, 15 are not, and 13 of those 15 use the managed tenant pools (provisioning's 2 use their own plain pools)", () => {
+        const a = workerArithmetic();
+        assert.equal(a.totalAtOnce, 18, "5 notification + 2 provisioning + 11 others at 1");
+        assert.equal(a.sweepsAtOnce, 3, "automation, audit-outbox and ledger-integrity, one job each");
+        assert.equal(a.nonSweepAtOnce, 15, "18 - 3");
+        assert.equal(a.provisioningAtOnce, 2);
+        assert.equal(a.competingAtOnce, 13, "15 - 2: the most non-sweep jobs that can want a managed tenant pool at the same moment");
+        assert.deepEqual(a.competing.map(e => e.concurrency).sort(), [1, 1, 1, 1, 1, 1, 1, 1, 5], "notification at 5 and eight queues at 1");
+        assert.ok(a.all.every(e => e.concurrency >= 1) && a.all.length === 13, "13 workers");
     });
     it("the sweeps add NO workers, queues or concurrency: the worker inventory in the manifest and the worker code are unchanged by R0.6", () => {
         const wk = (n: string) => readFileSync(join(process.cwd(), "src/infrastructure/jobs/workers", n), "utf8");

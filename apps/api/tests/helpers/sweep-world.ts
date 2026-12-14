@@ -12,10 +12,19 @@ export const RESERVED = "aaaaaaaa-0000-4000-8000-";
 export const sid = (n: number): string => `${RESERVED}${n.toString(16).padStart(12, "0")}`;
 export const LOW = sid(0);
 
+/** Test files run in parallel against one database, so each file that builds a world uses its OWN window of ids. Window 0 is the original one (the exports above). */
+export const windowIds = (window: number) => {
+    const reserved = `aaaaaaaa-${window.toString(16).padStart(4, "0")}-4000-8000-`;
+    const idOf = (n: number): string => `${reserved}${n.toString(16).padStart(12, "0")}`;
+    return { reserved, sid: idOf, low: idOf(0) };
+};
+
 export interface SweepWorld {
     healthy: Array<{ id: string; name: string; school: TestSchool }>;
     late: { id: string; schemaName: string };
     ids: { healthy: string[]; late: string; ineligible: string[] };
+    /** The id helpers of this world's window (see windowIds). */
+    sid: (n: number) => string;
     realRepo: any;
     /** The real school repository, with its keyset pages cut off after `high` (ids from other test files are never seen). */
     windowed(high: string): any;
@@ -26,7 +35,9 @@ export interface SweepWorld {
     prisma: any;
 }
 
-export async function buildSweepWorld(opts: { healthy?: number; outboxRowsPerSchool?: number } = {}): Promise<SweepWorld> {
+export async function buildSweepWorld(opts: { healthy?: number; outboxRowsPerSchool?: number; idWindow?: number } = {}): Promise<SweepWorld> {
+    const win = windowIds(opts.idWindow ?? 0);
+    const sid = win.sid, LOW = win.low;
     const { prisma } = await import("../../src/infrastructure/database/prisma/prisma.client");
     const { container, initContainer } = await import("../../src/container");
     initContainer();
@@ -75,7 +86,7 @@ export async function buildSweepWorld(opts: { healthy?: number; outboxRowsPerSch
 
     let lateSchool: TestSchool | undefined;
     return {
-        healthy, late: { id: lateId, schemaName: lateSchemaName }, ids: { healthy: healthy.map(h => h.id), late: lateId, ineligible }, realRepo, windowed, prisma,
+        healthy, sid, late: { id: lateId, schemaName: lateSchemaName }, ids: { healthy: healthy.map(h => h.id), late: lateId, ineligible }, realRepo, windowed, prisma,
         createLateSchema: async () => (lateSchool = await createTestSchool({ schemaName: lateSchemaName })),
         outbox: (i) => ({ ids: outboxIds[i] }),
         async cleanup() {

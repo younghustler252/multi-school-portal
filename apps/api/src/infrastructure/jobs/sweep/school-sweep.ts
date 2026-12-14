@@ -1,6 +1,6 @@
 import { TenantContext } from "../../database/prisma/tenant.context";
 import { SweepGate } from "./sweep-gate";
-import { PressureProbe, poolPressure, waitForRelief } from "./sweep-pressure";
+import { PressureProbe, poolPressure, waitForRelief, isSqueezed } from "./sweep-pressure";
 
 /*
 |--------------------------------------------------------------------------
@@ -27,6 +27,13 @@ import { PressureProbe, poolPressure, waitForRelief } from "./sweep-pressure";
 |                (SweepIncompleteError) so it is not reported as complete: BullMQ retries it from the checkpoint if the queue gives it
 |                attempts left, otherwise the next scheduled occurrence redoes everything. Nothing is retried inside one attempt.
 |   interrupted  shutdown: no new school started, running ones finished, SweepInterruptedError is thrown (same retry rules).
+|
+| BACKPRESSURE. Before starting a school the sweep checks whether the database is squeezed (someone waits for a tenant pool or a
+| connection). If so it waits, in growing steps, up to `pressureMaxWaitMs`. If the squeeze is STILL there after that wait, the sweep
+| does not give up and does not carry on at full speed: it asks the shared gate for ONE-SCHOOL-AT-A-TIME (SweepGate.enterFallback) and
+| keeps going that way for the rest of the pressure episode, without waiting again for every school. The first time it sees the
+| database relieved it hands the full capacity back. The fallback is always released when the sweep ends, however it ends. It only
+| lowers sweep concurrency; no pool size, worker setting or cadence changes.
 |--------------------------------------------------------------------------
 */
 /** Most failed schools one occurrence will carry. More than this means something systemic (database down, bad deploy): the sweep stops
@@ -67,6 +74,8 @@ export interface SweepReport {
     durationMs: number; schoolMs: { avg: number; p95: number; max: number };
     peakConcurrent: number; gateCapacity: number; pageSize: number;
     pressureWaits: number; pressureWaitMs: number; pressureTimeouts: number;
+    /** Times this sweep dropped to one school at a time because the squeeze outlasted the wait, and how many schools it started that way. */
+    pressureFallbacks: number; fallbackSchools: number;
     outcome: SweepOutcome;
     failures: Array<{ schoolId: string; error: string }>;      // first 20, message truncated; no tenant data
 }
@@ -145,14 +154,17 @@ export async function runSchoolSweep(o: RunSweepOptions): Promise<SweepReport> {
     const durations: number[] = [];
     const failures: SweepReport["failures"] = [];
     let pages = 0, discovered = resumedPending, completed = 0, failed = 0, running = 0, peak = 0;
-    let pressureWaits = 0, pressureWaitMs = 0, pressureTimeouts = 0, checkpointWriteFailures = 0;
-    let interrupted = false, circuitBroken = false;
+    let pressureWaits = 0, pressureWaitMs = 0, pressureTimeouts = 0, pressureFallbacks = 0, fallbackSchools = 0, checkpointWriteFailures = 0;
+    /** This run's claim on the gate's one-at-a-time mode (the gate is shared by every sweep, so the claim is per run). */
+    const fallbackOwner = {};
+    let interrupted = false, circuitBroken = false, fallbackActive = false;
 
     /** Runs one school. Returns whether its work succeeded; a failure is recorded and never thrown. */
     const runOne = async (school: SweepSchool): Promise<boolean> => {
         const ctx: SweepContext = { sweep: o.sweep, occurrenceId, idempotencyKey: `${o.sweep}:${occurrenceId}:${school.id}` };
         const t0 = now();
         running++; if (running > peak) peak = running;
+        if (o.gate.inFallback) fallbackSchools++;
         try {
             await inSchool(school, () => o.runSchool(school, ctx));
             completed++;
@@ -168,6 +180,22 @@ export async function runSchoolSweep(o: RunSweepOptions): Promise<SweepReport> {
         }
     };
 
+    /** Backpressure, asked before every school is started. See the BACKPRESSURE note at the top of the file. */
+    const beforeDispatch = async (): Promise<void> => {
+        if (fallbackActive) {
+            // Already one at a time for this episode: no second wait. The first time the database is relieved, full capacity returns.
+            if (!isSqueezed(probe())) { o.gate.leaveFallback(fallbackOwner); fallbackActive = false; }
+            return;
+        }
+        const relief = await waitForRelief(probe, pressureMaxWaitMs, o.sleep, now);
+        if (relief.waitedMs > 0) { pressureWaits++; pressureWaitMs += relief.waitedMs; if (relief.timedOut) pressureTimeouts++; }
+        if (relief.timedOut) {
+            if (o.gate.enterFallback(fallbackOwner)) { fallbackActive = true; pressureFallbacks++; }
+        } else if (fallbackActive) {
+            o.gate.leaveFallback(fallbackOwner); fallbackActive = false;   // another lane already dropped to one at a time, and the squeeze has now gone
+        }
+    };
+
     /** Runs `list` through at most `gate.capacity` lanes. Resolves with the outcome of every school that was STARTED (a stop leaves the rest out). */
     const runSchools = async (list: SweepSchool[]): Promise<Map<string, boolean>> => {
         const results = new Map<string, boolean>();
@@ -178,8 +206,7 @@ export async function runSchoolSweep(o: RunSweepOptions): Promise<SweepReport> {
                 const i = next++;
                 if (i >= list.length) return;
                 const school = list[i];
-                const relief = await waitForRelief(probe, pressureMaxWaitMs, o.sleep, now);
-                if (relief.waitedMs > 0) { pressureWaits++; pressureWaitMs += relief.waitedMs; if (relief.timedOut) pressureTimeouts++; }
+                await beforeDispatch();
                 await o.gate.run(async () => {
                     if (o.shouldStop?.()) { interrupted = true; return; }
                     results.set(school.id, await runOne(school));
@@ -196,6 +223,7 @@ export async function runSchoolSweep(o: RunSweepOptions): Promise<SweepReport> {
         catch { checkpointWriteFailures++; }
     };
 
+    try {
     // 1. Schools an earlier attempt of this occurrence could not finish go first. A success is recorded right away.
     if (pending.size) {
         const results = await runSchools([...pending.values()]);
@@ -221,6 +249,10 @@ export async function runSchoolSweep(o: RunSweepOptions): Promise<SweepReport> {
         await persist();                              // cursor and pending move together
         if (page.length < o.pageSize) break;
     }
+    } finally {
+        // however the sweep ends (done, interrupted, circuit broken, or an unexpected error) it must not leave the shared gate reduced
+        o.gate.leaveFallback(fallbackOwner); fallbackActive = false;
+    }
 
     const sorted = [...durations].sort((a, b) => a - b);
     const outcome: SweepOutcome = interrupted ? "interrupted" : (pending.size > 0 || circuitBroken) ? "incomplete" : "completed";
@@ -232,7 +264,7 @@ export async function runSchoolSweep(o: RunSweepOptions): Promise<SweepReport> {
         durationMs: now() - startedAt,
         schoolMs: { avg: sorted.length ? Math.round(sorted.reduce((a, b) => a + b, 0) / sorted.length) : 0, p95: sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.95) - 1)] : 0, max: sorted.length ? sorted[sorted.length - 1] : 0 },
         peakConcurrent: peak, gateCapacity: o.gate.capacity, pageSize: o.pageSize,
-        pressureWaits, pressureWaitMs, pressureTimeouts,
+        pressureWaits, pressureWaitMs, pressureTimeouts, pressureFallbacks, fallbackSchools,
         outcome,
         failures,
     };
