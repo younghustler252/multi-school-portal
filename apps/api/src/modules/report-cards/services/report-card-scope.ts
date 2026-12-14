@@ -13,10 +13,11 @@ import { classLedBy, leadsClass } from "../../classes/services/teaching-access";
 const NOBODY = { id: { in: [] as string[] } };
 /** The branches a BRANCH-scoped permission is limited to (empty = none, which matches nothing). */
 const branchIdsOf = (access: Access): string[] => (access.branchScope("report_cards.view") as string[] | null) ?? [];
-const VISIBLE = { releasedRevisionId: { not: null } };
+const RELEASED = { releasedRevisionId: { not: null } };
 
 /** Which ReportCard rows a person may see. */
-export function cardsViewWhere(access: Access): Record<string, unknown> {
+export function cardsViewWhere(access: Access, opts: { requireReleased?: boolean } = {}): Record<string, unknown> {
+    const VISIBLE = opts.requireReleased === false ? {} : RELEASED;
     const scope = access.scopeOf("report_cards.view");
     const me = access.personaEntityId;
     if (scope === "ALL") return {};

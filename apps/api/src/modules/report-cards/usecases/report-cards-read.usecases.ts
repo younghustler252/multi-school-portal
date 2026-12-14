@@ -140,12 +140,12 @@ export class ReportCardHistoryUseCase {
     constructor(private readonly d: Dependencies) {}
 
     async execute(id: string, access: Access) {
-        const row = await this.d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id }, cardsViewWhere(access)] }, include: CARD_INCLUDE });
+        const row = await this.d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id }, cardsViewWhere(access, { requireReleased: false })] }, include: CARD_INCLUDE });
         if (!row) throw reportCardErrors.notFound();
         const revs = this.d.reportCardRevisionsRepository;
         const current = (await revs.currentReleased([row.id])).get(row.id) ?? null;
-        if (isFamily(access) && !current) throw reportCardErrors.notFound();
         const history = (await revs.releasedHistory(row.id)).filter(v => v.reportCardId === row.id);
+        if (isFamily(access) && history.length === 0) throw reportCardErrors.notFound();
         return familyHistory(row, history, current?.id ?? null);
     }
 }

@@ -128,7 +128,8 @@ export class ClassPdfUseCase {
 /** GET /report-cards/class-pdf/status/:jobId — poll a class PDF job. Once "done", repeat the original GET /report-cards/class-pdf request: it will now be a cache hit. */
 export class ClassPdfStatusUseCase {
     constructor(private readonly d: { classPdfQueue: ClassPdfQueuePort }) {}
-    async execute(jobId: string): Promise<{ status: "queued" | "done" | "failed" | "unknown" }> {
+    async execute(jobId: string, access: Access): Promise<{ status: "queued" | "done" | "failed" | "unknown" }> {
+        if (isFamily(access)) throw reportCardErrors.notAllowed("see class report card jobs");
         return { status: await this.d.classPdfQueue.status(jobId) };
     }
 }

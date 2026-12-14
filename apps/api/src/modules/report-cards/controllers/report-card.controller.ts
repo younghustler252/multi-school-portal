@@ -81,6 +81,6 @@ export class ReportCardController {
         } catch (e) { next(e); }
     };
     classPdfStatus = async (req: Request, res: Response, next: NextFunction) => {
-        try { sendSuccess(res, await this.d.classPdfStatusUseCase.execute(ClassPdfJobParams.parse(req.params).jobId), "Class PDF job status"); } catch (e) { next(e); }
+        try { sendSuccess(res, await this.d.classPdfStatusUseCase.execute(ClassPdfJobParams.parse(req.params).jobId, getAccess(req)), "Class PDF job status"); } catch (e) { next(e); }
     };
 }

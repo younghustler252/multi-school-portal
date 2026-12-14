@@ -216,13 +216,13 @@ test("class PDF: a miss queues a background job, not an inline render; staff onl
     assert.equal(r.cardCount, 1); assert.match(r.filename, /report-cards\.pdf$/);
     assert.equal(s.classPdfQueue.jobs.length, 1);
     assert.deepEqual(s.classPdfQueue.jobs[0].job, { schoolId: "sch", tenantSchema: "schema1", termId: "term1", classId: "c1", template: undefined, include: "published" });
-    assert.equal((await s.classPdfStatus.execute(r.jobId)).status, "queued");
+    assert.equal((await s.classPdfStatus.execute(r.jobId, admin())).status, "queued");
 
     // the background worker runs the job: gathers fresh and renders+caches
     await s.classPdfJobRunner.run("sch", "term1", "c1", "published");
     assert.equal(s.pdfCalls.length, 1);
     s.classPdfQueue.states.set(r.jobId, "done");
-    assert.equal((await s.classPdfStatus.execute(r.jobId)).status, "done");
+    assert.equal((await s.classPdfStatus.execute(r.jobId, admin())).status, "done");
 
     // the SAME request, repeated, is now a cache hit and returns the PDF straight away (no second job)
     const again = await s.classPdf.execute({ classId: "c1", include: "published" } as any, "sch", "schema1", admin());
@@ -231,7 +231,15 @@ test("class PDF: a miss queues a background job, not an inline render; staff onl
     assert.equal(again.buffer.toString(), "%PDF-class-fake"); assert.equal(again.cached, true);
     assert.equal(s.classPdfQueue.jobs.length, 1, "no second job for an already-cached request");
 
-    assert.equal((await s.classPdfStatus.execute("0000000000000000")).status, "unknown");
+    assert.equal((await s.classPdfStatus.execute("0000000000000000", admin())).status, "unknown");
+});
+
+test("class PDF job status is staff only: families are refused, staff still get the status", async () => {
+	const s = await setup();
+	s.classPdfQueue.states.set("job1", "done");
+	await assert.rejects(s.classPdfStatus.execute("job1", family()), (e: any) => e.statusCode === 403);
+	await assert.rejects(s.classPdfStatus.execute("job1", access({ persona: "STUDENT", me: "s1", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } })), (e: any) => e.statusCode === 403);
+	assert.equal((await s.classPdfStatus.execute("job1", admin())).status, "done");
 });
 
 test("class PDF: include=all also prints drafts, watermarked", async () => {

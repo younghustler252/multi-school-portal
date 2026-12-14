@@ -117,6 +117,33 @@ describe("family report-card reads follow releasedRevisionId (real database)", {
 		assert.deepEqual((await listFor(family())).data, []);
 	});
 
+	it("withdrawing the current revision removes it from the current report but keeps the earlier released versions in family history", async () => {
+		await gen(); await publishAll();
+		const a = await card("a");
+		await run(() => t.amend.execute(a.id, "Fix one", admin(), { userId: "x" }, LATER));
+		await run(() => t.publish.execute({ ids: [a.id] }, "sch", admin(), { userId: "p" }, LATER));
+		await run(() => t.unpublish.execute({ ids: [a.id], reason: "Secret withdrawal reason" }, "sch", admin(), { userId: "w" }, new Date("2026-11-01T09:00:00Z")));
+		assert.deepEqual((await revisions(a.id)).map((r: any) => [r.revisionNumber, r.status]), [[1, "superseded"], [2, "withdrawn"], [3, "draft"]]);
+		assert.equal((await card("a")).releasedRevisionId, null);
+		await assert.rejects(run(() => t.get.execute(a.id, family())), /not found/i);
+		assert.deepEqual((await listFor(family())).data, []);
+		const h: any = await run(() => t.history.execute(a.id, family()));
+		assert.deepEqual(h.versions.map((v: any) => [v.revision, v.current]), [[1, false]]);
+		assert.equal(h.current, null);
+		assert.ok(!/Secret withdrawal reason|withdrawn|draft/.test(JSON.stringify(h)) && !FORBIDDEN.test(JSON.stringify(h)));
+		await assert.rejects(run(() => t.history.execute(a.id, guardian("g2"))), /not found/i);
+		assert.ok(await run(() => t.history.execute(a.id, access({ persona: "STUDENT", me: "a", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } }))));
+	});
+
+	it("when the only release is withdrawn there is no history to show: not found, with no withdrawn content or reason", async () => {
+		await gen(); await publishAll();
+		const a = await card("a");
+		await run(() => t.unpublish.execute({ ids: [a.id], reason: "Secret withdrawal reason" }, "sch", admin(), { userId: "w" }, LATER));
+		await assert.rejects(run(() => t.history.execute(a.id, family())), (e: any) => e.statusCode === 404 && !/Secret/.test(e.message));
+		await assert.rejects(run(() => t.history.execute(a.id, guardian("g2"))), /not found/i);
+		await assert.rejects(run(() => t.history.execute("ghost", family())), /not found/i);
+	});
+
 	it("the pointer cannot be aimed at another card's revision or at a revision that is not released (database invariants)", async () => {
 		await gen(); await publishAll();
 		const a = await card("a"), b = await card("b");
