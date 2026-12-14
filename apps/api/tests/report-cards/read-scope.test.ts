@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { cardsViewWhere, mayViewClass, mayWorkOnClass } from "../../src/modules/report-cards/services/report-card-scope";
 import { ClassOverviewUseCase, GetReportCardUseCase } from "../../src/modules/report-cards/usecases/report-cards-read.usecases";
 import { GenerateReportCardsUseCase } from "../../src/modules/report-cards/usecases/generate-report-cards.usecase";
-import { admin, classTeacher, access, fakeRepo, worldWith, pub, auditLog, generateUc, noRevisions } from "./helpers";
+import { admin, classTeacher, access, fakeRepo, worldWith, pub, auditLog, generateUc, noRevisions, seedReleased } from "./helpers";
 
 test("who sees which cards: all, the classes I lead, my own (published only), my children's (published only), nobody", () => {
     assert.deepEqual(cardsViewWhere(admin()), {});
     assert.deepEqual(cardsViewWhere(classTeacher("t7")), { class: { classTeacherId: "t7" } });
-    assert.deepEqual(cardsViewWhere(access({ persona: "STUDENT", me: "s1", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } })), { studentId: "s1", status: { in: ["published", "sent"] } });
+    assert.deepEqual(cardsViewWhere(access({ persona: "STUDENT", me: "s1", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } })), { studentId: "s1", releasedRevisionId: { not: null } });
     assert.deepEqual(cardsViewWhere(access({ persona: "GUARDIAN", me: "g1", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } })),
-        { student: { guardianLinks: { some: { guardianId: "g1" } } }, status: { in: ["published", "sent"] } });
+        { student: { guardianLinks: { some: { guardianId: "g1" } } }, releasedRevisionId: { not: null } });
     assert.deepEqual(cardsViewWhere(access({ can: [] })), { id: { in: [] } });
     // BRANCH = the classes of my branches; no branches = nobody
     assert.deepEqual(cardsViewWhere(access({ can: ["report_cards.view"], scopes: { "report_cards.view": "BRANCH" }, branches: ["b1", "b2"] })), { class: { branchId: { in: ["b1", "b2"] } } });
@@ -63,15 +63,16 @@ test("overview under BRANCH scope: the class's branch decides (the loaded class 
 
 test("opening a card: staff get stale flag and abilities, families get the card and the download only", async () => {
     const { repo, rows, builder } = fakeRepo(world()); const a = auditLog();
-    await generateUc({ repo, rows, builder }, a.svc).uc.execute({ classId: "c1" }, "sch", admin(), { userId: "u" });
-    const uc = new GetReportCardUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, reportCardRevisionsRepository: noRevisions });
+    const g = generateUc({ repo, rows, builder }, a.svc);
+    await g.uc.execute({ classId: "c1" }, "sch", admin(), { userId: "u" });
+    const uc = new GetReportCardUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, reportCardRevisionsRepository: g.lc.repo });
     const staff: any = await uc.execute(rows[0].id, admin());
     assert.equal(staff.stale, false); assert.equal(staff.can.publish, true); assert.equal(staff.can.editPrincipalRemark, true); assert.equal(staff.snapshot.result.subjects[0].subjectName, "Maths");
     const teacher: any = await uc.execute(rows[0].id, classTeacher("t1"));
     assert.equal(teacher.can.editRemark, true); assert.equal(teacher.can.editPrincipalRemark, false); assert.equal(teacher.can.publish, false);
     const guardian = access({ persona: "GUARDIAN", me: "g1", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } });
     await assert.rejects(uc.execute(rows[0].id, guardian), /not found/i);          // a draft does not exist for families
-    rows[0].status = "published";
+    rows[0].status = "published"; seedReleased(g.lc, rows, rows[0].id);
     const family: any = await uc.execute(rows[0].id, guardian);
     assert.deepEqual(family.can, { download: true }); assert.equal("stale" in family, false); assert.equal("unpublishReason" in family, false);
     await assert.rejects(uc.execute("ghost", admin()), /not found/i);

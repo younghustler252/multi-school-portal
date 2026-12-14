@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { ListReportCardsUseCase, GetReportCardUseCase, ClassOverviewUseCase } from "../usecases/report-cards-read.usecases";
+import { ListReportCardsUseCase, GetReportCardUseCase, ClassOverviewUseCase, ReportCardHistoryUseCase } from "../usecases/report-cards-read.usecases";
 import { GenerateReportCardsUseCase } from "../usecases/generate-report-cards.usecase";
 import { UpdateRemarksUseCase } from "../usecases/update-remarks.usecase";
 import { PublishReportCardsUseCase, UnpublishReportCardsUseCase } from "../usecases/publish-report-cards.usecases";
@@ -10,7 +10,7 @@ import { CardParams, TemplateQuery, ListCardsQuery, OverviewQuery, GenerateDto, 
 import { reportCardErrors } from "../domain/report-cards.errors";
 
 interface Dependencies {
-    listReportCardsUseCase: ListReportCardsUseCase; getReportCardUseCase: GetReportCardUseCase; classOverviewUseCase: ClassOverviewUseCase;
+    listReportCardsUseCase: ListReportCardsUseCase; getReportCardUseCase: GetReportCardUseCase; reportCardHistoryUseCase: ReportCardHistoryUseCase; classOverviewUseCase: ClassOverviewUseCase;
     generateReportCardsUseCase: GenerateReportCardsUseCase; updateRemarksUseCase: UpdateRemarksUseCase;
     publishReportCardsUseCase: PublishReportCardsUseCase; unpublishReportCardsUseCase: UnpublishReportCardsUseCase; reportCardPdfUseCase: ReportCardPdfUseCase;
     reportCardPreviewUseCase: ReportCardPreviewUseCase; listTemplatesUseCase: ListTemplatesUseCase; templatePreviewUseCase: TemplatePreviewUseCase;
@@ -34,6 +34,9 @@ export class ReportCardController {
     };
     get = async (req: Request, res: Response, next: NextFunction) => {
         try { sendSuccess(res, await this.d.getReportCardUseCase.execute(idOf(req), getAccess(req)), "Report card retrieved successfully"); } catch (e) { next(e); }
+    };
+    history = async (req: Request, res: Response, next: NextFunction) => {
+        try { sendSuccess(res, await this.d.reportCardHistoryUseCase.execute(idOf(req), getAccess(req)), "Report card history retrieved successfully"); } catch (e) { next(e); }
     };
     generate = async (req: Request, res: Response, next: NextFunction) => {
         try { sendSuccess(res, await this.d.generateReportCardsUseCase.execute(GenerateDto.parse(req.body), schoolIdOf(req), getAccess(req), actorOf(req)), "Report cards generated"); } catch (e) { next(e); }

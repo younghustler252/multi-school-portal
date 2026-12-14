@@ -6,6 +6,8 @@
 
 > **R2.2 Piece 3 (2026-12-13):** card state changes now go through `ReportCardLifecycleService` and `ReportCardReleaseService` over the revision tables (migration `20261213090000` makes `returned` an open status). Generate, remarks, release, withdraw and amend write revisions, actions and pointers and mirror the legacy columns. Publishing a class is all-or-nothing. See [`../REPORT_CARDS_R2_2_PIECE_3_IMPLEMENTATION_NOTE.md`](../REPORT_CARDS_R2_2_PIECE_3_IMPLEMENTATION_NOTE.md).
 
+> **R2.2 Piece 4:** family list, card, preview and PDF now read the released revision (`releasedRevisionId`); new `GET /:id/history` lists released/superseded versions. See [`../REPORT_CARDS_R2_2_PIECE_4_IMPLEMENTATION_NOTE.md`](../REPORT_CARDS_R2_2_PIECE_4_IMPLEMENTATION_NOTE.md).
+
 ## Responsibility and boundaries
 
 The report-cards module builds a term report for one student from the class's published subject mark sheets. It owns:

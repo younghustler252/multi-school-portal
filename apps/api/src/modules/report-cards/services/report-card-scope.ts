@@ -6,14 +6,14 @@ import { classLedBy, leadsClass } from "../../classes/services/teaching-access";
 |   ALL        -> every card
 |   BRANCH     -> staff: the cards of classes that belong to one of their branches (viewing only; same rule as grades)
 |   ASSIGNED   -> staff: the cards of the classes they LEAD (class teacher)
-|   OWN        -> a student sees their own card, a guardian their children's, and ONLY once it is published
+|   OWN        -> a student sees their own card, a guardian their children's, and ONLY while a revision is released (releasedRevisionId set)
 |   no permission -> nobody
 | Building cards and writing the teacher's remark: ALL, or the class teacher of that class.
 */
 const NOBODY = { id: { in: [] as string[] } };
 /** The branches a BRANCH-scoped permission is limited to (empty = none, which matches nothing). */
 const branchIdsOf = (access: Access): string[] => (access.branchScope("report_cards.view") as string[] | null) ?? [];
-const VISIBLE = { status: { in: ["published", "sent"] } };
+const VISIBLE = { releasedRevisionId: { not: null } };
 
 /** Which ReportCard rows a person may see. */
 export function cardsViewWhere(access: Access): Record<string, unknown> {

@@ -6,14 +6,11 @@ import type { ReportCardBuilder } from "../services/report-card-builder.service"
 import { cardsViewWhere, isFamily, mayViewClass, mayWorkOnClass } from "../services/report-card-scope";
 import { reportCardErrors } from "../domain/report-cards.errors";
 import type { ReportCardRevisionsRepository } from "../repositories/report-card-revisions.repository";
-import { isAmendedOrigin } from "../domain/revision-lifecycle";
 import { isEditableCard, isVisibleCard, nextCardStatus, staleness } from "../domain/report-card.policy";
+import { familyCard, familyHistory, familyListRow } from "../services/family-projection";
 import { ListCardsQueryType, OverviewQueryType } from "../dtos/report-card.dto";
 
 interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardBuilder: ReportCardBuilder; reportCardRevisionsRepository: ReportCardRevisionsRepository }
-
-/** PD-11: what a family may learn about a re-issued report: that it was amended and when. Never why. */
-const amendment = (rev: { origin: string; releasedAt: Date | null } | undefined) => rev && isAmendedOrigin(rev.origin) ? { amended: true, amendedAt: rev.releasedAt } : { amended: false, amendedAt: null };
 
 const nameOf = (s: { firstName: string; lastName: string }) => `${s.firstName} ${s.lastName}`.trim();
 
@@ -44,8 +41,11 @@ export class ListReportCardsUseCase {
             repo.cards.count({ where }),
             repo.cards.findMany({ where, include: CARD_INCLUDE, orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }], skip: (query.page - 1) * query.limit, take: query.limit }),
         ]);
-        const stale = isFamily(access) ? null : await staleMap(this.d.reportCardBuilder, rows);
-        const released = isFamily(access) ? await this.d.reportCardRevisionsRepository.releasedOf(rows.map(r => r.id)) : null;
+        if (isFamily(access)) {
+            const current = await this.d.reportCardRevisionsRepository.currentReleased(rows.map(r => r.id));
+            return { data: rows.filter(r => current.has(r.id)).map(r => familyListRow(r, current.get(r.id)!)), meta: buildPaginationMeta(total, query.page, query.limit) };
+        }
+        const stale = await staleMap(this.d.reportCardBuilder, rows);
         return {
             data: rows.map(r => {
                 const snap = snapshotOf(r);
@@ -54,8 +54,7 @@ export class ListReportCardsUseCase {
                     class: r.class ? { id: r.class.id, name: r.class.name } : null, term: { id: r.term.id, name: r.term.name, session: r.term.session.name },
                     totalScore: r.totalScore, averageScore: r.averageScore, position: r.position, outOf: r.totalStudents,
                     subjects: snap?.result.subjectsCounted ?? 0, missingSubjects: snap?.result.missing.length ?? 0, publishedAt: r.publishedAt,
-                    ...(stale ? { stale: stale.get(r.id)!.stale } : {}),
-                    ...(released ? amendment(released.get(r.id)) : {}),
+                    stale: stale.get(r.id)!.stale,
                 };
             }),
             meta: buildPaginationMeta(total, query.page, query.limit),
@@ -70,8 +69,12 @@ export class GetReportCardUseCase {
     async execute(id: string, access: Access) {
         const row = await this.d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id }, cardsViewWhere(access)] }, include: CARD_INCLUDE });
         if (!row) throw reportCardErrors.notFound();
+        if (isFamily(access)) {
+            const rev = (await this.d.reportCardRevisionsRepository.currentReleased([row.id])).get(row.id);
+            if (!rev) throw reportCardErrors.notFound();
+            return familyCard(row, rev);
+        }
         const snap = snapshotOf(row);
-        const family = isFamily(access);
         const base = {
             id: row.id, status: row.status, student: { id: row.student.id, name: nameOf(row.student), admissionNumber: row.student.admissionNumber },
             class: row.class ? { id: row.class.id, name: row.class.name } : null, term: { id: row.term.id, name: row.term.name, session: row.term.session.name },
@@ -79,7 +82,6 @@ export class GetReportCardUseCase {
             totalScore: row.totalScore, averageScore: row.averageScore, position: row.position, outOf: row.totalStudents,
             publishedAt: row.publishedAt, generatedAt: row.generatedAt, snapshot: snap,
         };
-        if (family) return { ...base, ...amendment((await this.d.reportCardRevisionsRepository.releasedOf([row.id])).get(row.id)), can: { download: isVisibleCard(row.status) } };
         const st = row.classId ? staleness(snap, await this.d.reportCardBuilder.currentFingerprint(row.classId, row.termId)) : { stale: false, reason: null };
         const editable = isEditableCard(row.status);
         return {
@@ -130,5 +132,20 @@ export class ClassOverviewUseCase {
             },
             can: { generate: mayWorkOnClass(access, ctx.cls.classTeacherId), publish: access.can("report_cards.publish"), publishIncomplete: access.can("report_cards.publish") && access.can("report_cards.publish_incomplete") },
         };
+    }
+}
+
+/* ── GET /report-cards/:id/history: the versions of one report card that were ever released (family-safe projection for every caller) ── */
+export class ReportCardHistoryUseCase {
+    constructor(private readonly d: Dependencies) {}
+
+    async execute(id: string, access: Access) {
+        const row = await this.d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id }, cardsViewWhere(access)] }, include: CARD_INCLUDE });
+        if (!row) throw reportCardErrors.notFound();
+        const revs = this.d.reportCardRevisionsRepository;
+        const current = (await revs.currentReleased([row.id])).get(row.id) ?? null;
+        if (isFamily(access) && !current) throw reportCardErrors.notFound();
+        const history = (await revs.releasedHistory(row.id)).filter(v => v.reportCardId === row.id);
+        return familyHistory(row, history, current?.id ?? null);
     }
 }

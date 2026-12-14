@@ -1,6 +1,7 @@
 import type { Access } from "../../../foundation/access.service";
 import type { ReportCardsRepository } from "../repositories/report-cards.repository";
 import { CARD_INCLUDE, snapshotOf } from "../repositories/card-table";
+import type { ReportCardRevisionsRepository } from "../repositories/report-card-revisions.repository";
 import type { ReportCardRenderer } from "../services/report-card-renderer.service";
 import type { PdfCacheService } from "../services/pdf-cache.service";
 import { loadClassPdfItems } from "../services/class-pdf-items";
@@ -9,7 +10,7 @@ import { reportCardErrors } from "../domain/report-cards.errors";
 import { isVisibleCard } from "../domain/report-card.policy";
 import type { ClassPdfQueryType } from "../dtos/report-card.dto";
 
-interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardRenderer: ReportCardRenderer }
+interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardRenderer: ReportCardRenderer; reportCardRevisionsRepository: ReportCardRevisionsRepository }
 
 /*
 | A class PDF can take long enough to render (a big class, a cold cache) that an HTTP/gateway timeout would cut the
@@ -49,9 +50,16 @@ const requestedFor = (access: Access, template?: string): string | undefined => 
 async function loadCard(d: Dependencies, id: string, access: Access) {
     const row = await d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id }, cardsViewWhere(access)] }, include: CARD_INCLUDE });
     if (!row) throw reportCardErrors.notFound();
+    if (isFamily(access)) {
+        const rev = (await d.reportCardRevisionsRepository.currentReleased([row.id])).get(row.id);
+        if (!rev) throw reportCardErrors.notFound();
+        const snap = snapshotOf(rev);
+        if (!snap) throw reportCardErrors.noPdf();
+        return { row, snap, content: { teacherRemark: rev.teacherRemark, principalRemark: rev.principalRemark }, draft: false };
+    }
     const snap = snapshotOf(row);
     if (!snap) throw reportCardErrors.noPdf();
-    return { row, snap };
+    return { row, snap, content: { teacherRemark: row.teacherRemark, principalRemark: row.principalRemark }, draft: !isVisibleCard(row.status) };
 }
 
 /*
@@ -62,8 +70,8 @@ async function loadCard(d: Dependencies, id: string, access: Access) {
 export class ReportCardPreviewUseCase {
     constructor(private readonly d: Dependencies) {}
     async execute(id: string, schoolId: string, access: Access, template?: string) {
-        const { row, snap } = await loadCard(this.d, id, access);
-        const r = await this.d.reportCardRenderer.cardHtml(schoolId, snap, { teacherRemark: row.teacherRemark, principalRemark: row.principalRemark }, !isVisibleCard(row.status), requestedFor(access, template));
+        const { snap, content, draft } = await loadCard(this.d, id, access);
+        const r = await this.d.reportCardRenderer.cardHtml(schoolId, snap, content, draft, requestedFor(access, template));
         return { template: r.template, fellBack: r.fellBack, html: this.d.reportCardRenderer.html(r.template, r.data) };
     }
 }
@@ -72,10 +80,8 @@ export class ReportCardPreviewUseCase {
 export class ReportCardPdfUseCase {
     constructor(private readonly d: Dependencies) {}
     async execute(id: string, schoolId: string, access: Access, template?: string): Promise<{ buffer: Buffer; filename: string; cached: boolean }> {
-        const { row, snap } = await loadCard(this.d, id, access);
-        const { buffer, cached } = await this.d.reportCardRenderer.cardPdf(
-            schoolId, row.termId, row.id, snap, { teacherRemark: row.teacherRemark, principalRemark: row.principalRemark }, !isVisibleCard(row.status), requestedFor(access, template),
-        );
+        const { row, snap, content, draft } = await loadCard(this.d, id, access);
+        const { buffer, cached } = await this.d.reportCardRenderer.cardPdf(schoolId, row.termId, row.id, snap, content, draft, requestedFor(access, template));
         const safe = `${snap.student.firstName}-${snap.student.lastName}-${snap.term}`.replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
         return { buffer, filename: `${safe || "report-card"}.pdf`, cached };
     }

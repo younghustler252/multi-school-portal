@@ -72,6 +72,20 @@ export class ReportCardRevisionsRepository {
 		const rows = (await this.revisions.findMany({ where: { reportCardId: { in: cardIds }, status: "released" } })) as unknown as RevisionRow[];
 		return new Map(rows.map(r => [r.reportCardId, r]));
 	}
+	/** What families see now: the revision each card's releasedRevisionId points at, only if it really is that card's released revision. */
+	async currentReleased(cardIds: string[]): Promise<Map<string, RevisionRow>> {
+		const out = new Map<string, RevisionRow>();
+		if (cardIds.length === 0) return out;
+		const rows = await this.db.reportCard.findMany({ where: { id: { in: cardIds }, releasedRevisionId: { not: null } }, select: { id: true, releasedRevision: true } });
+		for (const r of rows as unknown as Array<{ id: string; releasedRevision: RevisionRow | null }>) {
+			if (r.releasedRevision && r.releasedRevision.reportCardId === r.id && r.releasedRevision.status === "released") out.set(r.id, r.releasedRevision);
+		}
+		return out;
+	}
+	/** Every revision of one card that has ever been released (released now, or superseded by a later release), oldest first. */
+	async releasedHistory(cardId: string): Promise<RevisionRow[]> {
+		return (await this.revisions.findMany({ where: { reportCardId: cardId, status: { in: ["released", "superseded"] }, releasedAt: { not: null } }, orderBy: { revisionNumber: "asc" } })) as unknown as RevisionRow[];
+	}
 	async reopenPolicy(): Promise<string | null> {
 		return (await this.db.schoolSettings.findFirst({ select: { reportReopenPolicy: true } }))?.reportReopenPolicy ?? null;
 	}

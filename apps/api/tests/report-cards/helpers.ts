@@ -119,6 +119,8 @@ export function fakeRevisions(rows: any[], table: any, opts: { policy?: { value:
 		appendAction: async (a: any) => { actions.push(a); return `act${actions.length}`; },
 		createRelease: async (d: any) => { releases.push(d); return `rel${releases.length}`; },
 		releasedOf: async (ids: string[]) => new Map(revs.filter(r => r.status === "released" && ids.includes(r.reportCardId)).map(r => [r.reportCardId, r])),
+		currentReleased: async (ids: string[]) => new Map(rows.filter(c => ids.includes(c.id) && c.releasedRevisionId).map(c => [c.id, byId(c.releasedRevisionId)] as const).filter(([id, r]) => r && r.reportCardId === id && r.status === "released") as any),
+		releasedHistory: async (id: string) => revs.filter(r => r.reportCardId === id && ["released", "superseded"].includes(r.status) && r.releasedAt).sort((a, b) => a.revisionNumber - b.revisionNumber),
 		reopenPolicy: async () => opts.policy?.value ?? null,
 	};
 	return { repo, revs, actions, releases };
@@ -147,4 +149,4 @@ export function generateUc(fr: { repo: any; rows: any[]; builder: any }, audit: 
 	const lc = lifecycleOf(fr as any, audit);
 	return { uc: new GenerateReportCardsUseCase({ reportCardsRepository: fr.repo, reportCardBuilder: fr.builder, reportCardLifecycleService: lc.lifecycle, auditService: audit }, w => w()), lc };
 }
-export const noRevisions: any = { releasedOf: async () => new Map() };
+export const noRevisions: any = { releasedOf: async () => new Map(), currentReleased: async () => new Map(), releasedHistory: async () => [] };

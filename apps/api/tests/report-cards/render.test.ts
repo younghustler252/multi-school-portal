@@ -5,7 +5,7 @@ import { ReportCardRenderer, sampleData, templateDataFor } from "../../src/modul
 import { PdfCacheService, PdfCacheStore } from "../../src/modules/report-cards/services/pdf-cache.service";
 import { ReportCardPreviewUseCase, ReportCardPdfUseCase, ListTemplatesUseCase, TemplatePreviewUseCase, ClassPdfUseCase, ClassPdfStatusUseCase, ClassPdfJobRunner, ClassPdfQueuePort } from "../../src/modules/report-cards/usecases/report-card-render.usecases";
 import { GenerateReportCardsUseCase } from "../../src/modules/report-cards/usecases/generate-report-cards.usecase";
-import { admin, access, fakeRepo, worldWith, pub, auditLog, generateUc, noRevisions } from "./helpers";
+import { admin, access, fakeRepo, worldWith, pub, auditLog, generateUc, noRevisions, fakeRevisions, seedReleased } from "./helpers";
 
 const ctx = { school: { name: "Alpha", logoUrl: "https://files.example.test/logo.png", motto: "Be good", address: "1 Road" }, branding: { primaryColor: "#1f6f43", secondaryColor: null, stampUrl: null, signatureUrl: null }, letterhead: undefined };
 
@@ -103,10 +103,11 @@ async function setup(opts: { settings?: any; plan?: boolean } = {}) {
         allowedImageHosts: ["files.example.test"],
         pdfCacheService,
     });
-    const deps = { reportCardsRepository: repo, reportCardRenderer: renderer };
+    const revStore = fakeRevisions(rows, repo.cards);
+    const deps = { reportCardsRepository: repo, reportCardRenderer: renderer, reportCardRevisionsRepository: revStore.repo };
     const classPdfQueue = fakeClassPdfQueue();
     return {
-        rows, pdfCalls, cacheStore, classPdfQueue,
+        rows, revStore, pdfCalls, cacheStore, classPdfQueue,
         preview: new ReportCardPreviewUseCase(deps), pdf: new ReportCardPdfUseCase(deps),
         list: new ListTemplatesUseCase(deps), sample: new TemplatePreviewUseCase(deps),
         classPdf: new ClassPdfUseCase({ ...deps, classPdfQueue, pdfCacheService }),
@@ -126,7 +127,7 @@ test("preview returns the page as data; a draft is marked, a published card is n
 
 test("staff can try another template without saving; families always get the school's own", async () => {
     const s = await setup({ settings: { reportCardTemplate: "minimal" } });
-    s.rows[0].status = "published";
+    s.rows[0].status = "published"; seedReleased(s.revStore, s.rows, s.rows[0].id);
     assert.equal((await s.preview.execute(s.rows[0].id, "sch", admin())).template, "minimal");
     assert.equal((await s.preview.execute(s.rows[0].id, "sch", admin(), "modern")).template, "modern");
     assert.equal((await s.preview.execute(s.rows[0].id, "sch", family(), "modern")).template, "minimal");

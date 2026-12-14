@@ -30,6 +30,7 @@ router.post("/generate", ...guard("report_cards.generate"), (q, s, n) => ctrl().
 router.post("/publish", ...guard("report_cards.publish"), (q, s, n) => ctrl().publish(q, s, n));
 router.post("/unpublish", ...guard("report_cards.publish"), (q, s, n) => ctrl().unpublish(q, s, n));
 router.get("/:id", ...guard("report_cards.view"), (q, s, n) => ctrl().get(q, s, n));
+router.get("/:id/history", ...guard("report_cards.view"), (q, s, n) => ctrl().history(q, s, n));
 router.get("/:id/preview", ...guard("report_cards.view"), (q, s, n) => ctrl().preview(q, s, n));
 router.get("/:id/pdf", ...guard("report_cards.view"), requireFeature("report_cards.pdf"), (q, s, n) => ctrl().pdf(q, s, n));
 router.put("/:id/remarks", authenticate, requireTenant, requireAnyPermission("report_cards.generate", "report_cards.principal_remark"), (q, s, n) => ctrl().remarks(q, s, n));

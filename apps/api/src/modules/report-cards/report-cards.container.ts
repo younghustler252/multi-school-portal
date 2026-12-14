@@ -4,7 +4,7 @@ import { PdfGeneratorService } from "../../infrastructure/pdf/pdf-generator.serv
 import { ReportCardsRepository } from "./repositories/report-cards.repository";
 import { ReportCardBuilder } from "./services/report-card-builder.service";
 import { ReportCardNotifier } from "./services/report-card-notifier.service";
-import { ListReportCardsUseCase, GetReportCardUseCase, ClassOverviewUseCase } from "./usecases/report-cards-read.usecases";
+import { ListReportCardsUseCase, GetReportCardUseCase, ClassOverviewUseCase, ReportCardHistoryUseCase } from "./usecases/report-cards-read.usecases";
 import { GenerateReportCardsUseCase } from "./usecases/generate-report-cards.usecase";
 import { UpdateRemarksUseCase } from "./usecases/update-remarks.usecase";
 import { ReportCardRevisionsRepository } from "./repositories/report-card-revisions.repository";
@@ -36,6 +36,7 @@ export const registerReportCards = (container: AwilixContainer): void => {
         reportCardNotifier:           asClass(ReportCardNotifier).scoped(),
         listReportCardsUseCase:       asClass(ListReportCardsUseCase).scoped(),
         getReportCardUseCase:         asClass(GetReportCardUseCase).scoped(),
+        reportCardHistoryUseCase:     asClass(ReportCardHistoryUseCase).scoped(),
         classOverviewUseCase:         asClass(ClassOverviewUseCase).scoped(),
         generateReportCardsUseCase:   asClass(GenerateReportCardsUseCase).scoped(),
         updateRemarksUseCase:         asClass(UpdateRemarksUseCase).scoped(),
