@@ -39,6 +39,12 @@ export interface ISchoolRepository {
 
     findPlatformRow(id: string): Promise<PlatformSchoolRow | null>;
 
+    /**
+     * One keyset page of the schools the all-school sweeps work on (R0.6): active, with a built schema, ordered by id, `id > after`.
+     * Exactly the eligibility the sweeps always had; only id, name and schema name are read.
+     */
+    findSweepPage(page: { after?: string; limit: number }): Promise<Array<{ id: string; name: string; schemaName: string }>>;
+
     // ── Documents ────────────────────────────────────────────────────────
     createDocument(data: Prisma.SchoolDocumentUncheckedCreateInput):  Promise<SchoolDocumentEntity>;
     findDocumentById(id: string):                                     Promise<SchoolDocumentEntity | null>;

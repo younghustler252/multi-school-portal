@@ -98,6 +98,12 @@ const envSchema = z.object({
     // Start-up (workers ready + schedulers registered) must finish within this, or the process fails and cleans up.
     WORKER_STARTUP_TIMEOUT_MS:  z.coerce.number().int().min(1_000).max(300_000).default(30_000),
 
+    // ── All-school sweeps (R0.6; see docs/backend/ALL_SCHOOL_JOBS_R0_6.md) ───────────────────────────────────
+    // How many schools the sweeps (automation, audit-outbox, ledger-integrity) work on at once, in total. Must be at most half of DB_TENANT_POOL_MAX_TENANTS (checked at worker start-up).
+    WORKER_SWEEP_TENANT_CONCURRENCY: z.coerce.number().int().min(1).max(64).default(4),
+    // Schools read per page (keyset pages; at most this many schools are held in memory).
+    WORKER_SWEEP_PAGE_SIZE:          z.coerce.number().int().min(1).max(500).default(50),
+
     //brevo 
     BREVO_API_KEY:      z.string().min(1).optional(),
     BREVO_SENDER_EMAIL: z.string().email().optional(),
@@ -229,6 +235,11 @@ export const env = {
         shutdownTimeoutMs: parsed.data.WORKER_SHUTDOWN_TIMEOUT_MS,
         drainTimeoutMs:    parsed.data.WORKER_DRAIN_TIMEOUT_MS,
         startupTimeoutMs:  parsed.data.WORKER_STARTUP_TIMEOUT_MS,
+    },
+
+    sweep: {
+        tenantConcurrency: parsed.data.WORKER_SWEEP_TENANT_CONCURRENCY,
+        pageSize:          parsed.data.WORKER_SWEEP_PAGE_SIZE,
     },
 
     qoreId: {

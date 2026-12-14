@@ -43,13 +43,15 @@ export interface TestSchool {
     drop(): Promise<void>;
 }
 
-export async function createTestSchool(): Promise<TestSchool> {
+/** `options.schemaName`: build the schema under a name chosen in advance (a test that needs the school registered BEFORE its schema exists). Must start with "test_school_". */
+export async function createTestSchool(options: { schemaName?: string } = {}): Promise<TestSchool> {
     if (!testDatabaseUrl) throw new Error(skipReason);
     assertSafeDatabase(testDatabaseUrl);
 
     const { TenantContext } = await import("../../src/infrastructure/database/prisma/tenant.context");
 
-    const schemaName = `test_school_${randomBytes(5).toString("hex")}`;
+    const schemaName = options.schemaName ?? `test_school_${randomBytes(5).toString("hex")}`;
+    if (!/^test_school_[a-z0-9_]+$/.test(schemaName)) throw new Error(`Refusing schema name "${schemaName}": test schemas must match test_school_[a-z0-9_]+`);
     const schoolId   = randomUUID();
 
     const pool   = new Pool({ connectionString: testDatabaseUrl, max: 1 });
