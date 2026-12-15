@@ -150,9 +150,50 @@ The PR description lists: commands run with pass/fail counts, tests skipped and 
 
 **Not run, and therefore not claimed:** the migration against a production-shaped copy of real audit data (R-01 is open: no such environment was available, and no run against any real environment was made); lint; load or query-plan work (no report queries exist yet); the web app.
 
-## 7. Part 2 results
+## 7. Part 2 results (R5.1 Basic school analytics), executed for the Part 2 PR
 
-Not yet executed. Part 2 starts only after Part 1 is reviewed and merged.
+**Environment.** Same as section 6 (local PostgreSQL 16 and Redis 7, Node 22, Prisma 7.10.1) with the same two sandbox deviations (Prisma native schema engine unavailable, so `prisma generate` used `PRISMA_SCHEMA_ENGINE_BINARY=/bin/true` and migrations were applied by an equivalent script that records checksums; `sync:registries` run through the test environment setup). Base: `analytics-module` at `07b75d9` (Part 1 merged).
+
+| Check | Result |
+|---|---|
+| Baseline at the start of Part 2 (end of Part 1 on the same machine) | 2,362 tests passed, 0 skipped |
+| Public migrations on a fresh database | 27 of 27 applied (Part 2 adds no migration) |
+| `prisma:generate`, then `git diff --exit-code HEAD -- apps/api/src/generated apps/api/prisma` | clean (Part 2 changes no schema) |
+| `typecheck` (`apps/api`) and `tsc --noEmit` (`packages/contracts`) | clean |
+| `check:db-budget` | satisfied (committed 448, headroom 24) |
+| `npm test` (full API suite, PostgreSQL and Redis available) | **2,480 passed, 0 failed, 0 skipped, 0 cancelled** |
+| `sync:registries` on a fresh database, run twice | both exit 0; run 2 creates nothing; analytics entitlements added 21 then kept 21; `skippedFeatures` and `missingPlans` empty in both |
+| Role templates after the sync | exactly `principal` `analytics.view` `ALL` and `branch_principal` `analytics.view` `BRANCH`; no `platform.analytics.view`; no bursar grant |
+| `npm run lint -w apps/api` | **not run: the API package has no `lint` script** (CI lints only `apps/web`); no lint tooling was added |
+
+**Tests added or reworked for Part 2**
+- `school-analytics.http.test.ts` (55 request-level cases through the real Express app, two real tenant schemas, real JWTs and host-based tenant resolution): for each of the five endpoints, 200 with the envelope and common fields, 401 (no or malformed token), tenant mismatch 403, `PERMISSION_DENIED` without any analytics permission, `FEATURE_NOT_AVAILABLE` on a plan without analytics, the school id taken only from the host, range errors (400 impossible range, 403 plan limit, malformed date, bad granularity), and series gating by plan; for the four module endpoints, the module permission requirement and `ANALYTICS_BRANCH_FORBIDDEN`; overview sections unavailable with a reason; staff at OWN scope refused; cross-school isolation; scope on the numbers (branch totals and series agree); no Part 3 route mounted.
+- `school-analytics.rules.db.test.ts` (8 cases on real PostgreSQL): a published holiday is excluded from the rate and counts even when marks were taken before it was declared (drafts and ordinary events are not holidays); a holiday day shows `null` in a daily series and a mark stored with a clock time is counted once on its own day (this case caught a real overwrite bug in the checkpoint repository); a correction shows in the next report; a day without marks gives a `null` rate; new enrolments use the earliest recorded enrolment, not `admittedAt` and not a re-enrolment; staff joiners are grouped by the database and the total, comparison and series agree; a zone change inside the range splits it into tiling segments and counts each instant once; the 20,000 record cap keeps the count exact, withholds the trend and states the truncation.
+- `school-analytics.db.test.ts`, `metrics.test.ts`, `wiring.test.ts` (from the checkpoint, updated): isolation between schools, branch and assigned scope, scope intersection, first-recorded enrolment, zone boundaries, plan limits and lookback, and the unreleased `accounts` section.
+- `permissions.test.ts` and `events.test.ts`: the permission matrix asserts **exactly** the two approved grants across all role templates; the Events guard lists them as exact `laterAdditions` entries (never a prefix exemption).
+- `access.test.ts` and `capabilities.http.test.ts`: `RELEASED_AREAS` is pinned to the six released areas; `academics`, `finance` and `export` stay `not_released`.
+
+**Role-sync dry-run (recorded, nothing applied).** Two schools were provisioned from the Part 1 templates (a standard one and one whose `principal` role the school had customised), the Part 2 templates were synced (`grantsChanged`: `principal: +1`, `branch_principal: +1`), then `sync:school-roles --dry-run` printed:
+
+```
+School role sync (DRY RUN: nothing is written)
+✅ Standard School (provisioned before Part 2): 2 updated, 0 version-only, 3 unchanged, 0 skipped
+     principal: +1 ~0 -0
+     branch_principal: +1 ~0 -0
+✅ Customised School (principal edited by the school): 1 updated, 0 version-only, 3 unchanged, 1 skipped
+     branch_principal: +1 ~0 -0
+
+Customised roles left alone (add permissions by hand):
+ - Customised School (principal edited by the school) / principal
+
+Revocations: 0 role(s) would lose named permissions.
+```
+
+**Rollout decision for existing schools (owner to confirm; not applied anywhere).** After `sync:registries` in an environment, run the dry-run there first. The sync adds `analytics.view` to each school's un-customised `principal` and `branch_principal` roles. A school that customised its principal keeps that role unchanged and is listed for a manual decision. Until a school's role has the key, the person cannot open analytics (the route needs `analytics.view`), and the school's plan must also include analytics.
+
+**Query plans.** Captured with `auto_explain` on representative fixtures (430,000 and 1,830,000 attendance rows): see `analytics-query-plans.md`. No index or migration is included in Part 2.
+
+**Not run, and therefore not claimed:** a run against production-shaped data or any real environment; lint; concurrency, cold-cache or very large school benchmarks; the web app; Part 3 reports and exports.
 
 ## 8. Part 3 results
 

@@ -15,9 +15,8 @@ interface Dependencies { analyticsEntitlementsService: AnalyticsEntitlementsServ
 export const WEEK_START_DEFAULT: WeekStart = "monday";
 export type AvailabilityReason = "permission_missing" | "plan_not_included" | "no_source_data" | "not_released" | null;
 
-/** Areas whose report endpoints exist. An area the person may use but that is not built yet is "not_released", so the web app never
- *  links to a missing screen. R5.1 Part 1 ships only /capabilities, so this is empty; each later part adds the areas it releases. */
-export const RELEASED_AREAS: ReadonlySet<AnalyticsArea> = new Set<AnalyticsArea>();
+/** Areas whose endpoints exist. An area the person may use but that is not built yet is "not_released", so the web app never links to a missing screen. */
+export const RELEASED_AREAS: ReadonlySet<AnalyticsArea> = new Set<AnalyticsArea>(["overview", "students", "enrolments", "staff", "attendance", "attendance_advanced"]);
 export interface AreaAvailability { available: boolean; reason: AvailabilityReason }
 
 export interface CapabilitiesData {

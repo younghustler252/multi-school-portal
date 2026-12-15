@@ -16,13 +16,14 @@ import { ANALYTICS_FEATURE_KEYS as K } from "../analytics.features";
 | trends and comparisons (analytics.attendance). Admissions has no source data and is not an area yet.
 */
 export type AnalyticsArea =
-    | "overview" | "students" | "staff" | "attendance" | "attendance_advanced" | "academics" | "finance" | "export";
+    | "overview" | "students" | "enrolments" | "staff" | "attendance" | "attendance_advanced" | "academics" | "finance" | "export";
 
 interface Rule { permission: string; feature: string; entitled: (e: AnalyticsEntitlements) => boolean }
 
 const RULES: Record<AnalyticsArea, Rule> = {
     overview:            { permission: "analytics.view",         feature: K.basic,      entitled: e => e.basic },
     students:            { permission: "analytics.view",         feature: K.basic,      entitled: e => e.basic },
+    enrolments:          { permission: "analytics.view",         feature: K.basic,      entitled: e => e.basic },
     staff:               { permission: "analytics.view",         feature: K.basic,      entitled: e => e.basic },
     attendance:          { permission: "analytics.view",         feature: K.basic,      entitled: e => e.basic },
     attendance_advanced: { permission: "analytics.view",         feature: K.attendance, entitled: e => e.attendance },

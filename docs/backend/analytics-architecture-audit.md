@@ -5,6 +5,8 @@
 > **Verification:** Read-only code audit. Typecheck and tests were **not** run (dependencies not installed). No production database was available, so anything needing real data is listed in section 14 as a runbook, not as a finding.
 >
 > **R5.1 Part 1 note (read first).** This audit is the historical analysis written against `refactor/api` at `f38f4a7`. Implementation now follows the approved staged R5.1 plan (preparation report: PR #109; Part 1: Issue #110): **three separate PRs into the long-lived `analytics-module` branch, each reviewed and merged before the next begins.** Statements below about the `refactor/api` branch, its divergence, role-template grants and the CONTRIBUTING owner table are **superseded** by that plan. Part 1 implements only the foundation (registries, entitlement defaults, time zone history, access guard, `GET /analytics/capabilities`). It introduces **no role-template changes**, and `platform.analytics.view` is **not registered** (open decision R-07, Stage 4). Findings that depend on real data (section 14) are still unverified here.
+>
+> **R5.1 Part 2 note.** Part 2 (Issue #114) adds the five basic school reports and exactly two owner-approved role grants (`principal` `analytics.view` `ALL`, `branch_principal` `analytics.view` `BRANCH`). The overview's `accounts` section is **not released** (no existing permission governs account visibility; owner decision pending). Query plans for R-12 are in `analytics-query-plans.md`: no index was required by the evidence, and one `Attendance(date)` index is proposed for separate review. The finance grant for `bursar` remains pending owner approval for Part 3.
 
 ## 0. Decisions received (rev 2)
 
