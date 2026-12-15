@@ -222,20 +222,72 @@ Schedule after the release gates, grouped by dependency:
 
 Acceptance: every selected item has a source path, migration impact, regression test, owner and verified status. Do not duplicate already implemented fixes.
 
-### Phase 4 — Authentication and Google-login readiness
+### Phase 4 — Authentication identity and invite integrity
 
-**R4.1 — Close current auth integrity gaps**
+<badge color="warning">R4 — launch-critical security work</badge>
 
+The objective is a reliable global identity with school-scoped access, safe invitation onboarding, recoverable sessions and a provider-ready identity model. Preserve the existing global User + tenant Membership architecture. Do not redesign the authentication module wholesale.
+
+#### R4.1 — Invitation, account and privileged-authentication integrity
+
+**R4.1.1 — Invitation acceptance recovery design and boundary inventory**
 - Owner: Backend security.
-- Work: review invitation email binding for every persona; make invite acceptance failure-atomic; test existing-account invite acceptance and lockout; decide MFA policy for platform administrators; define rate-limit behavior for shared school networks.
-- Acceptance: a guardian/student record cannot be linked to an unintended email; partial failure leaves no half-linked identity/membership; tests cover all invite personas and failure points.
+- Map every public-database and tenant-database write, transaction boundary, external side effect and failure point in invitation acceptance.
+- Decide the recovery model before implementation: transaction/outbox/saga or explicit compensation where appropriate. Do not assume a distributed transaction exists across public and tenant databases.
+- Preserve atomic single-use claiming, and make claim release/recovery ownership-safe so one failed attempt cannot undo another attempt's claim.
+- Cover new and existing global users and every supported persona (staff, guardian and student where invitation is supported).
+- Acceptance: a reviewed write/failure matrix and recovery design exists before implementation; each operation has an idempotency/retry or compensation rule.
 
-**R4.2 — Design provider identity before adding Google OAuth**
+**R4.1.2 — Implement recoverable invitation acceptance**
+- Owner: Backend security.
+- Implement the approved recovery model across user creation/update, persona linking, tenant Membership/role assignment, public UserSchool discovery link and refresh-session creation.
+- Ensure an existing user's email verification state is not changed irreversibly by a failed acceptance.
+- Keep welcome-email delivery and audit persistence from corrupting the core acceptance result; document their retry/observability behavior.
+- Acceptance: failures injected after every meaningful write boundary leave a consistent recoverable state; retries succeed safely; duplicate/concurrent acceptance cannot create duplicate or orphaned membership.
 
-- Owner: Backend architect.
-- Proposed model: a separate identity table keyed by provider issuer + provider subject, linked to the global User. Do not use email as the provider's immutable identifier. Preserve school membership as the only source of school access.
-- Requirements: verified provider email; explicit account linking (never silently link solely because email matches); OAuth state/nonce/PKCE; fixed allowlisted callback; one-time short-lived handoff from central callback to school host; host-only session cookies; account recovery for password and provider identities.
-- Acceptance: identity schema and flow design reviewed before migration; tests prove duplicate provider identities cannot attach to two users and school selection/membership remains enforced.
+**R4.1.3 — Invitation identity binding and persona regression coverage**
+- Verify invite email binding for every supported persona and existing/new-account path.
+- Verify host-school binding, expiry, revocation, single-use behavior, role delegation and account lockout interaction.
+- Acceptance: no guardian/student/staff record can be linked to an unintended email or school; automated negative and positive tests cover all supported personas.
+
+**R4.1.4 — Password-change access-token invalidation**
+- Resolve the AUTH-03 policy: immediate invalidation after password reset/change versus acceptance of the remaining short access-token lifetime.
+- Preferred launch posture: invalidate existing access tokens after a password reset/change, using a bounded and measurable validation strategy rather than an unbounded database query on every request.
+- Acceptance: tests prove the chosen behavior for previously issued access tokens, refresh sessions and logout-all; cache consistency and failure behavior are documented.
+
+**R4.1.5 — Authentication lifecycle regression suite**
+- Build focused tests in small slices: login and school/persona resolution; refresh rotation/reuse and session revocation; OTP issuance/attempt/single-use; password reset; invite lifecycle; impersonation-ticket exchange; tenant/session mismatch.
+- Use PostgreSQL-backed tests wherever persistence, concurrency or tenant context is material.
+- Acceptance: critical lifecycle and security boundaries have repeatable automated coverage; test results and any unverified behavior are reported explicitly.
+
+**R4.1.6 — Privileged-account MFA**
+- Implement MFA for platform administrators as a launch priority. Use TOTP authenticator enrollment, verification, recovery codes, secure secret storage, and audited enrolment/disable/recovery events.
+- Define platform-admin MFA enforcement and a safe bootstrap/recovery procedure before enforcing it on existing accounts.
+- School-administrator MFA should be configurable/optional for the first release unless the product owner explicitly approves mandatory enforcement.
+- Do not store plaintext TOTP secrets or reusable recovery codes; protect recovery-code verification against brute force.
+- Acceptance: platform-admin MFA cannot be bypassed through alternate login/session paths; recovery cannot silently weaken account ownership; tests cover enrollment, challenge, recovery, disablement and privileged routes.
+
+**R4.1.7 — Rate-limit and lockout policy**
+- Confirm production topology, trusted-proxy configuration and whether Redis-backed shared limiters are enabled.
+- Define behavior for shared school networks, per-account distributed guessing, OTP abuse and Redis outage; reconcile the current route comments with the Redis-store implementation.
+- Replace or mitigate account-wide lockout denial-of-service risk while retaining effective brute-force protection.
+- Acceptance: policy and deployment configuration are documented; tests cover shared IPs, distributed attempts, Redis failure mode and account recovery.
+
+#### R4.2 — Provider identity architecture (design before provider login)
+
+**R4.2.1 — Provider identity data model and linking rules**
+- Design a separate provider-identity table linked to global User; identify identities by provider issuer + subject, never email alone.
+- Require verified provider email and explicit authenticated account linking. Never silently merge accounts because email strings match.
+- Define unlinking constraints so users cannot remove their only usable sign-in method without completing a replacement/recovery step.
+- Acceptance: schema and linking lifecycle design reviewed before migration; uniqueness prevents one provider identity attaching to multiple users.
+
+**R4.2.2 — OAuth security and school-host handoff design**
+- Specify OAuth state, nonce and PKCE; fixed allowlisted callbacks; one-time, short-lived central-to-school handoff; host-only session cookies; CSRF protections; replay prevention; and recovery for password/provider identities.
+- Acceptance: sequence diagrams and threat cases cover callback validation, replay, host confusion, account linking and school membership resolution.
+
+**R4.2.3 — Provider integration decision**
+- Google login is not automatically a v1 requirement. Record a separate product decision before implementation.
+- Acceptance: provider, launch scope, supported account types and rollout/rollback policy are explicitly approved. No provider login implementation is implied by completing the architecture design.
 
 ### Phase 5 — Analytics
 
@@ -276,7 +328,7 @@ This is the single execution order. The earlier orderings (the original table in
 | 3 | **Report Cards design and revision integrity:** R2.1 product decisions and design; R2.2 immutable report history | Open; product decisions open | Approve workflow, roles, revision model and migration plan before any schema work. |
 | 4 | **Finance DB/concurrency proof:** R3.1 (Events done, Payroll open), R3.2, selected verified R3.3 fixes | Open | Prove the money-moving workflows on real PostgreSQL. |
 | 5 | **Report Cards delivery:** R2.3 Report Desk and approval separation; R2.4 templates, PDF and publication | Open; scope depends on the product decisions | Builds on the approved workflow and immutable history. |
-| 6 | **Auth identity and invite integrity:** R4.1; R4.2 identity design before any Google login | Open; Google v1 scope undecided | Fix current invite and account-linking risks first; provider login only after the identity design. |
+| 6 | **Auth identity and invite integrity:** R4.1.1–R4.1.7, then R4.2.1–R4.2.3 | Open; MFA included for platform administrators; Google login remains a separate product decision | Close invitation/account integrity and privileged-authentication risks before provider login; split implementation into reviewable packages. |
 | 7 | **Analytics rebase:** R5.1 | Open | Rebase only after contract, registry, permission and entitlement drift are resolved. |
 | 8 | **Comprehensive frontend/API reconciliation (Stage B, section 11):** includes R1.1 to R1.3 final pass | Late | Done once, after the planned backend route and DTO changes (Report Cards, Finance, Auth, Analytics) have landed. |
 | 9 | **UI/UX and Teacher Handover (R6)** | Open | Separate product workstreams, built against the now-stable contracts. |
@@ -311,9 +363,10 @@ These are genuine product decisions, not technical defaults to invent. Work pack
 5. Report Cards: peak school size and report batch expectations.
 6. Report Cards: which historical report documents/records must be migrated.
 7. Report Cards: approved notification channels for release and amendments.
-8. Google login: whether it is a v1 launch requirement or a later identity-provider milestone.
-9. Analytics: whether school analytics is in the first launch scope, and whether platform analytics is required for v1.
-10. Separate UI repository: archive, mine for selected components, or leave read-only.
+8. Authentication policy: platform-administrator MFA is required for launch; decide the initial school-administrator MFA enforcement setting before rollout (default: optional/configurable).
+9. Google login: whether it is a v1 launch requirement or a later identity-provider milestone.
+10. Analytics: whether school analytics is in the first launch scope, and whether platform analytics is required for v1.
+11. Separate UI repository: archive, mine for selected components, or leave read-only.
 
 ## 8. Launch gates
 
@@ -381,6 +434,13 @@ Superseded. The ordering that was kept in this subsection is now the table in se
 - Complete invitation/account-linking integrity work. Add Google OAuth only after identity design and a v1 scope decision.
 - Rebase Analytics only after conflicts, generated Prisma drift, permission/entitlement drift and DB test evidence are addressed.
 - Keep UI/UX and Teacher Handover separate until API and teaching-ownership dependencies are satisfied.
+
+**Authentication capabilities deferred until after the initial school launch / completion of the current master roadmap**
+- User-facing active-session/device inventory (list devices, last activity, revoke one session or all other sessions). Existing refresh-token families provide a foundation; this is a management experience, not a prerequisite for core session revocation.
+- Expanded security notifications for new sign-ins, password/email changes, MFA changes, account recovery and suspicious activity. Keep essential audit events in R4.1; defer the notification product/workflow.
+- Expanded authentication audit-log administration, search, retention controls and security-incident views. Preserve and verify existing AuthAuditService events in the launch work; defer the richer administrative experience.
+- Mandatory MFA for school administrators. Initial scope is mandatory platform-admin MFA, with school-admin MFA configurable/optional unless a later product decision changes this.
+- Actual Google/OIDC login integration and additional providers. R4.2 completes the identity architecture and security design only; provider implementation requires an explicit product decision and approved provider scope.
 
 **Late hardening / pre-pilot**
 - Redis authentication/TLS support and deployment configuration; shared rate limiting across API replicas; explicit limiter behavior during Redis outage and alerting.
