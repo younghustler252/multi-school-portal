@@ -14,6 +14,13 @@ import { dbTestsEnabled, skipReason } from "../helpers/test-database";
 import { staff, guardian, fakeEntitlements, STANDARD_PLAN } from "./helpers";
 import { UnauthorizedError } from "../../src/shared/errors/domain.errors";
 
+// The app's global limiter allows 100 requests per IP per 15 minutes, counted in Redis and shared by every test file and every run.
+// These request-level tests opt into the supported TRUST_PROXY=loopback setting and give each request its own client address, so they
+// neither hit that limit nor use up the budget other tests share. (Nothing in the app is changed; it still defaults to trusting nobody.)
+process.env.TRUST_PROXY = "loopback";
+let ipCounter = Math.floor(Math.random() * 60_000);
+const nextIp = (): string => { ipCounter += 1; return `10.${(ipCounter >> 8) & 255}.${ipCounter & 255}.${(ipCounter >> 16) + 1}`; };
+
 describe("GET /api/v1/analytics/capabilities (real app, real tenant resolution)", { skip: dbTestsEnabled ? false : skipReason }, () => {
     const tag = randomBytes(4).toString("hex");
     const host = (sub: string) => `${sub}.localhost`;
@@ -28,7 +35,7 @@ describe("GET /api/v1/analytics/capabilities (real app, real tenant resolution)"
     let plan: Record<string, { bool?: boolean; limit?: number | null }> | null = STANDARD_PLAN;
 
     const get = (hostname: string, token?: string, path = "/api/v1/analytics/capabilities") => new Promise<{ status: number; body: any }>((resolve, reject) => {
-        const req = http.request({ host: "127.0.0.1", port, path, method: "GET", headers: { host: hostname, ...(token ? { authorization: `Bearer ${token}` } : {}) } }, res => {
+        const req = http.request({ host: "127.0.0.1", port, path, method: "GET", headers: { host: hostname, "x-forwarded-for": nextIp(), ...(token ? { authorization: `Bearer ${token}` } : {}) } }, res => {
             let raw = ""; res.on("data", c => raw += c);
             res.on("end", () => { let body: any = raw; try { body = JSON.parse(raw); } catch { /* keep text */ } resolve({ status: res.statusCode ?? 0, body }); });
         });
@@ -102,8 +109,8 @@ describe("GET /api/v1/analytics/capabilities (real app, real tenant resolution)"
         assert.equal(d.entitlements.basic, true);
         assert.equal(d.limits.lookbackDays, 365);
         assert.equal(d.limits.maxDateRangeDays, 366);
-        assert.deepEqual(d.areas.overview, { available: false, reason: "not_released" }, "Part 1 ships no report endpoint, so no area is advertised as usable");
-        assert.ok(Object.values(d.areas).every((a: any) => a.available === false));
+        for (const area of ["overview", "students", "enrolments", "staff", "attendance", "attendance_advanced"]) assert.deepEqual(d.areas[area], { available: true, reason: null }, area);
+        for (const area of ["academics", "finance", "export"]) assert.deepEqual(d.areas[area], { available: false, reason: "not_released" }, `${area} is Part 3`);
         assert.deepEqual(d.areas.admissions, { available: false, reason: "no_source_data" });
     });
 
@@ -181,9 +188,9 @@ describe("GET /api/v1/analytics/capabilities (real app, real tenant resolution)"
         assert.equal(r.body.data.timezone.current, "Europe/London", "still school A's zone, not school B's");
     });
 
-    it("the route is mounted under /api/v1/analytics and only GET /capabilities exists in this stage", async () => {
+    it("Part 3 routes (academics, finance, exports) and platform analytics do not exist yet", async () => {
         const token = tokenFor({ sub: "u-admin", tid: schoolA, mid: "m-admin" });
-        for (const p of ["overview", "students", "enrolments", "staff", "attendance", "academics", "finance", "exports/attendance"]) {
+        for (const p of ["academics", "finance", "exports/attendance"]) {
             const r = await get(host(subA), token, `/api/v1/analytics/${p}`);
             assert.equal(r.status, 404, `/analytics/${p} must not exist yet`);
         }

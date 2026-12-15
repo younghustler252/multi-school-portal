@@ -1,6 +1,6 @@
 # Analytics API Contract (Proposal)
 
-> **Status:** Revision 6 (R5.1 Part 1: Foundation). **Implemented now: `GET /analytics/capabilities` only**, with the registries, entitlement defaults, time zone history and access guard behind it. The report endpoints (basic school reports, academics, finance, CSV exports) are **specified here and not implemented**; they arrive in R5.1 Parts 2 and 3, one reviewed and merged PR at a time. Platform analytics is Stage 4 and not started. Envelopes verified against `shared/utils/api-response.ts`. Part numbers map to the earlier checkpoint stages: Part 1 = stage 1, Part 2 = stage 2, Part 3 = stage 3.
+> **Status:** Revision 7 (R5.1 Part 2: Basic school analytics). **Implemented now: `GET /analytics/capabilities` (Part 1) and `GET /analytics/{overview,students,enrolments,staff,attendance}` (Part 2)**. The academics, finance and CSV export endpoints are **specified here and not implemented** (R5.1 Part 3, after Part 2 is reviewed and merged). Platform analytics is Stage 4 and not started. Envelopes verified against `shared/utils/api-response.ts`. Part numbers map to the earlier checkpoint stages: Part 1 = stage 1, Part 2 = stage 2, Part 3 = stage 3.
 
 ## Routes
 
@@ -80,11 +80,11 @@ Returns, for the current school and caller: which analytics areas are entitled, 
 | Route | Part | State |
 |---|---|---|
 | `GET /analytics/capabilities` | 1 | **implemented** (any analytics permission; not plan-gated) |
-| `GET /analytics/overview`, `/students`, `/enrolments`, `/staff`, `/attendance` | 2 | specified, **not implemented** (404 today) |
+| `GET /analytics/overview`, `/students`, `/enrolments`, `/staff`, `/attendance` | 2 | **implemented** (analytics permission + plan, then the module's own permission and scope; `overview.sections.accounts` is `not_released`) |
 | `GET /analytics/academics`, `/finance`, `/exports/:key` | 3 | specified, **not implemented** (404 today) |
 | `GET /platform/analytics/*` | 4 | not started; `platform.analytics.view` not registered |
 
-**Capabilities until the reports exist:** every area the person is permitted and the plan includes reads `{ available: false, reason: "not_released" }`, so a client never links to a screen that returns 404. Precedence: `permission_missing`, then `plan_not_included`, then `not_released`. Each later part releases its areas by adding them to `RELEASED_AREAS`.
+**Capabilities and released areas:** `RELEASED_AREAS` is exactly `overview, students, enrolments, staff, attendance, attendance_advanced` after Part 2; `academics`, `finance` and `export` read `{ available: false, reason: "not_released" }` until Part 3, so a client never links to a screen that returns 404. Precedence: `permission_missing`, then `plan_not_included`, then `not_released`. Each later part releases its areas by adding them to `RELEASED_AREAS`.
 
 **Guard order for every report route:** `authenticate`, `requireTenant`, `requireAnalytics(area)` (permission, then plan entitlement), then `resolveRange` (lookback, maximum range, future dates) **before** any query runs.
 
@@ -94,15 +94,15 @@ Returns, for the current school and caller: which analytics areas are entitled, 
 
 **Capabilities response:** see `AnalyticsCapabilities` in the contracts package. Day grouping is capped at 400 points per report.
 
-**Role grants (staged; accurate for the whole rollout):** Part 1 introduces **no role-template grants** and does not modify role templates. The keys `analytics.view`, `analytics.finance.view` and `analytics.export` are registered; the school admin holds them through the all-access template and any other role receives them through the role editor. Later parts propose exactly these template grants, **each pending owner approval** and each with an exact entry in the Events regression guard: Part 2 `principal` `analytics.view` `ALL` and `branch_principal` `analytics.view` `BRANCH`; Part 3 `bursar` `analytics.finance.view` `ALL`. No template receives `analytics.export`. Templates are editable, so existing schools do not receive a new grant automatically: it needs `sync:registries` then `sync:school-roles` (dry-run first). The earlier statement that no role template was changed described only the checkpoint's first stage and must not be read as covering the full rollout.
+**Role grants (staged; accurate for the whole rollout):** Part 1 introduced **no role-template grants**. **Part 2 adds exactly two, owner-approved in Issue #114:** `principal` `analytics.view` `ALL` and `branch_principal` `analytics.view` `BRANCH`, each with an exact entry in the Events regression guard (`laterAdditions`) and in the permission-matrix tests. Part 3 proposes `bursar` `analytics.finance.view` `ALL`, **still pending owner approval**. No template receives `analytics.export` or `platform.analytics.view`. The school admin holds every key through the all-access template; any other role receives them through the role editor. Templates are editable, so existing schools do not receive a new grant automatically: it needs `sync:registries` then `sync:school-roles` (dry-run first, see the testing document for the recorded dry-run). A school that customised a role keeps it as it is (the sync lists it for a manual decision). The earlier statement that no role template was changed described only the first stage and must not be read as covering the full rollout.
 
-## Part 2 (specification, not implemented): basic school reports
+## Part 2 (implemented): basic school reports
 
 All take the query `from`, `to` (school-local `YYYY-MM-DD`, `to` exclusive; omit both for the month so far), optional `granularity` (`day|week|month`, trend series), `weekStart`, and `branchId` (narrows only). Types: `packages/contracts/src/analytics.ts`.
 
 | Endpoint | Area | Also needs | Returns |
 |---|---|---|---|
-| `GET /analytics/overview` | overview | nothing (each section needs its own module permission) | `sections.students / staff / attendance / accounts`; a section the caller may not see is `{ available:false, reason }` |
+| `GET /analytics/overview` | overview | nothing (each section needs its own module permission) | `sections.students / staff / attendance / accounts`; a section the caller may not see is `{ available:false, reason: "permission_missing" }`. **`accounts` is always `{ available:false, reason: "not_released" }` in Part 2** (no existing permission governs account visibility; owner decision pending) |
 | `GET /analytics/students` | students | `students.view` | headcount snapshot (active, inactive, graduated) and `byBranch` |
 | `GET /analytics/enrolments` | enrolments | `enrolment.view`, `students.view` | `newEnrolments` with previous-period comparison, current-term status counts, optional `series`, `dataQuality` |
 | `GET /analytics/staff` | staff | `staff.view` at all-school or branch scope | active staff, `newStaff` comparison, exits, `byBranch`, optional `series` |
@@ -115,6 +115,7 @@ All take the query `from`, `to` (school-local `YYYY-MM-DD`, `to` exclusive; omit
 - **Previous period** is the same length immediately before. If it is older than the plan's lookback the comparison is withheld (`previousAvailable:false`, `previousReason:"beyond_plan_lookback"`), never shown partly. A previous value of 0 gives `changePct: null`.
 - **Zero vs unavailable:** a real zero is `{ value: 0, available: true }`. A school with no current term gets `currentTerm: { available:false, reason:"no_current_term" }`. No attendance in the period gives `rate: null` with zero counts.
 - **Enrolments are recorded data, not a definitive admission figure.** The response says so: `basis: "first_recorded_enrolment"`, `isDefinitiveAdmissionFigure: false`, and `dataQuality` carries `ENROLMENT_RECORDED_NOT_ADMISSION` (always), `ENROLMENT_STATUS_HAS_NO_HISTORY` (always) and `ENROLMENT_BULK_RECORDING_DETECTED` (when one day holds at least half of at least 20 records). Display those notes next to the figure.
+- **Attendance:** the rate is (present + late) / (present + late + absent); excused marks are left out of both; the rate is `null` (not 0) when nothing was counted; published calendar holidays are left out of every figure; future days are refused by the range check; figures are read live, so a correction shows in the next response.
 - **Capabilities** marks areas whose endpoints are not built yet as `not_released` (in force from Part 1; see Implementation status).
 
 ## Part 3 (specification, not implemented): academics, finance, exports
