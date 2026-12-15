@@ -138,11 +138,27 @@ export class AnalyticsReadRepositoryImpl implements AnalyticsReadRepository {
         return [...byDay.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([d, counts]) => ({ day: d, counts }));
     }
 
+    /**
+     * Counts per branch in TWO queries however many branches there are (one grouped read by class and status, then a class -> branch
+     * lookup), not one query per branch: a tenant pool has only a few connections, and a fan-out of one query per branch would hold
+     * them all for the whole report. Marks with no class belong to no branch and are left out (the use case reports them separately).
+     */
     async attendanceCountsByBranch(attendanceWhere: Where, branchIds: string[], fromDate: string, toDate: string, holidays: DayRange[]) {
-        return Promise.all(branchIds.map(async branchId => ({
-            branchId,
-            counts: await this.attendanceCounts(and(attendanceWhere, { class: { branchId } }), fromDate, toDate, holidays),
-        })));
+        const out = new Map<string, Counts>(branchIds.map(id => [id, {}]));
+        if (branchIds.length === 0) return [];
+        const rows = await this.db.attendance.groupBy({
+            by: ["classId", "status"],
+            where: this.inRange(and(attendanceWhere, { class: { branchId: { in: branchIds } } }), fromDate, toDate, holidays) as never,
+            _count: { _all: true },
+        });
+        const classIds = [...new Set(rows.map(r => r.classId).filter((c): c is string => !!c))];
+        const classes = classIds.length ? await this.db.class.findMany({ where: { id: { in: classIds } }, select: { id: true, branchId: true } }) : [];
+        const branchOf = new Map<string, string>(classes.map(c => [c.id, c.branchId]));
+        for (const r of rows) {
+            const counts = out.get(branchOf.get(r.classId as string) ?? "");
+            if (counts) counts[r.status as keyof Counts] = (counts[r.status as keyof Counts] ?? 0) + r._count._all;
+        }
+        return branchIds.map(branchId => ({ branchId, counts: out.get(branchId)! }));
     }
 
     attendanceWithoutClass(attendanceWhere: Where, fromDate: string, toDate: string, holidays: DayRange[]): Promise<number> {

@@ -34,7 +34,7 @@
 | branch scope, month | 212 ms | 159 ms | already uses the existing `(classId, date)` index |
 | school-wide, 86 days | 1,539 ms (DB 3,247 ms) | 1,391 ms (DB 3,053 ms) | the planner keeps scanning: the index does not help a wide range |
 
-Observations: the per-branch breakdown issues one grouped query per branch (each joining `Class`), so a school-wide attendance report costs roughly (branches + 2) scans of the window. That is a design cost of the by-branch view, not an indexing problem.
+Observations: the per-branch breakdown originally issued one grouped query per branch (each joining `Class`). After review it is one grouped read by class and status plus a small class-to-branch lookup, so the number of queries no longer grows with the number of branches and one report cannot hold a school's whole tenant pool (5 connections by default). **The timings in this file were measured before that change and have not been re-measured** on the 430k / 1.83M fixtures; the by-branch work should now be no slower, but that is not shown here.
 
 ## 4. Conclusion and proposal
 

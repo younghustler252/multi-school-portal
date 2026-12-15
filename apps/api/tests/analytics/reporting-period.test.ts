@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildBuckets, buildSegments, bucketsFor, MAX_BUCKETS, resolveRange, ZoneRule } from "../../src/modules/analytics/domain/reporting-period";
+import { buildBuckets, buildSegments, bucketsFor, localDatesInSegments, MAX_BUCKETS, resolveRange, ZoneRule } from "../../src/modules/analytics/domain/reporting-period";
 import { toIso } from "../../src/modules/analytics/domain/time-zone";
 
 const TODAY = "2026-11-21";
@@ -119,4 +119,45 @@ describe("buckets", () => {
         assert.ok(MAX_BUCKETS >= 366);
         assert.equal(code(() => bucketsFor([seg("2025-11-21", "2026-11-21")], "day")), "none");          // a year of days is allowed
     });
+});
+
+describe("localDatesInSegments (each instant read in the zone in force at that instant)", () => {
+    // Lagos (UTC+1) until 2026-09-15T00:00Z, then New York (UTC-4). The new zone's first midnight at or after the change is
+    // 2026-09-15T04:00Z, so the Lagos segment is [13 Sept, 15 Sept) and runs to that instant (boundaryAdjusted).
+    const rules: ZoneRule[] = [{ timeZone: "Africa/Lagos", effectiveFromMs: 0 }, { timeZone: "America/New_York", effectiveFromMs: Date.parse("2026-09-15T00:00:00Z") }];
+    const segs = buildSegments("2026-09-13", "2026-09-17", rules);
+    const at = (iso: string) => Date.parse(iso);
+    const dates = (...iso: string[]) => localDatesInSegments(iso.map(at), segs);
+
+    it("the segments are the ones the test assumes", () => {
+        assert.deepEqual(segs.map(s => [s.timeZone, s.fromDate, s.toDate]), [["Africa/Lagos", "2026-09-13", "2026-09-15"], ["America/New_York", "2026-09-15", "2026-09-17"]]);
+        assert.equal(toIso(segs[0].endMs), "2026-09-15T04:00:00.000Z");
+        assert.equal(segs[0].boundaryAdjusted, true);
+    });
+    it("an instant before the change is read in the OLD zone, near a local midnight (the current zone would give the day before)", () => {
+        // Lagos 00:30 on the 14th = New York 19:30 on the 13th
+        assert.deepEqual(dates("2026-09-13T23:30:00Z"), ["2026-09-14"]);
+        // Lagos 23:30 on the 13th = New York 18:30 on the 13th: same day in both zones
+        assert.deepEqual(dates("2026-09-13T22:30:00Z"), ["2026-09-13"]);
+    });
+    it("an instant after the change is read in the NEW zone (New York 00:30 on the 15th is 04:30Z; Lagos would say the 15th too, 05:30)", () => {
+        assert.deepEqual(dates("2026-09-15T04:30:00Z"), ["2026-09-15"]);
+        // New York 23:30 on the 16th = Lagos 04:30 on the 17th
+        assert.deepEqual(dates("2026-09-17T03:30:00Z"), ["2026-09-16"]);
+    });
+    it("the boundary instant belongs to the new segment, the instant before it to the old one", () => {
+        assert.deepEqual(dates("2026-09-15T04:00:00Z", "2026-09-15T03:59:59.999Z"), ["2026-09-15", "2026-09-14"]);
+    });
+    it("the old zone's last day absorbs the stretch up to the new zone's first midnight, as the trend buckets do", () => {
+        // Lagos reads these as the 15th (00:00 to 05:00), but they are inside the Lagos segment [13th, 15th): the last day, the 14th.
+        assert.deepEqual(dates("2026-09-14T23:00:00Z", "2026-09-15T02:00:00Z", "2026-09-15T03:59:59.999Z"), ["2026-09-14", "2026-09-14", "2026-09-14"]);
+        const lastBucket = buildBuckets(segs[0], "day").pop()!;
+        assert.equal(lastBucket.fromDate, "2026-09-14");
+        assert.ok(at("2026-09-15T02:00:00Z") >= lastBucket.startMs && at("2026-09-15T02:00:00Z") < lastBucket.endMs, "the same instant is counted in the 14th's bucket");
+    });
+    it("with one zone it is plain local-date conversion", () => {
+        const one = buildSegments("2026-09-13", "2026-09-17", [{ timeZone: "Africa/Lagos", effectiveFromMs: 0 }]);
+        assert.deepEqual(localDatesInSegments([at("2026-09-14T22:59:59.999Z"), at("2026-09-14T23:00:00Z")], one), ["2026-09-14", "2026-09-15"]);
+    });
+    it("needs at least one segment", () => { assert.throws(() => localDatesInSegments([0], [])); });
 });

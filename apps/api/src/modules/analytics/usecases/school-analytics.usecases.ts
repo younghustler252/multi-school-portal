@@ -8,11 +8,11 @@ import { AnalyticsReadRepository, DayRange, EnrolmentStatusCounts, TermRef, Wher
 import { AnalyticsPeriodService, PeriodDto, ResolvedPeriod } from "../services/analytics-period.service";
 import { AnalyticsAccess } from "../services/analytics-access.service";
 import { resolveBranchFilter } from "../domain/analytics-scope";
-import { bucketsFor, Granularity } from "../domain/reporting-period";
+import { bucketsFor, Granularity, localDatesInSegments } from "../domain/reporting-period";
 import {
     compare, Comparison, countPerBucket, DataQualityNote, detectBulkRecording, metric, Metric, sumDaysPerBucket,
 } from "../domain/metrics";
-import { localDateAt, WeekStart } from "../domain/time-zone";
+import { WeekStart } from "../domain/time-zone";
 import { WEEK_START_DEFAULT } from "./get-capabilities.usecase";
 import { AnalyticsRangeQueryType } from "../dtos/analytics.dto";
 
@@ -152,7 +152,7 @@ export class SchoolAnalyticsUseCases {
             { code: "ENROLMENT_STATUS_HAS_NO_HISTORY", message: "Withdrawals and transfers are not dated, so enrolment status is reported as of now only and cannot be traced back over time." },
         ];
         if (complete) {
-            const bulk = detectBulkRecording(times.map(t => localDateAt(t, p.zone.current)));
+            const bulk = detectBulkRecording(localDatesInSegments(times, p.segments));      // each instant in the zone in force THEN, not the current one
             if (bulk) notes.push({ code: "ENROLMENT_BULK_RECORDING_DETECTED", message: `${bulk.count} of the ${times.length} new enrolments (${Math.round(bulk.share * 100)}%) were recorded on ${bulk.day}. That is typical of an import or a catch-up entry, so the trend for this period may not reflect when students actually joined.`, details: bulk });
         } else notes.push({ code: "ENROLMENT_RESULT_TRUNCATED", message: `More than ${MAX_ENROLMENT_RECORDS} new enrolments: bulk-recording checks and the trend were not produced.` });
         if (!p.previous.allowed.ok) notes.push({ code: "PREVIOUS_PERIOD_UNAVAILABLE", message: "The previous period is outside your plan's historical range, so no comparison is shown." });

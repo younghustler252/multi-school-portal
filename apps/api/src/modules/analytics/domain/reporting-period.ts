@@ -110,6 +110,27 @@ export function buildSegments(from: string, to: string, rules: ZoneRule[]): Peri
     });
 }
 
+/**
+ * The school-local calendar date of each instant, read in the zone that was IN FORCE at that instant (a school may change zone
+ * inside a report range). Segments tile time exactly, so the segment holding an instant is the one with startMs <= t < endMs.
+ *
+ * The date is kept inside its own segment [fromDate, toDate), the same way the trend buckets are: when a school moves west, the old
+ * zone's last day runs on until the new zone's first midnight (`boundaryAdjusted`), and an instant in that stretch is still the old
+ * zone's last day, not the day the new zone begins. This keeps a date taken from here in step with the bucket the same instant is
+ * counted in. An instant outside every segment (callers only pass instants inside the period) is read in the nearest one.
+ */
+export function localDatesInSegments(instants: number[], segments: PeriodSegment[]): string[] {
+    if (segments.length === 0) throw new Error("At least one period segment is required");
+    const last = segments[segments.length - 1];
+    return instants.map(t => {
+        const seg = segments.find(s => t >= s.startMs && t < s.endMs) ?? (t < segments[0].startMs ? segments[0] : last);
+        const date = localDateAt(t, seg.timeZone);
+        if (compareLocalDates(date, seg.fromDate) < 0) return seg.fromDate;
+        if (compareLocalDates(date, seg.toDate) >= 0) return addDays(seg.toDate, -1);
+        return date;
+    });
+}
+
 const monthKey = (date: string): string => date.slice(0, 7);
 
 /** Cut one segment into day, week or month buckets. The first and last bucket are clipped to the segment. */
