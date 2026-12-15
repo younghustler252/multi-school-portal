@@ -256,15 +256,22 @@ The objective is a reliable global identity with school-scoped access, safe invi
 - Acceptance: tests prove the chosen behavior for previously issued access tokens, refresh sessions and logout-all; cache consistency and failure behavior are documented.
 
 **R4.1.5 — Authentication lifecycle regression suite**
-- Build focused tests in small slices: login and school/persona resolution; refresh rotation/reuse and session revocation; OTP issuance/attempt/single-use; password reset; invite lifecycle; impersonation-ticket exchange; tenant/session mismatch.
-- Use PostgreSQL-backed tests wherever persistence, concurrency or tenant context is material.
+Deliver this as separate, reviewable test packages rather than one large test-only PR:
+- **R4.1.5a:** registration, login, school resolution and persona selection.
+- **R4.1.5b:** refresh rotation/reuse, session revocation, logout-all and membership revalidation.
+- **R4.1.5c:** OTP issuance/attempt/single-use, email verification and password recovery.
+- **R4.1.5d:** invitation lifecycle, all supported personas, failure recovery and concurrent acceptance.
+- **R4.1.5e:** impersonation-ticket exchange and tenant/session mismatch boundaries.
+- Use PostgreSQL-backed tests wherever persistence, concurrency or tenant context is material. Tests for a feature should also land with that feature rather than waiting for this aggregate suite.
 - Acceptance: critical lifecycle and security boundaries have repeatable automated coverage; test results and any unverified behavior are reported explicitly.
 
 **R4.1.6 — Privileged-account MFA**
-- Implement MFA for platform administrators as a launch priority. Use TOTP authenticator enrollment, verification, recovery codes, secure secret storage, and audited enrolment/disable/recovery events.
-- Define platform-admin MFA enforcement and a safe bootstrap/recovery procedure before enforcing it on existing accounts.
-- School-administrator MFA should be configurable/optional for the first release unless the product owner explicitly approves mandatory enforcement.
-- Do not store plaintext TOTP secrets or reusable recovery codes; protect recovery-code verification against brute force.
+Deliver in three small implementation slices:
+- **R4.1.6a — Policy and secure foundation:** finalize enforcement/bootstrap policy; design TOTP secret storage, enrollment state and audit events.
+- **R4.1.6b — TOTP enrollment and challenge:** implement authenticator enrollment and verification; enforce MFA for platform administrators across every platform-admin authentication/session path.
+- **R4.1.6c — Recovery and operations:** one-time recovery codes, protected recovery verification, safe recovery/disablement and audited break-glass procedure.
+- Platform-administrator MFA is a launch priority. School-administrator MFA should be configurable/optional for the first release unless the product owner explicitly approves mandatory enforcement.
+- Do not store plaintext TOTP secrets or reusable recovery codes; protect enrollment and recovery endpoints against brute force.
 - Acceptance: platform-admin MFA cannot be bypassed through alternate login/session paths; recovery cannot silently weaken account ownership; tests cover enrollment, challenge, recovery, disablement and privileged routes.
 
 **R4.1.7 — Rate-limit and lockout policy**
