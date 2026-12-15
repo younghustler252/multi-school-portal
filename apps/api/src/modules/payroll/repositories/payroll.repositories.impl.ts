@@ -49,8 +49,9 @@ export class PayProfileRepositoryImpl extends BaseTenantRepository<PayProfileEnt
 
     history(staffId: string) { return this.findMany({ staffId }, PROFILE_INCLUDE, { effectiveFrom: "desc" }); }
 
+    /* $executeRawUnsafe, not $queryRawUnsafe: pg_advisory_xact_lock returns void, which the pg driver adapter cannot deserialize as a result row (R3.1). */
     async lockStaff(staffId: string): Promise<void> {
-        await getTenantClient().$queryRawUnsafe(`SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, `payprofile:${staffId}`);
+        await getTenantClient().$executeRawUnsafe(`SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, `payprofile:${staffId}`);
     }
 
     async latest(staffId: string) {
@@ -196,8 +197,9 @@ export class RemittanceRepositoryImpl extends BaseTenantRepository<RemittanceEnt
     protected readonly modelName = "payrollRemittance";
     constructor({ remittanceMapper }: { remittanceMapper: RemittanceMapper }) { super(remittanceMapper); }
 
+    /* $executeRawUnsafe, not $queryRawUnsafe: pg_advisory_xact_lock returns void, which the pg driver adapter cannot deserialize as a result row (R3.1). */
     async lockLiability(accountId: string): Promise<void> {
-        await getTenantClient().$queryRawUnsafe(`SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, `remit:${accountId}`);
+        await getTenantClient().$executeRawUnsafe(`SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, `remit:${accountId}`);
     }
 
     list(f: { year?: number; month?: number; accountId?: string }, page?: number, limit?: number) {
