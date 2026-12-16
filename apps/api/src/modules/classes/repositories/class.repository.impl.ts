@@ -1,4 +1,6 @@
 import { classUsage } from "../services/class-rules";
+import { withTenantTransaction } from "../../../infrastructure/database/prisma/prisma.client";
+import { lockReportSourcesShared, lockReportSourcesSharedForClassSubjects, lockReportSourcesSharedForTerm } from "../../../infrastructure/database/report-source-lock";
 import { Prisma } from "../../../generated/tenant";
 import { BaseTenantRepository } from "../../../infrastructure/repository/base.repository";
 import {
@@ -194,8 +196,10 @@ export class ClassRepositoryImpl
         termId: string;
         assignedVia: ClassSubjectAssignmentSource;
     }): Promise<ClassSubjectEntity> {
-        const raw = await this.prisma.classSubject.create({
-            data,
+        // REPORT SOURCE LOCK (REM-010): the class subject set is report source data. Shared lock first, in the same transaction as the write.
+        const raw = await withTenantTransaction(async () => {
+            await lockReportSourcesShared(this.prisma, [{ classId: data.classId, termId: data.termId }]);
+            return this.prisma.classSubject.create({ data });
         });
 
         return this.classSubjectMapper.toDomain(raw);
@@ -205,17 +209,18 @@ export class ClassRepositoryImpl
         id: string,
         data: Prisma.ClassSubjectUncheckedUpdateInput,
     ): Promise<ClassSubjectEntity> {
-        const raw = await this.prisma.classSubject.update({
-            where: { id },
-            data,
+        const raw = await withTenantTransaction(async () => {
+            await lockReportSourcesSharedForClassSubjects(this.prisma, [id]);
+            return this.prisma.classSubject.update({ where: { id }, data });
         });
 
         return this.classSubjectMapper.toDomain(raw);
     }
 
     async removeSubject(id: string): Promise<void> {
-        await this.prisma.classSubject.delete({
-            where: { id },
+        await withTenantTransaction(async () => {
+            await lockReportSourcesSharedForClassSubjects(this.prisma, [id]);
+            await this.prisma.classSubject.delete({ where: { id } });
         });
     }
 
@@ -527,7 +532,10 @@ export class ClassRepositoryImpl
 
     // ClassRepositoryImpl — new method
     async clearManualOverride(id: string): Promise<void> {
-        await this.prisma.classSubject.delete({ where: { id } });
+        await withTenantTransaction(async () => {
+            await lockReportSourcesSharedForClassSubjects(this.prisma, [id]);
+            await this.prisma.classSubject.delete({ where: { id } });
+        });
     }
 
     async deleteClassIfUnused(id: string): Promise<Record<string, number> | null> {
@@ -542,7 +550,10 @@ export class ClassRepositoryImpl
 
     async createClassSubjects(rows: Array<{ classId: string; subjectId: string; staffId: string | null; termId: string; assignedVia: string }>): Promise<number> {
         if (!rows.length) return 0;
-        return (await this.prisma.classSubject.createMany({ data: rows as any, skipDuplicates: true })).count;
+        return withTenantTransaction(async () => {
+            await lockReportSourcesShared(this.prisma, rows.map(r => ({ classId: r.classId, termId: r.termId })));
+            return (await this.prisma.classSubject.createMany({ data: rows as any, skipDuplicates: true })).count;
+        });
     }
 
     countGradesForAssignment(classSubjectId: string): Promise<number> {
@@ -551,6 +562,7 @@ export class ClassRepositoryImpl
 
     async seedTermAssignments(termId: string, plan: (existing: Array<{ classId: string; subjectId: string }>) => Array<Record<string, any>>): Promise<number> {
         return this.prisma.$transaction(async tx => {
+            await lockReportSourcesSharedForTerm(tx, termId);   // every class of the term, before the existing rows are read
             const existing = await tx.classSubject.findMany({ where: { termId }, select: { classId: true, subjectId: true } });
             const rows = plan(existing);
             return rows.length ? (await tx.classSubject.createMany({ data: rows.map(r => ({ ...r, termId })) as any, skipDuplicates: true })).count : 0;

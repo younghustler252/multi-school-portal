@@ -1,4 +1,5 @@
 import { Prisma } from "../../../generated/tenant";
+import { lockReportSourcesSharedForTerm } from "../../../infrastructure/database/report-source-lock";
 import { BaseTenantRepository } from "../../../infrastructure/repository/base.repository";
 import { SessionMapper, TermMapper } from "../mappers/session.mapper";
 import { SessionEntity, TermEntity } from "../domain/session.entity";
@@ -131,7 +132,9 @@ export class SessionRepositoryImpl
             await tx.session.updateMany({ where: { isCurrent: true, NOT: { id: sessionId } }, data: { isCurrent: false } });
             await tx.session.update({ where: { id: sessionId }, data: { isCurrent: true } });
             await tx.term.update({ where: { id: termId }, data: { isCurrent: true } });
-            return carryForward ? rolloverInTx(tx as any, previousTermId, termId) : null;
+            if (!carryForward) return null;
+            await lockReportSourcesSharedForTerm(tx, termId);   // REPORT SOURCE LOCK (REM-010): the roll-over adds class lists and class subjects for every class of the new term
+            return rolloverInTx(tx as any, previousTermId, termId);
         }, { maxWait: 5000, timeout: 30000 });
     }
 }

@@ -3,10 +3,7 @@ import { ENROLMENT_STATUSES } from "../../grades/repositories/enrolment-statuses
 import { CardTable, cardTable, CARD_INCLUDE } from "./card-table";
 
 /*
-| REPORT CARD DATA ACCESS (the tenant client follows the request's school).
-| The ReportCard columns added by migration 20261105090000 (classId, snapshot, generatedById, publishedAt, publishedById, unpublishReason)
-| are typed here by hand, so this file compiles with the Prisma client you have today. After `npm run prisma:generate` the
-| generated types carry the same columns and `CardTable` can be replaced by `Prisma.ReportCardDelegate`.
+| REPORT CARD DATA ACCESS (the tenant client follows the request's school). Card rows are typed from the generated Prisma client (see card-table.ts).
 */
 export class ReportCardsRepository {
     private get db() { return getTenantClient(); }
@@ -33,7 +30,7 @@ export class ReportCardsRepository {
         return this.db.classSubject.findMany({
             where: { classId, termId },
             select: {
-                id: true, subject: { select: { name: true } }, staff: { select: { firstName: true, lastName: true } },
+                id: true, staffId: true, subject: { select: { name: true } }, staff: { select: { firstName: true, lastName: true } },
                 sheet: { select: { id: true, status: true, components: true, scale: true, publishedAt: true } },
             },
         });

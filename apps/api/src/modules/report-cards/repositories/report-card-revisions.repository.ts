@@ -1,10 +1,11 @@
 import { getTenantClient } from "../../../infrastructure/database/prisma/prisma.client";
+import { holdsReportSourceLock, lockReportSourcesExclusiveForCards } from "../../../infrastructure/database/report-source-lock";
 import { CardRow } from "./card-table";
 
 /*
 | REPORT CARD REVISION DATA ACCESS. Every method uses getTenantClient(), so inside withTenantTransaction it joins the open
-| transaction (the lifecycle services always run inside one). lockCards() is the single row-lock point of a card; the
-| concurrency work of Piece 5 plugs in there and nowhere else.
+| transaction (the lifecycle services always run inside one). lockCards() is the single row-lock point of a card.
+| lockSourcesForRelease() is the single exclusive source-lock point of a release (see infrastructure/database/report-source-lock.ts).
 */
 export interface RevisionRow {
 	id: string; reportCardId: string; revisionNumber: number; status: string; origin: string; basedOnRevisionId: string | null;
@@ -25,6 +26,14 @@ export interface NewAction { reportCardId: string; revisionId: string; action: s
 export class ReportCardRevisionsRepository {
 	private get db() { return getTenantClient(); }
 	private get revisions() { return this.db.reportCardRevision; }
+
+	/**
+	 * The FIRST statement of a release: the exclusive source lock of every class/term the requested cards belong to (sorted, one statement).
+	 * Source writers hold the shared side of the same lock, so after this returns no source change is in flight and none can start until commit.
+	 */
+	async lockSourcesForRelease(cardIds: string[]): Promise<void> { await lockReportSourcesExclusiveForCards(this.db, cardIds); }
+	/** True when this transaction holds the exclusive source lock of the class/term (checked in PostgreSQL, see holdsReportSourceLock). */
+	holdsReleaseLock(classId: string, termId: string): Promise<boolean> { return holdsReportSourceLock(this.db, { classId, termId }, "exclusive"); }
 
 	/** Locks the card rows (in id order, so two callers cannot deadlock) for the rest of the transaction. */
 	async lockCards(ids: string[]): Promise<void> {

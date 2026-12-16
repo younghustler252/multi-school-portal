@@ -4,7 +4,7 @@ import type { ReportCardsRepository } from "../repositories/report-cards.reposit
 import type { CardState, ReportCardRevisionsRepository } from "../repositories/report-card-revisions.repository";
 import type { ReportCardBuilder } from "./report-card-builder.service";
 import type { ReportCardLifecycleService, Actor, TxRunner } from "./report-card-lifecycle.service";
-import { CardSnapshot, isVisibleCard, publishBlockers, staleness } from "../domain/report-card.policy";
+import { CardSnapshot, isLegacyFingerprint, isVisibleCard, publishBlockers, staleness } from "../domain/report-card.policy";
 import { reportCardErrors } from "../domain/report-cards.errors";
 import { snapshotOf } from "../repositories/card-table";
 
@@ -27,6 +27,10 @@ export interface ReleaseResult { outcomes: CardOutcome[]; released: ReleasedRef[
 | If one is missing or not ready, nothing of that class/term is released and every requested card is told why. The existing per-card
 | override stays: a card with unpublished subjects is ready only with allowMissing AND report_cards.publish_incomplete.
 | Everything that is released is released in ONE transaction (release record, revisions, pointers, actions, audit events).
+|
+| SOURCE LOCK (REM-010). The FIRST database statement of the transaction takes the exclusive source lock of every class/term of the requested
+| cards (infrastructure/database/report-source-lock.ts). Source writers (mark sheet moves, class subjects, enrolments) hold the shared side, so
+| every readiness check, fingerprint read and card write below sees a source set no writer can change until this transaction ends.
 */
 export class ReportCardReleaseService {
 	constructor(private readonly d: Dependencies, private readonly tx: TxRunner = withTenantTransaction) {}
@@ -39,11 +43,18 @@ export class ReportCardReleaseService {
 		return this.tx(async () => {
 			const revs = this.d.reportCardRevisionsRepository, repo = this.d.reportCardsRepository;
 			const ids = [...new Set(input.ids)];
+			await revs.lockSourcesForRelease(ids);   // first statement: nothing is read before the sources are locked
 			const rows = await revs.cardStates({ id: { in: ids } });
 			const by = new Map(rows.map(r => [r.id, r]));
 			const outcome = new Map<string, CardOutcome>();
 			const prints = new Map<string, string[]>();
 			const groups = new Map<string, { classId: string; termId: string; ids: string[] }>();
+
+			// A card may have changed class between the lock statement and this read (generating moves a slot's class): never release it unlocked.
+			for (const key of new Set(rows.filter(r => r.classId).map(r => `${r.classId}:${r.termId}`))) {
+				const [classId, termId] = key.split(":");
+				if (!(await revs.holdsReleaseLock(classId, termId))) throw reportCardErrors.sourceLockMissing(classId, termId);
+			}
 
 			for (const id of ids) {
 				const row = by.get(id);
@@ -125,6 +136,7 @@ export class ReportCardReleaseService {
 		if (!snap || !row.classId) return { reason: "not_generated" };
 		const key = `${row.classId}:${row.termId}`;
 		if (!prints.has(key)) prints.set(key, await this.d.reportCardBuilder.currentFingerprint(row.classId, row.termId));
+		if (isLegacyFingerprint(snap.fingerprint)) return { reason: "stale", detail: ["This card was made before class lists and subject sets were tracked. Generate it again"] };
 		const st = staleness(snap, prints.get(key)!);
 		if (st.stale) return { reason: "stale", detail: [st.reason ?? "The mark sheets changed. Generate this card again"] };
 		const blockers = publishBlockers(snap, allowMissing);

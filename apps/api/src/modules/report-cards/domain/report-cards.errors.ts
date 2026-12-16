@@ -18,5 +18,6 @@ export const reportCardErrors = {
     positionReconciliationBlocked: (blocked: { cardId: string; studentId: string; status: string }[]) => new AppError(`This release changes class positions, but ${blocked.length} other report card(s) are already in review and cannot be updated. Return or finish them first, then release again`, 409, true, "REPORT_CARD_POSITION_RECONCILIATION_BLOCKED", { blocked: blocked.slice(0, 50) }),
     notReleased:      () => new AppError("This report card has no released version", 409, true, "REPORT_CARD_NOT_RELEASED"),
     notBackfilled:    () => new AppError("This report card was made before revisions existed and has not been migrated yet", 409, true, "REPORT_CARD_NOT_BACKFILLED"),
+    sourceLockMissing: (classId: string, termId: string) => new AppError("The class could not be locked for release. Nothing was released, please try again", 409, true, "REPORT_CARD_SOURCE_LOCK_MISSING", { classId, termId }),
     noPdf:            () => new AppError("This report card has no content yet. Generate it first", 409, true, "REPORT_CARD_EMPTY"),
 };

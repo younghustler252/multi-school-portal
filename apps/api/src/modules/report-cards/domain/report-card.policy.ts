@@ -80,6 +80,35 @@ export function fingerprintOf(sheets: Array<{ classSubjectId: string; publishedA
 }
 export const sameFingerprint = (a: string[] | null | undefined, b: string[]): boolean => !!a && a.length === b.length && a.every((v, i) => v === b[i]);
 
+/*
+| THE SOURCE FINGERPRINT (R2.2 piece 5). Everything a class's report cards are built from, as sorted text lines:
+|   <classSubjectId>@<publishedAt|none>     one per published or locked mark sheet (which publication of it)
+|   subject:<classSubjectId>:<staffId|->    one per class subject of the class and term (the subject set, and who teaches it)
+|   student:<studentId>                     one per student on the class list (the cohort used for results and positions)
+| Lines are plain text sorted by code point (Array.sort without a locale), so the result never depends on database row order.
+| Cards made before piece 5 only have the first kind of line ("legacy"): they are compared on sheets only, and cannot be released
+| until they are generated again (release asks for isLegacyFingerprint).
+*/
+const SUBJECT = "subject:", STUDENT = "student:";
+export function sourceFingerprintOf(input: {
+    sheets: Array<{ classSubjectId: string; publishedAt: Date | string | null }>;
+    subjects: Array<{ classSubjectId: string; staffId: string | null }>;
+    studentIds: string[];
+}): string[] {
+    return [
+        ...fingerprintOf(input.sheets),
+        ...input.subjects.map(s => `${SUBJECT}${s.classSubjectId}:${s.staffId ?? "-"}`),
+        ...input.studentIds.map(id => `${STUDENT}${id}`),
+    ].sort();
+}
+const partsOfFingerprint = (fp: string[]) => ({
+    sheets: fp.filter(f => !f.startsWith(SUBJECT) && !f.startsWith(STUDENT)),
+    subjects: fp.filter(f => f.startsWith(SUBJECT)),
+    students: fp.filter(f => f.startsWith(STUDENT)),
+});
+/** True for a fingerprint made before piece 5 (sheets only): it says nothing about the subject set or the class list. */
+export const isLegacyFingerprint = (fp: string[] | null | undefined): boolean => !fp || !fp.some(f => f.startsWith(SUBJECT) || f.startsWith(STUDENT));
+
 /**
  * Results for EVERY student on the class list, with the overall position among them.
  * `allSubjects` is every subject the class has this term (so a sheet that is not published shows up as missing).
@@ -147,13 +176,19 @@ export function publishBlockers(snap: CardSnapshot, allowMissing: boolean): stri
     return out;
 }
 
-/** Why a card no longer matches the sheets it was built from (empty = up to date). */
+/** Why a card no longer matches the sources it was built from (empty = up to date). */
 export function staleness(snap: CardSnapshot | null, current: string[]): { stale: boolean; reason: string | null } {
     if (!snap) return { stale: false, reason: null };
-    if (sameFingerprint(snap.fingerprint, current)) return { stale: false, reason: null };
-    const was = new Set(snap.fingerprint.map(f => f.split("@")[0])), now = new Set(current.map(f => f.split("@")[0]));
-    const added = [...now].filter(x => !was.has(x)).length, removed = [...was].filter(x => !now.has(x)).length;
-    const reason = removed ? "A mark sheet was reopened after this card was made"
-        : added ? "More subjects were published after this card was made" : "A mark sheet was published again after this card was made";
-    return { stale: true, reason };
+    const was = partsOfFingerprint(snap.fingerprint ?? []), now = partsOfFingerprint(current);
+    const legacy = isLegacyFingerprint(snap.fingerprint);
+    const sameSheets = sameFingerprint(was.sheets, now.sheets);
+    if (sameSheets && (legacy || (sameFingerprint(was.subjects, now.subjects) && sameFingerprint(was.students, now.students)))) return { stale: false, reason: null };
+    if (!sameSheets) {
+        const wasIds = new Set(was.sheets.map(f => f.split("@")[0])), nowIds = new Set(now.sheets.map(f => f.split("@")[0]));
+        const added = [...nowIds].filter(x => !wasIds.has(x)).length, removed = [...wasIds].filter(x => !nowIds.has(x)).length;
+        return { stale: true, reason: removed ? "A mark sheet was reopened after this card was made"
+            : added ? "More subjects were published after this card was made" : "A mark sheet was published again after this card was made" };
+    }
+    if (!sameFingerprint(was.students, now.students)) return { stale: true, reason: "The class list changed after this card was made" };
+    return { stale: true, reason: "The subjects of this class changed after this card was made" };
 }

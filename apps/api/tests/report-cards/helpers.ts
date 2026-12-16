@@ -36,20 +36,20 @@ export function fakeCards(initial: Array<Partial<CardRow> & { id: string; studen
     function full(r: any, nm: Record<string, [string, string]>): CardWithRefs {
         const [fn, ln] = nm[r.studentId] ?? [r.studentId, "X"];
         return {
-            classId: "c1", status: "draft", teacherRemark: null, principalRemark: null, totalScore: null, averageScore: null, position: null, totalStudents: null, snapshot: null,
+            classId: "c1", status: "draft", teacherRemark: null, principalRemark: null, totalScore: null, averageScore: null, position: null, totalStudents: null, snapshot: null, pdfUrl: null, releasedRevisionId: null, openRevisionId: null,
             generatedAt: null, generatedById: null, publishedAt: null, publishedById: null, unpublishReason: null, emailSentAt: null, smsSentAt: null, createdAt: new Date(), updatedAt: new Date(),
             ...r, student: { id: r.studentId, firstName: fn, lastName: ln, admissionNumber: null }, class: { id: "c1", name: "JSS 1", classTeacherId: "t1" },
             term: { id: r.termId, name: "FIRST", session: { id: "s1", name: "2026/2027" } },
         } as CardWithRefs;
     }
-    const table: CardTable = {
+    const table = {
         findMany: async a => rows.filter(r => matches(r, (a as any).where)),
         findFirst: async a => rows.find(r => matches(r, (a as any).where)) ?? null,
         count: async a => rows.filter(r => matches(r, (a as any).where)).length,
         create: async (a: any) => { const r = full({ id: `new${n++}`, ...a.data }, names); rows.push(r); return r; },
         update: async (a: any) => { const r = rows.find(x => x.id === a.where.id)!; Object.assign(r, a.data); return r; },
         updateMany: async (a: any) => { const hit = rows.filter(r => matches(r, a.where)); hit.forEach(r => Object.assign(r, a.data)); return { count: hit.length }; },
-    };
+    } as unknown as CardTable;   // an in-memory stand-in for the generated delegate: only the calls the services make
     return { rows, table };
 }
 
@@ -106,6 +106,8 @@ export function fakeRevisions(rows: any[], table: any, opts: { policy?: { value:
 	const match = (row: any, where: any) => Object.entries(where ?? {}).every(([k, v]) => test(v, row[k] ?? null));
 	const repo: any = {
 		lockCards: async () => {},
+		lockSourcesForRelease: async () => {},
+		holdsReleaseLock: async () => true,
 		cardStates: async (w: any) => rows.filter(r => match(r, w)).map(state),
 		cardState: async (id: string) => { const r = rows.find(x => x.id === id); return r ? state(r) : null; },
 		slotOf: async (studentId: string, termId: string) => { const r = rows.find(x => x.studentId === studentId && x.termId === termId); return r ? { id: r.id } : null; },

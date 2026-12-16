@@ -40,7 +40,7 @@ const missingOf = (s: CardSnapshot): string[] => (s.result?.missing ?? []).map(m
 |  - the legacy ReportCard columns are written alongside (dual-write until the contract migration): they always mirror what the
 |    families may see (the released revision) or, when nothing is released, the revision being prepared
 |  - released content is never edited: an amendment is a new revision based on the released one
-|  - lock integration point for Piece 5: ReportCardRevisionsRepository.lockCards
+|  - releaseDrafts refuses to run unless the exclusive source lock of its class/term is held (taken first by ReportCardReleaseService, REM-010)
 */
 export class ReportCardLifecycleService {
 	constructor(private readonly d: Dependencies, private readonly tx: TxRunner = withTenantTransaction) {}
@@ -180,6 +180,7 @@ export class ReportCardLifecycleService {
 	|  No submit/approve action is written. The previous released revision of a card (amendments) becomes superseded first. */
 	async releaseDrafts(input: { classId: string; termId: string; items: Array<{ cardId: string; missingOverride: string[] | null }>; actor: Actor; now: Date; readiness: Record<string, unknown> }) {
 		return this.tx(async () => {
+			if (!(await this.repo.holdsReleaseLock(input.classId, input.termId))) throw reportCardErrors.sourceLockMissing(input.classId, input.termId);
 			const ids = input.items.map(i => i.cardId);
 			await this.repo.lockCards(ids);
 			const releaseId = await this.repo.createRelease({ classId: input.classId, termId: input.termId, actorId: input.actor.userId, readiness: input.readiness, createdAt: input.now });

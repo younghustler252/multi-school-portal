@@ -1,4 +1,5 @@
 import { Prisma } from "../../../generated/tenant";
+import { lockReportSourcesShared, lockReportSourcesSharedForEnrolment, lockReportSourcesSharedForEnrolments } from "../../../infrastructure/database/report-source-lock";
 import { BaseTenantRepository } from "../../../infrastructure/repository/base.repository";
 import { EnrolmentMapper } from "../mappers/enrolment.mapper";
 import { EnrolmentEntity } from "../domain/enrolment.entity";
@@ -63,11 +64,22 @@ export class EnrolmentRepositoryImpl
 
     transaction<T>(work: (tx: EnrolmentTx) => Promise<T>): Promise<T> {
         return this.prisma.$transaction(async raw => work({
-            lockAndCount: async (classId, termId) => { await lockClass(raw as any, classId); return activeInClass(raw as any, classId, termId); },
-            create: data => raw.enrolment.create({ data }),
-            createMany: async rows => { await raw.enrolment.createMany({ data: rows.map(r => ({ ...r, status: "active" as const })), skipDuplicates: true }); },
-            update: (id, data) => raw.enrolment.update({ where: { id }, data: data as any }),
-            completeActive: async (termId, studentIds) => { await raw.enrolment.updateMany({ where: { termId, status: "active", studentId: { in: studentIds } }, data: { status: "completed" } }); },
+            lockAndCount: async (classId, termId) => { await lockReportSourcesShared(raw, [{ classId, termId }]); await lockClass(raw as any, classId); return activeInClass(raw as any, classId, termId); },
+            create: async data => { await lockReportSourcesShared(raw, [{ classId: data.classId, termId: data.termId }]); return raw.enrolment.create({ data }); },
+            createMany: async rows => {
+                await lockReportSourcesShared(raw, rows.map(r => ({ classId: r.classId, termId: r.termId })));
+                await raw.enrolment.createMany({ data: rows.map(r => ({ ...r, status: "active" as const })), skipDuplicates: true });
+            },
+            update: async (id, data) => {
+                const row = await lockReportSourcesSharedForEnrolment(raw, id);   // the row's current class and term
+                const target = (data as { classId?: string }).classId;
+                if (row && target) await lockReportSourcesShared(raw, [{ classId: target, termId: row.termId }]);   // and the class it moves to
+                return raw.enrolment.update({ where: { id }, data: data as any });
+            },
+            completeActive: async (termId, studentIds) => {
+                await lockReportSourcesSharedForEnrolments(raw, termId, studentIds);
+                await raw.enrolment.updateMany({ where: { termId, status: "active", studentId: { in: studentIds } }, data: { status: "completed" } });
+            },
             studentBranches: ids => raw.student.findMany({ where: { id: { in: ids } }, select: { id: true, branchId: true } }),
             graduate: async (ids, at, termId) => { await raw.student.updateMany({ where: { id: { in: ids }, graduatedAt: null }, data: { graduatedAt: at, graduatedTermId: termId } }); },
         }), { maxWait: 5000, timeout: 30000 });

@@ -1,0 +1,131 @@
+# Report cards R2.2 Piece 5: source-writer locking, HTTP and migration verification, final review
+
+Branch `feature/report-cards-r2.2`. Scope: `REPORT_CARDS_R2_2_PIECE_5_IMPLEMENTATION_TASK.md`. No PR, no merge, no rebase, no live tenant migration. All database work ran on disposable schemas in a local test database.
+
+## 1. REM-010: source locking
+
+### Protocol (as approved)
+
+One transaction-scoped PostgreSQL advisory lock per class and term:
+
+`hashtextextended('report-sources:' || classId || ':' || termId, 0)`
+
+| Who | Lock | When |
+|---|---|---|
+| Anything that changes what a release reads (writers below) | `pg_advisory_xact_lock_shared` | first statement of the writer's transaction |
+| Release (`ReportCardReleaseService.release`) | `pg_advisory_xact_lock` (exclusive) | first DB statement of its transaction, one key per class and term it releases |
+
+Rules kept: `$executeRaw` only (the functions return void), never session-level, several keys always taken in sorted order. The key text exists in one file, `src/infrastructure/database/report-source-lock.ts`, which also exports `holdsReportSourceLock` (checks `pg_locks` for this backend). Release verifies it holds every lock after reading card state (`REPORT_CARD_SOURCE_LOCK_MISSING`, 409), and `ReportCardLifecycleService.releaseDrafts` refuses to run unless the exclusive lock is held, so a future caller cannot release unlocked.
+
+### Fingerprint
+
+Sorted text lines, three kinds: `<classSubjectId>@<publishedAt|none>` per visible mark sheet, `subject:<classSubjectId>:<staffId|->` per class subject, `student:<studentId>` per student on the class list. Staleness reasons: mark sheet reopened, more subjects published, mark sheet published again, class list changed, subjects of the class changed. A card made before this piece has a sheets-only ("legacy") fingerprint. It is compared on sheets only and cannot be released until generated again.
+
+### Writer inventory and lock coverage (18 entries, from `tests/report-cards/source-writers.inventory.ts`)
+
+| Writer | What it changes | Lock |
+|---|---|---|
+| `sheet-transition.usecase` (`transition`) | publish, lock, reopen, submit, approve a mark sheet | shared, class list and bands read after the lock |
+| `grades-sheets.repository.createSheet` | first creation of sheets for a class subject | shared, `createMany skipDuplicates` then re-read |
+| `class.repository.impl`: `assignSubject`, `updateClassSubject`, `removeSubject`, `clearManualOverride`, `createClassSubjects`, `seedTermAssignments` | class subjects | shared (by class subject ids, or by term) |
+| `enrolment.repository.impl`: `lockAndCount`, `create`, `createMany`, `update`, `completeActive` | class list | shared (row locked first; both classes when it moves) |
+| `student.repository.impl`: `lockAndCount`, `enrol`, `moveEnrolment`, reopen path | class list | shared (both classes when it moves) |
+| `session.repository.impl.makeTermCurrent` | term roll-over | shared, term wide |
+
+Exempt, with reason recorded in the inventory: `term-rollover.ts` (runs only inside `makeTermCurrent`), `save-scores.usecase.ts` (draft sheets only; a draft is invisible to report cards), the lock file itself. Not source writers: `deleteClassIfUnused` (deletes only a class with no use), student name edits (see section 6).
+
+Adding a writer: call a `lockReportSourcesShared*` helper first in its transaction, add one entry to `WRITERS`, add a two-connection race when it changes what a release reads. The architecture test fails if a file writes a source table and is in neither list.
+
+### Concurrency topology and observed outcomes
+
+Two real connections (`source-lock.concurrency.db.test.ts`, 21 tests, real services over a real tenant schema). Writer-first: a trigger-based advisory gate holds the writer inside its transaction while `pg_locks` is observed; release must wait, then sees the new state and refuses as stale. Release-first: release is paused inside `currentFingerprint` while the writer starts; the writer must wait until release commits, then succeeds.
+
+| Scenario | Outcome |
+|---|---|
+| sheet reopen / publish again / lock, first sheet creation | release waits or refuses as stale; never releases a card built on the old sheets |
+| class subject insert / delete | same, reason "subjects of this class changed" |
+| enrolment create / withdraw / move between classes | same, reason "class list changed" |
+| shared writers against each other | do not block each other |
+| writer rollback | leaves no lock behind |
+| stale release | exclusive lock freed at its end |
+
+Mutation check: with the exclusive release lock disabled, 18 of the 21 fail and 3 pass (the 3 are the protocol tests that do not depend on release exclusivity). The lock file was restored afterwards.
+
+## 2. REM-013: HTTP and migration tests
+
+### HTTP (`report-cards.http.db.test.ts`, 22 tests)
+
+The real `report-card.routes` router and the real `optionalAuthenticate`, `resolveTenant`, `validateTenantOwnership`, RBAC and error handler, in the order of `app.ts`, on a real socket, over a populated tenant schema (admin, override publisher, viewer, two branch staff, a person with no report card permission, three guardians, a student; cards: A amended, B released, C withdrawn). Real signed tokens.
+
+Covered: no token and bad token (401), unknown host (404), platform host (400), token of another school (403); validation errors before any work; staff permission and scope (a person without report card permission 403; publish and generate need their own permission; BRANCH scope: other branch 404 on the card and refused on the overview; ASSIGNED scope is not exercised over HTTP); family ownership (another family's child is 404 on card, history, preview); list holds only the family's own released card; student sees only their own; amendment in preparation invisible (family still reads revision 1, history lists only released versions); withdrawn card gone for the family; family projection carries no workflow or internal field; family cannot publish, withdraw, generate, or see the overview; all-required release enforced on the route (`blocked`, nothing moves); override needs `report_cards.publish_incomplete` (403 otherwise); a class is released as a whole; after release the pointer moves to revision 2 and revision 1 stays in history as superseded.
+
+Observed behaviour recorded, not changed: family history of a withdrawn card is 404 (withdrawn revisions are not part of family history); `/pdf` is plan gated (`report_cards.pdf`) before ownership is reached (PDF archive is R2.4).
+
+### Migration (`migration.db.test.ts`, 10 tests)
+
+Setup: a disposable schema built from every tenant migration before `20261211090000_report_card_revisions`, cards seeded as the old application left them (published, draft, draft with an unpublish reason), then the expand migration, the `20261213090000` follow-up, and the backfill.
+
+Asserted: no existing card column value changes; tables, columns, settings default and check constraint; the partial unique indexes (one released and one open per card, open set includes `returned` after the follow-up) and the named foreign keys; all guard, pointer, append-only and reference triggers exist; backfill then reconcile is clean; the database refuses edits to released content, deletes, `released -> draft`, a draft jumping to released, action edits and deletes, truncates, and a pointer into another card's history.
+
+Re-run behaviour, as designed: the backfill is idempotent (also `backfill.db.test.ts`, about 20 tests); the follow-up migration is re-runnable; the expand migration is a one-shot (plain `CREATE`), and a second run fails as a whole and changes nothing. It is not idempotent by design; the migration runner records it as applied.
+
+## 3. REM-014: typing
+
+`repositories/card-table.ts` no longer hand-writes the Prisma delegate. `CardRow`, `CardWithRefs` and `CardTable` come from the generated client (`Prisma.ReportCardGetPayload`, `Prisma.ReportCardDelegate`), `CARD_INCLUDE` is `as const satisfies Prisma.ReportCardInclude`, and a compile-time guard keeps the revision pointer columns on `CardRow`. Only `import type` is used from the generated client. Test helpers' fake table is cast once with `as unknown as CardTable`.
+
+## 4. Verification (every result below is LOCAL; no CI run exists for these commits yet)
+
+Environment: PostgreSQL 16 and Redis 7 on localhost, `NODE_ENV=test`, test database `schoolos_test`, public schema migrated.
+
+| Check | Command (from `apps/api`) | Result |
+|---|---|---|
+| Lock concurrency | `npx tsx --import ./tests/setup/env.ts --test tests/report-cards/source-lock.concurrency.db.test.ts` | 21 / 21 pass |
+| Lock architecture | same, `source-lock.architecture.test.ts` | 27 / 27 pass |
+| HTTP | same, `report-cards.http.db.test.ts` | 22 / 22 pass |
+| Migration | same, `migration.db.test.ts` | 10 / 10 pass |
+| Whole report-card directory | same, `tests/report-cards/*.test.ts` | 212 tests, 212 pass, 0 fail (baseline before this piece: 132) |
+| Full API suite | `npm test` with `TZ=UTC PGTZ=UTC` | 2415 tests, 523 suites, 2415 pass, 0 fail, 0 skipped |
+| Typecheck | `npx tsc --noEmit -p .` | exit 0 |
+| Production build | `npx tsc -p . --outDir <temp>` | exit 0. `npm run build` was not run as written: its `prebuild` is `prisma generate`, which needs the blocked engine download (below). The generated client is committed, and CI checks it is current |
+| Connection budget | `npm run check:db-budget` | satisfied (committed 448, headroom 24) |
+| Prisma validate | `npx prisma validate` | **BLOCKED**, see below |
+| Prisma migration status / drift | `npx prisma migrate status` | **BLOCKED**, see below |
+
+Full suite without `TZ=UTC` (machine and database timezone Africa/Lagos): 2414 pass, 1 fail, `tests/attendance/migration.db.test.ts` ("old dates are not rewritten", one hour offset). It fails the same way with all my changes stashed, passes under `TZ=UTC`, and CI runs in UTC. It is local environment, not this branch.
+
+### Blocked checks, not passing
+
+`prisma validate` and `prisma migrate status` stop before reading the schema: the schema engine download (`binaries.prisma.sh`) is refused by the sandbox proxy with HTTP 403. This is **not** a passing Prisma validation and must not be reported as one. What stands in for it: the tenant migrations were applied by hand to disposable schemas by the DB tests, `tsc` passes against the committed generated client, and CI runs `prisma generate` followed by `git diff --exit-code apps/api/src/generated`. Drift between `tenant.prisma` and the migration SQL stays **unverified until CI or a machine with engine access runs it**.
+
+Other limitations of this environment: Redis was not running at first (a local instance was started for the HTTP test); the HTTP test mounts the app's middleware order on a small Express app, not `app.ts` itself.
+
+## 5. Consolidated review of R2.2 (base `8aa9d7e`, parent of piece 1, to this piece)
+
+Source change outside tests and generated code in this range: schema `tenant.prisma`, two migrations, the report-cards module, and the grades sheet transition (plus this piece's writers). Checked against the piece 1 to 4 checklist:
+
+| Item | Finding | Disposition |
+|---|---|---|
+| Migrations | two report-card migrations in the R2.2 range, unique timestamps, no duplicate or edited earlier migration | ok |
+| Schema and database integrity | triggers and constraints exercised against a populated schema (section 2) | ok |
+| Backfill safety | idempotent, never touches a card with revisions, nulls for unknown dates and actors, B4 precedence, reconcile | ok (`backfill.db.test.ts`) |
+| Lifecycle (release, amend, withdraw, positions) | released pointer moves with release, withdraw reopens a draft, amend leaves revision 1 current | ok; now also proven over HTTP |
+| Release paths and all-required | the only releasing code path is `ReportCardReleaseService.release` calling `releaseDrafts`; `allowMissing` needs `report_cards.publish_incomplete`; both refuse without the exclusive lock | ok |
+| Family reads, history, isolation | hand-written projections; another family's child is 404; drafts and amendments in progress invisible; withdrawn revisions not shown | ok |
+| Staff routes broadened | the only route change in R2.2 is the additive `GET /:id/history` | ok |
+| Stable slot and pointers | database refuses cross-card and non-released pointers | ok |
+| Temporary direct release | still the interim decision: draft goes straight to released through the existing publish route; submit, approve flow is R2.3 | open by design, owner R2.3 |
+| **F-1** Guardian notification after release never works under the real container | `NotificationDispatchService` reads an optional dependency `transaction` through Awilix's proxy, but the container registers it as `tenantTransaction`, so the lookup throws "Could not resolve 'transaction'". Release still succeeds; the notifier catches it and returns `notifyError`. Seen in the HTTP test log. File is outside the R2.2 diff | **not fixed here** (out of scope). Owner: notifications module. Needs its own fix and test |
+| F-2 Student name and identity edits are not in the fingerprint | a renamed student does not make a card stale | known limitation, documented; decide in R2.3 whether the snapshot should track it |
+| F-3 Cards made before this piece | have a sheets-only fingerprint and cannot be released until generated again | intended; needs a line in the rollout checklist |
+| F-4 `/pdf` plan gate runs before the ownership check | a family of another child gets 403 not 404 on that one route | harmless (no data), R2.4 owns the PDF route |
+| F-5 `deleteClassIfUnused` and draft score saves take no lock | neither changes what a release reads | documented |
+
+No new blocking defect was found in the R2.2 code. F-1 is a defect in code this branch does not own.
+
+## 6. Outstanding gates and deferrals
+
+- **R0.2 fail-closed tenant migration rollout gate: NOT proven here.** It is an external release prerequisite. Nothing in this piece, including the migration tests, demonstrates it. No live tenant was migrated.
+- Prisma validate and migration status/drift: blocked (403), to be run in CI or elsewhere.
+- CI has not run for these commits. After the push, the run URL has to be taken from GitHub Actions.
+- F-1 (notifications) to its owner.
+- Deferred, untouched: R2.3 Report Desk, R2.4 Template Studio and PDF archive, R0.6 and R0.7 workers, REM-009 and REM-011, Finance, Analytics, Auth, general frontend and API reconciliation.
