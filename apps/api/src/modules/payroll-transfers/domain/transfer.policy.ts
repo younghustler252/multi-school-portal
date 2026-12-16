@@ -59,6 +59,9 @@ export function parseReference(ref: string): { schoolKey: string; attempt: numbe
 export interface LimitProblem { code: "TRANSFER_OVER_LIMIT" | "BATCH_OVER_LIMIT"; message: string; staffId?: string }
 
 /* 0 means no limit. The whole start is refused when any limit is broken, so a batch is never half sent. */
+/* The most the provider interface can carry: it takes amounts as JavaScript numbers. Checked BEFORE a transfer row or a provider recipient exists (REM-048). */
+export const MAX_PROVIDER_KOBO = BigInt(Number.MAX_SAFE_INTEGER);
+
 export function checkLimits(amounts: { staffId: string; amountKobo: bigint }[], maxKobo: bigint, batchMaxKobo: bigint): LimitProblem | null {
     if (maxKobo > 0n) {
         const over = amounts.find(a => a.amountKobo > maxKobo);

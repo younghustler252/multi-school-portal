@@ -37,6 +37,20 @@ class Base {
         this.now = options.now ?? (() => new Date());
         this.transaction = options.transaction ?? defaultTransaction;
     }
+
+    /* R3.2: a unique-key violation inside a run transition (a payslip number, or the journal's idempotency key which the posting service reports as DUPLICATE_POSTING) means ANOTHER request did the same transition first.
+       Answer it as the stale-run conflict it is (409 STALE_VERSION: "reload and try again") instead of a raw "A record with this value already exists".
+       If the run did NOT change underneath us the violation is a real fault and is rethrown untouched. The transaction has already rolled back. */
+    protected async raceGuard<T>(run: PayrollRunEntity, fn: () => Promise<T>): Promise<T> {
+        try { return await fn(); }
+        catch (e: any) {
+            if (e?.code === "P2002" || (e?.code === "P2010" && e?.meta?.code === "23505") || e?.code === "DUPLICATE_POSTING") {      // DUPLICATE_POSTING: the posting service's own "two requests raced" answer
+                const fresh = await this.d.payrollRunRepository.findById(run.id);
+                if (!fresh || fresh.status !== run.status || fresh.version !== run.version) throw payrollErrors.runChanged();
+            }
+            throw e;
+        }
+    }
 }
 
 export class ListRunsUseCase {
@@ -176,7 +190,7 @@ export class ApproveRunUseCase extends Base {
         const staff = new Map((await d.payrollContextRepository.staffInfo(run.payslips.map(p => p.staffId))).map(s => [s.id, s]));
         const label = monthLabel(run.periodYear, run.periodMonth);
 
-        await this.transaction(async () => {
+        await this.raceGuard(run, () => this.transaction(async () => {
             for (const p of run.payslips) for (const l of p.lines) {
                 if (l.kind === "LOAN" && !(await d.loanRepository.applyRepayment(l.loanId!, p.id, l.amountKobo))) throw payrollErrors.staleLoan();
             }
@@ -202,7 +216,7 @@ export class ApproveRunUseCase extends Base {
             }
             const ok = await d.payrollRunRepository.transition(id, ["PENDING_APPROVAL"], run.version, { status: "APPROVED", approvedById: actorUserId, approvedAt: this.now(), accrualJournalId: posted.journal.id });
             if (!ok) throw payrollErrors.runChanged();
-        });
+        }));
 
         await d.auditService.log({
             userId: actorUserId, schoolId, action: "payroll.run.approved", entity: "PayrollRun", entityId: id,
@@ -255,7 +269,7 @@ export class ReverseRunUseCase extends Base {
         // Cheap early answer; the check that counts is the one inside the transaction below (REM-044).
         if (await d.salaryTransferRepository?.hasLiveTransfers(id)) throw payrollErrors.hasTransfersReverse();
 
-        await this.transaction(async () => {
+        await this.raceGuard(run, () => this.transaction(async () => {
             // Claim the run first (compare-and-set locks its row): a transfer start that is queued behind this sees CANCELLED and is refused,
             // and one that got in first is seen here, so the accrual is never reversed under a transfer that is moving or has paid.
             const ok = await d.payrollRunRepository.transition(id, ["APPROVED"], run.version, { status: "CANCELLED", cancelledAt: this.now(), cancelledById: actorUserId, cancelReason: reason });
@@ -264,7 +278,7 @@ export class ReverseRunUseCase extends Base {
             await d.postingService.reverse(run.accrualJournalId!, { reason, entryDate: dto.entryDate, actorUserId });
             await d.loanRepository.reverseRepayments(run.payslips.map(p => p.id), this.now());
             await d.payrollRunRepository.markPayslipsVoid(id);
-        });
+        }));
         await d.auditService.log({ userId: actorUserId, schoolId, action: "payroll.run.reversed", entity: "PayrollRun", entityId: id, oldValue: { status: "APPROVED" }, newValue: { status: "CANCELLED", reason } });
         return respond(d, await loadRun(d, id));
     }
@@ -285,7 +299,7 @@ export class PayRunUseCase extends Base {
         if (paidOn < firstDayOfMonth(run.periodYear, run.periodMonth)) throw payrollErrors.payDateInvalid("The payment cannot be dated before the month it pays");
         const account = await resolveMoneyAccount(d.ledgerAccountRepository, dto.accountId);
 
-        await this.transaction(async () => {
+        await this.raceGuard(run, () => this.transaction(async () => {
             const posted = await d.postingService.post({
                 entryDate: paidOn, description: `Salaries paid ${run.runNumber}`, sourceType: "PAYROLL_PAYMENT", sourceId: run.id, purpose: "PAY",
                 lines: paymentLines(run.payslips, account.id), actorUserId,
@@ -297,7 +311,7 @@ export class PayRunUseCase extends Base {
             // A transfer started after the early check above would be paid twice (bank and books): look again with the run claimed (REM-044)
             if (await d.salaryTransferRepository?.hasLiveTransfers(id)) throw payrollErrors.hasTransfers();
             await d.payrollRunRepository.markPayslipsPaid(id, this.now(), dto.reference ?? null);
-        });
+        }));
         await d.auditService.log({
             userId: actorUserId, schoolId, action: "payroll.run.paid", entity: "PayrollRun", entityId: id,
             newValue: { netKobo: run.netKobo.toString(), accountId: account.id, paidOn, reference: dto.reference ?? null },

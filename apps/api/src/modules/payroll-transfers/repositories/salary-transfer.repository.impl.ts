@@ -1,3 +1,4 @@
+import { transferErrors } from "../domain/transfer.errors";
 import { getTenantClient } from "../../../infrastructure/database/prisma/prisma.client";
 import { NewSalaryTransfer, SalaryTransferEntity, TransferStatus } from "../domain/transfer.entity";
 import { ISalaryTransferRepository, PayoutDetails, TransferPatch } from "./salary-transfer.repository";
@@ -71,6 +72,15 @@ export class SalaryTransferRepositoryImpl implements ISalaryTransferRepository {
         return r ?? null;
     }
     async insertMany(rows: NewSalaryTransfer[]) {
+        try { await this.insertEach(rows); }
+        catch (e: any) {
+            // Raw SQL reports a unique violation as P2010 with the PostgreSQL code in meta (not P2002). The partial unique index "one live transfer per payslip" (REM-050) is the
+            // last line of defence: if it fires, someone else already has a live transfer for the payslip. Say so as a conflict instead of a 500.
+            if (e?.code === "P2002" || (e?.code === "P2010" && (e?.meta?.code === "23505" || /SalaryTransfer_one_live_per_payslip/.test(String(e?.meta?.message ?? e?.message))))) throw transferErrors.alreadyLive();
+            throw e;
+        }
+    }
+    private async insertEach(rows: NewSalaryTransfer[]) {
         for (const t of rows) {
             await this.db.$executeRawUnsafe(
                 `INSERT INTO "SalaryTransfer" (id, "runId", "payslipId", "staffId", attempt, reference, "amountKobo", "bankCode", "bankName", "accountName", "accountNumberEncrypted", "accountLast4", "fromAccountId", "initiatedById", "updatedAt")

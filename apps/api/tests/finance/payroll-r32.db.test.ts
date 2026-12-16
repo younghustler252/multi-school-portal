@@ -1,0 +1,344 @@
+/* R3.2 Part 1 — PAYROLL on real PostgreSQL AND the real Express app (REM-037 to REM-043).
+
+   Not in-memory: a real tenant schema (every tenant migration applied), the exact app the server runs (src/app.ts) on a real socket, the real adapter-pg
+   pools, real roles/permissions/plan rows behind the middleware. Only the salary-transfer provider is replaced (see helpers/finance-http-world.ts).
+   PR #119 already proves the Payroll advisory-lock adapter path (tests/finance/payroll-advisory-locks.db.test.ts): this file does not repeat it. It
+   checks the same invariants one level up, through HTTP, where the route, the middleware and the use case's transaction all take part.
+   Runs only when TEST_DATABASE_URL is set; in CI a missing database FAILS the run instead of skipping. */
+import { describe, it, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-database";
+import { buildFinanceWorld, FinanceWorld, Persona, HttpResult } from "../helpers/finance-http-world";
+
+if (process.env.CI && !dbTestsEnabled) throw new Error("CI must provide TEST_DATABASE_URL: the R3.2 payroll tests must not be skipped there");
+
+describe("R3.2 Part 1: Payroll (real PostgreSQL + real Express)", { skip: dbTestsEnabled ? false : skipReason }, () => {
+    let w: FinanceWorld;
+    let admin: Persona, creator: Persona, approver: Persona, approver2: Persona, payer: Persona, nobody: Persona, viewer: Persona;
+    let S1: { staffId: string }, S2: { staffId: string };
+    let comp: { tax: string; pension: string; dues: string };
+    const Y = new Date().getUTCFullYear() - 1;                 // scenario months live in last year: each needs an open finance period (opened below)
+    const j = (r: HttpResult) => r.body?.data;
+    const code = (r: HttpResult) => r.body?.code;
+    const ok = (r: HttpResult, status = 200) => { assert.equal(r.status, status, `expected ${status}, got ${r.status}: ${r.raw.slice(0, 300)}`); return r; };
+
+    const openPeriod = (y: number, m: number) => w.run(() => w.db().financePeriod.upsert({ where: { name: `${y}-${String(m).padStart(2, "0")}` }, update: {}, create: { name: `${y}-${String(m).padStart(2, "0")}`, startDate: new Date(Date.UTC(y, m - 1, 1)), endDate: new Date(Date.UTC(y, m, 0)) } }));
+    const createRun = (month: number, t = creator, year = Y) => w.request("POST", "/payroll/runs", { token: t.token, body: { periodYear: year, periodMonth: month, payDate: `${year}-${String(month).padStart(2, "0")}-28` } });
+    /** create -> calculate -> submit (not yet approved) */
+    async function submittedRun(month: number): Promise<string> {
+        await openPeriod(Y, month);
+        const id = j(ok(await createRun(month), 201)).id;
+        ok(await w.request("POST", `/payroll/runs/${id}/calculate`, { token: creator.token }));
+        ok(await w.request("POST", `/payroll/runs/${id}/submit`, { token: creator.token }));
+        return id;
+    }
+    async function approvedRun(month: number): Promise<string> {
+        const id = await submittedRun(month);
+        ok(await w.request("POST", `/payroll/runs/${id}/approve`, { token: approver.token, body: {} }));
+        return id;
+    }
+    const approve = (id: string, t = approver) => w.request("POST", `/payroll/runs/${id}/approve`, { token: t.token, body: {} });
+    const dueList = async (): Promise<Array<{ account: { id: string; name: string }; owedKobo: string }>> => j(ok(await w.request("GET", "/payroll/remittances/due", { token: admin.token })));
+    const balanceOf = (accountId: string) => w.run(async () => BigInt((await w.resolve<any>("ledgerReportRepository").balancesAsOf(w.period.today, false)).find((r: any) => r.accountId === accountId)?.balanceKobo ?? 0n));
+    const count = (sql: string, ...args: unknown[]) => w.run(async () => Number((await w.db().$queryRawUnsafe(sql, ...args))[0].n));
+
+    before(async () => {
+        w = await buildFinanceWorld();
+        admin = await w.addPersona({ label: "admin", grantsAll: true });
+        creator = await w.addPersona({ label: "creator", permissions: ["payroll.runs.view", "payroll.runs.create"] });
+        approver = await w.addPersona({ label: "approver", permissions: ["payroll.runs.view", "payroll.runs.approve"] });
+        approver2 = await w.addPersona({ label: "approver2", permissions: ["payroll.runs.view", "payroll.runs.approve"] });
+        payer = await w.addPersona({ label: "payer", permissions: ["payroll.runs.view", "payroll.runs.pay"] });
+        viewer = await w.addPersona({ label: "viewer", permissions: ["payroll.runs.view"] });
+        nobody = await w.addPersona({ label: "nobody" });
+
+        // components through the real route (this is also how REM-042's "accepted by component setup" is established)
+        const mk = async (codeName: string, type: string, value: number, liabilityAccountId: string) =>
+            j(ok(await w.request("POST", "/payroll/components", { token: admin.token, body: { code: codeName, name: codeName, type, calcType: "FIXED", defaultValue: value, liabilityAccountId } }), 201)).id as string;
+        comp = { tax: await mk("PAYE", "DEDUCTION", 10_000, w.accounts.taxPayable), pension: await mk("PENSION_ER", "EMPLOYER_CONTRIBUTION", 5_000, w.accounts.pensionPayable), dues: await mk("UNION", "DEDUCTION", 2_000, w.accounts.generalLiability) };
+        S1 = await w.addPaidStaff({ first: "Ada", basicKobo: 100_000n }); S2 = await w.addPaidStaff({ first: "Bola", basicKobo: 150_000n });
+        for (const [s, basic] of [[S1, 100_000], [S2, 150_000]] as const) {
+            ok(await w.request("POST", "/payroll/profiles", { token: admin.token, body: { staffId: s.staffId, effectiveFrom: `${Y}-01-02`, basicSalaryKobo: basic, accountNumber: "0123456789", bankCode: "058", bankName: "Test Bank", accountName: "Staff", components: [{ componentId: comp.tax }, { componentId: comp.pension }, { componentId: comp.dues }] } }), 201);
+        }
+    });
+    after(async () => { await w.cleanup(); });
+
+    /* ───────────────────────── REM-037: one live run per month ───────────────────────── */
+    describe("REM-037 payroll run uniqueness", () => {
+        it("the database itself holds a partial unique index: one run per month that is not cancelled", async () => {
+            const [ix] = await w.run(() => w.db().$queryRawUnsafe(`SELECT indexdef FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'PayrollRun_one_live_per_month'`));
+            assert.ok(ix, "the index exists in the tenant schema built from the real migrations");
+            assert.match(ix.indexdef, /UNIQUE INDEX/); assert.match(ix.indexdef, /\("periodYear", "periodMonth"\)/); assert.match(ix.indexdef, /WHERE \(status <> 'CANCELLED'::"PayrollRunStatus"\)/);
+        });
+
+        it("six concurrent create requests for one month over HTTP: exactly one run is created, the others get 409 PAYROLL_RUN_EXISTS", async () => {
+            const month = 1;
+            const res = await Promise.all(Array.from({ length: 6 }, () => createRun(month, creator, Y - 2)));
+            assert.equal(res.filter(r => r.status === 201).length, 1, `statuses: ${res.map(r => r.status)}`);
+            for (const r of res.filter(r => r.status !== 201)) { assert.equal(r.status, 409); assert.equal(code(r), "PAYROLL_RUN_EXISTS"); }
+            assert.equal(await count(`SELECT count(*)::int AS n FROM "PayrollRun" WHERE "periodYear" = $1 AND "periodMonth" = $2 AND status <> 'CANCELLED'`, Y - 2, month), 1);
+        });
+
+        it("a cancelled run is replaced by a new one for the same month, and the cancelled run stays in history", async () => {
+            const month = 2, year = Y - 2;
+            const first = j(ok(await createRun(month, creator, year), 201)).id;
+            ok(await w.request("POST", `/payroll/runs/${first}/cancel`, { token: creator.token, body: { reason: "wrong month" } }));
+            const second = j(ok(await createRun(month, creator, year), 201)).id;
+            assert.notEqual(first, second);
+            assert.equal(await count(`SELECT count(*)::int AS n FROM "PayrollRun" WHERE "periodYear" = $1 AND "periodMonth" = $2`, year, month), 2, "history kept");
+            assert.equal(await count(`SELECT count(*)::int AS n FROM "PayrollRun" WHERE "periodYear" = $1 AND "periodMonth" = $2 AND status = 'CANCELLED'`, year, month), 1);
+            assert.equal((await createRun(month, creator, year)).status, 409, "and the month is taken again");
+        });
+
+    });
+
+    /* ───────────────────────── REM-038: second-approval threshold ───────────────────────── */
+    describe("REM-038 second-approval threshold counts the run's total cost once", () => {
+        // the two staff: gross 250000, employer pension 2 x 5000 -> employer cost 260000. The old rule compared gross + employer cost = 510000.
+        const withThreshold = async (kobo: number, month: number) => { await w.setSetting("finance.second_approval_threshold_kobo", kobo); return submittedRun(month); };
+        it("cost exactly at the threshold needs TWO different approvers; one approval only records who", async () => {
+            const id = await withThreshold(260_000, 3);
+            const first = ok(await approve(id)); assert.equal(j(first).status, "PENDING_APPROVAL"); assert.equal(j(first).approvalsRequired, 2); assert.equal(j(first).approvalsReceived, 1);
+            const again = await approve(id); assert.equal(again.status, 403); assert.equal(code(again), "SECOND_APPROVER_MUST_DIFFER");
+            assert.equal(j(ok(await approve(id, approver2))).status, "APPROVED");
+        });
+        it("one kobo below the threshold: a single approval is enough", async () => {
+            const id = await withThreshold(260_001, 4);
+            assert.equal(j(ok(await approve(id))).status, "APPROVED");
+        });
+        it("a threshold between the run's cost (260000) and the old double-counted figure (510000) no longer demands two approvals", async () => {
+            const id = await withThreshold(400_000, 5);
+            assert.equal(j(ok(await approve(id))).status, "APPROVED", "the old gross + employer-cost arithmetic would have asked for a second approver here");
+        });
+        it("maker-checker: the person who created a run cannot approve it (403 SELF_APPROVAL_NOT_ALLOWED) unless the school allows self approval", async () => {
+            await w.setSetting("finance.second_approval_threshold_kobo", 0);
+            const both = await w.addPersona({ label: "both", permissions: ["payroll.runs.view", "payroll.runs.create", "payroll.runs.approve"] });
+            await openPeriod(Y, 1);
+            const mine = j(ok(await createRun(1, both), 201)).id;
+            ok(await w.request("POST", `/payroll/runs/${mine}/calculate`, { token: both.token })); ok(await w.request("POST", `/payroll/runs/${mine}/submit`, { token: both.token }));
+            const denied = await approve(mine, both); assert.equal(denied.status, 403); assert.equal(code(denied), "SELF_APPROVAL_NOT_ALLOWED");
+            await w.setSetting("finance.allow_self_approval", true);
+            try { assert.equal(j(ok(await approve(mine, both))).status, "APPROVED", "allowed once the school switches it on"); }
+            finally { await w.setSetting("finance.allow_self_approval", false); }
+        });
+    });
+
+    /* ───────────────────────── REM-039: pay profile replacement ───────────────────────── */
+    describe("REM-039 effective-dated pay profile replacement", () => {
+        const profile = (staffId: string, effectiveFrom: string, extra: object = {}) => w.request("POST", "/payroll/profiles", { token: admin.token, body: { staffId, effectiveFrom, basicSalaryKobo: 120_000, components: [], ...extra } });
+        const rows = (staffId: string) => w.run(() => w.db().staffPayProfile.findMany({ where: { staffId }, orderBy: { effectiveFrom: "asc" } }));
+
+        it("a change that FAILS part-way leaves the previous profile exactly as it was (no closed profile without a replacement)", async () => {
+            const s = await w.addPaidStaff({ first: "Rollback", basicKobo: 90_000n });
+            const before = await rows(s.staffId); assert.equal(before.length, 1); assert.equal(before[0].effectiveTo, null);
+            // the same component twice: validation passes per id, the second INSERT of (profile, component) violates a unique key AFTER the old profile was closed and the new one created
+            const failed = await profile(s.staffId, `${Y}-06-01`, { components: [{ componentId: comp.tax }, { componentId: comp.tax }] });
+            assert.ok(failed.status >= 400, `the change must fail (got ${failed.status})`);
+            const after = await rows(s.staffId);
+            assert.equal(after.length, 1, "no half-created profile");
+            assert.equal(after[0].effectiveTo, null, "the previous profile was NOT closed");
+            assert.equal(after[0].id, before[0].id);
+        });
+
+        it("five simultaneous changes over HTTP with different dates never leave overlapping or several open profiles", async () => {
+            const s = await w.addPaidStaff({ first: "Race", basicKobo: 80_000n });
+            const dates = ["03-01", "04-01", "05-01", "06-01", "07-01"].map(d => `${Y}-${d}`);
+            const res = await Promise.all(dates.map(d => profile(s.staffId, d)));
+            assert.ok(res.some(r => r.status === 201), "at least one succeeds");
+            for (const r of res.filter(r => r.status !== 201)) assert.ok([400, 409].includes(r.status) && code(r) === "PROFILE_DATE_INVALID", `a loser is refused by the date rule, not a database error: ${r.status} ${r.raw.slice(0, 200)}`);
+            const all = await rows(s.staffId);
+            assert.equal(all.filter(p => p.effectiveTo === null).length, 1, "exactly one open profile");
+            for (let i = 1; i < all.length; i++) assert.ok(all[i - 1].effectiveTo && all[i - 1].effectiveTo < all[i].effectiveFrom, `range ${i - 1} ends before range ${i} starts`);
+        });
+    });
+
+    /* ───────────────────────── REM-040: calculation inputs vs approval ───────────────────────── */
+    describe("REM-040 profile changed between calculation and approval (CURRENT behaviour, product decision pending)", () => {
+        it("amounts stay as calculated, but the payslip's bank details are read at APPROVAL time: the run is NOT flagged stale", async () => {
+            const s = await w.addPaidStaff({ first: "Stale", basicKobo: 70_000n });
+            const month = 8; await openPeriod(Y, month);
+            const run = j(ok(await createRun(month), 201)).id;
+            ok(await w.request("POST", `/payroll/runs/${run}/calculate`, { token: creator.token })); ok(await w.request("POST", `/payroll/runs/${run}/submit`, { token: creator.token }));
+            const slipBefore = j(ok(await w.request("GET", `/payroll/runs/${run}`, { token: admin.token }))).payslips.find((p: any) => p.staff.id === s.staffId);
+            assert.equal(Number(slipBefore.grossKobo), 70000);
+            // salary AND bank account change after calculation (effective inside the same month, so it is the profile in force on month end)
+            ok(await w.request("POST", "/payroll/profiles", { token: admin.token, body: { staffId: s.staffId, effectiveFrom: `${Y}-${String(month).padStart(2, "0")}-10`, basicSalaryKobo: 999_000, accountNumber: "9876543210", bankCode: "044", bankName: "Other Bank", accountName: "Changed", components: [] } }), 201);
+            const approved = j(ok(await approve(run)));
+            assert.equal(approved.status, "APPROVED", "approval is NOT blocked: no stale-input detection exists");
+            const slip = approved.payslips.find((p: any) => p.staff.id === s.staffId);
+            assert.equal(Number(slip.grossKobo), 70000, "the amounts are the ones calculated from the OLD profile");
+            const [row] = await w.run(() => w.db().$queryRawUnsafe(`SELECT snapshot FROM "Payslip" WHERE id = $1`, slip.id));
+            const bank = row.snapshot?.bank;
+            console.log("   REM-040 observed: payslip gross 70000 (old profile) but bank snapshot =", JSON.stringify(bank), "(new profile)");
+            assert.equal(bank.accountNumberLast4 ?? bank.last4, "3210", "the bank details come from the NEW profile: amounts and bank come from different profile versions");
+        });
+    });
+
+    /* ───────────────────────── REM-041 / REM-042: remittances ───────────────────────── */
+    describe("REM-041 remittance under concurrency, through HTTP", () => {
+        it("two simultaneous POST /remittances for the whole owed amount: one is paid (201), the other refused (400 REMITTANCE_ACCOUNT_INVALID); owed ends at exactly 0", async () => {
+            await approvedRun(9);
+            const owedOf = async () => BigInt((await dueList()).find(d => d.account.id === w.accounts.pensionPayable)?.owedKobo ?? "0");
+            const owed = await owedOf(); assert.ok(owed > 0n, "pension payable has a balance");
+            const body = () => ({ liabilityAccountId: w.accounts.pensionPayable, periodYear: Y, periodMonth: 9, amountKobo: owed.toString(), fromAccountId: w.accounts.cash, requestId: `req-${randomUUID()}` });
+            const res = await Promise.all([w.request("POST", "/payroll/remittances", { token: admin.token, body: body() }), w.request("POST", "/payroll/remittances", { token: admin.token, body: body() })]);
+            assert.deepEqual(res.map(r => r.status).sort(), [201, 400], res.map(r => r.raw.slice(0, 160)).join(" | "));
+            assert.equal(code(res.find(r => r.status === 400)!), "REMITTANCE_ACCOUNT_INVALID");
+            assert.equal(await owedOf(), 0n, "paid once, never negative");
+        });
+    });
+
+    describe("REM-042 remittances due vs the liability accounts payroll components accept", () => {
+        it("component setup accepted a TAX_LIABILITY account and a general LIABILITY account (done in before()); every account a component accrues to must be due when it has a balance", async () => {
+            await approvedRun(10);
+            const due = await dueList(); const ids = new Set(due.map(d => d.account.id));
+            for (const [name, id] of [["Staff tax payable (TAX_LIABILITY)", w.accounts.taxPayable], ["Union dues payable (general LIABILITY)", w.accounts.generalLiability], ["Pension payable (PAYROLL_LIABILITY)", w.accounts.pensionPayable]] as const)
+                assert.ok(ids.has(id), `${name} accrues payroll deductions but is missing from the remittances-due list`);
+        });
+        it("net pay still owed to staff (Salaries payable) is NOT a remittance and must not be offered as one", async () => {
+            const due = await dueList();
+            assert.ok(!due.some(d => d.account.id === w.accounts.salariesPayable), "Salaries payable cannot be remitted (the remittance route refuses it), so it must not be listed as due");
+            const refused = await w.request("POST", "/payroll/remittances", { token: admin.token, body: { liabilityAccountId: w.accounts.salariesPayable, periodYear: Y, periodMonth: 10, amountKobo: 1, fromAccountId: w.accounts.cash, requestId: `req-${randomUUID()}` } });
+            assert.equal(refused.status, 400); assert.equal(code(refused), "REMITTANCE_ACCOUNT_INVALID");
+        });
+    });
+
+    /* ───────────────────────── run lifecycle under concurrency ───────────────────────── */
+    describe("run lifecycle: approval, reversal and payment under concurrency", () => {
+        it("two simultaneous approvals of one run: exactly one wins, the accrual is posted once and loan repayments are taken once", async () => {
+            const month = 11; await openPeriod(Y, month);
+            const loan = j(ok(await w.request("POST", "/payroll/loans", { token: admin.token, body: { staffId: S1.staffId, principalKobo: 50_000, monthlyRepaymentKobo: 3_000, startMonth: `${Y}-${String(month).padStart(2, "0")}`, accountId: w.accounts.cash, requestId: `loan-${randomUUID()}` } }), 201));
+            const run = j(ok(await createRun(month), 201)).id;
+            ok(await w.request("POST", `/payroll/runs/${run}/calculate`, { token: creator.token })); ok(await w.request("POST", `/payroll/runs/${run}/submit`, { token: creator.token }));
+            await w.setSetting("finance.second_approval_threshold_kobo", 0);
+            const res = await Promise.all([approve(run, approver), approve(run, approver2)]);
+            assert.equal(res.filter(r => r.status === 200).length, 1, res.map(r => `${r.status} ${code(r) ?? ""}`).join(", "));
+            const loser = res.find(r => r.status !== 200)!; console.log("   approval race loser:", loser.status, loser.raw.slice(0, 200)); assert.equal(loser.status, 409); assert.ok(["STALE_VERSION", "PAYROLL_RUN_STATE", "PAYROLL_STALE_LOAN"].includes(code(loser)), code(loser));
+            assert.equal(await count(`SELECT count(*)::int AS n FROM "JournalEntry" WHERE "sourceType" = 'PAYROLL_ACCRUAL' AND "sourceId" = $1`, run), 1, "one accrual journal");
+            const l = await w.run(() => w.db().staffLoan.findUnique({ where: { id: loan.id } }));
+            assert.equal(l.balanceKobo, 47_000n, "the repayment of 3000 was taken exactly once");
+            assert.equal(await count(`SELECT count(*)::int AS n FROM "StaffLoanRepayment" WHERE "loanId" = $1`, loan.id), 1);
+        });
+
+        it("reversing an approved, unpaid run cancels it, voids payslips, reverses the accrual in the books and frees the month for a new run", async () => {
+            const taxBefore = await balanceOf(w.accounts.taxPayable);
+            const run = await approvedRun(12);
+            assert.ok(await balanceOf(w.accounts.taxPayable) > taxBefore, "the approval accrued tax payable");
+            const r = j(ok(await w.request("POST", `/payroll/runs/${run}/reverse`, { token: approver.token, body: { reason: "wrong figures" } })));
+            assert.equal(r.status, "CANCELLED");
+            assert.equal(await count(`SELECT count(*)::int AS n FROM "Payslip" WHERE "runId" = $1 AND status <> 'VOID'`, run), 0, "every payslip is void");
+            assert.equal(await balanceOf(w.accounts.taxPayable), taxBefore, "the accrual was reversed: tax payable is back where it was");
+            const again = j(ok(await createRun(12), 201)).id;
+            ok(await w.request("POST", `/payroll/runs/${again}/cancel`, { token: creator.token, body: { reason: "test tidy-up" } }));
+        });
+
+        it("two simultaneous manual payments of one approved run: one succeeds, the other is refused with 409, and exactly one payment journal exists", async () => {
+            const run = await approvedRun(12);
+            const body = { accountId: w.accounts.cash, paidOn: w.period.today, reference: "BANK-1" };
+            const res = await Promise.all([w.request("POST", `/payroll/runs/${run}/pay`, { token: payer.token, body }), w.request("POST", `/payroll/runs/${run}/pay`, { token: payer.token, body })]);
+            assert.deepEqual(res.map(r => r.status).sort(), [200, 409], res.map(r => `${r.status} ${code(r) ?? ""}`).join(", "));
+            const lose = res.find(r => r.status === 409)!; console.log("   payment race loser:", lose.status, code(lose));
+            assert.ok(["STALE_VERSION", "PAYROLL_NOT_APPROVED", "PAYROLL_RUN_STATE"].includes(code(lose)) && code(lose) !== "DUPLICATE_POSTING", `the loser gets a precise business answer, not a raw database conflict (got ${code(lose)})`);
+            assert.equal(await count(`SELECT count(*)::int AS n FROM "JournalEntry" WHERE "sourceType" = 'PAYROLL_PAYMENT' AND "sourceId" = $1`, run), 1);
+            assert.equal(j(ok(await w.request("GET", `/payroll/runs/${run}`, { token: admin.token }))).status, "PAID");
+            const slips = await count(`SELECT count(*)::int AS n FROM "Payslip" WHERE "runId" = $1`, run);
+            assert.ok(slips >= 2); assert.equal(await count(`SELECT count(*)::int AS n FROM "Payslip" WHERE "runId" = $1 AND status = 'PAID'`, run), slips, "every payslip of the run is paid");
+        });
+    });
+
+    /* ───────────────────────── REM-043: HTTP contract ───────────────────────── */
+    describe("REM-043 HTTP: personas, tenant isolation, feature switch, validation and contracts", () => {
+        const ROUTES: Array<[string, string]> = [["GET", "/payroll/runs"], ["POST", "/payroll/runs"], ["GET", "/payroll/profiles"], ["POST", "/payroll/profiles"], ["GET", "/payroll/components"], ["POST", "/payroll/components"],
+            ["GET", "/payroll/payslips"], ["GET", "/payroll/loans"], ["POST", "/payroll/loans"], ["GET", "/payroll/remittances"], ["GET", "/payroll/remittances/due"], ["POST", "/payroll/remittances"], ["GET", "/my/payslips"]];
+
+        it("no token: every payroll route answers 401 TOKEN_MISSING", async () => {
+            for (const [m, p] of ROUTES) { const r = await w.request(m, p, m === "POST" ? { body: {} } : {}); assert.equal(r.status, 401, `${m} ${p}`); assert.equal(code(r), "TOKEN_MISSING"); }
+        });
+        it("a member with no payroll permission gets 403 PERMISSION_DENIED naming the permission", async () => {
+            for (const [m, p] of ROUTES.filter(r => r[1] !== "/my/payslips")) { const r = await w.request(m, p, { token: nobody.token, ...(m === "POST" ? { body: {} } : {}) }); assert.equal(r.status, 403, `${m} ${p}`); assert.equal(code(r), "PERMISSION_DENIED"); assert.match(r.body.details.permission, /^payroll\./); }
+        });
+        it("the permission each action needs is the one enforced: view != create != approve != pay; profiles, loans and remittances are separate", async () => {
+            assert.equal((await w.request("GET", "/payroll/runs", { token: viewer.token })).status, 200);
+            assert.equal((await w.request("POST", "/payroll/runs", { token: viewer.token, body: {} })).status, 403);
+            const anyRun = await submittedRun(2);
+            for (const t of [creator, payer, viewer]) { const r = await approve(anyRun, t); assert.equal(r.status, 403, `${t.label} may not approve`); assert.equal(r.body.details.permission, "payroll.runs.approve"); }
+            assert.equal((await w.request("POST", `/payroll/runs/${anyRun}/pay`, { token: approver.token, body: { accountId: w.accounts.cash } })).status, 403);
+            assert.equal((await w.request("GET", "/payroll/loans", { token: approver.token })).status, 403);
+            assert.equal((await w.request("GET", "/payroll/remittances/due", { token: creator.token })).status, 403);
+        });
+        it("tenant isolation: a token for school A is refused on school B's host (403 TENANT_MISMATCH) and an unknown school is 404", async () => {
+            const other = await w.addSchool();
+            try {
+                const crossed = await w.request("GET", "/payroll/runs", { token: admin.token, host: `${other.subdomain}.localhost` });
+                assert.equal(crossed.status, 403); assert.equal(code(crossed), "TENANT_MISMATCH");
+                const own = await w.request("GET", "/payroll/runs", { token: other.admin.token, host: `${other.subdomain}.localhost` });
+                assert.equal(own.status, 200); assert.deepEqual(j(own), [], "school B sees none of school A's runs");
+                assert.equal((await w.request("GET", "/payroll/runs", { token: admin.token, host: "no-such-school.localhost" })).status, 404);
+                assert.equal((await w.request("GET", "/payroll/runs", { token: admin.token, host: "localhost" })).status, 400, "the platform host has no school context");
+            } finally { await other.cleanup(); }
+        });
+        it("feature switch: with modules.payroll off for the plan, every payroll route answers 403 FEATURE_NOT_AVAILABLE; back on, it works", async () => {
+            await w.setPayrollFeature(false);
+            try { for (const [m, p] of ROUTES.slice(0, 6)) { const r = await w.request(m, p, { token: admin.token, ...(m === "POST" ? { body: {} } : {}) }); assert.equal(r.status, 403, `${m} ${p}`); assert.equal(code(r), "FEATURE_NOT_AVAILABLE"); } }
+            finally { await w.setPayrollFeature(true); }
+            assert.equal((await w.request("GET", "/payroll/runs", { token: admin.token })).status, 200);
+        });
+        it("validation: bad bodies are 400 with the standard error shape; unknown fields are refused", async () => {
+            for (const body of [{}, { periodYear: 2026, periodMonth: 13, payDate: "2026-01-01" }, { periodYear: 2026, periodMonth: 1, payDate: "01/01/2026" }, { periodYear: 2026, periodMonth: 1, payDate: "2026-01-01", extra: true }]) {
+                const r = await w.request("POST", "/payroll/runs", { token: admin.token, body }); assert.equal(r.status, 400, JSON.stringify(body)); assert.equal(r.body.success, false); assert.ok(r.body.code); assert.ok(r.body.message);
+            }
+            assert.equal((await w.request("POST", "/payroll/runs", { token: admin.token, rawBody: "{not json" })).status, 400);
+            assert.equal((await w.request("POST", "/payroll/remittances", { token: admin.token, body: { liabilityAccountId: w.accounts.taxPayable, periodYear: 2026, periodMonth: 1, amountKobo: -5, fromAccountId: w.accounts.cash } })).status, 400);
+            assert.equal((await w.request("GET", "/payroll/runs/" + randomUUID(), { token: admin.token })).status, 404);
+            const future = await w.request("POST", "/payroll/runs", { token: admin.token, body: { periodYear: new Date().getUTCFullYear() + 1, periodMonth: 1, payDate: w.period.today } }); assert.equal(future.status, 400, future.raw.slice(0, 200)); assert.equal(code(future), "PAYROLL_PERIOD_IN_FUTURE");
+        });
+        it("money contract: whole kobo, a JSON number while it is a safe integer (koboOut); never a float, never negative zero, never formatted", async () => {
+            const run = j(ok(await w.request("GET", "/payroll/runs?limit=1", { token: admin.token })))[0];
+            for (const f of ["grossKobo", "deductionsKobo", "employerCostKobo", "netKobo"]) { assert.ok(typeof run[f] === "number" ? Number.isSafeInteger(run[f]) : /^\d+$/.test(run[f]), `${f}: ${run[f]}`); }
+        });
+        it("payslips: ALL scope sees every payslip; OWN scope sees only the signed-in staff member's, and cannot open someone else's by id", async () => {
+            const own = await w.addPersona({ label: "ada", staffId: S1.staffId, permissions: [{ key: "payroll.payslips.view", scope: "OWN" }] });
+            const all = await w.addPersona({ label: "hr", permissions: [{ key: "payroll.payslips.view", scope: "ALL" }] });
+            const everyone = j(ok(await w.request("GET", "/payroll/payslips?limit=100", { token: all.token })));
+            assert.ok(everyone.some((p: any) => p.staff.id === S1.staffId) && everyone.some((p: any) => p.staff.id === S2.staffId), "ALL sees both staff");
+            const mine = j(ok(await w.request("GET", "/payroll/payslips?limit=100", { token: own.token })));
+            assert.ok(mine.length > 0 && mine.every((p: any) => p.staff.id === S1.staffId), "OWN sees only their own payslips");
+            const others = everyone.find((p: any) => p.staff.id === S2.staffId);
+            const peek = await w.request("GET", `/payroll/payslips/${others.id}`, { token: own.token });
+            assert.ok([403, 404].includes(peek.status), `OWN must not read another person's payslip (got ${peek.status})`);
+            const viaMy = j(ok(await w.request("GET", "/my/payslips?limit=100", { token: all.token })));
+            assert.ok(viaMy.every((p: any) => p.staff.id === all.staffId), "/my/payslips is always just the caller's, even with ALL scope");
+        });
+    });
+
+    /* ───────────────────────── REM-037 migration safety (last: it briefly removes the index in this test school's schema and restores it) ───────────────────────── */
+    describe("REM-037 migration safety", () => {
+        it("the migration refuses to run over existing duplicate live runs (naming the months), changes nothing, and succeeds once a person cancels the extra run", async () => {
+            const sql = readFileSync(join(process.cwd(), "prisma/tenant-migrations/20261115090000_payroll_run_one_live_per_month/migration.sql"), "utf8");
+            const pool = new Pool({ connectionString: testDatabaseUrl, max: 1 }); const c = await pool.connect();
+            const ids = [randomUUID(), randomUUID()];
+            const idx = async () => (await c.query(`SELECT 1 FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'PayrollRun_one_live_per_month'`)).rowCount;
+            try {
+                await c.query(`SET search_path TO "${w.schemaName}"`);
+                await c.query(`DROP INDEX "PayrollRun_one_live_per_month"`);                     // the situation of a school whose data pre-dates the migration
+                const insert = (id: string, status: string) => c.query(`INSERT INTO "PayrollRun" (id, "runNumber", "periodYear", "periodMonth", "payDate", status, "createdById", "updatedAt") VALUES ($1,$2,2001,3,'2001-03-28',$3::"PayrollRunStatus",'u', now())`, [id, `R-${id.slice(0, 8)}`, status]);
+                await insert(ids[0], "APPROVED"); await insert(ids[1], "DRAFT");
+                await assert.rejects(c.query(sql), /Cannot enforce one live payroll run per month: duplicates exist for 2001-03 \(2 runs\)/);
+                assert.equal(await idx(), 0, "the refused migration created no index");
+                assert.equal((await c.query(`SELECT count(*)::int AS n FROM "PayrollRun" WHERE "periodYear" = 2001`)).rows[0].n, 2, "and changed no data");
+                await c.query(`UPDATE "PayrollRun" SET status = 'CANCELLED' WHERE id = $1`, [ids[1]]);   // the person's decision, not the migration's
+                await c.query(sql);
+                assert.equal(await idx(), 1, "re-run after the cancel: the index is built");
+                await assert.rejects(insert(randomUUID(), "CALCULATED"), /PayrollRun_one_live_per_month/);
+            } finally {
+                await c.query(`DELETE FROM "PayrollRun" WHERE "periodYear" = 2001`).catch(() => undefined);
+                if (!(await idx())) await c.query(`CREATE UNIQUE INDEX "PayrollRun_one_live_per_month" ON "PayrollRun"("periodYear", "periodMonth") WHERE "status" <> 'CANCELLED'`);
+                c.release(); await pool.end();
+            }
+        });
+    });
+});

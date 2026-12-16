@@ -94,4 +94,6 @@ export interface StaffInfo { id: string; name: string; employeeId: string | null
 export interface IPayrollContextRepository {
     staffInfo(ids: string[]): Promise<StaffInfo[]>;
     activeStaffIds(): Promise<string[]>;
+    /** Every liability account a pay component accrues to, or a payslip line was ever booked to (REM-042: what is DUE must follow what payroll really accrues). */
+    liabilityAccountIdsInUse(): Promise<string[]>;
 }

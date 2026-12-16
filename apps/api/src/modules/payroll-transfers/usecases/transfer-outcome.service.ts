@@ -61,7 +61,7 @@ export class TransferOutcomeService {
         if (outcome === "success") {
             await this.bookSuccess(t, info);
             await audit(t.status === "FAILED" ? "payroll.transfer.late_success" : "payroll.transfer.succeeded", { amountKobo: t.amountKobo.toString(), status: "SUCCESS" });
-            await this.completeRunIfPaid(t.runId, t.initiatedById);
+            await this.completeRunIfPaid(t.runId, info.actorUserId);
             return { result: "applied", status: "SUCCESS" };
         }
 
@@ -115,7 +115,7 @@ export class TransferOutcomeService {
                     { systemKey: "SALARIES_PAYABLE", debitKobo: t.amountKobo, partyType: "STAFF", partyId: t.staffId },
                     { accountId: t.fromAccountId, creditKobo: t.amountKobo },
                 ],
-                actorUserId: info.actorUserId ?? t.initiatedById,
+                actorUserId: info.actorUserId,
             });
             const ok = await d.salaryTransferRepository.update(t.id, [...NOT_YET_CONFIRMED, "FAILED"], {
                 status: "SUCCESS", journalId: posted.journal.id, confirmedAt: this.now(), failureReason: null, transferCode: info.transferCode ?? t.transferCode,
@@ -125,7 +125,8 @@ export class TransferOutcomeService {
     }
 
     /* When every salary of an approved run has a confirmed transfer, the run is PAID and its payslips are marked paid. */
-    private async completeRunIfPaid(runId: string, paidById: string): Promise<void> {
+    /* REM-046: `paidById` is whoever triggered the confirmation (the person who sent it, or ran the reconcile), or null when the provider's webhook confirmed it with nobody signed in. The person who STARTED the transfers stays on each transfer as initiatedById; they are not the person who confirmed the payment. */
+    private async completeRunIfPaid(runId: string, paidById: string | null): Promise<void> {
         const d = this.d;
         const run = await d.payrollRunRepository.findById(runId);
         if (!run || run.status !== "APPROVED") return;

@@ -219,6 +219,14 @@ export class RemittanceRepositoryImpl extends BaseTenantRepository<RemittanceEnt
 export class PayrollContextRepositoryImpl implements IPayrollContextRepository {
     private get db() { return getTenantClient(); }
 
+    async liabilityAccountIdsInUse(): Promise<string[]> {
+        const [components, lines] = await Promise.all([
+            this.db.payComponent.findMany({ where: { liabilityAccountId: { not: null } }, select: { liabilityAccountId: true }, distinct: ["liabilityAccountId"] }),
+            this.db.payslipLine.findMany({ where: { liabilityAccountId: { not: null } }, select: { liabilityAccountId: true }, distinct: ["liabilityAccountId"] }),
+        ]);
+        return [...new Set([...components, ...lines].map(r => r.liabilityAccountId as string))];
+    }
+
     async staffInfo(ids: string[]): Promise<StaffInfo[]> {
         if (ids.length === 0) return [];
         const rows = await this.db.staff.findMany({ where: { id: { in: ids } }, select: { id: true, firstName: true, lastName: true, middleName: true, employeeId: true, designation: true, department: true, isActive: true, deletedAt: true } });

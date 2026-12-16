@@ -46,6 +46,7 @@ export function payrollWorld() {
     const payrollContextRepository: any = {
         async staffInfo(ids: string[]) { return ids.map(i => staff.get(i)).filter(Boolean).map(s => ({ ...s })); },
         async activeStaffIds() { return [...staff.values()].filter(s => s.isActive).map(s => s.id); },
+        async liabilityAccountIdsInUse() { return [...components.values()].filter(c => c.liabilityAccountId).map(c => c.liabilityAccountId as string); },
     };
 
     // components
