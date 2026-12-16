@@ -16,7 +16,7 @@
 export interface Writer { file: string; name: string; helpers: string[]; what: string }
 
 const SHEET = ["lockReportSourcesShared"], CS = ["lockReportSourcesShared", "lockReportSourcesSharedForClassSubjects", "lockReportSourcesSharedForTerm"];
-const ENR = ["lockReportSourcesShared", "lockReportSourcesSharedForEnrolment", "lockReportSourcesSharedForEnrolments"];
+const ENR = ["lockReportSourcesShared", "lockReportSourcesSharedForEnrolment", "lockReportSourcesSharedForEnrolments", "order\\.shared", "order\\.enrolment", "order\\.completing"];   // order.* = EnrolmentLockOrder (P5-02: enrolment rows first)
 
 export const WRITERS: Writer[] = [
 	{ file: "src/modules/grades/usecases/sheet-transition.usecase.ts", name: "const transition", helpers: SHEET, what: "publish, lock, reopen, submit, approve a mark sheet" },
@@ -48,7 +48,7 @@ export const EXEMPT: Record<string, string> = {
 
 /* ── checker ── */
 const WRITE = /\b(?:resultSheet|classSubject|enrolment)\.(?:create|createMany|update|updateMany|delete|deleteMany|upsert)\(/;
-const LOCK = /\blockReportSourcesShared\w*\(/;
+const LOCK = /\b(?:lockReportSourcesShared\w*|order\.(?:shared|enrolment|sources|completing))\(/;
 
 /** The text of the declaration that starts at `name`, up to its balanced closing brace. Skips the parameter list (it may hold `{}` in a type). */
 export function bodyOf(source: string, name: string): string | null {

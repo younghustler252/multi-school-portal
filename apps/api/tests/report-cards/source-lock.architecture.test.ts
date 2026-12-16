@@ -5,7 +5,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { EXEMPT, WRITERS, Writer, bodyOf, checkWriter } from "./source-writers.inventory";
 
@@ -36,16 +36,63 @@ describe("report source writers: architecture", () => {
 		const enrol = bodyOf(read("src/modules/enrolment/repositories/enrolment.repository.impl.ts"), "update: async (id, data)")!;
 		const stud = bodyOf(read("src/modules/students/repositories/student.repository.impl.ts"), "moveEnrolment: async")!;
 		for (const [name, b] of [["enrolment update", enrol], ["student moveEnrolment", stud]] as const) {
-			assert.match(b, /lockReportSourcesSharedForEnrolment\(raw, \w+, /, `${name}: destination passed to the enrolment lock call`);
-			assert.ok(!/lockReportSourcesShared\(/.test(b), `${name}: no second, separate lock call for the destination class`);
+			assert.match(b, /order\.enrolment\(\w+, /, `${name}: destination passed to the enrolment lock call`);
+			assert.ok(!/lockReportSourcesShared\w*\(|FOR UPDATE/.test(b), `${name}: no second, separately ordered lock path`);
 		}
 	});
 
 	it("a use case that touches several classes takes all their locks first (update class, transfer, promotion)", () => {
-		const first = (file: string, anchor: string) => { const src = read(file), at = src.indexOf(anchor); assert.ok(at >= 0, `${file}: anchor`); const b = src.slice(at); const lock = b.indexOf("lockSources("), other = b.search(/\blockAndCount\(|\.update\(|\.moveEnrolment\(|\.createMany\(/); assert.ok(lock >= 0 && lock < other, `${file}: lockSources before the first class-touching call`); };
+		const first = (file: string, anchor: string) => { const src = read(file), at = src.indexOf(anchor); assert.ok(at >= 0, `${file}: anchor`); const b = src.slice(at); const lock = b.search(/\block(?:Sources|Enrolment)\(/), other = b.search(/\blockAndCount\(|\.update\(|\.moveEnrolment\(|\.createMany\(/); assert.ok(lock >= 0 && lock < other, `${file}: lockEnrolment/lockSources before the first class-touching call`); };
 		first("src/modules/enrolment/usecases/update-enrolment.usecase.ts", "enrolmentRepository.transaction(async tx =>");
-		first("src/modules/students/usecases/transfer-student.usecase.ts", "const m = plan.moveEnrolment;");
+		first("src/modules/students/usecases/transfer-student.usecase.ts", "const m0 = plan.moveEnrolment;");
 		first("src/modules/enrolment/usecases/promotion.usecases.ts", "enrolmentRepository.transaction(async tx =>");
+	});
+
+	/* ── P5-02: ONE acquisition order across row locks and advisory locks ── */
+	it("P5-02: the enrolment ROW is locked (FOR UPDATE) before the advisory keys in the one helper that does both", () => {
+		const b = bodyOf(read("src/infrastructure/database/report-source-lock.ts"), "export async function lockEnrolmentRowsThenSharedSources")!;
+		const row = b.indexOf("FOR UPDATE"), keys = b.indexOf("await acquire(db");
+		assert.ok(row > 0 && keys > row, "rows first, then acquire()");
+		assert.match(b, /ORDER BY "id" FOR UPDATE/, "rows are locked in id order");
+	});
+
+	it("P5-02: the enrolment row lock exists in ONE file only (nothing can take it in a second, different order)", () => {
+		const hits = (dir: string): string[] => readdirSync(path.join(api, dir), { withFileTypes: true }).flatMap(e => e.isDirectory() ? hits(path.join(dir, e.name)) : /\.ts$/.test(e.name) && /FROM "Enrolment"[^`]*FOR UPDATE/.test(read(path.join(dir, e.name))) ? [path.join(dir, e.name)] : []);
+		assert.deepEqual(hits("src"), ["src/infrastructure/database/report-source-lock.ts"]);
+	});
+
+	it("P5-02: both enrolment transaction wrappers route every lock through one EnrolmentLockOrder, never straight to the helpers", () => {
+		for (const [file, anchor] of [["src/modules/enrolment/repositories/enrolment.repository.impl.ts", "transaction<T>"], ["src/modules/students/repositories/student.repository.impl.ts", "transaction<T>"]] as const) {
+			const b = bodyOf(read(file), anchor)!;
+			assert.match(b, /new EnrolmentLockOrder\(raw\)/, `${file}: one lock-order object per transaction`);
+			assert.ok(!/lockReportSourcesShared\w*\(/.test(b), `${file}: the wrapper takes no lock except through the lock-order object`);
+			assert.match(b, /lockEnrolment:/, `${file}: the transaction API offers lockEnrolment`);
+		}
+	});
+
+	it("P5-02: the lock-order object refuses a row lock after a source lock, and a destination that was not part of the first lock set", () => {
+		const src = read("src/infrastructure/database/report-source-lock.ts");
+		const cls = bodyOf(src, "export class EnrolmentLockOrder")!;
+		assert.match(cls, /assertNoSourceHeld\(\)/); assert.match(cls, /sourceHeld = true/);
+		assert.match(cls, /was not part of the lock set taken with enrolment/);
+		const enrolment = bodyOf(cls, "async enrolment(")!;
+		assert.ok(enrolment.indexOf("assertNoSourceHeld()") < enrolment.indexOf("lockReportSourcesSharedForEnrolment("), "the check comes before the lock");
+	});
+
+	it("P5-02: update and move REUSE the locked row: the use cases lock first, and the repository methods only ask the lock-order object", () => {
+		const upd = read("src/modules/enrolment/usecases/update-enrolment.usecase.ts"), tr = read("src/modules/students/usecases/transfer-student.usecase.ts");
+		const inUpd = upd.slice(upd.indexOf("enrolmentRepository.transaction(async tx =>")), inTr = tr.slice(tr.indexOf("studentRepository.transaction(async tx =>"));
+		assert.ok(inUpd.indexOf("lockEnrolment(") > 0 && inUpd.indexOf("lockEnrolment(") < inUpd.indexOf("lockAndCount("), "update: the row (and destination) before the seat count");
+		assert.ok(inTr.indexOf("lockEnrolment(") > 0 && inTr.indexOf("lockEnrolment(") < inTr.indexOf("moveBranch(") && inTr.indexOf("lockEnrolment(") < inTr.indexOf("lockAndCount("), "transfer: the row before moveBranch and the seat count");
+		assert.ok(!/lockSources\(/.test(upd + tr), "no partial key set is taken ahead of the row any more");
+	});
+
+	it("P5-02: a promotion locks its enrolment rows and ALL keys in its first call, and completeActive does not take a second path", () => {
+		const promo = read("src/modules/enrolment/usecases/promotion.usecases.ts");
+		const inTx = promo.slice(promo.indexOf("enrolmentRepository.transaction(async tx =>"));
+		assert.ok(inTx.indexOf("lockSources(") > 0 && inTx.indexOf("lockSources(") < inTx.indexOf("lockAndCount("));
+		const complete = bodyOf(read("src/modules/enrolment/repositories/enrolment.repository.impl.ts"), "completeActive: async")!;
+		assert.match(complete, /order\.completing\(/); assert.ok(!/FOR UPDATE|lockReportSourcesShared/.test(complete));
 	});
 
 	it("the advisory-lock functions are called with $executeRaw (they return void), never $queryRaw", () => {

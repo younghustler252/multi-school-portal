@@ -172,3 +172,68 @@ The existing single-class writer-first and release-first cases are unchanged and
 | `npx prisma validate`, `npx prisma migrate status` | **still BLOCKED**: schema engine download refused with HTTP 403. Not a pass. Drift unverified |
 
 Unchanged: the R0.2 fail-closed tenant migration gate is not proven. No live tenant migration was run. No PR, merge or rebase.
+
+## 8. Review finding P5-02: one acquisition order across row locks and advisory locks (correction after 88fe2b7)
+
+Source: `REPORT_CARDS_R2_2_PIECE_5_REVIEW_FOLLOWUP_P5_02.md`. Accepted as written. After P5-01 the update path was advisory keys then enrolment row (`UpdateEnrolmentUseCase`: `lockSources`, then `lockAndCount`, then `update` locked the row), while `moveEnrolment` was row then advisory keys. Sorting advisory keys among themselves cannot remove a cycle that passes through a row lock and a release's exclusive key.
+
+### The cycle (as posted)
+
+release holds the lower key exclusively and waits for the higher; writer 1 (key first) holds a shared lock on the higher key and waits for the enrolment row; writer 2 (row first) holds that row and waits for the lower key. The old code could be in exactly this state. The stale pre-read in `UpdateEnrolmentUseCase` (read before the transaction) made it easy to reach.
+
+### The one global order
+
+Every transaction that changes enrolments acquires, never backwards:
+
+1. the enrolment **rows** it will change: `SELECT ... ORDER BY "id" FOR UPDATE` (a sorted scan is locked in output order), one statement, all rows;
+2. the **complete shared source key set**: the rows' own class and term, every destination, any other keys (promotion's new-term classes), in the P5-01 canonical order, one lock per statement;
+3. class rows (`lockClass`), seat counts, and every other read or write.
+
+A writer therefore never waits for an enrolment row while holding a source lock. The release takes only advisory locks (no enrolment row locks), first. So no wait cycle can contain both lock classes.
+
+### Changes
+
+| Where | Change |
+|---|---|
+| `report-source-lock.ts` | new `lockEnrolmentRowsThenSharedSources` (the only place the enrolment `FOR UPDATE` exists); `lockReportSourcesSharedForEnrolment`, `...ForEnrolments`, `...ForSources` are thin wrappers over it, so even direct callers (`undoGraduation`) are row first |
+| `report-source-lock.ts` | new `EnrolmentLockOrder`, one per transaction. It refuses an enrolment row that was not already locked once any source lock is held, and refuses a destination class that was not named in the first `lockEnrolment` call (both are `Error`s naming P5-02: programming mistakes, never retried, never a caught `40P01`). Rows locked once are cached and reused |
+| `EnrolmentRepositoryImpl.transaction`, `StudentRepositoryImpl.transaction` | every lock goes through that object. New transaction call `lockEnrolment(id, destinationClassId?)` returns the locked row as it is now. `update()` and `moveEnrolment()` reuse the cached row; with no earlier lock they lock the row first |
+| `completeActive` | `order.completing`: reuses the rows locked by `lockSources` (promotion); if it is the first call it locks rows then keys. A row that became active after the first call and was not locked is refused with the P5-02 `Error` instead of being locked out of order (an extreme edge: it needs a concurrent reopen of a completed enrolment) |
+| `UpdateEnrolmentUseCase` | first in its transaction: `lockEnrolment(id, destination)`. The row as it is NOW is compared with what was read before the transaction; a different class, term or status is refused as the new 409 `ENROLMENT_CHANGED` (`enrolmentErrors.changedMeanwhile`) instead of acting on stale data. Seat count only after that. Business rules for capacity are unchanged |
+| `TransferStudentUseCase` | first in its transaction: `lockEnrolment(enrolmentId, toClassId)`, then the existing `transferConflict` if the row is not the active enrolment in the planned class and term, before `moveBranch` and the seat count |
+| `PromoteStudentsUseCase` | unchanged call (`lockSources` first), now row first: the active enrolments of the students being closed are locked sorted by id, then new-term classes plus those rows' classes |
+
+Behaviour change to flag: a move that used to apply on top of a pre-read that was already stale now returns 409 `ENROLMENT_CHANGED`. Without a race nothing changes.
+
+### Regression tests
+
+`source-lock.row-order.db.test.ts`, 8 tests, independent connections, `pg_locks` and `pg_stat_activity` as barriers, no sleep as synchronization (20 s guard only), `40P01` is a failure.
+
+| Test | Kind | Proves |
+|---|---|---|
+| three-transaction cycle | production | the real release holds the lower key and waits for the higher (a plain holder keeps the higher key); a real row-first writer holds the row and waits for the lower key; a real `UpdateEnrolmentUseCase` with a stale pre-read waits for the row **holding no source lock**. All finish in order (release, writer 2 applies, writer 1 refused `ENROLMENT_CHANGED`), no 40P01 |
+| pre-read stale before the transaction | production | row moved after the use case read it, before its transaction: refused after the row lock |
+| `UpdateEnrolmentUseCase` and `StudentRepositoryImpl.moveEnrolment` on the same enrolment during a multi-class release, both start orders (2 tests) | production | neither holds a source lock while waiting; exactly one move wins; the loser is `ENROLMENT_CHANGED` or `false`; release finishes |
+| real `PromoteStudentsUseCase` racing a move on a row of the same term, both start orders (2 tests) | production | completes both ways, no partial source lock while waiting, the old-term enrolment ends `completed` |
+| lock-order object refuses row-after-source, update after a source lock, an unnamed destination | protocol | the forbidden orders cannot be written by accident |
+| forbidden order really deadlocks | hazard (hand-driven, not a production path) | a writer that holds the higher key first, plus the row-first writer and the release, gives PostgreSQL `40P01`: the reason for the rule |
+
+Invariant sampled in every production scenario: backends waiting for a row while holding any source advisory lock = 0.
+
+Mutation check: with `assertNoSourceHeld` disabled and the update use case taking its keys before the row again, 3 tests fail (the cycle test, the update/move test and one architecture test). Files restored.
+
+Architecture tests added to `source-lock.architecture.test.ts` (6): the row `FOR UPDATE` precedes `acquire()` in the one helper and is sorted by id; the enrolment `FOR UPDATE` exists in one file only; both transaction wrappers build one `EnrolmentLockOrder` and call no lock helper directly; the lock-order object checks before locking and names the destination rule; the use cases lock the row before `lockAndCount` or `moveBranch` and no longer take a partial key set; promotion locks first and `completeActive` has no second path. The writer inventory recognises the new `order.*` calls.
+
+### Verification after P5-02 (all LOCAL; `gh run list` for the branch shows no CI run for any of these commits)
+
+| Check | Result |
+|---|---|
+| row-order + ordering + concurrency + architecture files | 77 tests, 77 pass, 0 fail |
+| `tests/report-cards/*.test.ts` | 241 tests, 241 pass, 0 fail, 0 skipped |
+| full API suite `npm test`, `TZ=UTC PGTZ=UTC` | 2444 tests, 526 suites, 2444 pass, 0 fail, 0 skipped |
+| `npx tsc --noEmit -p .` | exit 0 |
+| production build `npx tsc -p . --outDir <temp>` | exit 0 (`npm run build` not run as written: `prebuild` is `prisma generate`) |
+| `npm run check:db-budget` | satisfied (committed 448, headroom 24) |
+| `npx prisma validate` | **BLOCKED**, schema engine download refused, HTTP 403. Not a pass |
+
+Still true: the R0.2 fail-closed tenant migration gate is not proven; no live tenant migration; no PR, merge or rebase.

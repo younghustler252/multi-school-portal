@@ -1,5 +1,5 @@
 import { Prisma } from "../../../generated/tenant";
-import { lockReportSourcesShared, lockReportSourcesSharedForEnrolment, lockReportSourcesSharedForSources, lockReportSourcesSharedForEnrolments } from "../../../infrastructure/database/report-source-lock";
+import { EnrolmentLockOrder } from "../../../infrastructure/database/report-source-lock";
 import { BaseTenantRepository } from "../../../infrastructure/repository/base.repository";
 import { EnrolmentMapper } from "../mappers/enrolment.mapper";
 import { EnrolmentEntity } from "../domain/enrolment.entity";
@@ -63,25 +63,29 @@ export class EnrolmentRepositoryImpl
     }
 
     transaction<T>(work: (tx: EnrolmentTx) => Promise<T>): Promise<T> {
-        return this.prisma.$transaction(async raw => work({
-            lockSources: sources => lockReportSourcesSharedForSources(raw, sources),
-            lockAndCount: async (classId, termId) => { await lockReportSourcesShared(raw, [{ classId, termId }]); await lockClass(raw as any, classId); return activeInClass(raw as any, classId, termId); },
-            create: async data => { await lockReportSourcesShared(raw, [{ classId: data.classId, termId: data.termId }]); return raw.enrolment.create({ data }); },
-            createMany: async rows => {
-                await lockReportSourcesShared(raw, rows.map(r => ({ classId: r.classId, termId: r.termId })));
-                await raw.enrolment.createMany({ data: rows.map(r => ({ ...r, status: "active" as const })), skipDuplicates: true });
-            },
-            update: async (id, data) => {
-                const target = (data as { classId?: string }).classId;
-                await lockReportSourcesSharedForEnrolment(raw, id, target ? [target] : []);   // current and destination class as ONE sorted lock set
-                return raw.enrolment.update({ where: { id }, data: data as any });
-            },
-            completeActive: async (termId, studentIds) => {
-                await lockReportSourcesSharedForEnrolments(raw, termId, studentIds);
-                await raw.enrolment.updateMany({ where: { termId, status: "active", studentId: { in: studentIds } }, data: { status: "completed" } });
-            },
+        return this.prisma.$transaction(async raw => {
+            const order = new EnrolmentLockOrder(raw);   // P5-02: enrolment rows first, then the complete source key set, then everything else
+            return work({
+                lockEnrolment: (id, destinationClassId) => order.enrolment(id, destinationClassId ? [destinationClassId] : []),
+                lockSources: sources => order.sources(sources),
+                lockAndCount: async (classId, termId) => { await order.shared([{ classId, termId }]); await lockClass(raw as any, classId); return activeInClass(raw as any, classId, termId); },
+                create: async data => { await order.shared([{ classId: data.classId, termId: data.termId }]); return raw.enrolment.create({ data }); },
+                createMany: async rows => {
+                    await order.shared(rows.map(r => ({ classId: r.classId, termId: r.termId })));
+                    await raw.enrolment.createMany({ data: rows.map(r => ({ ...r, status: "active" as const })), skipDuplicates: true });
+                },
+                update: async (id, data) => {
+                    const target = (data as { classId?: string }).classId;
+                    await order.enrolment(id, target ? [target] : []);   // reuses the row locked by lockEnrolment; locks it (row first) only if nothing locked it yet
+                    return raw.enrolment.update({ where: { id }, data: data as any });
+                },
+                completeActive: async (termId, studentIds) => {
+                    await order.completing(termId, studentIds);
+                    await raw.enrolment.updateMany({ where: { termId, status: "active", studentId: { in: studentIds } }, data: { status: "completed" } });
+                },
             studentBranches: ids => raw.student.findMany({ where: { id: { in: ids } }, select: { id: true, branchId: true } }),
             graduate: async (ids, at, termId) => { await raw.student.updateMany({ where: { id: { in: ids }, graduatedAt: null }, data: { graduatedAt: at, graduatedTermId: termId } }); },
-        }), { maxWait: 5000, timeout: 30000 });
+            });
+        }, { maxWait: 5000, timeout: 30000 });
     }
 }

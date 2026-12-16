@@ -83,29 +83,91 @@ export async function lockReportSourcesSharedForTerm(db: LockDb, termId: string)
 	await acquire(db, "shared", rows.map(r => ({ classId: r.classId, termId })));
 }
 
+export interface LockedEnrolment extends ReportSourceKey { id: string; status: string }
+
 /**
- * One enrolment is changed (status, class). The enrolment row is locked FIRST so its class cannot change under us. Then its current
- * class/term and every class it moves to (`alsoClassIds`, same term) are locked TOGETHER, in canonical order. Returns the current class and term.
+ * THE ENROLMENT WRITE ORDER (P5-02). Row locks and advisory locks are ONE ordered resource set; a transaction acquires, in this order and
+ * never backwards:
+ *   1. the enrolment ROW(S) it will change, `SELECT ... ORDER BY id FOR UPDATE` (a sorted scan is locked in output order),
+ *   2. the COMPLETE shared source key set (the rows' own class/term, destinations, and any extra keys), canonical order, one lock per statement,
+ *   3. class rows (lockClass), seat counts and every other read or write.
+ * A transaction therefore never waits for an enrolment row while holding any source lock, so no cycle can pass through a row and a release's
+ * exclusive key. `spec.ids` are named rows, `spec.completing` selects the ACTIVE enrolments of those students in a term (closing a term),
+ * `spec.alsoClassIds` are destination classes in the term of the single named row, `spec.keys` are any other keys (e.g. promotion's new-term classes).
  */
-export async function lockReportSourcesSharedForEnrolment(db: LockDb, enrolmentId: string, alsoClassIds: string[] = []): Promise<ReportSourceKey | null> {
-	const rows = await db.$queryRaw<ReportSourceKey[]>(Prisma.sql`SELECT "classId", "termId" FROM "Enrolment" WHERE "id" = ${enrolmentId} FOR UPDATE`);
-	if (rows.length === 0) return null;
-	await acquire(db, "shared", [rows[0], ...alsoClassIds.map(classId => ({ classId, termId: rows[0].termId }))]);
-	return rows[0];
+export async function lockEnrolmentRowsThenSharedSources(db: LockDb, spec: { ids?: string[]; completing?: { termId: string; studentIds: string[] }; alsoClassIds?: string[]; keys?: ReportSourceKey[] }): Promise<LockedEnrolment[]> {
+	const ids = [...new Set(spec.ids ?? [])], c = spec.completing, students = c ? [...new Set(c.studentIds)] : [];
+	const conds: Prisma.Sql[] = [];
+	if (ids.length) conds.push(Prisma.sql`"id" = ANY(${ids}::text[])`);
+	if (c && students.length) conds.push(Prisma.sql`("termId" = ${c.termId} AND "studentId" = ANY(${students}::text[]) AND "status" = 'active')`);
+	const rows = conds.length ? await db.$queryRaw<LockedEnrolment[]>(Prisma.sql`SELECT "id", "classId", "termId", "status"::text AS "status" FROM "Enrolment" WHERE ${Prisma.join(conds, " OR ")} ORDER BY "id" FOR UPDATE`) : [];
+	const keys: ReportSourceKey[] = [...(spec.keys ?? []), ...rows.map(r => ({ classId: r.classId, termId: r.termId }))];
+	if (ids.length === 1 && rows.length === 1) keys.push(...(spec.alsoClassIds ?? []).map(classId => ({ classId, termId: rows[0].termId })));
+	await acquire(db, "shared", keys);
+	return rows;
 }
 
-/** Enrolments of some students in one term are changed together (closing a term): the classes they are in now. */
+/** One enrolment row, then its current and destination classes (see lockEnrolmentRowsThenSharedSources). Null when the row does not exist. */
+export async function lockReportSourcesSharedForEnrolment(db: LockDb, enrolmentId: string, alsoClassIds: string[] = []): Promise<LockedEnrolment | null> {
+	return (await lockEnrolmentRowsThenSharedSources(db, { ids: [enrolmentId], alsoClassIds }))[0] ?? null;
+}
+
+/** The active enrolments of some students in one term are changed together (closing a term): those rows, then the classes they are in. */
 export async function lockReportSourcesSharedForEnrolments(db: LockDb, termId: string, studentIds: string[]): Promise<void> {
-	await lockReportSourcesSharedForSources(db, { completing: { termId, studentIds } });
+	await lockEnrolmentRowsThenSharedSources(db, { completing: { termId, studentIds } });
 }
 
-/** Several kinds of key for ONE transaction, merged and locked in a single canonical pass (a promotion: new-term classes and the classes being closed). */
+/** Explicit keys merged with the classes of students being closed (a promotion), rows first. */
 export async function lockReportSourcesSharedForSources(db: LockDb, sources: { keys?: ReportSourceKey[]; completing?: { termId: string; studentIds: string[] } }): Promise<void> {
-	const all: ReportSourceKey[] = [...(sources.keys ?? [])];
-	const c = sources.completing;
-	if (c && c.studentIds.length > 0)
-		all.push(...await db.$queryRaw<ReportSourceKey[]>(Prisma.sql`SELECT "classId", "termId" FROM "Enrolment" WHERE "termId" = ${c.termId} AND "studentId" = ANY(${[...new Set(c.studentIds)]}::text[])`));
-	await acquire(db, "shared", all);
+	await lockEnrolmentRowsThenSharedSources(db, sources);
+}
+
+/**
+ * The lock state of ONE transaction that changes enrolments. It makes the order above hard to violate: every enrolment row it will need must
+ * be locked while it holds no source lock yet; once any source lock is held, a row that was not already locked here is refused (an Error,
+ * a programming mistake, never a retry or a caught 40P01). Rows locked once are reused by update/move instead of being locked again.
+ */
+export class EnrolmentLockOrder {
+	private sourceHeld = false;
+	private readonly rows = new Map<string, LockedEnrolment | null>();
+	private readonly covered = new Set<string>();   // class ids locked together with a cached row (its own and its destination)
+	constructor(private readonly db: LockDb) {}
+
+	/** Source keys with no row (seat counts for a new enrolment, imports). Allowed at any time. */
+	async shared(keys: ReportSourceKey[]): Promise<void> { await lockReportSourcesShared(this.db, keys); this.sourceHeld = true; }
+
+	/** One row and its complete key set (current + destination). Cached: asking again for the same row returns the locked row. */
+	async enrolment(id: string, alsoClassIds: string[] = []): Promise<LockedEnrolment | null> {
+		if (this.rows.has(id)) {
+			const have = this.rows.get(id) ?? null;
+			for (const classId of alsoClassIds) if (!this.covered.has(`${id}:${classId}`)) throw new Error(`P5-02: class ${classId} was not part of the lock set taken with enrolment ${id}; name every destination in the FIRST lockEnrolment call`);
+			return have;
+		}
+		this.assertNoSourceHeld();
+		const row = await lockReportSourcesSharedForEnrolment(this.db, id, alsoClassIds);
+		this.rows.set(id, row); this.sourceHeld = true;
+		for (const classId of [...alsoClassIds, ...(row ? [row.classId] : [])]) this.covered.add(`${id}:${classId}`);
+		return row;
+	}
+
+	/** Several rows (the active enrolments of `students` in a term) plus extra keys, all rows first. */
+	async sources(spec: { keys?: ReportSourceKey[]; completing?: { termId: string; studentIds: string[] } }): Promise<void> {
+		this.assertNoSourceHeld();
+		for (const r of await lockEnrolmentRowsThenSharedSources(this.db, spec)) this.rows.set(r.id, r);
+		this.sourceHeld = true;
+	}
+
+	/** The students' enrolments in `termId` that are about to be closed. Rows already locked by sources() are reused; anything else must come first. */
+	async completing(termId: string, studentIds: string[]): Promise<void> {
+		if (this.sourceHeld) {
+			const rows = await this.db.$queryRaw<Array<{ id: string }>>(Prisma.sql`SELECT "id" FROM "Enrolment" WHERE "termId" = ${termId} AND "studentId" = ANY(${[...new Set(studentIds)]}::text[]) AND "status" = 'active'`);
+			for (const r of rows) if (!this.rows.has(r.id)) throw new Error(`P5-02: enrolment ${r.id} would be locked after a source lock; lock it first (tx.lockSources / tx.lockEnrolment)`);
+			return;
+		}
+		await this.sources({ completing: { termId, studentIds } });
+	}
+
+	private assertNoSourceHeld() { if (this.sourceHeld) throw new Error("P5-02: an enrolment row must be locked before any source lock in the same transaction (row locks first, then the complete key set)"); }
 }
 
 /* ── release: EXCLUSIVE ── */

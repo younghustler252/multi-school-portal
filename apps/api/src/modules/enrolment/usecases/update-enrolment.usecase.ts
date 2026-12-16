@@ -58,8 +58,11 @@ export class UpdateEnrolmentUseCase {
         const needsSeat = "classId" in data || data.status === "active";
         const cls = needsSeat ? await d.classRepository.findClassById(targetClassId) : null;
         const saved = await d.enrolmentRepository.transaction(async tx => {
+            // The row first, with the destination: nothing else is locked or counted before this (P5-02). What was read above may be stale, so
+            // the row as it is NOW decides: a changed class, term or status means someone else got there first.
+            const row = await tx.lockEnrolment(id, "classId" in data ? targetClassId : undefined);
+            if (row && (row.classId !== enrolment.classId || row.termId !== enrolment.termId || row.status !== enrolment.status)) throw enrolmentErrors.changedMeanwhile();
             if (needsSeat) {
-                await tx.lockSources({ keys: [{ classId: enrolment.classId, termId: enrolment.termId }, { classId: targetClassId, termId: enrolment.termId }] });
                 const enrolled = await tx.lockAndCount(targetClassId, enrolment.termId);
                 if (wouldOverflow(cls?.capacity, enrolled, 1)) throw enrolmentErrors.classFull({ capacity: cls!.capacity!, enrolled, requested: 1 });
             }
