@@ -248,7 +248,15 @@ exports.Prisma.InviteScalarFieldEnum = {
   acceptedAt: 'acceptedAt',
   revokedAt: 'revokedAt',
   expiresAt: 'expiresAt',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  phase: 'phase',
+  claimToken: 'claimToken',
+  claimedAt: 'claimedAt',
+  claimExpiresAt: 'claimExpiresAt',
+  claimAttempts: 'claimAttempts',
+  acceptedUserId: 'acceptedUserId',
+  completedAt: 'completedAt',
+  lastError: 'lastError'
 };
 
 exports.Prisma.PlanScalarFieldEnum = {
@@ -785,6 +793,13 @@ exports.Persona = exports.$Enums.Persona = {
   STAFF: 'STAFF',
   STUDENT: 'STUDENT',
   GUARDIAN: 'GUARDIAN'
+};
+
+exports.InvitePhase = exports.$Enums.InvitePhase = {
+  PENDING: 'PENDING',
+  CLAIMED: 'CLAIMED',
+  USER_READY: 'USER_READY',
+  COMPLETED: 'COMPLETED'
 };
 
 exports.SubscriptionStatus = exports.$Enums.SubscriptionStatus = {

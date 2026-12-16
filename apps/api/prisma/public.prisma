@@ -453,12 +453,33 @@ model Invite {
   expiresAt  DateTime
   createdAt  DateTime @default(now())
 
+  // R4.1.2A: durable acceptance state (R4.1.1 recovery design, section 6 and 8). Additive; the legacy `accepted`/`acceptedAt`
+  // pair stays authoritative for the legacy flow. Invariant maintained by every writer: accepted = true  <=>  phase = COMPLETED.
+  phase          InvitePhase @default(PENDING)
+  claimToken     String?     // fencing token of the current owner; never serialised to clients
+  claimedAt      DateTime?
+  claimExpiresAt DateTime?   // lease end, always written from the DATABASE clock (UTC)
+  claimAttempts  Int         @default(0)
+  acceptedUserId String?     // write-once; deliberately NOT a foreign key (see docs/backend/r4.1.2a-implementation-notes.md)
+  completedAt    DateTime?
+  lastError      String?     // short machine code only, never free text
+
   sentBy User @relation("InviteSender", fields: [sentById], references: [id])
 
   @@index([schoolId, email])
   @@index([roleId])
   @@index([roleKey])
   @@index([expiresAt])
+  @@index([phase, claimExpiresAt])
+}
+
+// Progress of one invitation acceptance. PENDING -> CLAIMED -> USER_READY -> COMPLETED; a claim may fall back
+// CLAIMED -> PENDING only while no user has been decided.
+enum InvitePhase {
+  PENDING
+  CLAIMED
+  USER_READY
+  COMPLETED
 }
 
 // ===== BILLING / SUBSCRIPTION MODULE =====

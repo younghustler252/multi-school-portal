@@ -39,6 +39,15 @@ export const authErrors = {
     inviteUsed:         () => new ForbiddenError("This invite has already been accepted", AuthCodes.INVITE_ALREADY_USED),
     inviteRevoked:      () => new ForbiddenError("This invite is no longer valid", AuthCodes.INVITE_REVOKED),
     alreadyMember:      () => new ConflictError("This person already has access to this school in that capacity"),
+
+    // R4.1.2A: invitation acceptance recovery. All 409: the request is well formed but conflicts with the invite's current state.
+    acceptInProgress:   () => new AppError("This invitation is being accepted right now. Please wait a moment and try again", 409, true, AuthCodes.ACCEPT_IN_PROGRESS),
+    acceptConflict:     () => new AppError("We could not complete this invitation right now. Please try again", 409, true, AuthCodes.ACCEPT_CONFLICT),
+    acceptAccountChanged: () => new AppError("Your account changed while the invitation was being accepted. Please try again", 409, true, AuthCodes.ACCEPT_ACCOUNT_CHANGED),
+    accountExistsSignInRequired: () => new AppError(
+        "An account already exists for this email. Use that account's existing password to accept this invitation, or sign in or reset your password first",
+        409, true, AuthCodes.ACCOUNT_EXISTS_SIGN_IN_REQUIRED),
+    acceptStateInconsistent: () => new AppError("This invitation cannot be completed automatically. Ask your administrator to send a new one", 409, true, AuthCodes.ACCEPT_STATE_INCONSISTENT),
     roleNotAllowed:     () => new ForbiddenError("You cannot grant a role with more access than you hold", AuthCodes.ROLE_NOT_ALLOWED),
     personaUnavailable: () => new ForbiddenError("That profile is not available for this account", AuthCodes.PERSONA_NOT_AVAILABLE),
     impersonationInvalid: () => new UnauthorizedError("Invalid or expired impersonation link", AuthCodes.IMPERSONATION_INVALID),

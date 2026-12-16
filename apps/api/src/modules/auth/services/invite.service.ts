@@ -59,7 +59,7 @@ export class InviteService {
         const invite = await this.invites.findByTokenHash(this.hash(rawToken));
         if (!invite || invite.schoolId !== hostSchoolId) throw authErrors.inviteInvalid();
         if (invite.revokedAt)             throw authErrors.inviteRevoked();
-        if (invite.accepted)              throw authErrors.inviteUsed();
+        if (invite.accepted || invite.phase === "COMPLETED") throw authErrors.inviteUsed();
         if (invite.expiresAt < new Date()) throw authErrors.inviteExpired();
         return invite;
     }
