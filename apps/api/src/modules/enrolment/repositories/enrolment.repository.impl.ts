@@ -1,5 +1,5 @@
 import { Prisma } from "../../../generated/tenant";
-import { lockReportSourcesShared, lockReportSourcesSharedForEnrolment, lockReportSourcesSharedForEnrolments } from "../../../infrastructure/database/report-source-lock";
+import { lockReportSourcesShared, lockReportSourcesSharedForEnrolment, lockReportSourcesSharedForSources, lockReportSourcesSharedForEnrolments } from "../../../infrastructure/database/report-source-lock";
 import { BaseTenantRepository } from "../../../infrastructure/repository/base.repository";
 import { EnrolmentMapper } from "../mappers/enrolment.mapper";
 import { EnrolmentEntity } from "../domain/enrolment.entity";
@@ -64,6 +64,7 @@ export class EnrolmentRepositoryImpl
 
     transaction<T>(work: (tx: EnrolmentTx) => Promise<T>): Promise<T> {
         return this.prisma.$transaction(async raw => work({
+            lockSources: sources => lockReportSourcesSharedForSources(raw, sources),
             lockAndCount: async (classId, termId) => { await lockReportSourcesShared(raw, [{ classId, termId }]); await lockClass(raw as any, classId); return activeInClass(raw as any, classId, termId); },
             create: async data => { await lockReportSourcesShared(raw, [{ classId: data.classId, termId: data.termId }]); return raw.enrolment.create({ data }); },
             createMany: async rows => {
@@ -71,9 +72,8 @@ export class EnrolmentRepositoryImpl
                 await raw.enrolment.createMany({ data: rows.map(r => ({ ...r, status: "active" as const })), skipDuplicates: true });
             },
             update: async (id, data) => {
-                const row = await lockReportSourcesSharedForEnrolment(raw, id);   // the row's current class and term
                 const target = (data as { classId?: string }).classId;
-                if (row && target) await lockReportSourcesShared(raw, [{ classId: target, termId: row.termId }]);   // and the class it moves to
+                await lockReportSourcesSharedForEnrolment(raw, id, target ? [target] : []);   // current and destination class as ONE sorted lock set
                 return raw.enrolment.update({ where: { id }, data: data as any });
             },
             completeActive: async (termId, studentIds) => {

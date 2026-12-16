@@ -13,9 +13,9 @@ One transaction-scoped PostgreSQL advisory lock per class and term:
 | Who | Lock | When |
 |---|---|---|
 | Anything that changes what a release reads (writers below) | `pg_advisory_xact_lock_shared` | first statement of the writer's transaction |
-| Release (`ReportCardReleaseService.release`) | `pg_advisory_xact_lock` (exclusive) | first DB statement of its transaction, one key per class and term it releases |
+| Release (`ReportCardReleaseService.release`) | `pg_advisory_xact_lock` (exclusive) | first step of its transaction: one read of the cards' class and term (key columns only), then all exclusive locks in canonical order, before any card or source read |
 
-Rules kept: `$executeRaw` only (the functions return void), never session-level, several keys always taken in sorted order. The key text exists in one file, `src/infrastructure/database/report-source-lock.ts`, which also exports `holdsReportSourceLock` (checks `pg_locks` for this backend). Release verifies it holds every lock after reading card state (`REPORT_CARD_SOURCE_LOCK_MISSING`, 409), and `ReportCardLifecycleService.releaseDrafts` refuses to run unless the exclusive lock is held, so a future caller cannot release unlocked.
+Rules kept: `$executeRaw` only (the functions return void), never session-level. Several keys are taken in one canonical order, **classId then termId, compared by code unit**: the full key set is resolved and de-duplicated first, then each lock is its own awaited statement over the sorted list (corrected in review P5-01, section 7; the first version used an `ORDER BY` inside a derived table, which does not guarantee the order volatile lock calls run in). A transaction takes every key it needs in its first lock call; later calls may only repeat keys already held. The key text exists in one file, `src/infrastructure/database/report-source-lock.ts`, which also exports `holdsReportSourceLock` (checks `pg_locks` for this backend). Release verifies it holds every lock after reading card state (`REPORT_CARD_SOURCE_LOCK_MISSING`, 409), and `ReportCardLifecycleService.releaseDrafts` refuses to run unless the exclusive lock is held, so a future caller cannot release unlocked.
 
 ### Fingerprint
 
@@ -28,8 +28,8 @@ Sorted text lines, three kinds: `<classSubjectId>@<publishedAt|none>` per visibl
 | `sheet-transition.usecase` (`transition`) | publish, lock, reopen, submit, approve a mark sheet | shared, class list and bands read after the lock |
 | `grades-sheets.repository.createSheet` | first creation of sheets for a class subject | shared, `createMany skipDuplicates` then re-read |
 | `class.repository.impl`: `assignSubject`, `updateClassSubject`, `removeSubject`, `clearManualOverride`, `createClassSubjects`, `seedTermAssignments` | class subjects | shared (by class subject ids, or by term) |
-| `enrolment.repository.impl`: `lockAndCount`, `create`, `createMany`, `update`, `completeActive` | class list | shared (row locked first; both classes when it moves) |
-| `student.repository.impl`: `lockAndCount`, `enrol`, `moveEnrolment`, reopen path | class list | shared (both classes when it moves) |
+| `enrolment.repository.impl`: `lockAndCount`, `create`, `createMany`, `update`, `completeActive` | class list | shared (row locked first; current and destination class as one sorted set when it moves) |
+| `student.repository.impl`: `lockAndCount`, `enrol`, `moveEnrolment`, reopen path | class list | shared (from and to class as one sorted set when it moves) |
 | `session.repository.impl.makeTermCurrent` | term roll-over | shared, term wide |
 
 Exempt, with reason recorded in the inventory: `term-rollover.ts` (runs only inside `makeTermCurrent`), `save-scores.usecase.ts` (draft sheets only; a draft is invisible to report cards), the lock file itself. Not source writers: `deleteClassIfUnused` (deletes only a class with no use), student name edits (see section 6).
@@ -83,8 +83,8 @@ Environment: PostgreSQL 16 and Redis 7 on localhost, `NODE_ENV=test`, test datab
 | Lock architecture | same, `source-lock.architecture.test.ts` | 27 / 27 pass |
 | HTTP | same, `report-cards.http.db.test.ts` | 22 / 22 pass |
 | Migration | same, `migration.db.test.ts` | 10 / 10 pass |
-| Whole report-card directory | same, `tests/report-cards/*.test.ts` | 212 tests, 212 pass, 0 fail (baseline before this piece: 132) |
-| Full API suite | `npm test` with `TZ=UTC PGTZ=UTC` | 2415 tests, 523 suites, 2415 pass, 0 fail, 0 skipped |
+| Whole report-card directory | same, `tests/report-cards/*.test.ts` | 212 tests, 212 pass, 0 fail (baseline before this piece: 132). After the P5-01 correction: see section 7 |
+| Full API suite | `npm test` with `TZ=UTC PGTZ=UTC` | 2415 tests, 523 suites, 2415 pass, 0 fail, 0 skipped (before P5-01; after: section 7) |
 | Typecheck | `npx tsc --noEmit -p .` | exit 0 |
 | Production build | `npx tsc -p . --outDir <temp>` | exit 0. `npm run build` was not run as written: its `prebuild` is `prisma generate`, which needs the blocked engine download (below). The generated client is committed, and CI checks it is current |
 | Connection budget | `npm run check:db-budget` | satisfied (committed 448, headroom 24) |
@@ -129,3 +129,46 @@ No new blocking defect was found in the R2.2 code. F-1 is a defect in code this 
 - CI has not run for these commits. After the push, the run URL has to be taken from GitHub Actions.
 - F-1 (notifications) to its owner.
 - Deferred, untouched: R2.3 Report Desk, R2.4 Template Studio and PDF archive, R0.6 and R0.7 workers, REM-009 and REM-011, Finance, Analytics, Auth, general frontend and API reconciliation.
+
+## 7. Review finding P5-01: deterministic multi-class lock ordering (correction to commit 09e202f)
+
+Source: `REPORT_CARDS_R2_2_PIECE_5_REVIEW_FOLLOWUP.md`. Finding accepted as written: a release that needs exclusive locks on classes A and B could deadlock with a move B to A, because the move took its two class locks in separate calls (current class first), and because the key rows were sorted only inside a derived table of a SELECT that calls a volatile lock function.
+
+### Changes
+
+| Where | Change |
+|---|---|
+| `report-source-lock.ts` | one `acquire(db, mode, keys)`: de-duplicate, sort by `compareReportSourceKeys` (classId, then termId, code-unit compare), then one awaited `$executeRaw` per key. `lockStatement` and its derived-table `ORDER BY` are gone. Key text still built only here. Keys that come from rows (class subjects, cards, enrolments, a whole term) are read first, then locked through `acquire`. New exports: `canonicalReportSourceKeys`, `compareReportSourceKeys`, `lockReportSourcesExclusive`, `lockReportSourcesSharedForSources` (merges explicit keys with the classes of students being closed) |
+| `lockReportSourcesSharedForEnrolment(db, id, alsoClassIds)` | row is locked `FOR UPDATE` first, then the current and destination classes are locked as one sorted set |
+| `EnrolmentRepositoryImpl.update`, `StudentRepositoryImpl.moveEnrolment` | one call with the destination, no separate second lock call |
+| Same split pattern, found by reviewing every caller | a transaction that took one class lock in `lockAndCount` and another class in a later call could still invert the order. New `tx.lockSources(...)` takes all classes first, and is called first in: `update-enrolment.usecase` (current and target), `transfer-student.usecase` (from and to), `promotion.usecases` (new-term classes and the classes being closed, in different terms). Student import already locked its classes sorted, in one term, and still does |
+| Release | unchanged in meaning: the exclusive locks are all held, in canonical order, before any card or source read. The one read before them is the cards' class and term (key columns), which is how the keys are known. `holdsReleaseLock` still checks every class the cards turn out to be in |
+
+Cost: a whole-term lock (term roll-over) is now one statement per class instead of one for all. It runs once per roll-over.
+
+### Regression tests (`source-lock.ordering.db.test.ts`, 12 tests; independent connections, `pg_locks` as the barrier, no sleep as synchronisation, 20 s guard only)
+
+| Test | What it proves |
+|---|---|
+| canonical order (no database) | sorted, de-duplicated, code-unit order |
+| 4 tests: both production move paths x both directions, against a connection holding the lower exclusive lock | the move waits on the lowest key and **holds no source lock while waiting**; the releaser's next step (higher key) is granted at once; after commit the move completes and the student is in the destination class. This is the old cycle, reproduced deterministically |
+| two shared multi-key acquisitions in opposite input order | both wait on the same lowest key, neither holds anything, both complete |
+| two exclusive multi-key acquisitions in opposite input order | the second never holds the higher key while waiting |
+| move while a release already holds both locks | the move waits, then proceeds after the release commits |
+| 4 tests: the PRODUCTION release over two classes racing a production move (both paths, both directions) | no deadlock (40P01), both finish, and the result is serialized: all six cards released, or all six refused as stale |
+
+The existing single-class writer-first and release-first cases are unchanged and still pass. Mutation check: with the sort removed from `canonicalReportSourceKeys`, 6 of the 12 new tests fail. The lock file was restored. The architecture suite gained three checks (sequential awaited acquisition and no unordered SELECT; the move passes its destination to the enrolment lock call and has no second call; `lockSources` comes first in the three multi-class use cases).
+
+### Local verification after the correction (all LOCAL; CI: `gh run list` for the branch returned no run, so there is no CI result for either commit)
+
+| Check | Result |
+|---|---|
+| concurrency + ordering + architecture files | 63 tests, 63 pass, 0 fail |
+| `tests/report-cards/*.test.ts` | 227 tests, 227 pass, 0 fail, 0 skipped |
+| full API suite, `npm test`, `TZ=UTC PGTZ=UTC` | 2430 tests, 525 suites, 2430 pass, 0 fail, 0 skipped |
+| `npx tsc --noEmit -p .` | exit 0 |
+| production build, `npx tsc -p . --outDir <temp>` | exit 0 (`npm run build` not run as written: `prebuild` is `prisma generate`) |
+| `npm run check:db-budget` | satisfied (committed 448, headroom 24) |
+| `npx prisma validate`, `npx prisma migrate status` | **still BLOCKED**: schema engine download refused with HTTP 403. Not a pass. Drift unverified |
+
+Unchanged: the R0.2 fail-closed tenant migration gate is not proven. No live tenant migration was run. No PR, merge or rebase.

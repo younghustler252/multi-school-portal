@@ -94,9 +94,27 @@ export function wire(opts: { pauseInRelease?: () => Promise<void>; policy?: "fla
 export const gradesAccess = (perms: Record<string, string> = { "grades.approve": "ALL", "grades.publish": "ALL", "grades.reopen": "ALL" }) =>
 	new Access("school", "user-admin", "m1", "STAFF", "admin-staff", new Set(), false, new Map(Object.entries(perms)) as any);
 
-export async function generateCards(s: Source, t: ReturnType<typeof wire>) {
-	await s.school.run(() => t.generate.execute({ classId: s.classId }, "sch", admin(), { userId: "teacher-1" }, NOW));
-	return s.school.run(async () => (await db().reportCard.findMany({ where: { termId: s.termId }, orderBy: { id: "asc" }, select: { id: true } })).map((c: any) => c.id as string));
+export async function generateCards(s: Source, t: ReturnType<typeof wire>, classId = s.classId) {
+	await s.school.run(() => t.generate.execute({ classId }, "sch", admin(), { userId: "teacher-1" }, NOW));
+	return s.school.run(async () => (await db().reportCard.findMany({ where: { termId: s.termId, classId }, orderBy: { id: "asc" }, select: { id: true } })).map((c: any) => c.id as string));
+}
+
+/** A second class of the same term with its own three students, Maths and a published sheet, so a release can span two classes. */
+export async function addClass(s: Source, name: string, sheetId: string): Promise<{ classId: string; students: Source["students"]; enrolments: Source["enrolments"] }> {
+	return s.school.run(async () => {
+		const d = db();
+		const cls = await d.class.create({ data: { name, level: "JSS", branchId: s.branchId } });
+		const mathsSubject = (await d.classSubject.findUniqueOrThrow({ where: { id: s.maths.csId } })).subjectId as string;
+		const students = {} as Source["students"], enrolments = {} as Source["enrolments"];
+		for (const key of ["a", "b", "c"] as const) {
+			const st = await d.student.create({ data: { firstName: `${name}${key}`, lastName: "Pupil", branchId: s.branchId } });
+			students[key] = st.id;
+			enrolments[key] = (await d.enrolment.create({ data: { studentId: st.id, classId: cls.id, termId: s.termId, status: "active" } })).id;
+		}
+		const maths = await d.classSubject.create({ data: { classId: cls.id, subjectId: mathsSubject, staffId: s.staffId, termId: s.termId } });
+		await seedSheet(sheetId, maths.id, s.termId, students, "published", new Date("2026-10-01T10:00:00Z"));
+		return { classId: cls.id as string, students, enrolments };
+	});
 }
 
 export const releaseAll = (s: Source, t: ReturnType<typeof wire>, ids: string[]) =>

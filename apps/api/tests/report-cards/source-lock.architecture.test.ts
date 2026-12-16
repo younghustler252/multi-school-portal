@@ -21,7 +21,31 @@ describe("report source writers: architecture", () => {
 		const body = bodyOf(read("src/modules/report-cards/services/report-card-release.service.ts"), "return this.tx(async () =>")!;
 		const lock = body.indexOf("lockSourcesForRelease("), firstRead = body.search(/\b(cardStates|snapshotFor|currentFingerprint|findMany|lockCards)\(/);
 		assert.ok(lock > 0 && lock < firstRead, "lockSourcesForRelease must come before the first read");
-		assert.match(read("src/infrastructure/database/report-source-lock.ts"), /lockStatement\("exclusive"/);
+		assert.match(read("src/infrastructure/database/report-source-lock.ts"), /acquire\(db, "exclusive"/);
+	});
+
+	it("multi-key locks are taken one awaited statement at a time over a canonically sorted key list, never by an unordered SELECT over a subquery", () => {
+		const src = read("src/infrastructure/database/report-source-lock.ts");
+		const body = bodyOf(src, "async function acquire")!;
+		assert.match(body, /for \(const k of canonicalReportSourceKeys\(keys\)\)\s*\n?\s*await db\.\$executeRaw/);
+		assert.ok(!/FROM \(SELECT DISTINCT|ORDER BY 1, 2/.test(src), "no lock function is invoked from an unordered outer SELECT");
+		assert.match(src, /export const compareReportSourceKeys/);
+	});
+
+	it("an enrolment move takes its current and destination class as ONE lock set (EnrolmentRepositoryImpl.update and StudentRepositoryImpl.moveEnrolment)", () => {
+		const enrol = bodyOf(read("src/modules/enrolment/repositories/enrolment.repository.impl.ts"), "update: async (id, data)")!;
+		const stud = bodyOf(read("src/modules/students/repositories/student.repository.impl.ts"), "moveEnrolment: async")!;
+		for (const [name, b] of [["enrolment update", enrol], ["student moveEnrolment", stud]] as const) {
+			assert.match(b, /lockReportSourcesSharedForEnrolment\(raw, \w+, /, `${name}: destination passed to the enrolment lock call`);
+			assert.ok(!/lockReportSourcesShared\(/.test(b), `${name}: no second, separate lock call for the destination class`);
+		}
+	});
+
+	it("a use case that touches several classes takes all their locks first (update class, transfer, promotion)", () => {
+		const first = (file: string, anchor: string) => { const src = read(file), at = src.indexOf(anchor); assert.ok(at >= 0, `${file}: anchor`); const b = src.slice(at); const lock = b.indexOf("lockSources("), other = b.search(/\blockAndCount\(|\.update\(|\.moveEnrolment\(|\.createMany\(/); assert.ok(lock >= 0 && lock < other, `${file}: lockSources before the first class-touching call`); };
+		first("src/modules/enrolment/usecases/update-enrolment.usecase.ts", "enrolmentRepository.transaction(async tx =>");
+		first("src/modules/students/usecases/transfer-student.usecase.ts", "const m = plan.moveEnrolment;");
+		first("src/modules/enrolment/usecases/promotion.usecases.ts", "enrolmentRepository.transaction(async tx =>");
 	});
 
 	it("the advisory-lock functions are called with $executeRaw (they return void), never $queryRaw", () => {

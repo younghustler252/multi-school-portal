@@ -134,6 +134,7 @@ export class PromoteStudentsUseCase {
         const graduatedAt = new Date();
 
         await d.enrolmentRepository.transaction(async tx => {
+            await tx.lockSources({ keys: [...incoming.keys()].map(classId => ({ classId, termId: dto.newTermId })), completing: { termId: dto.currentTermId, studentIds: closing } });
             const full: Array<{ name: string; capacity: number; enrolled: number; incoming: number }> = [];
             for (const classId of [...incoming.keys()].sort()) {
                 const enrolled = await tx.lockAndCount(classId, dto.newTermId);

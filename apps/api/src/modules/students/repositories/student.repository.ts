@@ -60,6 +60,8 @@ export type StudentRow = Prisma.StudentGetPayload<object>;
 
 /** The few writes an admission or an import needs inside its one transaction. */
 export interface StudentTx {
+    /** Takes the report source locks of every class this transaction will touch, in one sorted pass. Call it FIRST when more than one class is involved. */
+    lockSources(keys: Array<{ classId: string; termId: string }>): Promise<void>;
     /** Locks the class row and returns how many students hold a place in the term. */
     lockAndCount(classId: string, termId: string): Promise<number>;
     /** Saves the student. Without an admission number in `data`, `generate` makes the next free one inside this transaction. */

@@ -74,6 +74,7 @@ export class StudentRepositoryImpl extends BaseTenantRepository<StudentEntity> i
 
     transaction<T>(work: (tx: StudentTx) => Promise<T>, limits = { maxWait: 5000, timeout: 30000 }): Promise<T> {
         return this.prisma.$transaction(async raw => work({
+            lockSources: async keys => lockReportSourcesShared(raw, keys),
             lockAndCount: async (classId, termId) => { await lockReportSourcesShared(raw, [{ classId, termId }]); await lockClass(raw as any, classId); return activeInClass(raw as any, classId, termId); },
             createStudent: async (data, generate) => raw.student.create({ data: { ...(data as any), admissionNumber: (data as any).admissionNumber ?? await generate(raw) } }),
             enrol: async (studentId, classId, termId) => { await lockReportSourcesShared(raw, [{ classId, termId }]); await raw.enrolment.create({ data: { studentId, classId, termId, status: "active" } }); },
@@ -81,8 +82,7 @@ export class StudentRepositoryImpl extends BaseTenantRepository<StudentEntity> i
             moveBranch: async (studentId, fromBranchId, toBranchId) =>
                 (await raw.student.updateMany({ where: { id: studentId, branchId: fromBranchId, graduatedAt: null }, data: { branchId: toBranchId } })).count === 1,
             moveEnrolment: async (enrolmentId, fromClassId, toClassId) => {
-                const row = await lockReportSourcesSharedForEnrolment(raw, enrolmentId);   // the class list of BOTH classes changes
-                if (row) await lockReportSourcesShared(raw, [{ classId: fromClassId, termId: row.termId }, { classId: toClassId, termId: row.termId }]);
+                await lockReportSourcesSharedForEnrolment(raw, enrolmentId, [fromClassId, toClassId]);   // the class list of BOTH classes changes: one sorted lock set
                 return (await raw.enrolment.updateMany({ where: { id: enrolmentId, classId: fromClassId, status: "active" }, data: { classId: toClassId } })).count === 1;
             },
             recordTransfer: data => raw.studentBranchTransfer.create({ data: data as any }),

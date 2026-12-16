@@ -22,7 +22,8 @@ import { Prisma } from "../../generated/tenant";
 |   - The key text is built in SQL, here and nowhere else. Never rebuild 'report-sources:' in another module.
 |   - pg_advisory_xact_lock* return void: they are called with $executeRaw, never $queryRaw (the pg driver adapter cannot read a void column).
 |   - Locks are transaction-scoped. There is no session-level lock and no unlock. Call these inside withTenantTransaction / $transaction.
-|   - Several keys are always taken in sorted order, so two callers cannot deadlock on each other.
+|   - Several keys are taken in ONE canonical order (classId, then termId; code-unit compare), each as its own awaited statement.
+|   - A transaction takes every key it needs in its FIRST lock call (or one lockReportSourcesSharedForSources call); later calls only repeat held keys.
 |
 | NEW SOURCE WRITER? Take the shared lock first, then add the entry point to tests/report-cards/source-writers.inventory.ts.
 | The architecture test (tests/report-cards/source-lock.architecture.test.ts) fails for a writer that is missing from the inventory.
@@ -38,65 +39,91 @@ export type LockDb = Pick<Prisma.TransactionClient, "$executeRaw" | "$queryRaw">
 type Mode = "shared" | "exclusive";
 const fn = (mode: Mode) => Prisma.raw(mode === "shared" ? "pg_advisory_xact_lock_shared" : "pg_advisory_xact_lock");
 
-/** The one place the key is built. `source` yields rows (class_id, term_id); they are de-duplicated and locked in sorted order. */
-function lockStatement(mode: Mode, source: Prisma.Sql): Prisma.Sql {
-	return Prisma.sql`SELECT ${fn(mode)}(hashtextextended('${Prisma.raw(REPORT_SOURCE_LOCK_PREFIX)}' || k.class_id || ':' || k.term_id, 0)) FROM (SELECT DISTINCT s.class_id, s.term_id FROM (${source}) s ORDER BY 1, 2) k`;
+/** THE canonical order of every multi-key acquisition: classId, then termId, compared by code unit (not by database collation). */
+export const compareReportSourceKeys = (a: ReportSourceKey, b: ReportSourceKey) => (a.classId < b.classId ? -1 : a.classId > b.classId ? 1 : a.termId < b.termId ? -1 : a.termId > b.termId ? 1 : 0);
+
+/** Distinct keys in canonical order. */
+export function canonicalReportSourceKeys(keys: ReportSourceKey[]): ReportSourceKey[] {
+	const seen = new Map<string, ReportSourceKey>();
+	for (const k of keys) if (k.classId && k.termId) seen.set(`${k.classId}\u0000${k.termId}`, { classId: k.classId, termId: k.termId });
+	return [...seen.values()].sort(compareReportSourceKeys);
 }
 
-const dedupe = (keys: ReportSourceKey[]) => {
-	const seen = new Map<string, ReportSourceKey>();
-	for (const k of keys) if (k.classId && k.termId) seen.set(`${k.classId}\u0000${k.termId}`, k);
-	return [...seen.values()];
-};
+/**
+ * The one place the key is built, and the one place locks are taken. The complete key set is resolved and sorted first, then each lock is
+ * its own awaited statement, so the order of acquisition is the order of the sorted list. A single SELECT over an ordered subquery would
+ * NOT guarantee that volatile lock calls run in that order. Acquiring a key this transaction already holds in the same mode never waits.
+ */
+async function acquire(db: LockDb, mode: Mode, keys: ReportSourceKey[]): Promise<void> {
+	for (const k of canonicalReportSourceKeys(keys))
+		await db.$executeRaw(Prisma.sql`SELECT ${fn(mode)}(hashtextextended('${Prisma.raw(REPORT_SOURCE_LOCK_PREFIX)}' || ${k.classId}::text || ':' || ${k.termId}::text, 0))`);
+}
 
 /* ── writers: SHARED ── */
 
-/** Source writers that know the class and term (a sheet, a class subject being created, an enrolment being created). */
+/**
+ * Source writers that know the class and term (a sheet, a class subject being created, an enrolment being created).
+ * RULE: one transaction takes ALL the keys it will need in its FIRST lock call. A later call may only repeat keys already held, because
+ * a key that sorts before one already held would break the global order (use lockReportSourcesSharedForSources to combine key kinds).
+ */
 export async function lockReportSourcesShared(db: LockDb, keys: ReportSourceKey[]): Promise<void> {
-	const list = dedupe(keys);
-	if (list.length === 0) return;
-	await db.$executeRaw(lockStatement("shared", Prisma.sql`SELECT * FROM unnest(${list.map(k => k.classId)}::text[], ${list.map(k => k.termId)}::text[]) AS t(class_id, term_id)`));
+	await acquire(db, "shared", keys);
 }
 
-/** Source writers that only know class subjects (update, remove, first sheet): their class and term are read in the same statement that locks them. */
+/** Source writers that only know class subjects (update, remove, first sheet). */
 export async function lockReportSourcesSharedForClassSubjects(db: LockDb, classSubjectIds: string[]): Promise<void> {
 	const ids = [...new Set(classSubjectIds)];
 	if (ids.length === 0) return;
-	await db.$executeRaw(lockStatement("shared", Prisma.sql`SELECT "classId" AS class_id, "termId" AS term_id FROM "ClassSubject" WHERE "id" = ANY(${ids}::text[])`));
+	await acquire(db, "shared", await db.$queryRaw<ReportSourceKey[]>(Prisma.sql`SELECT "classId", "termId" FROM "ClassSubject" WHERE "id" = ANY(${ids}::text[])`));
 }
 
 /** A whole term for every class (term roll-over, seeding a term). */
 export async function lockReportSourcesSharedForTerm(db: LockDb, termId: string): Promise<void> {
-	await db.$executeRaw(lockStatement("shared", Prisma.sql`SELECT "id" AS class_id, ${termId}::text AS term_id FROM "Class"`));
+	const rows = await db.$queryRaw<Array<{ classId: string }>>(Prisma.sql`SELECT "id" AS "classId" FROM "Class"`);
+	await acquire(db, "shared", rows.map(r => ({ classId: r.classId, termId })));
 }
 
 /**
- * One enrolment is changed (status, class). The enrolment row is locked FIRST so its class cannot change under us, then the lock of its
- * class and term is taken. Returns the class and term so the caller may lock the class it moves to as well.
+ * One enrolment is changed (status, class). The enrolment row is locked FIRST so its class cannot change under us. Then its current
+ * class/term and every class it moves to (`alsoClassIds`, same term) are locked TOGETHER, in canonical order. Returns the current class and term.
  */
-export async function lockReportSourcesSharedForEnrolment(db: LockDb, enrolmentId: string): Promise<ReportSourceKey | null> {
+export async function lockReportSourcesSharedForEnrolment(db: LockDb, enrolmentId: string, alsoClassIds: string[] = []): Promise<ReportSourceKey | null> {
 	const rows = await db.$queryRaw<ReportSourceKey[]>(Prisma.sql`SELECT "classId", "termId" FROM "Enrolment" WHERE "id" = ${enrolmentId} FOR UPDATE`);
 	if (rows.length === 0) return null;
-	await lockReportSourcesShared(db, [rows[0]]);
+	await acquire(db, "shared", [rows[0], ...alsoClassIds.map(classId => ({ classId, termId: rows[0].termId }))]);
 	return rows[0];
 }
 
 /** Enrolments of some students in one term are changed together (closing a term): the classes they are in now. */
 export async function lockReportSourcesSharedForEnrolments(db: LockDb, termId: string, studentIds: string[]): Promise<void> {
-	if (studentIds.length === 0) return;
-	await db.$executeRaw(lockStatement("shared", Prisma.sql`SELECT "classId" AS class_id, "termId" AS term_id FROM "Enrolment" WHERE "termId" = ${termId} AND "studentId" = ANY(${[...new Set(studentIds)]}::text[])`));
+	await lockReportSourcesSharedForSources(db, { completing: { termId, studentIds } });
+}
+
+/** Several kinds of key for ONE transaction, merged and locked in a single canonical pass (a promotion: new-term classes and the classes being closed). */
+export async function lockReportSourcesSharedForSources(db: LockDb, sources: { keys?: ReportSourceKey[]; completing?: { termId: string; studentIds: string[] } }): Promise<void> {
+	const all: ReportSourceKey[] = [...(sources.keys ?? [])];
+	const c = sources.completing;
+	if (c && c.studentIds.length > 0)
+		all.push(...await db.$queryRaw<ReportSourceKey[]>(Prisma.sql`SELECT "classId", "termId" FROM "Enrolment" WHERE "termId" = ${c.termId} AND "studentId" = ANY(${[...new Set(c.studentIds)]}::text[])`));
+	await acquire(db, "shared", all);
 }
 
 /* ── release: EXCLUSIVE ── */
 
+/** Exclusive locks on known keys, in canonical order (the same acquisition as the release; used by tooling and tests that act like a release). */
+export async function lockReportSourcesExclusive(db: LockDb, keys: ReportSourceKey[]): Promise<void> {
+	await acquire(db, "exclusive", keys);
+}
+
 /**
- * The release transaction's FIRST statement. It resolves the class and term of the requested report cards and takes their exclusive locks
- * in one statement (sorted), so no readiness, fingerprint or card read comes before the lock. Cards without a class cannot be released and are skipped.
+ * The release transaction's FIRST statement. It resolves the class and term of the requested report cards (key columns only, nothing else
+ * is read) and takes ALL their exclusive locks in canonical order, so no readiness, fingerprint or card read comes before the lock.
+ * Cards without a class cannot be released and are skipped.
  */
 export async function lockReportSourcesExclusiveForCards(db: LockDb, cardIds: string[]): Promise<void> {
 	const ids = [...new Set(cardIds)];
 	if (ids.length === 0) return;
-	await db.$executeRaw(lockStatement("exclusive", Prisma.sql`SELECT "classId" AS class_id, "termId" AS term_id FROM "ReportCard" WHERE "id" = ANY(${ids}::text[]) AND "classId" IS NOT NULL`));
+	await acquire(db, "exclusive", await db.$queryRaw<ReportSourceKey[]>(Prisma.sql`SELECT "classId", "termId" FROM "ReportCard" WHERE "id" = ANY(${ids}::text[]) AND "classId" IS NOT NULL`));
 }
 
 /**

@@ -48,6 +48,7 @@ export class TransferStudentUseCase {
             if (!(await tx.moveBranch(studentId, student.branchId, toBranch.id))) throw studentErrors.transferConflict();
             if (plan.moveEnrolment) {
                 const m = plan.moveEnrolment;
+                await tx.lockSources([{ classId: m.fromClassId, termId: term!.id }, { classId: m.toClassId, termId: term!.id }]);
                 const enrolled = await tx.lockAndCount(m.toClassId, term!.id);
                 if (wouldOverflow(targetClass!.capacity, enrolled, 1)) throw studentErrors.transferClassFull(targetClass!.name);
                 if (!(await tx.moveEnrolment(m.enrolmentId, m.fromClassId, m.toClassId))) throw studentErrors.transferConflict();

@@ -59,6 +59,7 @@ export class UpdateEnrolmentUseCase {
         const cls = needsSeat ? await d.classRepository.findClassById(targetClassId) : null;
         const saved = await d.enrolmentRepository.transaction(async tx => {
             if (needsSeat) {
+                await tx.lockSources({ keys: [{ classId: enrolment.classId, termId: enrolment.termId }, { classId: targetClassId, termId: enrolment.termId }] });
                 const enrolled = await tx.lockAndCount(targetClassId, enrolment.termId);
                 if (wouldOverflow(cls?.capacity, enrolled, 1)) throw enrolmentErrors.classFull({ capacity: cls!.capacity!, enrolled, requested: 1 });
             }

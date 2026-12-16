@@ -46,6 +46,8 @@ export interface IEnrolmentRepository {
 
 export type EnrolmentRow = Prisma.EnrolmentGetPayload<object>;
 export interface EnrolmentTx {
+    /** Takes the report source locks of every class this transaction will touch, in one sorted pass. Call it FIRST when more than one class/term is involved. */
+    lockSources(sources: { keys?: Array<{ classId: string; termId: string }>; completing?: { termId: string; studentIds: string[] } }): Promise<void>;
     /** Locks the class row (a second request for the same class waits) and returns how many students hold a seat in the term. */
     lockAndCount(classId: string, termId: string): Promise<number>;
     create(data: { studentId: string; classId: string; termId: string; status: "active" }): Promise<EnrolmentRow>;
