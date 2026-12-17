@@ -1,0 +1,47 @@
+# R2.3 Piece 1: Report-level review lifecycle
+
+Commit `a9fdf77` on `feature/report-cards-r2.3`. Decisions implemented: G1 (option B), PD-1 (one stage), PD-4 (default allow and flag, school-enforceable), G2 (recall), G3 (clarification). No route, permission, role template, release or read-model change: those are pieces 2 to 5.
+
+## What changed
+
+| Area | Change |
+|---|---|
+| Migration `20261217090000_report_card_returned_is_history` | `returned` leaves the open set (one-open-revision index and pointer check) and has no way out (`returned -> draft` removed). `submitted -> draft` (recall) may clear `contentHash`. Clears an `openRevisionId` that names a returned revision (no row in any school today). Changes no revision, action or release row. SQL only: `tenant.prisma` and the generated client are untouched |
+| Domain | `TRANSITIONS.returned = []`, `OPEN_STATUSES` without returned. New `domain/review-policy.ts` (pure): claimer, effective approvals, separation rule, clarification bounds, the setting definition |
+| Lifecycle service | New methods `submit`, `claim`, `approve`, `returnForCorrection`, `correct`, `recall`, `clarify`. Each runs in one tenant transaction, locks the card row first, reads the status after the lock, moves with a compare-and-set, and appends its `ReportCardAction` and audit event in the same transaction |
+| Setting (PD-4) | `report_cards.strict_separation`, boolean, default off, registered in the existing school-preferences engine (`PUT /preferences`, `school_settings.manage`, audited with old and new value). No schema change was needed |
+| Repository | `actionsOf(revisionId)`, `refersToActionId` on appended actions, `submittedById/At` and `approvedById/At` on `RevisionRow` |
+| R2.2 code and tests that encoded "returned reopens" | Backfill reconcile open-status list, and the `revision-lifecycle`, `revision-integrity` and `migration` tests, updated |
+
+## Rules as built
+
+- **submit**: draft with generated content only; stamps `contentHash` and `submittedBy/At`; the revision is frozen from that update on (the database refuses edits).
+- **claim**: `submitted -> under_review`; needs `report_cards.review`; refused for the submitter when strict separation is on.
+- **approve**: `under_review -> approved`; only the reviewer who claimed it; strict separation re-checked at approval; **never releases** (no release row, no pointer to released). A self-approval (default policy) is recorded in the audit event as `separationOfDuties: self_approval` and is derivable from the record (`submittedById = approvedById`).
+- **return**: from `submitted` (any reviewer) or `under_review` (the claimer); reason required; appends an `invalidate` action naming each effective approval (none exist in the single-stage model, the code handles them); the revision stays `returned` with its content and hash; the card's open pointer is cleared.
+- **correct**: only when the latest revision is `returned` and nothing is open; creates revision n+1 (origin `correction`, `basedOnRevisionId` = the returned revision), copying its content as a draft. The returned revision is byte-for-byte unchanged.
+- **recall**: the submitter only, only while `submitted` (unclaimed); returns to an editable draft with the hash cleared. After a claim it is refused (`REPORT_CARD_ALREADY_CLAIMED`).
+- **clarify**: message on a `submitted` or `under_review` revision, stored in the action's `reason`; reviewers and the submitter may write; no status change; staff only (families read only released data).
+
+## Evidence (local, real PostgreSQL 16, `TZ=UTC`)
+
+| Check | Result |
+|---|---|
+| `review-lifecycle.db.test.ts` | 19 tests, 19 pass: freeze and hash, eligibility, claimer-only approve, approval is not a release, invalid transitions leave no partial write, return needs a reason, frozen returned revision and correction n+1, invalidate append-only, recall rules, claim-versus-recall race (20 rounds, exactly one winner each), SoD default and strict (including a setting turned on mid-review), clarification, audit-failure rollback for all six actions, family cannot read a non-released card in any review state |
+| `review-policy.test.ts` | 5 tests, 5 pass |
+| Updated `revision-integrity`, `migration`, `backfill`, `revision-lifecycle` tests | 57 pass in the targeted run, and green in the full suite |
+| Full API suite `npm test` | 2469 tests, 528 suites, 2469 pass, 0 fail, 0 cancelled, 0 skipped, 182.6 s |
+| `npx tsc --noEmit -p .` | exit 0 |
+| `npm run check:db-budget` | exit 0, committed 448, headroom 24 |
+
+Local only. **CI: not run** (no PR). **Prisma generate and validate: not run, still blocked here by the HTTP 403; not needed by this piece because no `tenant.prisma` change was made.** Migration drift is unverified. The new migration is exercised only by applying every tenant migration to a throwaway schema in the tests; nothing was run against a live tenant.
+
+## Limitations and findings for review
+
+1. **Approved but stale.** An approved revision whose class sources change afterwards is blocked at release as stale, and there is no approved-to-return path (the database guard and the approved decisions allow only `approved -> released or replaced`). It would need a decision, for example allowing the reviewer to return an approved, unreleased revision. Reported, not changed. Natural place: piece 4.
+2. **Claimer only.** Only the reviewer who claimed a revision can approve it or return it from `under_review`. If that reviewer is unavailable there is no reassignment. Another decision candidate; nothing was invented.
+3. **"Preparer" is the submitter** (`submittedById`), as in the PD-4 wording for strict separation. The user who generated or edited the draft is not constrained.
+4. **Strict separation covers claim and approve now.** The release check is added with the release work in piece 4, as the decision record requires.
+5. **Permission key and scope are piece 2.** The service checks `report_cards.review` through `Access.can`, which denies when the key is not granted, so the review methods are unusable by any role until piece 2 adds the key. Submit, recall, correct and the submitter's clarification rely on the caller (piece 3 use cases) to check `report_cards.generate` and class scope, as the existing generate and remark use cases do.
+6. The direct draft-to-released path still exists. It is removed in piece 4.
+7. The R2.2 migration `20261213090000` remains in the history and is reversed by `20261217090000`. No live school has applied either; R0.2 remains the hard rollout gate for both.
