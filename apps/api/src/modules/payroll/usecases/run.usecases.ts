@@ -1,4 +1,4 @@
-import { IPayrollRunRepository, IPayProfileRepository, ILoanRepository, IPayrollContextRepository, NewPayslip } from "../repositories/payroll.repositories";
+import { IPayrollRunRepository, IPayProfileRepository, ILoanRepository, IPayrollContextRepository, NewPayslip, RunSubject } from "../repositories/payroll.repositories";
 import { ILedgerAccountRepository } from "../../ledger/repositories/ledger-account.repository";
 import { PostingService } from "../../ledger/services/posting.service";
 import { RunMapper } from "../mappers/payroll.mapper";
@@ -43,8 +43,9 @@ class Base {
        If the run did NOT change underneath us the violation is a real fault and is rethrown untouched. The transaction has already rolled back. */
     /* R3.2 decision 1 (REM-040): approval only goes ahead if the run still matches the inputs it was calculated from. The calculation IS the snapshot (the stored
        payslips: amounts and lines), so it is recomputed from today's pay profiles and loans and compared, exactly; a pay profile version created after the calculation
-       (that is how bank details change) and a change in WHO is paid also count. Anything different: 409 PAYROLL_STALE_INPUTS, nothing is approved or recorded. */
-    protected async assertInputsUnchanged(run: PayrollRunEntity): Promise<void> {
+       (that is how bank details change) and a change in WHO is paid also count. Anything different: 409 PAYROLL_STALE_INPUTS, nothing is approved or recorded.
+       Call it inside the approval transaction after lockPayInputs: the profiles it returns are the ones it validated, and the only ones approval may freeze. */
+    protected async assertInputsUnchanged(run: PayrollRunEntity): Promise<Map<string, RunSubject>> {
         const d = this.d;
         const lastDay = lastDayOfMonth(run.periodYear, run.periodMonth);
         const subjects = await d.payProfileRepository.subjectsFor(parseDay(lastDay));
@@ -69,6 +70,7 @@ class Base {
             if (!same) changes.push({ staffId: sid, reason: "PAY_CHANGED" });
         }
         if (changes.length > 0) throw payrollErrors.staleInputs(changes);
+        return current;
     }
 
     protected async raceGuard<T>(run: PayrollRunEntity, fn: () => Promise<T>): Promise<T> {
@@ -191,7 +193,7 @@ export class SubmitRunUseCase extends Base {
 }
 
 /*
-| APPROVE (maker-checker: not the person who created the run). In one transaction: loan repayments are taken, the accrual is posted
+| APPROVE (maker-checker: not the person who created the run). In one transaction: pay profiles are locked and validated, loan repayments are taken, the accrual is posted
 | (see payroll.policy accrualLines), every payslip is numbered and frozen with a snapshot, and the run becomes APPROVED.
 */
 export class ApproveRunUseCase extends Base {
@@ -201,18 +203,9 @@ export class ApproveRunUseCase extends Base {
         if (run.status !== "PENDING_APPROVAL") throw payrollErrors.runState(run.status, "approved");
         const settings = await settingsOf(d);
         if (run.createdById === actorUserId && !settings.allowSelfApproval) throw payrollErrors.selfApproval();
-        await this.assertInputsUnchanged(run);
 
         // Above the school's second approval amount two different people approve: the first only records who, the second posts the run
         const steps = approvalsRequired(run.employerCostKobo, settings)   // the amount of the run is its total cost to the school (gross + employer contributions), counted once (REM-038);
-        if (steps === 2) {
-            if (!run.firstApprovedById) {
-                if (!(await d.payrollRunRepository.transition(id, ["PENDING_APPROVAL"], run.version, { firstApprovedById: actorUserId, firstApprovedAt: this.now() }))) throw payrollErrors.runChanged();
-                await d.auditService.log({ userId: actorUserId, schoolId, action: "payroll.run.first_approved", entity: "PayrollRun", entityId: id, oldValue: { status: "PENDING_APPROVAL" }, newValue: { status: "PENDING_APPROVAL", approvalsReceived: 1, approvalsRequired: 2 } });
-                return { ...(await respond(d, await loadRun(d, id))), approvalsRequired: 2, approvalsReceived: 1 };
-            }
-            if (run.firstApprovedById === actorUserId) throw payrollErrors.secondApproverMustDiffer();
-        }
 
         const today = todayInFinanceZone(this.now());
         const lastDay = lastDayOfMonth(run.periodYear, run.periodMonth);
@@ -221,7 +214,22 @@ export class ApproveRunUseCase extends Base {
         const staff = new Map((await d.payrollContextRepository.staffInfo(run.payslips.map(p => p.staffId))).map(s => [s.id, s]));
         const label = monthLabel(run.periodYear, run.periodMonth);
 
-        await this.raceGuard(run, () => this.transaction(async () => {
+        const firstApprovalOnly = await this.raceGuard(run, () => this.transaction(async () => {
+            // REM-040: from here to the commit no pay profile in this school can change, so what is validated is what gets approved
+            await d.payProfileRepository.lockPayInputs(schoolId, "approve");
+            // another approval, a rejection or a recalculation may have finished while this one waited for the lock
+            const fresh = await d.payrollRunRepository.findById(id);
+            if (!fresh || fresh.status !== run.status || fresh.version !== run.version) throw payrollErrors.runChanged();
+            const validated = await this.assertInputsUnchanged(run);
+
+            if (steps === 2) {
+                if (!run.firstApprovedById) {
+                    if (!(await d.payrollRunRepository.transition(id, ["PENDING_APPROVAL"], run.version, { firstApprovedById: actorUserId, firstApprovedAt: this.now() }))) throw payrollErrors.runChanged();
+                    return true;
+                }
+                if (run.firstApprovedById === actorUserId) throw payrollErrors.secondApproverMustDiffer();
+            }
+
             for (const p of run.payslips) for (const l of p.lines) {
                 if (l.kind === "LOAN" && !(await d.loanRepository.applyRepayment(l.loanId!, p.id, l.amountKobo))) throw payrollErrors.staleLoan();
             }
@@ -233,13 +241,13 @@ export class ApproveRunUseCase extends Base {
             const year = today.slice(0, 4);
             for (const p of run.payslips) {
                 const person = staff.get(p.staffId);
-                const profile = await d.payProfileRepository.effectiveOn(p.staffId, parseDay(lastDay));
+                const bank = validated.get(p.staffId)!.bank;          // never re-read: the validated version (REM-040)
                 const number = payslipNumber(year, await d.numberSequenceService.next("payslip", year));
                 const snapshot: PayslipSnapshot = {
                     payslipNumber: number, school: { name: header.name, address: header.address, logoUrl: header.logoUrl },
                     staff: { id: p.staffId, name: person?.name ?? "", employeeId: person?.employeeId ?? null, designation: person?.designation ?? null, department: person?.department ?? null },
                     period: { year: run.periodYear, month: run.periodMonth, label }, payDate: dayString(run.payDate),
-                    bank: { bankName: profile?.bankName ?? null, accountName: profile?.accountName ?? null, last4: profile?.accountNumberLast4 ?? null },
+                    bank,
                     lines: p.lines.map(l => ({ label: l.label, type: l.type, kind: l.kind, amountKobo: l.amountKobo.toString() })),
                     grossKobo: p.grossKobo.toString(), totalDeductionsKobo: p.totalDeductionsKobo.toString(), netKobo: p.netKobo.toString(), employerContributionKobo: p.employerContributionKobo.toString(),
                 };
@@ -247,8 +255,13 @@ export class ApproveRunUseCase extends Base {
             }
             const ok = await d.payrollRunRepository.transition(id, ["PENDING_APPROVAL"], run.version, { status: "APPROVED", approvedById: actorUserId, approvedAt: this.now(), accrualJournalId: posted.journal.id });
             if (!ok) throw payrollErrors.runChanged();
+            return false;
         }));
 
+        if (firstApprovalOnly) {
+            await d.auditService.log({ userId: actorUserId, schoolId, action: "payroll.run.first_approved", entity: "PayrollRun", entityId: id, oldValue: { status: "PENDING_APPROVAL" }, newValue: { status: "PENDING_APPROVAL", approvalsReceived: 1, approvalsRequired: 2 } });
+            return { ...(await respond(d, await loadRun(d, id))), approvalsRequired: 2, approvalsReceived: 1 };
+        }
         await d.auditService.log({
             userId: actorUserId, schoolId, action: "payroll.run.approved", entity: "PayrollRun", entityId: id,
             oldValue: { status: "PENDING_APPROVAL" }, newValue: { status: "APPROVED", note: dto.note ?? null, grossKobo: run.grossKobo.toString(), netKobo: run.netKobo.toString(), staff: run.staffCount },

@@ -54,6 +54,11 @@ export class PayProfileRepositoryImpl extends BaseTenantRepository<PayProfileEnt
         await getTenantClient().$executeRawUnsafe(`SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, `payprofile:${staffId}`);
     }
 
+    async lockPayInputs(schoolId: string, mode: "change" | "approve"): Promise<void> {
+        const lock = mode === "approve" ? "pg_advisory_xact_lock" : "pg_advisory_xact_lock_shared";
+        await getTenantClient().$executeRawUnsafe(`SELECT ${lock}(hashtextextended($1::text, 0))`, `payinputs:${schoolId}`);
+    }
+
     async latest(staffId: string) {
         const rows = await this.model().findMany({ where: { staffId }, orderBy: { effectiveFrom: "desc" }, take: 1, include: PROFILE_INCLUDE });
         return this.mapOne(rows[0] ?? null);
@@ -73,6 +78,7 @@ export class PayProfileRepositoryImpl extends BaseTenantRepository<PayProfileEnt
         });
         return rows.map((r: any) => ({
             staffId: r.staffId, profileId: r.id, profileCreatedAt: r.createdAt, basicSalaryKobo: r.basicSalaryKobo,
+            bank: { bankName: r.bankName, accountName: r.accountName, last4: r.accountNumberLast4 },
             assigned: r.components.filter((c: any) => c.component.isActive && !c.component.deletedAt)
                 .map((c: any) => ({ component: this.componentMapper.toDomain(c.component), valueOverride: c.valueOverride })),
         }));

@@ -42,7 +42,9 @@ export class SetPayProfileUseCase {
 
         // One transaction per staff member's profile change (REM-039): lock, re-read the latest profile, then close it and add the new one together.
         // Two changes at once, or a failed insert, can no longer leave overlapping or missing profiles.
+        // The school-wide lock comes first: a change waits for a payroll approval in progress, and approval waits for a change in progress (REM-040).
         const { created, latest } = await this.transaction(async () => {
+            await d.payProfileRepository.lockPayInputs(schoolId, "change");
             await d.payProfileRepository.lockStaff(dto.staffId);
             const latest = await d.payProfileRepository.latest(dto.staffId);
             if (latest && dto.effectiveFrom <= dayString(latest.effectiveFrom)) {

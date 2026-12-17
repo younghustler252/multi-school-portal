@@ -101,6 +101,7 @@ describe("REM-039: pay profile changes are atomic and serialised per staff membe
         const t = txWorld(state, { locksOff: o.locksOff });
         let seq = 0;
         const repo: any = {
+            async lockPayInputs() { /* shared between changes: they do not block one another */ },
             async lockStaff(id: string) { await t.lock(`staff:${id}`); },
             async latest(staffId: string) { await tick(); return [...state.profiles].filter(p => p.staffId === staffId).sort((a, b) => b.effectiveFrom - a.effectiveFrom)[0] ?? null; },
             async createFrom(d: any) {

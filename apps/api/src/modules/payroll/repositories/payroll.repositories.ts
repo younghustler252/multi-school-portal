@@ -22,7 +22,7 @@ export interface NewProfile {
 }
 
 /** One staff member as a run sees them on the last day of the month. */
-export interface RunSubject { staffId: string; profileId: string; /** when this pay profile version was created: a version created after a run was calculated is a change to its inputs (R3.2, REM-040) */ profileCreatedAt?: Date; basicSalaryKobo: bigint; assigned: AssignedComponent[] }
+export interface RunSubject { staffId: string; profileId: string; /** when this pay profile version was created: a version created after a run was calculated is a change to its inputs (R3.2, REM-040) */ profileCreatedAt?: Date; basicSalaryKobo: bigint; assigned: AssignedComponent[]; /** the same version's bank details, so approval freezes them from the read it validated */ bank: { bankName: string | null; accountName: string | null; last4: string | null } }
 
 export interface IPayProfileRepository {
     findById(id: string): Promise<PayProfileEntity | null>;
@@ -35,6 +35,9 @@ export interface IPayProfileRepository {
     createFrom(data: NewProfile): Promise<PayProfileEntity>;
     /** Serialises pay-profile changes for one staff member until the surrounding transaction ends. */
     lockStaff(staffId: string): Promise<void>;
+    /** School-wide lock on pay-profile inputs until the surrounding transaction ends (REM-040). "change" is shared, so profile changes do not wait for each
+        other; "approve" is exclusive, so no profile can change between approval's validation and its commit. Take it before lockStaff. */
+    lockPayInputs(schoolId: string, mode: "change" | "approve"): Promise<void>;
     /** Everyone with a profile in force on the day, with the components that apply. Inactive components are left out. */
     subjectsFor(day: Date): Promise<RunSubject[]>;
     list(page?: number, limit?: number): Promise<PaginatedResult<PayProfileEntity>>;     // current profiles only
