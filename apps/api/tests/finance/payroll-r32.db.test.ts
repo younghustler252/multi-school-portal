@@ -262,6 +262,122 @@ describe("R3.2 Part 1: Payroll (real PostgreSQL + real Express)", { skip: dbTest
             assert.equal(await count(`SELECT count(*)::int AS n FROM "Payslip" WHERE "runId" = $1 AND ("payslipNumber" IS NOT NULL OR snapshot IS NOT NULL)`, run), 0, "nothing was numbered or frozen");
             assert.equal(await count(`SELECT count(*)::int AS n FROM "JournalEntry" WHERE "sourceType" = 'PAYROLL_ACCRUAL' AND "sourceId" = $1`, run), 0, "no accrual was posted");
         });
+
+        /* Every other writer of an approval input, in both orders. Each case has its own person, and retires its run so the month is free again. */
+        const Y2 = Y + 1, month = 1;                              // January of this year is never in the future
+        async function newRun(): Promise<string> {
+            await openPeriod(Y2, month);
+            const id = j(ok(await createRun(month, creator, Y2), 201)).id;
+            ok(await w.request("POST", `/payroll/runs/${id}/calculate`, { token: creator.token }));
+            ok(await w.request("POST", `/payroll/runs/${id}/submit`, { token: creator.token }));
+            return id;
+        }
+        async function retire(id: string) {
+            const status = await runStatus(id);
+            if (status === "APPROVED") ok(await w.request("POST", `/payroll/runs/${id}/reverse`, { token: admin.token, body: { reason: "test clean up" } }));
+            else if (status !== "CANCELLED") ok(await w.request("POST", `/payroll/runs/${id}/cancel`, { token: admin.token, body: { reason: "test clean up" } }));
+        }
+        const post = (path: string, body: object = {}) => w.request("POST", path, { token: admin.token, body });
+        const lend = (staffId: string, startMonth: string, monthlyKobo = 6_000) => post("/payroll/loans", { staffId, principalKobo: 10_000, monthlyRepaymentKobo: monthlyKobo, startMonth, accountId: w.accounts.bank });
+        /** A new person with one deduction of their own, so changing it touches nobody else. */
+        let seq = 0;
+        async function person() {
+            const n = ++seq;
+            const componentId = j(ok(await post("/payroll/components", { code: `RACE_${n}`, name: `Race ${n}`, type: "DEDUCTION", calcType: "FIXED", defaultValue: 1_000, liabilityAccountId: w.accounts.generalLiability }), 201)).id as string;
+            const s = await w.addPaidStaff({ first: `Race${n}`, basicKobo: 70_000n });
+            ok(await post("/payroll/profiles", { staffId: s.staffId, effectiveFrom: `${Y}-02-01`, basicSalaryKobo: 70_000, accountNumber: "0123456789", bankCode: "058", bankName: "Test Bank", accountName: "Staff", components: [{ componentId }] }), 201);
+            return { staffId: s.staffId, componentId };
+        }
+        type Person = Awaited<ReturnType<typeof person>>;
+        const writers: { name: string; table: string; reason: string; success: number; fire: (p: Person) => Promise<HttpResult> }[] = [
+            { name: "a new loan", table: "StaffLoan", reason: "NEW_LOAN", success: 201, fire: p => lend(p.staffId, `${Y2}-01`) },
+            { name: "a pay-component value change", table: "PayComponent", reason: "PAY_CHANGED", success: 200, fire: p => w.request("PUT", `/payroll/components/${p.componentId}`, { token: admin.token, body: { defaultValue: 3_000 } }) },
+            { name: "a pay-component deactivation", table: "PayComponent", reason: "PAY_CHANGED", success: 200, fire: p => post(`/payroll/components/${p.componentId}/deactivate`) },
+            { name: "a staff deactivation", table: "Staff", reason: "NO_LONGER_PAID", success: 200, fire: p => post(`/staff/${p.staffId}/deactivate`) },
+        ];
+
+        for (const writer of writers) {
+            it(`${writer.name} uncommitted when approval starts: approval WAITS, then 409 PAYROLL_STALE_INPUTS and records nothing`, async () => {
+                const p = await person(), run = await newRun();
+                let approval: Promise<HttpResult> | undefined, change: Promise<HttpResult> | undefined, approvalSettled = false;
+                try {
+                    await whileWritesBlocked(writer.table, async (observer, blocked, release) => {
+                        change = writer.fire(p);
+                        await until(`${writer.name} to stop before committing`, blocked);
+                        approval = approve(run);
+                        void approval.then(() => { approvalSettled = true; });
+                        await until("the approval to queue behind the change", async () => { assert.equal(approvalSettled, false, `approval went ahead during ${writer.name}`); return queuedForPayInputs(observer); });
+                        await release();
+                    });
+                    ok(await change!, writer.success);
+                    const r = await approval!;
+                    assert.equal(r.status, 409, r.raw.slice(0, 300)); assert.equal(code(r), "PAYROLL_STALE_INPUTS");
+                    assert.ok(r.body.details.changes.some((c: any) => c.staffId === p.staffId && c.reason === writer.reason), JSON.stringify(r.body.details));
+                    assert.equal(await count(`SELECT count(*)::int AS n FROM "Payslip" WHERE "runId" = $1 AND ("payslipNumber" IS NOT NULL OR snapshot IS NOT NULL)`, run), 0);
+                    assert.equal(await count(`SELECT count(*)::int AS n FROM "JournalEntry" WHERE "sourceType" = 'PAYROLL_ACCRUAL' AND "sourceId" = $1`, run), 0);
+                } finally { await Promise.allSettled([approval, change]); await retire(run); }
+            });
+
+            it(`${writer.name} fired during an approval: it WAITS, and the approved payslip is the calculated one`, async () => {
+                const p = await person(), run = await newRun();
+                const calculated = (await slipOf(run, p.staffId)).net;
+                let approval: Promise<HttpResult> | undefined, change: Promise<HttpResult> | undefined, changeSettled = false;
+                try {
+                    await whileWritesBlocked("JournalEntry", async (observer, blocked, release) => {
+                        approval = approve(run);
+                        await until("the approval to stop at the accrual", blocked);
+                        change = writer.fire(p);
+                        void change.then(() => { changeSettled = true; });
+                        await until(`${writer.name} to queue behind the approval`, async () => { assert.equal(changeSettled, false, `${writer.name} committed while an approval was in progress`); return queuedForPayInputs(observer); });
+                        await release();
+                    });
+                    ok(await approval!); ok(await change!, writer.success);
+                    const slip = await slipOf(run, p.staffId);
+                    assert.equal(slip.net, calculated); assert.equal(slip.snapshot.netKobo, calculated);
+                } finally { await Promise.allSettled([approval, change]); await retire(run); }
+            });
+        }
+
+        it("a profile change fired during a calculation waits for it, so approval sees it as a change made after the calculation", async () => {
+            const p = await person();
+            await openPeriod(Y2, month);
+            const run = j(ok(await createRun(month, creator, Y2), 201)).id;
+            let calculation: Promise<HttpResult> | undefined, change: Promise<HttpResult> | undefined, changeSettled = false;
+            try {
+                // writing the payslips is after every input has been read
+                await whileWritesBlocked("Payslip", async (observer, blocked, release) => {
+                    calculation = w.request("POST", `/payroll/runs/${run}/calculate`, { token: creator.token });
+                    await until("the calculation to stop at its payslips", blocked);
+                    // same pay, different bank account
+                    change = post("/payroll/profiles", { staffId: p.staffId, effectiveFrom: `${Y}-03-01`, basicSalaryKobo: 70_000, accountNumber: "9876543210", bankCode: "044", bankName: "Other Bank", accountName: "Changed", components: [{ componentId: p.componentId }] });
+                    void change.then(() => { changeSettled = true; });
+                    await until("the profile change to queue behind the calculation", async () => { assert.equal(changeSettled, false, "the pay profile changed while a calculation was in progress"); return queuedForPayInputs(observer); });
+                    await release();
+                });
+                ok(await calculation!); ok(await change!, 201);
+                ok(await w.request("POST", `/payroll/runs/${run}/submit`, { token: creator.token }));
+                const r = await approve(run);
+                assert.equal(r.status, 409, r.raw.slice(0, 300)); assert.equal(code(r), "PAYROLL_STALE_INPUTS");
+                assert.ok(r.body.details.changes.some((c: any) => c.staffId === p.staffId && c.reason === "PAY_PROFILE_REPLACED"), JSON.stringify(r.body.details));
+            } finally { await Promise.allSettled([calculation, change]); await retire(run); }
+        });
+
+        it("a reversal that gives a loan its balance back makes a smaller calculated instalment stale", async () => {
+            const p = await person();
+            ok(await lend(p.staffId, `${Y}-07`), 201);                          // 10,000 lent, 6,000 a month
+            for (const r of await w.run(() => w.db().$queryRawUnsafe(`SELECT id FROM "PayrollRun" WHERE "periodYear" = $1 AND "periodMonth" = 7 AND status <> 'CANCELLED'`, Y))) await retire((r as any).id);
+            const first = await newRun();
+            ok(await approve(first));                                           // takes 6,000: 4,000 left
+            await openPeriod(Y, 7);
+            const second = j(ok(await createRun(7), 201)).id;
+            ok(await w.request("POST", `/payroll/runs/${second}/calculate`, { token: creator.token }));   // takes the last 4,000
+            ok(await w.request("POST", `/payroll/runs/${second}/submit`, { token: creator.token }));
+            await retire(first);                                                // reversed: 10,000 owed again, so this month should take 6,000
+            const r = await approve(second);
+            assert.equal(r.status, 409, r.raw.slice(0, 300)); assert.equal(code(r), "PAYROLL_STALE_INPUTS");
+            assert.ok(r.body.details.changes.some((c: any) => c.staffId === p.staffId && c.reason === "LOAN_CHANGED"), JSON.stringify(r.body.details));
+            await retire(second);
+        });
     });
 
     /* ───────────────────────── REM-041 / REM-042: remittances ───────────────────────── */
