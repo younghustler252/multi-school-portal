@@ -107,6 +107,19 @@ describe("review permission rollout on a real school schema", { skip: dbTestsEna
 		assert.deepEqual(await keysOf(ids.branch), [], "the untouched Branch Principal is not affected");
 	});
 
+	it("an opt-in grant that diverges from the template marks the role customised, so even a --prune sync keeps it; one that matches the template does not", async () => {
+		const diverging = (await school.run(() => make("Branch fresh", { sourceTemplateKey: "branch_principal" }, ["report_cards.view"]))).id;
+		const aligned   = (await school.run(() => make("Principal fresh", {}))).id;
+		const r = await tx(c => applyRolloutOps(c, "grant", [{ roleId: diverging, key: REVIEW }, { roleId: aligned, key: REVIEW }], { dryRun: false, actor: ACTOR, templates }));
+		assert.deepEqual(r.map(x => x.outcome), ["granted", "granted"]);
+		assert.equal((await role(diverging)).isCustomized, true, "diverges from the Branch Principal template");
+		assert.equal((await role(aligned)).isCustomized, false, "the Principal template holds it, so the role stays on the sync path");
+		await tx(c => syncSchoolRoles(c, templates, { prune: true, dryRun: false, revocations: [] }));
+		assert.deepEqual(await keysOf(diverging), [`${REVIEW}:ALL`], "a prune sync does not strip the opt-in from the customised role");
+		const events = (await outbox()).filter((p: any) => p.entityId === diverging);
+		assert.equal(events.length, 1); assert.equal(events[0].metadata.wasCustomised, false); assert.equal(events[0].metadata.nowCustomised, true);
+	});
+
 	it("refusals write nothing: unknown key, unknown role, locked, non-staff, all-access roles", async () => {
 		const before = await outbox();
 		const r = await tx(c => applyRolloutOps(c, "grant", [

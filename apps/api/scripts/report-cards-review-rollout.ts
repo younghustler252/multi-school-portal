@@ -39,7 +39,7 @@ async function main() {
 			for (const [kind, list] of [["grant", mine(grants)], ["revoke", mine(revokes)]] as Array<[RolloutOpKind, typeof grants]>) {
 				if (!list.length) continue;
 				const ops: RolloutOp[] = list.map(x => ({ roleId: x.roleId, key: x.key }));
-				for (const x of await applyRolloutOps(client, kind, ops, { dryRun: !APPLY, actor: { name: "report-cards review rollout script", reason, schoolId: school.id } })) {
+				for (const x of await applyRolloutOps(client, kind, ops, { dryRun: !APPLY, actor: { name: "report-cards review rollout script", reason, schoolId: school.id }, templates })) {
 					if (x.outcome === "refused") failed++; // the other named roles are still processed; the exit code says one was not
 					console.log(`   ${kind} ${x.roleId} ${x.key}: ${x.outcome}${"reason" in x ? ` (${x.reason})` : ""}`);
 				}
