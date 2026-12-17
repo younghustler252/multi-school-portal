@@ -47,13 +47,13 @@ export function assignmentHistory(actions: readonly ReviewActionRow[]): Array<{ 
 	return actions.filter(a => a.action === "claim").map(a => ({ actionId: a.id, reviewerId: a.actorId, via: a.refersToActionId ? "reassign" as const : "claim" as const }));
 }
 
-/** Review and review management are school-wide (PD-12): only an ALL-scope grant counts. BRANCH, ASSIGNED and OWN grants never do, whatever the registry or a role says. */
-const holdsAll = (access: Access, key: string): boolean => access.can(key) && access.scopeOf(key) === "ALL";
+/** Review and review management are staff-only and school-wide (PD-12): only an ALL-scope grant held by a STAFF account counts. BRANCH, ASSIGNED and OWN grants never do, whatever the registry or a role says. */
+const holdsAll = (access: Access, key: string): boolean => access.persona === "STAFF" && access.can(key) && access.scopeOf(key) === "ALL";
 
 export const mayReview = (access: Access): boolean => holdsAll(access, REVIEW_PERMISSION);
 
 /** Reassignment is never implied: the role must list `report_cards.review_manage` itself at ALL scope (the Principal template does). A "holds everything" role (School Admin) does not qualify on that basis. */
-export const mayManageReviews = (access: Access): boolean => access.explicitScopeOf(REVIEW_MANAGE_PERMISSION) === "ALL";
+export const mayManageReviews = (access: Access): boolean => access.persona === "STAFF" && access.explicitScopeOf(REVIEW_MANAGE_PERMISSION) === "ALL";
 
 /** Why a person cannot be given a review, or null when they can. Staff only; needs the review permission at ALL scope; not the submitter under strict separation. */
 export function reviewerIneligibleReason(target: { userId: string; access: Access }, strict: boolean, submitterId: string | null): string | null {

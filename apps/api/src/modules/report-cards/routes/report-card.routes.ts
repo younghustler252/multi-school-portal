@@ -12,6 +12,9 @@ import { requireFeature } from "../../../infrastructure/middleware/feature-gate.
 | report_cards.generate  = build draft cards, write the teacher's remark      report_cards.principal_remark = the principal's remark
 | report_cards.publish   = publish and take back. Everything is scoped again inside the use cases.
 | /templates, /template-preview and /:id/preview return JSON { html, template } to show in an iframe (srcdoc); ?template= tries another template (staff only).
+| report_cards.review         = claim, approve and return a submitted report card; return an approved one that is not released. ALL scope only (the service refuses any other scope).
+| report_cards.review_manage  = reassign a review to another reviewer. Must be listed on a role (School Admin's blanket access does not count; the service refuses it).
+| The routes only require the key; the lifecycle service enforces scope and the explicit-grant rule from the verified Access.
 | The PDF also needs the plan feature report_cards.pdf.
 */
 const router = Router();
@@ -29,6 +32,11 @@ router.get("/class-pdf/status/:jobId", ...guard("report_cards.view"), (q, s, n) 
 router.post("/generate", ...guard("report_cards.generate"), (q, s, n) => ctrl().generate(q, s, n));
 router.post("/publish", ...guard("report_cards.publish"), (q, s, n) => ctrl().publish(q, s, n));
 router.post("/unpublish", ...guard("report_cards.publish"), (q, s, n) => ctrl().unpublish(q, s, n));
+router.post("/:id/review/claim", ...guard("report_cards.review"), (q, s, n) => ctrl().claimReview(q, s, n));
+router.post("/:id/review/approve", ...guard("report_cards.review"), (q, s, n) => ctrl().approveReview(q, s, n));
+router.post("/:id/review/return", ...guard("report_cards.review"), (q, s, n) => ctrl().returnReview(q, s, n));
+router.post("/:id/review/return-approved", ...guard("report_cards.review"), (q, s, n) => ctrl().returnApprovedReview(q, s, n));
+router.post("/:id/review/reassign", ...guard("report_cards.review_manage"), (q, s, n) => ctrl().reassignReview(q, s, n));
 router.get("/:id", ...guard("report_cards.view"), (q, s, n) => ctrl().get(q, s, n));
 router.get("/:id/history", ...guard("report_cards.view"), (q, s, n) => ctrl().history(q, s, n));
 router.get("/:id/preview", ...guard("report_cards.view"), (q, s, n) => ctrl().preview(q, s, n));

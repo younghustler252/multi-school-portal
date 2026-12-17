@@ -73,6 +73,15 @@ describe("permission checks are default-deny", () => {
 			assert.throws(() => assertMayManageReviews(a, "reassign"), /not allowed/i, scope);
 		}
 	});
+	it("only a STAFF account can review or manage reviews: a guardian or student account that somehow holds the key at ALL is refused", () => {
+		for (const persona of ["GUARDIAN", "STUDENT"]) {
+			const a = school([[REVIEW, "ALL"], [MANAGE, "ALL"]], false, persona);
+			assert.equal(a.can(REVIEW), true, "the stored grant exists");
+			assert.equal(mayReview(a), false, persona); assert.equal(mayManageReviews(a), false, persona);
+			assert.throws(() => assertMayReview(a, "approve"), /not allowed/i);
+			assert.throws(() => assertMayManageReviews(a, "reassign"), /not allowed/i);
+		}
+	});
 	it("a platform session never holds a school permission, and a school Access never holds a platform one", () => {
 		const platform = new Access("platform", "u", "m", null, null, new Set(), true, new Map());
 		assert.equal(platform.can(REVIEW), false);

@@ -17,6 +17,8 @@ import { gradeFor } from "../../grades/domain/grades.policy";
 export const REMARK_MAX = 500;
 export const MAX_CARDS_PER_REQUEST = 200;
 export const UNPUBLISH_REASON_MIN = 5;
+/** Longest reason written with a return or a reassignment. */
+export const REVIEW_REASON_MAX = 500;
 export const SNAPSHOT_VERSION = 1;
 
 export const CARD_STATUSES = ["draft", "generated", "published", "sent"] as const;   // "generated" is legacy and never used now

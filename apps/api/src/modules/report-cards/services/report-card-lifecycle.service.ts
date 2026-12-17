@@ -212,11 +212,11 @@ export class ReportCardLifecycleService {
 	}
 
 	/** submitted, under_review or APPROVED (not yet released) -> returned, with a reason. Any effective approval is cancelled by an appended invalidate; the approval itself, its stamps and the content stay as they were. The card has no open revision until correct(). */
-	async returnForCorrection(input: { cardId: string; reason: string; actor: Actor; access: Access; now: Date }) {
+	async returnForCorrection(input: { cardId: string; reason: string; actor: Actor; access: Access; now: Date; from?: ReadonlyArray<"submitted" | "under_review" | "approved"> }) {
 		assertMayReview(input.access, "return report cards");
 		const reason = requireReason(input.reason, "return this report card");
 		return this.tx(async () => {
-			const { card, open } = await this.reviewable(input.cardId, "returned", ["submitted", "under_review", "approved"]);
+			const { card, open } = await this.reviewable(input.cardId, "returned", [...(input.from ?? ["submitted", "under_review", "approved"])]);
 			const actions = await this.repo.actionsOf(open.id);
 			if (open.status === "under_review" && claimerOf(actions) !== input.actor.userId) throw reportCardErrors.notClaimer();
 			assertMove(open.status, "returned");

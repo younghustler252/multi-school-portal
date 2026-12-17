@@ -4,9 +4,10 @@ import { GenerateReportCardsUseCase } from "../usecases/generate-report-cards.us
 import { UpdateRemarksUseCase } from "../usecases/update-remarks.usecase";
 import { PublishReportCardsUseCase, UnpublishReportCardsUseCase } from "../usecases/publish-report-cards.usecases";
 import { ReportCardPdfUseCase, ReportCardPreviewUseCase, ListTemplatesUseCase, TemplatePreviewUseCase, ClassPdfUseCase, ClassPdfStatusUseCase } from "../usecases/report-card-render.usecases";
+import { ClaimReviewUseCase, ApproveReviewUseCase, ReturnReviewUseCase, ReturnApprovedReviewUseCase, ReassignReviewUseCase } from "../usecases/review-actions.usecases";
 import { sendSuccess } from "../../../shared/utils/api-response";
 import { getAccess } from "../../../infrastructure/middleware/rbac.middleware";
-import { CardParams, TemplateQuery, ListCardsQuery, OverviewQuery, GenerateDto, RemarksDto, PublishDto, UnpublishDto, ClassPdfQuery, ClassPdfJobParams } from "../dtos/report-card.dto";
+import { CardParams, TemplateQuery, ListCardsQuery, OverviewQuery, GenerateDto, RemarksDto, PublishDto, UnpublishDto, ClassPdfQuery, ClassPdfJobParams, ReviewReturnDto, ReassignReviewDto, ReviewActionDto } from "../dtos/report-card.dto";
 import { reportCardErrors } from "../domain/report-cards.errors";
 
 interface Dependencies {
@@ -15,6 +16,8 @@ interface Dependencies {
     publishReportCardsUseCase: PublishReportCardsUseCase; unpublishReportCardsUseCase: UnpublishReportCardsUseCase; reportCardPdfUseCase: ReportCardPdfUseCase;
     reportCardPreviewUseCase: ReportCardPreviewUseCase; listTemplatesUseCase: ListTemplatesUseCase; templatePreviewUseCase: TemplatePreviewUseCase;
     classPdfUseCase: ClassPdfUseCase; classPdfStatusUseCase: ClassPdfStatusUseCase;
+    claimReviewUseCase: ClaimReviewUseCase; approveReviewUseCase: ApproveReviewUseCase; returnReviewUseCase: ReturnReviewUseCase;
+    returnApprovedReviewUseCase: ReturnApprovedReviewUseCase; reassignReviewUseCase: ReassignReviewUseCase;
 }
 
 /* REPORT CARD CONTROLLER (school realm). The acting person comes ONLY from the verified session, never the body. */
@@ -49,6 +52,21 @@ export class ReportCardController {
     };
     unpublish = async (req: Request, res: Response, next: NextFunction) => {
         try { sendSuccess(res, await this.d.unpublishReportCardsUseCase.execute(UnpublishDto.parse(req.body), schoolIdOf(req), getAccess(req), actorOf(req)), "Report cards taken back to draft"); } catch (e) { next(e); }
+    };
+    claimReview = async (req: Request, res: Response, next: NextFunction) => {
+        try { ReviewActionDto.parse(req.body ?? {}); sendSuccess(res, await this.d.claimReviewUseCase.execute(idOf(req), getAccess(req), actorOf(req)), "Review started"); } catch (e) { next(e); }
+    };
+    approveReview = async (req: Request, res: Response, next: NextFunction) => {
+        try { ReviewActionDto.parse(req.body ?? {}); sendSuccess(res, await this.d.approveReviewUseCase.execute(idOf(req), getAccess(req), actorOf(req)), "Report card approved"); } catch (e) { next(e); }
+    };
+    returnReview = async (req: Request, res: Response, next: NextFunction) => {
+        try { sendSuccess(res, await this.d.returnReviewUseCase.execute(idOf(req), ReviewReturnDto.parse(req.body), getAccess(req), actorOf(req)), "Report card returned for correction"); } catch (e) { next(e); }
+    };
+    returnApprovedReview = async (req: Request, res: Response, next: NextFunction) => {
+        try { sendSuccess(res, await this.d.returnApprovedReviewUseCase.execute(idOf(req), ReviewReturnDto.parse(req.body), getAccess(req), actorOf(req)), "Approved report card returned for correction"); } catch (e) { next(e); }
+    };
+    reassignReview = async (req: Request, res: Response, next: NextFunction) => {
+        try { sendSuccess(res, await this.d.reassignReviewUseCase.execute(idOf(req), ReassignReviewDto.parse(req.body), getAccess(req), actorOf(req)), "Review reassigned"); } catch (e) { next(e); }
     };
     pdf = async (req: Request, res: Response, next: NextFunction) => {
         try {

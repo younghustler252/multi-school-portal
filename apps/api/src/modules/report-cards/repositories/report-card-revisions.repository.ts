@@ -70,6 +70,10 @@ export class ReportCardRevisionsRepository {
 	async updateLegacy(cardId: string, data: Record<string, unknown>): Promise<void> {
 		await this.db.reportCard.update({ where: { id: cardId }, data: data as never });
 	}
+	/** The STAFF membership of this school for an account, or null (accounts are unique per persona in a school; the school is the tenant schema). */
+	async staffMembershipOf(userId: string): Promise<{ id: string; status: string } | null> {
+		return (await this.db.membership.findFirst({ where: { userId, persona: "STAFF" }, select: { id: true, status: true } })) as { id: string; status: string } | null;
+	}
 	/** Every action of one revision, oldest first (ties broken by id so the order is stable). */
 	async actionsOf(revisionId: string): Promise<Array<{ id: string; action: string; actorId: string | null; refersToActionId: string | null; createdAt: Date }>> {
 		return (await this.db.reportCardAction.findMany({ where: { revisionId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, action: true, actorId: true, refersToActionId: true, createdAt: true } })) as never;
