@@ -7,7 +7,7 @@ const LEGAL: Record<string, string[]> = {
 	submitted: ["under_review", "returned", "draft"],
 	under_review: ["returned", "approved"],
 	returned: [],
-	approved: ["released", "replaced"],
+	approved: ["released", "replaced", "returned"],
 	released: ["superseded", "withdrawn"],
 	superseded: [], withdrawn: [], replaced: [], discarded: [],
 };

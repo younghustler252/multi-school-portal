@@ -8,7 +8,7 @@ import { reportCardErrors } from "./report-cards.errors";
 |   draft ----------> submitted ---> under_review ---> approved ---> released ---> superseded   (a newer revision was released)
 |     |  ^                 |              |                |             \--------> withdrawn   (taken back, with a reason)
 |     |  |  (recall)       v              v                \-> replaced
-|     |  \-----------+--- returned (frozen history: the correction is a NEW revision, origin 'correction')
+|     |  \-----------+--- returned <--- approved too (stale return, N+1 correction; frozen history: the correction is a NEW revision, origin 'correction')
 |     \--> released   TEMPORARY direct release by an authorised publisher (no submit/review/approve is recorded), removed in R2.3 piece 4
 |     \--> discarded
 |
@@ -28,7 +28,7 @@ export const TRANSITIONS: Readonly<Record<RevisionStatus, readonly RevisionStatu
 	submitted: ["under_review", "returned", "draft"],
 	under_review: ["returned", "approved"],
 	returned: [],
-	approved: ["released", "replaced"],
+	approved: ["released", "replaced", "returned"],
 	released: ["superseded", "withdrawn"],
 	superseded: [], withdrawn: [], replaced: [], discarded: [],
 };

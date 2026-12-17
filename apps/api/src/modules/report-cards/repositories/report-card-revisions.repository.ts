@@ -70,6 +70,11 @@ export class ReportCardRevisionsRepository {
 	async updateLegacy(cardId: string, data: Record<string, unknown>): Promise<void> {
 		await this.db.reportCard.update({ where: { id: cardId }, data: data as never });
 	}
+	/** The branch of a class, for review scope. Null when the class has no branch or does not exist. */
+	async classBranchOf(classId: string | null): Promise<string | null> {
+		if (!classId) return null;
+		return (await this.db.class.findUnique({ where: { id: classId }, select: { branchId: true } }))?.branchId ?? null;
+	}
 	/** Every action of one revision, oldest first (ties broken by id so the order is stable). */
 	async actionsOf(revisionId: string): Promise<Array<{ id: string; action: string; actorId: string | null; refersToActionId: string | null; createdAt: Date }>> {
 		return (await this.db.reportCardAction.findMany({ where: { revisionId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, action: true, actorId: true, refersToActionId: true, createdAt: true } })) as never;

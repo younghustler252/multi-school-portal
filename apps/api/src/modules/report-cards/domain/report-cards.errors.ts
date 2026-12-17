@@ -28,5 +28,7 @@ export const reportCardErrors = {
     alreadyClaimed:   () => new AppError("A reviewer has already started reviewing this report card, so it can no longer be taken back. The reviewer can return it", 409, true, "REPORT_CARD_ALREADY_CLAIMED"),
     clarificationTooLong: (max: number) => new AppError(`A message can be at most ${max} characters`, 400, true, "REPORT_CARD_MESSAGE_TOO_LONG"),
     noContent:        () => new AppError("This report card has no content yet. Generate it before submitting", 409, true, "REPORT_CARD_EMPTY"),
+    reviewerIneligible: (why: string) => new AppError(`This person cannot review this report card: ${why}`, 422, true, "REPORT_CARD_REVIEWER_INELIGIBLE"),
+    sameReviewer:     () => new AppError("This report card is already assigned to that reviewer", 409, true, "REPORT_CARD_SAME_REVIEWER"),
     noPdf:            () => new AppError("This report card has no content yet. Generate it first", 409, true, "REPORT_CARD_EMPTY"),
 };

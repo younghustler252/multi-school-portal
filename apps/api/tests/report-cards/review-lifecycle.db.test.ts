@@ -15,6 +15,8 @@ import { ReportCardLifecycleService, contentHashOf } from "../../src/modules/rep
 import { GenerateReportCardsUseCase } from "../../src/modules/report-cards/usecases/generate-report-cards.usecase";
 import { UpdateRemarksUseCase } from "../../src/modules/report-cards/usecases/update-remarks.usecase";
 import { GetReportCardUseCase } from "../../src/modules/report-cards/usecases/report-cards-read.usecases";
+import { ReportCardReleaseService } from "../../src/modules/report-cards/services/report-card-release.service";
+import { PublishReportCardsUseCase } from "../../src/modules/report-cards/usecases/publish-report-cards.usecases";
 import { defaultPreferences } from "../../src/foundation/settings.registry";
 
 const NOW = new Date("2026-10-05T09:00:00Z");
@@ -22,6 +24,9 @@ const T = (m: number) => new Date(NOW.getTime() + m * 60000);
 const reviewer = () => access({ me: "r1", can: ["report_cards.view", "report_cards.review"] });
 const noReview = () => access({ me: "x", can: ["report_cards.view", "report_cards.generate"] });
 const family = () => access({ persona: "GUARDIAN", me: "g1", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } });
+const staff = (userId: string, can: string[], over: { scopes?: Record<string, string>; branches?: string[]; persona?: string } = {}) => Object.assign(access({ me: userId, can, ...over }), { userId });
+const manager = () => staff("mgr", ["report_cards.view", "report_cards.review_manage"]);
+const target = (userId: string, can = ["report_cards.view", "report_cards.review"], over: { scopes?: Record<string, string>; branches?: string[]; persona?: string } = {}) => ({ userId, access: staff(userId, can, over) });
 const ALICE = { userId: "alice" }, BOB = { userId: "bob" }, CAROL = { userId: "carol" };
 
 describe("report card review lifecycle (real database)", { skip: dbTestsEnabled ? false : skipReason }, () => {
@@ -55,8 +60,10 @@ describe("report card review lifecycle (real database)", { skip: dbTestsEnabled 
 			reportCardRevisionsRepository: revs, reportCardsRepository: repo, auditService: auditSvc,
 			schoolPreferencesService: { all: async () => ({ ...defaultPreferences(), "report_cards.strict_separation": strict }) },
 		});
+		const release = new ReportCardReleaseService({ reportCardsRepository: repo, reportCardRevisionsRepository: revs, reportCardBuilder: builder, reportCardLifecycleService: lifecycle });
 		return {
-			revs, lifecycle,
+			revs, lifecycle, repo,
+			publish: new PublishReportCardsUseCase({ reportCardsRepository: repo, reportCardReleaseService: release, reportCardLifecycleService: lifecycle, reportCardNotifier: { notifyPublished: async () => ({ told: [], created: 0, duplicates: 0 }) }, auditService: auditSvc } as any),
 			generate: new GenerateReportCardsUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, reportCardLifecycleService: lifecycle, auditService: auditSvc }),
 			remarks: new UpdateRemarksUseCase({ reportCardsRepository: repo, reportCardLifecycleService: lifecycle, auditService: auditSvc }),
 			get: new GetReportCardUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, reportCardRevisionsRepository: revs }),
@@ -163,7 +170,6 @@ describe("report card review lifecycle (real database)", { skip: dbTestsEnabled 
 		for (const p of [
 			() => t.lifecycle.approve({ cardId: id, actor: BOB, access: reviewer(), now: T(4) }),
 			() => t.lifecycle.claim({ cardId: id, actor: CAROL, access: reviewer(), now: T(4) }),
-			() => t.lifecycle.returnForCorrection({ cardId: id, reason: "late", actor: BOB, access: reviewer(), now: T(4) }),
 			() => t.lifecycle.recall({ cardId: id, actor: ALICE, now: T(4) }),
 			() => t.lifecycle.submit({ cardId: id, actor: ALICE, now: T(4) }),
 		]) await assert.rejects(run(p), (e: any) => e.code === "REPORT_CARD_WRONG_STATE");
@@ -357,5 +363,215 @@ describe("report card review lifecycle (real database)", { skip: dbTestsEnabled 
 			async () => { await run(() => t.lifecycle.claim({ cardId: id, actor: BOB, access: reviewer(), now: T(2) })); },
 			async () => { await run(() => t.lifecycle.approve({ cardId: id, actor: BOB, access: reviewer(), now: T(3) })); },
 		]) { await step(); await assert.rejects(run(() => t.get.execute(id, family())), (e: any) => /not found/i.test(e.message)); }
+	});
+
+	/* ── approved but unreleased: return for correction ── */
+	const approved = async (claimer = BOB) => { const id = await underReview(claimer); await run(() => t.lifecycle.approve({ cardId: id, actor: claimer, access: reviewer(), now: T(3) })); return id as string; };
+
+	it("an approved, unreleased revision can be returned by any reviewer: the approval is cancelled by an appended invalidate, the revision and its approval stamps stay as history, and revision n+1 starts a fresh cycle", async () => {
+		const id = await approved(BOB);
+		const before = (await revisions(id))[0];
+		const r = await run(() => t.lifecycle.returnForCorrection({ cardId: id, reason: "Class list changed after approval", actor: CAROL, access: reviewer(), now: T(4) }));
+		assert.equal(r.invalidated, 1);
+		const [n] = await revisions(id);
+		assert.deepEqual([n.status, n.approvedById, n.approvedAt.toISOString(), n.contentHash, n.snapshot], ["returned", "bob", T(3).toISOString(), before.contentHash, before.snapshot], "content, hash and the approval stamps are history");
+		const all = await actions(id);
+		const approve = all.find((a: any) => a.action === "approve"); const inv = all.find((a: any) => a.action === "invalidate"); const ret = all.find((a: any) => a.action === "return");
+		assert.deepEqual([inv.refersToActionId, inv.actorId, inv.reason, ret.fromStatus, ret.toStatus, ret.actorId], [approve.id, "carol", "Class list changed after approval", "approved", "returned", "carol"]);
+		assert.equal(all.filter((a: any) => a.action === "approve").length, 1, "the approval row is never erased");
+		assert.equal(audit.entries.find(e => e.action === "report_cards.returned").newValue.fromStatus, "approved");
+		assert.deepEqual([(await card("a")).openRevisionId, (await card("a")).releasedRevisionId], [null, null]);
+		await run(() => t.lifecycle.correct({ cardId: id, actor: ALICE, now: T(5) }));
+		const [x, n1] = await revisions(id);
+		assert.deepEqual([n1.revisionNumber, n1.origin, n1.basedOnRevisionId, n1.status, n1.approvedById], [2, "correction", x.id, "draft", null]);
+		assert.equal(JSON.stringify(x), JSON.stringify(n), "the approved-then-returned revision is untouched by the correction");
+		await run(() => t.lifecycle.submit({ cardId: id, actor: ALICE, now: T(6) }));
+		await run(() => t.lifecycle.claim({ cardId: id, actor: CAROL, access: reviewer(), now: T(7) }));
+		await run(() => t.lifecycle.approve({ cardId: id, actor: CAROL, access: reviewer(), now: T(8) }));
+		assert.deepEqual((await revisions(id)).map((v: any) => v.status), ["returned", "approved"]);
+	});
+
+	it("returning an approved revision needs the review permission and a reason, and refuses a released revision; nothing is written on refusal", async () => {
+		const id = await approved();
+		const was = JSON.stringify([await revisions(id), await actions(id), await card("a")]);
+		await rejectsWith(run(() => t.lifecycle.returnForCorrection({ cardId: id, reason: "stale", actor: CAROL, access: noReview(), now: T(4) })), /not allowed/i);
+		await rejectsWith(run(() => t.lifecycle.returnForCorrection({ cardId: id, reason: "  ", actor: CAROL, access: reviewer(), now: T(4) })), "REPORT_CARD_REASON_REQUIRED");
+		assert.equal(JSON.stringify([await revisions(id), await actions(id), await card("a")]), was);
+		const ids = (await run(() => db().reportCard.findMany({ select: { id: true } }))).map((c: any) => c.id);
+		const gate = await run(() => t.publish.execute({ ids }, "sch", admin(), { userId: "pub" }, T(5)));
+		assert.equal(gate.published, 0, "an approved revision is not released by the legacy route before piece 4");
+		assert.equal(JSON.stringify([await revisions(id), await actions(id), await card("a")]), was);
+		await db_clean();
+		await gen();
+		const fresh = (await run(() => db().reportCard.findMany({ select: { id: true } }))).map((c: any) => c.id);
+		const pub = await run(() => t.publish.execute({ ids: fresh }, "sch", admin(), { userId: "pub" }, T(5)));
+		assert.equal(pub.published, 3, JSON.stringify(pub.results));
+		const rel = (await card("a")).id;
+		assert.equal((await revisions(rel))[0].status, "released");
+		const releasedWas = JSON.stringify([await revisions(rel), await actions(rel)]);
+		await rejectsWith(run(() => t.lifecycle.returnForCorrection({ cardId: rel, reason: "too late", actor: CAROL, access: reviewer(), now: T(6) })), "REPORT_CARD_NOTHING_TO_REVIEW");
+		assert.equal(JSON.stringify([await revisions(rel), await actions(rel)]), releasedWas, "a released revision cannot use this path");
+	});
+
+	it("publication gate: a returned approved revision cannot be released, by the publish route or by the database", async () => {
+		const id = await approved();
+		await run(() => t.lifecycle.returnForCorrection({ cardId: id, reason: "stale", actor: CAROL, access: reviewer(), now: T(4) }));
+		await run(() => t.publish.execute({ ids: [id] }, "sch", admin(), { userId: "pub" }, T(5))).catch(() => undefined);
+		assert.equal((await card("a")).releasedRevisionId, null);
+		assert.equal((await revisions(id))[0].status, "returned");
+		for (const to of ["released", "approved", "draft", "replaced"]) await assert.rejects(run(() => db().$executeRawUnsafe(`UPDATE "ReportCardRevision" SET status = '${to}' WHERE "reportCardId" = '${id}'`)), (e: any) => /not allowed|check_violation|23514/i.test(`${e.message} ${e.code}`), to);
+		assert.equal((await run(() => db().reportCardAction.count({ where: { reportCardId: id, action: "release" } }))), 0);
+	});
+
+	it("two reviewers returning the same approved revision at once: exactly one wins, one invalidate, one return", async () => {
+		for (let i = 0; i < 10; i++) {
+			await db_clean();
+			const id = await approved();
+			const out = await Promise.allSettled([
+				run(() => t.lifecycle.returnForCorrection({ cardId: id, reason: "a", actor: CAROL, access: reviewer(), now: T(4) })),
+				run(() => t.lifecycle.returnForCorrection({ cardId: id, reason: "b", actor: { userId: "dave" }, access: reviewer(), now: T(4) })),
+			]);
+			assert.equal(out.filter(o => o.status === "fulfilled").length, 1, `round ${i}`);
+			assert.equal((out.find(o => o.status === "rejected") as PromiseRejectedResult).reason.code, "REPORT_CARD_NOTHING_TO_REVIEW");
+			const names_ = await names(id);
+			assert.deepEqual([names_.filter(n => n === "return").length, names_.filter(n => n === "invalidate").length], [1, 1]);
+		}
+	});
+
+	/* ── controlled reviewer reassignment ── */
+	const effective = async (id: string) => { const a = await actions(id); const replaced = new Set(a.filter((x: any) => x.action === "reassign").map((x: any) => x.refersToActionId)); return a.filter((x: any) => x.action === "claim" && !replaced.has(x.id)).map((x: any) => x.actorId); };
+
+	it("reassignment: the original claim stays, a reassign action records who, why and from whom, the new reviewer becomes the only one who can approve or return", async () => {
+		const id = await underReview(BOB);
+		const claimBefore = (await actions(id)).find((a: any) => a.action === "claim");
+		const r = await run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target("carol"), reason: "Bob is on leave", now: T(3) }));
+		assert.deepEqual([r.from, r.to], ["bob", "carol"]);
+		const all = await actions(id);
+		const claims = all.filter((a: any) => a.action === "claim"); const re = all.find((a: any) => a.action === "reassign");
+		assert.equal(JSON.stringify(claims[0] ?? null).length > 0 && claims.find((c: any) => c.id === claimBefore.id) && JSON.stringify(claims.find((c: any) => c.id === claimBefore.id)), JSON.stringify(claimBefore), "the original claim row is unchanged");
+		assert.deepEqual([re.actorId, re.reason, re.refersToActionId, re.fromStatus, re.toStatus], ["mgr", "Bob is on leave", claimBefore.id, "under_review", "under_review"]);
+		const paired = claims.find((c: any) => c.refersToActionId === re.id);
+		assert.deepEqual([paired.actorId, paired.id === claimBefore.id], ["carol", false]);
+		assert.deepEqual(await effective(id), ["carol"]);
+		assert.equal((await revisions(id))[0].status, "under_review");
+		const ev = audit.entries.find(e => e.action === "report_cards.reassigned").newValue;
+		assert.deepEqual([ev.from, ev.to, ev.reason], ["bob", "carol", "Bob is on leave"]);
+		await rejectsWith(run(() => t.lifecycle.approve({ cardId: id, actor: BOB, access: reviewer(), now: T(4) })), /claimed/i);
+		await rejectsWith(run(() => t.lifecycle.returnForCorrection({ cardId: id, reason: "x", actor: BOB, access: reviewer(), now: T(4) })), /claimed/i);
+		await rejectsWith(run(() => t.lifecycle.approve({ cardId: id, actor: CAROL, access: noReview(), now: T(4) })), /not allowed/i);
+		await run(() => t.lifecycle.approve({ cardId: id, actor: CAROL, access: reviewer(), now: T(4) }));
+		assert.equal((await revisions(id))[0].approvedById, "carol");
+	});
+
+	it("repeated reassignment keeps the whole chain: every claim and reassign is preserved and exactly one reviewer is in force; a former reviewer can be assigned again", async () => {
+		const id = await underReview(BOB);
+		for (const [to, n] of [["carol", 3], ["dave", 4], ["bob", 5]] as const) await run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target(to), reason: `move ${n}`, now: T(n) }));
+		const all = await actions(id);
+		assert.deepEqual([all.filter((a: any) => a.action === "claim").length, all.filter((a: any) => a.action === "reassign").length], [4, 3]);
+		assert.deepEqual(await effective(id), ["bob"]);
+		await rejectsWith(run(() => t.lifecycle.approve({ cardId: id, actor: { userId: "dave" }, access: reviewer(), now: T(6) })), /claimed/i);
+		await run(() => t.lifecycle.approve({ cardId: id, actor: BOB, access: reviewer(), now: T(6) }));
+	});
+
+	it("only a holder of the review-management permission can reassign: ordinary review, even the claimer, is not enough", async () => {
+		const id = await underReview(BOB);
+		const was = JSON.stringify([await revisions(id), await actions(id)]);
+		for (const a of [reviewer(), noReview(), staff("bob", ["report_cards.view", "report_cards.review"])]) {
+			await rejectsWith(run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "bob" }, access: a, target: target("carol"), reason: "mine now", now: T(3) })), /not allowed/i);
+		}
+		assert.equal(JSON.stringify([await revisions(id), await actions(id)]), was);
+	});
+
+	it("the new reviewer must be eligible: staff, with the review permission covering this class; the reason is mandatory; the same reviewer is refused", async () => {
+		const id = await underReview(BOB);
+		const was = JSON.stringify([await revisions(id), await actions(id)]);
+		const cases: Array<[string, Parameters<typeof t.lifecycle.reassign>[0]["target"], string, RegExp | string]> = [
+			["no review permission", target("carol", ["report_cards.view"]), "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
+			["not staff", target("carol", ["report_cards.view", "report_cards.review"], { persona: "GUARDIAN" }), "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
+			["scope is another branch", target("carol", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "BRANCH" }, branches: ["other-branch"] }), "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
+			["ASSIGNED scope means nothing for review", target("carol", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "ASSIGNED" } }), "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
+			["account mismatch", { userId: "carol", access: staff("someone-else", ["report_cards.review"]) }, "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
+			["the reviewer already holds it", target("bob"), "ok", "REPORT_CARD_SAME_REVIEWER"],
+			["blank reason", target("carol"), "  ", "REPORT_CARD_REASON_REQUIRED"],
+		];
+		for (const [name, tg, reason, code] of cases) await rejectsWith(run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: tg, reason, now: T(3) })), code as string).catch(e => { throw new Error(`${name}: ${e.message}`); });
+		assert.equal(JSON.stringify([await revisions(id), await actions(id)]), was, "nothing was written for any refusal");
+		const branch = await run(() => db().class.findUnique({ where: { id: "c1" }, select: { branchId: true } }));
+		await run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target("carol", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "BRANCH" }, branches: [branch.branchId] }), reason: "branch reviewer", now: T(3) }));
+		assert.deepEqual(await effective(id), ["carol"]);
+	});
+
+	it("strict separation: the submitter cannot be assigned the review; by default they can", async () => {
+		const id = await underReview(BOB);
+		strict = true;
+		await rejectsWith(run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target("alice"), reason: "cover", now: T(3) })), "REPORT_CARD_REVIEWER_INELIGIBLE");
+		assert.deepEqual(await effective(id), ["bob"]);
+		strict = false;
+		await run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target("alice"), reason: "cover", now: T(3) }));
+		assert.deepEqual(await effective(id), ["alice"]);
+		strict = true;
+		await rejectsWith(run(() => t.lifecycle.approve({ cardId: id, actor: ALICE, access: reviewer(), now: T(4) })), /different person/i);
+	});
+
+	it("reassignment only while under review: not when unclaimed, approved, returned or released", async () => {
+		const sub = await submitted();
+		const approvedId = await (async () => { await db_clean(); return approved(); })();
+		await rejectsWith(run(() => t.lifecycle.reassign({ cardId: approvedId, actor: { userId: "mgr" }, access: manager(), target: target("dave"), reason: "r", now: T(5) })), "REPORT_CARD_WRONG_STATE");
+		await run(() => t.lifecycle.returnForCorrection({ cardId: approvedId, reason: "stale", actor: CAROL, access: reviewer(), now: T(5) }));
+		await rejectsWith(run(() => t.lifecycle.reassign({ cardId: approvedId, actor: { userId: "mgr" }, access: manager(), target: target("dave"), reason: "r", now: T(6) })), "REPORT_CARD_NOTHING_TO_REVIEW");
+		await db_clean();
+		const unclaimed = await submitted();
+		await rejectsWith(run(() => t.lifecycle.reassign({ cardId: unclaimed, actor: { userId: "mgr" }, access: manager(), target: target("dave"), reason: "r", now: T(5) })), "REPORT_CARD_WRONG_STATE");
+		assert.ok(sub);
+	});
+
+	it("approve versus reassign at the same moment: exactly one outcome and a consistent record (15 rounds)", async () => {
+		for (let i = 0; i < 15; i++) {
+			await db_clean();
+			const id = await underReview(BOB);
+			const [approve, reassign] = await Promise.allSettled([
+				run(() => t.lifecycle.approve({ cardId: id, actor: BOB, access: reviewer(), now: T(4) })),
+				run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target("carol"), reason: "race", now: T(4) })),
+			]);
+			const [rev] = await revisions(id); const eff = await effective(id);
+			if (approve.status === "fulfilled") {
+				assert.equal(reassign.status, "rejected", `round ${i}`);
+				assert.deepEqual([rev.status, rev.approvedById, eff], ["approved", "bob", ["bob"]]);
+			} else {
+				assert.equal(reassign.status, "fulfilled", `round ${i}: ${(approve as PromiseRejectedResult).reason?.message}`);
+				assert.equal((approve as PromiseRejectedResult).reason.code, "FORBIDDEN");
+				assert.deepEqual([rev.status, rev.approvedById, eff], ["under_review", null, ["carol"]]);
+			}
+		}
+	});
+
+	it("two managers reassigning at once: both are applied one after the other and the chain stays linear with one reviewer in force", async () => {
+		const id = await underReview(BOB);
+		const out = await Promise.allSettled([
+			run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target("carol"), reason: "one", now: T(3) })),
+			run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr2" }, access: manager(), target: target("dave"), reason: "two", now: T(3) })),
+		]);
+		assert.equal(out.filter(o => o.status === "fulfilled").length, 2);
+		const all = await actions(id);
+		assert.deepEqual([all.filter((a: any) => a.action === "claim").length, all.filter((a: any) => a.action === "reassign").length, (await effective(id)).length], [3, 2, 1]);
+	});
+
+	it("reassignment is atomic with its audit event: when the audit write fails no action survives", async () => {
+		const id = await underReview(BOB);
+		const was = JSON.stringify([await revisions(id), await actions(id)]);
+		failAuditOn = "report_cards.reassigned";
+		await assert.rejects(run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target("carol"), reason: "x", now: T(3) })), /audit write failed/);
+		failAuditOn = null;
+		assert.equal(JSON.stringify([await revisions(id), await actions(id)]), was);
+		assert.deepEqual(await effective(id), ["bob"]);
+	});
+
+	it("returning an approved revision is atomic with its audit event: no invalidate, return or pointer change survives a failed audit write", async () => {
+		const id = await approved();
+		const was = JSON.stringify([await revisions(id), await actions(id), await card("a")]);
+		failAuditOn = "report_cards.returned";
+		await assert.rejects(run(() => t.lifecycle.returnForCorrection({ cardId: id, reason: "stale", actor: CAROL, access: reviewer(), now: T(4) })), /audit write failed/);
+		failAuditOn = null;
+		assert.equal(JSON.stringify([await revisions(id), await actions(id), await card("a")]), was);
 	});
 });

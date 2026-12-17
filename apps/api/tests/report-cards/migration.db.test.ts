@@ -23,6 +23,7 @@ import { backfill, clientRunner, inventory, reconcile } from "../../src/modules/
 const EXPAND = "20261211090000_report_card_revisions";
 const FOLLOW_UP = "20261213090000_report_card_returned_is_open";
 const RETURNED_IS_HISTORY = "20261217090000_report_card_returned_is_history";
+const APPROVED_RETURN_REASSIGN = "20261217100000_report_card_approved_return_and_reassign";
 const SNAPSHOT = { version: 1, generatedAt: "2026-02-01T10:00:00.000Z", fingerprint: ["cs1@2026-01-30T00:00:00.000Z"], result: { missing: [], average: 71.5 } };
 
 describe("report card migrations on a populated pre-revision school", { skip: dbTestsEnabled ? false : skipReason }, () => {
@@ -74,7 +75,7 @@ describe("report card migrations on a populated pre-revision school", { skip: db
 		reopened = await seedCard("draft", { unpublishReason: "Wrong remark" });
 		const rows = async () => (await c.query(`SELECT * FROM "ReportCard" ORDER BY id`)).rows;
 		before = Object.fromEntries((await rows()).map(r => [r.id, r]));
-		await c.query("BEGIN"); await c.query(sql(EXPAND)); await c.query(sql(FOLLOW_UP)); await c.query(sql(RETURNED_IS_HISTORY)); await c.query("COMMIT");
+		await c.query("BEGIN"); await c.query(sql(EXPAND)); await c.query(sql(FOLLOW_UP)); await c.query(sql(RETURNED_IS_HISTORY)); await c.query(sql(APPROVED_RETURN_REASSIGN)); await c.query("COMMIT");
 		for (const r of await rows()) {
 			const { releasedRevisionId, openRevisionId, ...rest } = r;
 			const { releasedRevisionId: _a, openRevisionId: _b, ...was } = before[r.id];
@@ -130,7 +131,7 @@ describe("report card migrations on a populated pre-revision school", { skip: db
 		const was = await counts();
 		await backfill(clientRunner(c));
 		assert.deepEqual(await counts(), was, "backfill again: nothing new");
-		await c.query("BEGIN"); await c.query(sql(FOLLOW_UP)); await c.query(sql(RETURNED_IS_HISTORY)); await c.query("COMMIT");
+		await c.query("BEGIN"); await c.query(sql(FOLLOW_UP)); await c.query(sql(RETURNED_IS_HISTORY)); await c.query(sql(APPROVED_RETURN_REASSIGN)); await c.query("COMMIT");
 		assert.deepEqual(await counts(), was);
 		const open = (await c.query(`SELECT indexdef d FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'ReportCardRevision_one_open_per_card'`)).rows;
 		assert.equal(open.length, 1, "exactly one open-revision index after the follow-ups ran twice");

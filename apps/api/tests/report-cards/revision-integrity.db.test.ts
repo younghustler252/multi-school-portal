@@ -118,6 +118,50 @@ describe("report card revision integrity", { skip: dbTestsEnabled ? false : skip
 		assert.deepEqual([row.status, row.h], ["returned", "h1"]);
 	});
 
+	it("an approved revision can move to returned (stale return) and then has no way out; released still cannot return", async () => {
+		const rel = await card(); const x = await revision(rel, 1, "released", { origin: "backfill" });
+		await q(`UPDATE "ReportCard" SET "releasedRevisionId" = $2 WHERE id = $1`, [rel, x]);
+		const cid = await card(); const r = await revision(cid, 1);
+		await q(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [cid, r]);
+		await setStatus(r, "submitted", `, "contentHash" = 'h', "submittedAt" = now(), "submittedById" = 'u'`);
+		await setStatus(r, "under_review"); await setStatus(r, "approved", `, "approvedAt" = now(), "approvedById" = 'v'`);
+		await q("SET CONSTRAINTS ALL DEFERRED");
+		await setStatus(r, "returned");
+		await q(`UPDATE "ReportCard" SET "openRevisionId" = NULL WHERE id = $1`, [cid]);
+		await q("SET CONSTRAINTS ALL IMMEDIATE");
+		const row = (await q(`SELECT status, "approvedById" a, "contentHash" h FROM "ReportCardRevision" WHERE id = $1`, [r])).rows[0];
+		assert.deepEqual([row.status, row.a, row.h], ["returned", "v", "h"]);
+		for (const to of ["draft", "submitted", "under_review", "approved", "released", "replaced"]) await rejects(`UPDATE "ReportCardRevision" SET status = '${to}' WHERE id = $1`, [r], "23514");
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'returned' WHERE id = $1`, [x], "23514");
+	});
+
+	it("reassignment rows: a reassign refers to a claim of the same revision and a paired claim refers to a reassign, both only while under review, once each", async () => {
+		const open = async () => {
+			const cid = await card(); const r = await revision(cid, 1);
+			await q(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [cid, r]);
+			await setStatus(r, "submitted", `, "contentHash" = 'h', "submittedAt" = now(), "submittedById" = 'u'`);
+			await setStatus(r, "under_review");
+			return { cid, r, claim: await action(cid, r, "claim") };
+		};
+		const { cid, r, claim } = await open();
+		await rejects(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action) VALUES ($1,$2,$3,'reassign')`, [randomUUID(), cid, r], "23514");
+		const gen = await action(cid, r, "generate");
+		await rejects(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action,"refersToActionId") VALUES ($1,$2,$3,'reassign',$4)`, [randomUUID(), cid, r, gen], "23514");
+		const other = await open();
+		await rejects(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action,"refersToActionId") VALUES ($1,$2,$3,'reassign',$4)`, [randomUUID(), cid, r, other.claim], "23514");
+		const re = await action(cid, r, "reassign", claim);
+		await rejects(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action,"refersToActionId") VALUES ($1,$2,$3,'reassign',$4)`, [randomUUID(), cid, r, claim], "23505");
+		await rejects(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action,"refersToActionId") VALUES ($1,$2,$3,'claim',$4)`, [randomUUID(), cid, r, gen], "23514");
+		await rejects(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action,"refersToActionId") VALUES ($1,$2,$3,'claim',$4)`, [randomUUID(), cid, r, other.claim], "23514");
+		const paired = await action(cid, r, "claim", re);
+		await rejects(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action,"refersToActionId") VALUES ($1,$2,$3,'claim',$4)`, [randomUUID(), cid, r, re], "23505");
+		await rejects(`UPDATE "ReportCardAction" SET "actorId" = 'x' WHERE id = $1`, [paired], "23001");
+		await rejects(`DELETE FROM "ReportCardAction" WHERE id = $1`, [re], "23001");
+		await setStatus(r, "approved", `, "approvedAt" = now(), "approvedById" = 'v'`);
+		const lateRe = await q("SAVEPOINT late").then(() => q(`INSERT INTO "ReportCardAction"(id,"reportCardId","revisionId",action,"refersToActionId") VALUES ($1,$2,$3,'reassign',$4)`, [randomUUID(), cid, r, paired])).then(() => "inserted", async (e: any) => { await q("ROLLBACK TO SAVEPOINT late"); return e.code; });
+		assert.equal(lateRe, "23514", "no reassignment once the revision is approved");
+	});
+
 	it("a second open revision is still refused while a submitted, under review or approved revision exists", async () => {
 		for (const to of ["submitted", "under_review", "approved"]) {
 			const cid = await card(); const r = await revision(cid, 1);

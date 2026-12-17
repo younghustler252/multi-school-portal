@@ -8,7 +8,7 @@ import { assertMove, DEFAULT_REOPEN_POLICY, ReopenPolicy, REOPEN_POLICIES, requi
 import { reportCardErrors } from "../domain/report-cards.errors";
 import type { Access } from "../../../foundation/access.service";
 import { preferencesOf, type PreferencesReader } from "../../../foundation/settings.registry";
-import { REVIEW_STEP, STRICT_SEPARATION_SETTING, assertMayReview, assertSeparation, claimerOf, cleanClarification, effectiveApprovals, isSelfReview } from "../domain/review-policy";
+import { REVIEW_STEP, STRICT_SEPARATION_SETTING, assertMayManageReviews, assertMayReview, assertSeparation, claimerOf, effectiveClaim, reviewerIneligibleReason, cleanClarification, effectiveApprovals, isSelfReview } from "../domain/review-policy";
 
 interface Dependencies { reportCardRevisionsRepository: ReportCardRevisionsRepository; reportCardsRepository: ReportCardsRepository; auditService: AuditService; schoolPreferencesService?: PreferencesReader }
 export interface Actor { userId: string }
@@ -211,12 +211,12 @@ export class ReportCardLifecycleService {
 		});
 	}
 
-	/** submitted or under_review -> returned, with a reason. Any effective approval is cancelled by an appended invalidate. The revision stays as it was; the card has no open revision until correct(). */
+	/** submitted, under_review or APPROVED (not yet released) -> returned, with a reason. Any effective approval is cancelled by an appended invalidate; the approval itself, its stamps and the content stay as they were. The card has no open revision until correct(). */
 	async returnForCorrection(input: { cardId: string; reason: string; actor: Actor; access: Access; now: Date }) {
 		assertMayReview(input.access, "return report cards");
 		const reason = requireReason(input.reason, "return this report card");
 		return this.tx(async () => {
-			const { card, open } = await this.reviewable(input.cardId, "returned", ["submitted", "under_review"]);
+			const { card, open } = await this.reviewable(input.cardId, "returned", ["submitted", "under_review", "approved"]);
 			const actions = await this.repo.actionsOf(open.id);
 			if (open.status === "under_review" && claimerOf(actions) !== input.actor.userId) throw reportCardErrors.notClaimer();
 			assertMove(open.status, "returned");
@@ -228,8 +228,28 @@ export class ReportCardLifecycleService {
 			}
 			await this.act(card, open, { action: "return", actor: input.actor, now: input.now, from: open.status, to: "returned", step: REVIEW_STEP, reason, contentHash: open.contentHash });
 			await this.repo.setPointers(card.id, { openRevisionId: null });
-			await this.audit("returned", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber, reason, invalidated: cancelled });
+			await this.audit("returned", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber, reason, fromStatus: open.status, invalidated: cancelled });
 			return { cardId: card.id, revisionId: open.id, invalidated: cancelled.length };
+		});
+	}
+
+	/** The effective reviewer of an under_review revision changes. Needs the review-management permission (never implied by report_cards.review), a reason and an eligible target. Appends a reassign action and a paired claim by the new reviewer; the earlier claim stays. */
+	async reassign(input: { cardId: string; actor: Actor; access: Access; target: { userId: string; access: Access }; reason: string; now: Date }) {
+		assertMayManageReviews(input.access, "reassign report card reviews");
+		const reason = requireReason(input.reason, "reassign this review");
+		return this.tx(async () => {
+			const { card, open } = await this.reviewable(input.cardId, "reassigned", ["under_review"]);
+			const actions = await this.repo.actionsOf(open.id);
+			const current = effectiveClaim(actions);
+			if (!current) throw reportCardErrors.wrongState("reassigned", open.status);
+			if (current.actorId === input.target.userId) throw reportCardErrors.sameReviewer();
+			const strict = await this.strictSeparation();
+			const why = reviewerIneligibleReason(input.target, await this.repo.classBranchOf(card.classId), strict, open.submittedById);
+			if (why) throw reportCardErrors.reviewerIneligible(why);
+			const reassignId = await this.repo.appendAction({ reportCardId: card.id, revisionId: open.id, action: "reassign", step: REVIEW_STEP, actorId: input.actor.userId, reason, fromStatus: "under_review", toStatus: "under_review", refersToActionId: current.id, contentHash: open.contentHash, createdAt: input.now });
+			const claimId = await this.repo.appendAction({ reportCardId: card.id, revisionId: open.id, action: "claim", step: REVIEW_STEP, actorId: input.target.userId, fromStatus: "under_review", toStatus: "under_review", refersToActionId: reassignId, contentHash: open.contentHash, createdAt: input.now });
+			await this.audit("reassigned", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber, from: current.actorId, to: input.target.userId, reason, reassignActionId: reassignId, claimActionId: claimId });
+			return { cardId: card.id, revisionId: open.id, from: current.actorId, to: input.target.userId };
 		});
 	}
 
