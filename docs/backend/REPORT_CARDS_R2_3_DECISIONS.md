@@ -138,7 +138,38 @@ This record resolves the open decision points identified in `REPORT_CARDS_R2_3_R
 - A tenant schema migration is not permission to run it against live tenants.
 - The separate R0.2 fail-closed migration-runner gate remains a hard production rollout prerequisite.
 
-## 13. Scope and integration controls
+## 13. Future decision A — Approved revision becomes stale before publication
+
+**Approved decision: allow an authorized reviewer to return an approved-but-unreleased revision for correction.**
+
+- This action is available only before the revision has been released.
+- The actor must hold the report review permission and the applicable server-enforced scope.
+- A mandatory reason is required and recorded in the append-only action/audit history.
+- The approved revision remains immutable; do not rewrite its content or erase its prior approval.
+- The action invalidates the approval for publication and moves the workflow into the formal correction path.
+- Correction creates revision N+1, linked to the stale approved revision. N+1 must be submitted, reviewed, approved, and released through the normal lifecycle.
+- A released revision cannot use this path; any post-release correction must follow the existing amendment/revision policy.
+- Add concurrency, authorization, audit atomicity, immutability, and publication-gate tests.
+
+**Reason:** Prevents stale results from being published while preserving the exact record of what was previously approved.
+
+## 14. Future decision B — Reviewer reassignment
+
+**Approved decision: permit controlled reassignment by the Principal or an explicitly authorized review manager.**
+
+- Reassignment is allowed only while a revision is under review and has not yet been approved, returned, or released.
+- Only the Principal or a user with a dedicated, explicitly granted review-management/reassignment permission may reassign. Do not infer this authority from ordinary review permission alone.
+- A mandatory reason and target reviewer are required.
+- The target reviewer must be an eligible staff member with the required review permission and applicable scope.
+- Record reassignment as an append-only action with the prior reviewer, new reviewer, actor, timestamp, and reason.
+- Preserve the original claim event in history. Update the effective assignee without rewriting or deleting the earlier claim.
+- After reassignment, only the effective assignee may approve or return the in-review revision, subject to the existing separation-of-duties policy.
+- Prevent reassignment to the submitter when strict separation is enabled.
+- Enforce authorization and transitions server-side; add tests for repeated reassignment, ineligible targets, concurrent actions, audit atomicity, and former-assignee access.
+
+**Reason:** Provides an accountable recovery path when a reviewer is unavailable without granting unrestricted takeover rights to all reviewers.
+
+## 15. Scope and integration controls
 
 - Implementation stays on `feature/report-cards-r2.3`.
 - The eventual phase PR target is `feature/report-cards`, the dedicated Report Cards integration branch.
@@ -147,7 +178,7 @@ This record resolves the open decision points identified in `REPORT_CARDS_R2_3_R
 - R2.4 Template Studio/PDF archive, general frontend/API reconciliation, scheduled release workers, unrelated modules, and the R0.2 migration-runner repair remain outside this R2.3 implementation scope.
 - Preserve family API privacy: families see only released/current and permitted released history, never workflow statuses, reviewer identities, internal comments, or approval metadata.
 
-## 14. Future review and amendment procedure
+## 16. Future review and amendment procedure
 
 These decisions are approved for the current R2.3 implementation baseline, not permanently immutable product policy.
 
@@ -158,7 +189,7 @@ If a later review identifies a reason to change one:
 4. Update this document with the new decision, date, rationale, and superseded wording.
 5. Keep the audit trail of the previous decision; do not silently rewrite history.
 
-## 15. Implementation authorization
+## 17. Implementation authorization
 
 The project owner has approved the decisions in this record and authorized the developer to proceed with R2.3 implementation on `feature/report-cards-r2.3`, following the readiness inventory's sequenced plan and the scope controls above.
 
