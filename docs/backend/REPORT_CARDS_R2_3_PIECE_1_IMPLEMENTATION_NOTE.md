@@ -84,3 +84,47 @@ Local only. **CI: not run** (no PR; the workflow does not run for this branch). 
 2. **Piece 3:** the use case must resolve the target's `Access` (`AccessService.load`) and pass `target: { userId, access }`; HTTP DTOs for return-from-approved and reassign; scope on every mutation.
 3. **Piece 4:** release only from `approved`, which also requires the stale check at release; strict separation at release. Today the legacy `/publish` route refuses an approved revision (`revision_locked`), asserted in the tests, so a returned or stale approval cannot reach families.
 4. Reassignment of an `approved` revision is deliberately not allowed (decision B: only under review); an approved one is returned instead.
+
+---
+
+# Piece 2: Permissions and role templates
+
+Decisions implemented: PD-12 (school-wide review, ALL scope, no Branch Principal default) and G8 (dry-run-first rollout, customised roles preserved, idempotent, auditable, reversible). Piece 1b item 1 of "Open items" is closed except the HTTP side, which is piece 3.
+
+## What changed
+
+| Area | Change |
+|---|---|
+| Registry (`report-cards.permissions.ts`) | `report_cards.review` and `report_cards.review_manage`: school realm, STAFF only, scope ALL only, sensitive |
+| Principal template | Holds both at ALL. No other template holds them. The School Admin template holds everything (`grantsAll`), as for every key. Branch Principal, Teacher, Bursar, Student and Guardian templates are unchanged |
+| Existing schools, step 1 | `npm run sync:school-roles` (use `:dry-run` first). It already adds missing grants to roles still made from an editable template and never touches customised or custom roles. Behaviour unchanged. Requires `npm run sync:registries` first (the report shows `blocked_template` otherwise) |
+| Existing schools, step 2 (new) | `npm run report-cards:review-rollout`. Default is a report only. It lists, per school and role, each key as `holds`, `via_sync`, `blocked_template`, `needs_opt_in` (customised Principal copy) or `candidate_custom` (a custom role that already holds `report_cards.publish`). Branch Principal, teacher and other roles are never listed. An opt-in is explicit: `-- --grant <schema>:<roleId>:<key> --reason "..."`; without `--apply` it is only previewed, with `--apply` it is committed per school. `--revoke` reverses one named grant |
+| Rollout module | `report-cards/migration/review-permission-rollout.ts`. Grants are always scope ALL, only for the two keys, refused for unknown roles or keys, locked roles, non-staff roles and roles that already hold everything. A grant or revoke that changes something writes one `AuditOutbox` event in the same transaction (`report_cards.review_permission_granted` or `_revoked`: role, key, wasCustomised, reason). A repeat is a no-op and writes nothing. Revoking from an untouched editable role marks it customised so the sync does not put the permission back |
+| Migrations | None. No SQL, no `tenant.prisma` change. Role grants are data, changed only by the two commands above |
+| Baseline | `role-templates.baseline.json` is the historical pre-events snapshot and is not edited. The two new Principal grants are recorded in `laterAdditions` in `events.test.ts` |
+| Server-side enforcement | Unchanged and default-deny: `Access.can` is false unless the role holds the key; the review service already calls it; the routes in piece 3 add the use-case checks |
+
+## Evidence (local, real PostgreSQL 16, `TZ=UTC`)
+
+| Check | Result |
+|---|---|
+| `review-permissions.test.ts` | pure: registry shape, default templates (only Principal and School Admin), default-deny, review does not imply manage, scope, rollout planner, refusals |
+| `review-rollout.db.test.ts` | 14 tests on a real school schema: sync dry run writes nothing; sync real run grants only the untouched Principal and is idempotent; report; preview; opt-in with audit; idempotent repeat; custom role and named customised Branch Principal; refusals; reason required; atomic with its audit event and on audit failure; revoke, idempotent, sync does not re-add; Access from the stored grants |
+| Full API suite `npm test` | 2521 tests, 533 suites, 2521 pass, 0 fail, 0 cancelled, 0 skipped, 198.3 s |
+| `npx tsc --noEmit -p .` | exit 0 |
+| `npm run check:db-budget` | exit 0, committed 448, headroom 24 |
+| Script smoke run | report-only against the disposable test database; `--apply` without `--reason` refused |
+
+Local only. **CI: not run.** **Prisma generate and validate: not run, blocked (HTTP 403); not needed, no schema change.** Nothing was run against a live tenant. The R0.2 fail-closed tenant migration gate is unproven and remains a hard rollout blocker.
+
+## Permission rollout report (what a school would see)
+
+For the disposable test school: the untouched Principal copy gains both keys through step 1; a customised Principal copy is `needs_opt_in`; a custom role that publishes is `candidate_custom`; nothing else is listed. The real report must be produced per live school by running the report command, which is a rollout step and was not run against any live tenant.
+
+## Findings and unresolved items
+
+1. The School Admin holds both keys implicitly (`grantsAll`). That is how every key works for that locked role; "Principal only by default" is read as "among the editable default roles".
+2. A customised Principal copy that lacks the keys cannot review or reassign until someone runs the opt-in. This is the approved G8 behaviour; the report is how those schools are found.
+3. `candidate_custom` is a heuristic (a custom role that already publishes report cards). It is only a hint; nothing is granted from it.
+4. The opt-in tool is operator-run per school. A school-admin UI to grant it is out of R2.3 scope.
+5. Piece 3 still has to resolve the target `Access` for reassignment, and add the HTTP routes and DTOs.

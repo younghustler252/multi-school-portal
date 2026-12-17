@@ -206,7 +206,7 @@ Decisions approved (`REPORT_CARDS_R2_3_DECISIONS.md`) and implementation under w
 | 0 Decisions recorded | Done (`f6c2e87` and earlier) |
 | 1 Review lifecycle service | Done, `a9fdf77`, note `f838984` |
 | 1b Stale-approved return (decision A) and reviewer reassignment (decision B) | Done, `3a0aa2e` |
-| 2 Permissions and scope (`report_cards.review`, `report_cards.review_manage`, templates, baseline, grant step) | Not started |
+| 2 Permissions and role templates (`report_cards.review`, `report_cards.review_manage`, Principal template, dry-run-first rollout and opt-in tool) | Done locally, commit recorded in the note; awaiting review |
 | 3 Routes, DTOs, contracts, target-access resolution | Not started |
 | 4 Release only from approved, remove direct path, release-time SoD, stale check | Not started |
 | 5 Desk read model | Not started |

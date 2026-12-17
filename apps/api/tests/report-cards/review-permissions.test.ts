@@ -1,0 +1,112 @@
+import { describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { PERMISSION_REGISTRY, permissionByKey, validatePermissionRegistry } from "../../src/foundation/permissions.registry";
+import { ROLE_TEMPLATES } from "../../src/foundation/role-templates.registry";
+import { Access } from "../../src/foundation/access.service";
+import { REVIEW_ROLLOUT_KEYS, planRollout, refusalFor, type RolloutRoleView } from "../../src/modules/report-cards/migration/review-permission-rollout";
+import { mayReviewIn, assertMayReview, assertMayManageReviews } from "../../src/modules/report-cards/domain/review-policy";
+import type { TemplateView } from "../../src/foundation/role-grants.planner";
+
+const REVIEW = "report_cards.review", MANAGE = "report_cards.review_manage";
+const holders = (key: string) => ROLE_TEMPLATES.filter(t => t.grantsAll || t.permissions.some(p => p.key === key)).map(t => t.key).sort();
+
+const school = (can: Array<[string, string]>, grantsAll = false, persona: any = "STAFF", branches: string[] = []) =>
+	new Access("school", "u1", "m1", persona, null, new Set(), grantsAll, new Map(can as any), new Set(branches));
+
+describe("review permissions in the registry", () => {
+	it("both keys exist once, are school-realm, staff-only, ALL-only and sensitive, and the registry stays valid", () => {
+		assert.deepEqual(validatePermissionRegistry(), []);
+		for (const key of [REVIEW, MANAGE]) {
+			assert.equal(PERMISSION_REGISTRY.filter(p => p.key === key).length, 1, key);
+			const p = permissionByKey(key)!;
+			assert.deepEqual([p.realm, p.module, [...p.scopes], [...p.personas], p.isSensitive], ["SCHOOL", "report_cards", ["ALL"], ["STAFF"], true], key);
+		}
+	});
+	it("the rollout touches exactly these two keys", () => assert.deepEqual([...REVIEW_ROLLOUT_KEYS], [REVIEW, MANAGE]));
+});
+
+describe("default role templates", () => {
+	it("the Principal holds review and review management at ALL scope", () => {
+		const principal = ROLE_TEMPLATES.find(t => t.key === "principal")!;
+		for (const key of [REVIEW, MANAGE]) assert.deepEqual(principal.permissions.filter(p => p.key === key), [{ key, scope: "ALL" }], key);
+	});
+	it("nothing else holds them by default: the Principal, plus the School Admin which holds everything", () => {
+		for (const key of [REVIEW, MANAGE]) assert.deepEqual(holders(key), ["principal", "school_admin"], key);
+	});
+	it("Branch Principals, teachers, bursars, students and guardians do not hold review or review management, at any scope", () => {
+		for (const k of ["branch_principal", "teacher", "bursar", "student", "guardian"]) {
+			const t = ROLE_TEMPLATES.find(x => x.key === k)!;
+			assert.deepEqual(t.permissions.filter(p => p.key === REVIEW || p.key === MANAGE), [], k);
+		}
+	});
+	it("every grant in every template is a registered key with an allowed scope and persona", () => {
+		for (const t of ROLE_TEMPLATES) for (const g of t.permissions) {
+			const def = permissionByKey(g.key)!;
+			assert.ok(def, `${t.key}: ${g.key}`);
+			assert.ok(def.scopes.includes(g.scope as any), `${t.key}: ${g.key} scope ${g.scope}`);
+			assert.ok(def.personas.includes(t.persona as any), `${t.key}: ${g.key} persona`);
+		}
+	});
+});
+
+describe("permission checks are default-deny", () => {
+	it("a person without the grant cannot review or manage, and the policy guards refuse them", () => {
+		const nobody = school([["report_cards.view", "ALL"], ["report_cards.publish", "ALL"]]);
+		assert.equal(nobody.can(REVIEW), false); assert.equal(nobody.can(MANAGE), false);
+		assert.throws(() => assertMayReview(nobody, "approve"), /not allowed/i);
+		assert.throws(() => assertMayManageReviews(nobody, "reassign"), /not allowed/i);
+		assert.equal(mayReviewIn(nobody, "b1"), false);
+	});
+	it("review does not imply review management, and management does not imply review", () => {
+		const reviewer = school([[REVIEW, "ALL"]]); const manager = school([[MANAGE, "ALL"]]);
+		assert.equal(reviewer.can(MANAGE), false); assert.throws(() => assertMayManageReviews(reviewer, "reassign"), /not allowed/i);
+		assert.equal(manager.can(REVIEW), false); assert.equal(mayReviewIn(manager, "b1"), false);
+	});
+	it("review is ALL-scope: ALL reviews every branch, while an ASSIGNED or OWN grant (not offered by the registry) reviews nothing", () => {
+		assert.equal(mayReviewIn(school([[REVIEW, "ALL"]]), "any"), true);
+		assert.equal(mayReviewIn(school([[REVIEW, "ASSIGNED"]]), "any"), false);
+		assert.equal(mayReviewIn(school([[REVIEW, "OWN"]]), "any"), false);
+	});
+	it("a platform session never holds a school permission, and a school Access never holds a platform one", () => {
+		const platform = new Access("platform", "u", "m", null, null, new Set(), true, new Map());
+		assert.equal(platform.can(REVIEW), false);
+	});
+	it("the School Admin (holds everything) can; a revoked grant means it can no more", () => {
+		assert.equal(school([], true).can(REVIEW), true);
+		assert.equal(school([[REVIEW, "ALL"]]).can(REVIEW), true);
+		assert.equal(school([]).can(REVIEW), false);
+	});
+});
+
+const role = (over: Partial<RolloutRoleView> = {}): RolloutRoleView => ({ id: "r", name: "Principal", kind: "SYSTEM_EDITABLE", persona: "STAFF", grantsAll: false, isCustomized: false, sourceTemplateKey: "principal", grants: [], ...over });
+const tpl = (keys: string[], over: Partial<TemplateView> = {}): Map<string, TemplateView> => new Map([["principal", { key: "principal", version: 7, isActive: true, grantsAll: false, grants: keys.map(key => ({ key, scope: "ALL" })), ...over }]]);
+const statuses = (r: RolloutRoleView, templates = tpl([REVIEW, MANAGE])) => planRollout([r], templates).roles[0]?.items.map(i => `${i.key}=${i.status}`);
+
+describe("rollout plan (pure)", () => {
+	it("an untouched Principal copy gets both keys through the sync", () => assert.deepEqual(statuses(role()), [`${REVIEW}=via_sync`, `${MANAGE}=via_sync`]));
+	it("until the platform template carries the keys the role is reported as blocked (run sync:registries first)", () => assert.deepEqual(statuses(role(), tpl([])), [`${REVIEW}=blocked_template`, `${MANAGE}=blocked_template`]));
+	it("a customised Principal copy is never planned for the sync: it needs an explicit opt-in", () => assert.deepEqual(statuses(role({ isCustomized: true })), [`${REVIEW}=needs_opt_in`, `${MANAGE}=needs_opt_in`]));
+	it("a role that already holds a key is reported as holding it, key by key", () => assert.deepEqual(statuses(role({ isCustomized: true, grants: [{ key: REVIEW, scope: "ALL" }] })), [`${REVIEW}=holds`, `${MANAGE}=needs_opt_in`]));
+	it("a custom role that publishes report cards is listed as a candidate; one that does not is not listed", () => {
+		assert.deepEqual(statuses(role({ kind: "CUSTOM", sourceTemplateKey: null, grants: [{ key: "report_cards.publish", scope: "ALL" }] })), [`${REVIEW}=candidate_custom`, `${MANAGE}=candidate_custom`]);
+		assert.equal(planRollout([role({ kind: "CUSTOM", sourceTemplateKey: null })], tpl([REVIEW, MANAGE])).roles.length, 0);
+	});
+	it("Branch Principal, teacher and other template roles, non-staff roles and all-access roles are never listed for a grant", () => {
+		for (const r of [role({ sourceTemplateKey: "branch_principal" }), role({ sourceTemplateKey: "branch_principal", isCustomized: true }), role({ sourceTemplateKey: "teacher" }), role({ persona: "GUARDIAN" })]) assert.equal(planRollout([r], tpl([REVIEW, MANAGE])).roles.length, 0);
+		const all = planRollout([role({ grantsAll: true, sourceTemplateKey: null, kind: "SYSTEM_LOCKED" })], tpl([]));
+		assert.deepEqual([all.roles.length, all.allAccessRoles], [0, 1]);
+	});
+	it("the summary counts every status, and the same input gives the same plan", () => {
+		const list = [role({ id: "a" }), role({ id: "b", isCustomized: true })];
+		const a = planRollout(list, tpl([REVIEW, MANAGE])); const b = planRollout(list, tpl([REVIEW, MANAGE]));
+		assert.deepEqual(a, b); assert.deepEqual([a.summary.via_sync, a.summary.needs_opt_in], [2, 2]);
+	});
+	it("refusals: unknown key, unknown role, non-staff role, locked role, role that already holds everything", () => {
+		assert.equal(refusalFor(role(), "report_cards.publish"), "unknown_key");
+		assert.equal(refusalFor(undefined, REVIEW), "unknown_role");
+		assert.equal(refusalFor(role({ persona: "STUDENT" }), REVIEW), "not_staff_role");
+		assert.equal(refusalFor(role({ kind: "SYSTEM_LOCKED" }), REVIEW), "locked_role");
+		assert.equal(refusalFor(role({ grantsAll: true }), REVIEW), "holds_everything");
+		assert.equal(refusalFor(role({ isCustomized: true }), REVIEW), null);
+	});
+});
