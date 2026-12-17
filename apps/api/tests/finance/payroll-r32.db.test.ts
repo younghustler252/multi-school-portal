@@ -191,6 +191,79 @@ describe("R3.2 Part 1: Payroll (real PostgreSQL + real Express)", { skip: dbTest
         });
     });
 
+    /* REM-040 under concurrency. Each test FORCES the interleaving: a separate connection holds a table lock that stops one request at a known point, and the other
+       request's state is read from pg_locks before it is released. No sleeps decide the outcome. */
+    describe("REM-040 approval and a pay-profile change cannot interleave", () => {
+        const table = (name: string) => `"${w.schemaName}"."${name}"`;
+        const until = async (what: string, condition: () => Promise<boolean>) => {
+            const deadline = Date.now() + 8_000;
+            while (!(await condition())) { if (Date.now() > deadline) assert.fail(`timed out waiting for ${what}`); await new Promise(r => setTimeout(r, 20)); }
+        };
+        /** Holds a SHARE lock (reads pass, writes wait) on one tenant table for as long as `fn` needs it. */
+        async function whileWritesBlocked(name: string, fn: (observer: Pool, blocked: () => Promise<boolean>, release: () => Promise<void>) => Promise<void>) {
+            const observer = new Pool({ connectionString: testDatabaseUrl, max: 2 });
+            const holder = await observer.connect();
+            let held = false;
+            const release = async () => { if (held) { held = false; await holder.query("ROLLBACK"); } };
+            try {
+                await holder.query("BEGIN"); held = true;
+                await holder.query(`LOCK TABLE ${table(name)} IN SHARE MODE`);
+                await fn(observer, async () => (await observer.query(`SELECT 1 FROM pg_locks WHERE relation = $1::regclass AND NOT granted`, [table(name)])).rows.length > 0, release);
+            } finally { await release(); holder.release(); await observer.end(); }
+        }
+        /** Is some transaction queued for this school's pay-inputs advisory lock? */
+        const queuedForPayInputs = async (observer: Pool) => (await observer.query(
+            `SELECT 1 FROM pg_locks l, (SELECT hashtextextended($1::text, 0) AS key) k WHERE l.locktype = 'advisory' AND l.objsubid = 1 AND NOT l.granted
+              AND l.classid::bigint = ((k.key >> 32) & 4294967295) AND l.objid::bigint = (k.key & 4294967295)`, [`payinputs:${w.schoolId}`])).rows.length > 0;
+        const newProfile = (staffId: string, month: number, extra: object = {}) => w.request("POST", "/payroll/profiles", { token: admin.token, body: {
+            staffId, effectiveFrom: `${Y}-${String(month).padStart(2, "0")}-10`, basicSalaryKobo: 90_000, accountNumber: "9876543210", bankCode: "044", bankName: "Other Bank", accountName: "Changed", components: [], ...extra } });
+        const slipOf = async (runId: string, staffId: string) => (await w.run(() => w.db().$queryRawUnsafe(`SELECT "netKobo"::text AS net, snapshot FROM "Payslip" WHERE "runId" = $1 AND "staffId" = $2`, runId, staffId)))[0];
+        const runStatus = async (id: string) => j(ok(await w.request("GET", `/payroll/runs/${id}`, { token: admin.token }))).status;
+
+        it("a profile change fired after approval validated its inputs WAITS: the frozen payslip has the validated amounts and bank details, never a mix", async () => {
+            const s = await w.addPaidStaff({ first: "Mixed", basicKobo: 70_000n });
+            const month = 6, run = await submittedRun(month);
+            const calculated = (await slipOf(run, s.staffId)).net;
+            let approval!: Promise<HttpResult>, change!: Promise<HttpResult>, changeSettled = false;
+            // posting the accrual is after validation and before the payslips are frozen
+            await whileWritesBlocked("JournalEntry", async (observer, blocked, release) => {
+                approval = approve(run);
+                await until("the approval to stop at the accrual", blocked);
+                change = newProfile(s.staffId, month);
+                void change.then(() => { changeSettled = true; });
+                await until("the profile change to queue behind the approval", async () => { assert.equal(changeSettled, false, "the pay profile changed while an approval was in progress"); return queuedForPayInputs(observer); });
+                await release();
+            });
+            ok(await approval); ok(await change, 201);
+            const slip = await slipOf(run, s.staffId);
+            assert.equal(slip.net, calculated);
+            assert.equal(slip.snapshot.netKobo, calculated);
+            assert.equal(slip.snapshot.bank.last4, "6789", "bank details of the profile the amounts came from, not of the one added during approval");
+        });
+
+        it("an approval fired while a profile change is uncommitted WAITS for it, then refuses with 409 PAYROLL_STALE_INPUTS and records nothing", async () => {
+            const s = await w.addPaidStaff({ first: "InFlight", basicKobo: 70_000n });
+            const month = 7, run = await submittedRun(month);
+            let approval!: Promise<HttpResult>, change!: Promise<HttpResult>, approvalSettled = false;
+            // the change has closed the old profile and written the new one, and stops at its component rows: nothing is committed
+            await whileWritesBlocked("StaffPayComponent", async (observer, blocked, release) => {
+                change = newProfile(s.staffId, month, { components: [{ componentId: comp.dues }] });
+                await until("the profile change to stop before committing", blocked);
+                approval = approve(run);
+                void approval.then(() => { approvalSettled = true; });
+                await until("the approval to queue behind the profile change", async () => { assert.equal(approvalSettled, false, "approval went ahead while the pay profile was changing"); return queuedForPayInputs(observer); });
+                await release();
+            });
+            ok(await change, 201);
+            const r = await approval;
+            assert.equal(r.status, 409, r.raw.slice(0, 300)); assert.equal(code(r), "PAYROLL_STALE_INPUTS");
+            assert.ok(r.body.details.changes.some((c: any) => c.staffId === s.staffId && c.reason === "PAY_PROFILE_REPLACED"), JSON.stringify(r.body.details));
+            assert.equal(await runStatus(run), "PENDING_APPROVAL");
+            assert.equal(await count(`SELECT count(*)::int AS n FROM "Payslip" WHERE "runId" = $1 AND ("payslipNumber" IS NOT NULL OR snapshot IS NOT NULL)`, run), 0, "nothing was numbered or frozen");
+            assert.equal(await count(`SELECT count(*)::int AS n FROM "JournalEntry" WHERE "sourceType" = 'PAYROLL_ACCRUAL' AND "sourceId" = $1`, run), 0, "no accrual was posted");
+        });
+    });
+
     /* ───────────────────────── REM-041 / REM-042: remittances ───────────────────────── */
     describe("REM-041 remittance under concurrency, through HTTP", () => {
         it("two simultaneous POST /remittances for the whole owed amount: one is paid (201), the other refused (400 REMITTANCE_ACCOUNT_INVALID); owed ends at exactly 0", async () => {
