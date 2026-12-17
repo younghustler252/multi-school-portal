@@ -199,4 +199,16 @@ Please answer in this order; the first six block Piece 1.
 
 ## 9. Status
 
-Awaiting your review of this inventory and your answers to section 7. No application code will change until then.
+Decisions approved (`REPORT_CARDS_R2_3_DECISIONS.md`) and implementation under way. Roadmap as of 2026-12-17, local evidence only, CI not run:
+
+| Piece | Status |
+|---|---|
+| 0 Decisions recorded | Done (`f6c2e87` and earlier) |
+| 1 Review lifecycle service | Done, `a9fdf77`, note `f838984` |
+| 1b Stale-approved return (decision A) and reviewer reassignment (decision B) | Done, `3a0aa2e` |
+| 2 Permissions and scope (`report_cards.review`, `report_cards.review_manage`, templates, baseline, grant step) | Not started |
+| 3 Routes, DTOs, contracts, target-access resolution | Not started |
+| 4 Release only from approved, remove direct path, release-time SoD, stale check | Not started |
+| 5 Desk read model | Not started |
+| 6 Minimal Desk UI (if confirmed) | Not started |
+| 7 Final verification and handoff | Not started |

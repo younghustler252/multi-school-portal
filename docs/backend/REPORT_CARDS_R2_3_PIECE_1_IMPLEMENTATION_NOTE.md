@@ -38,10 +38,49 @@ Local only. **CI: not run** (no PR). **Prisma generate and validate: not run, st
 
 ## Limitations and findings for review
 
-1. **Approved but stale.** An approved revision whose class sources change afterwards is blocked at release as stale, and there is no approved-to-return path (the database guard and the approved decisions allow only `approved -> released or replaced`). It would need a decision, for example allowing the reviewer to return an approved, unreleased revision. Reported, not changed. Natural place: piece 4.
-2. **Claimer only.** Only the reviewer who claimed a revision can approve it or return it from `under_review`. If that reviewer is unavailable there is no reassignment. Another decision candidate; nothing was invented.
+1. **(Resolved by piece 1b, commit `3a0aa2e`; see below.) Approved but stale.** An approved revision whose class sources change afterwards is blocked at release as stale, and there is no approved-to-return path (the database guard and the approved decisions allow only `approved -> released or replaced`). It would need a decision, for example allowing the reviewer to return an approved, unreleased revision. Reported, not changed. Natural place: piece 4.
+2. **(Resolved by piece 1b; see below.) Claimer only.** Only the reviewer who claimed a revision can approve it or return it from `under_review`. If that reviewer is unavailable there is no reassignment. Another decision candidate; nothing was invented.
 3. **"Preparer" is the submitter** (`submittedById`), as in the PD-4 wording for strict separation. The user who generated or edited the draft is not constrained.
 4. **Strict separation covers claim and approve now.** The release check is added with the release work in piece 4, as the decision record requires.
 5. **Permission key and scope are piece 2.** The service checks `report_cards.review` through `Access.can`, which denies when the key is not granted, so the review methods are unusable by any role until piece 2 adds the key. Submit, recall, correct and the submitter's clarification rely on the caller (piece 3 use cases) to check `report_cards.generate` and class scope, as the existing generate and remark use cases do.
 6. The direct draft-to-released path still exists. It is removed in piece 4.
 7. The R2.2 migration `20261213090000` remains in the history and is reversed by `20261217090000`. No live school has applied either; R0.2 remains the hard rollout gate for both.
+
+---
+
+# Piece 1b: stale-approved return and controlled reviewer reassignment
+
+Commit `3a0aa2e` on `feature/report-cards-r2.3`. Implements future decisions A and B (decision record sections 13 and 14). Limitations 1 and 2 above are closed. No routes, role grants or release changes: pieces 2 to 5.
+
+## What changed
+
+| Area | Change |
+|---|---|
+| Migration `20261217100000_report_card_approved_return_and_reassign` | Revision guard allows `approved -> returned`. Action check allows `reassign`. A reassign must name the claim it replaces. Trigger rules: invalidate names an approve of the same revision; reassign names a claim of the same revision; a paired claim names a reassign of the same revision; reassign and paired claim only while `under_review`. Partial unique indexes allow one reassign per claim and one paired claim per reassign. Re-runnable. Changes no row. SQL only |
+| Domain | `approved -> returned` in `TRANSITIONS`. `review-policy.ts`: `REVIEW_MANAGE_PERMISSION` (`report_cards.review_manage`), `effectiveClaim`, `assignmentHistory`, `mayReviewIn` (ALL, or BRANCH covering the class branch; nothing else), `reviewerIneligibleReason`, `assertMayManageReviews`. Errors `REPORT_CARD_REVIEWER_INELIGIBLE` (422), `REPORT_CARD_SAME_REVIEWER` (409) |
+| `returnForCorrection` | Now also accepts `approved`. Any holder of the review permission may return an approved revision (the claimer rule applies only to `under_review`). It appends `invalidate` for each effective approval and a `return`, keeps the approval stamps, content and hash as history, clears the open pointer, and the audit event carries `fromStatus`. A mandatory reason. Released revisions are refused (`REPORT_CARD_NOTHING_TO_REVIEW`). Correction is the existing `correct()`: revision N+1, origin `correction`, based on the returned revision |
+| `reassign` | Needs `report_cards.review_manage` (never inferred from `report_cards.review`), a reason, a revision `under_review`, a target different from the current reviewer, and an eligible target: staff, verified account, review permission covering the class branch, not the submitter when strict separation is on. Appends a `reassign` action (actor = manager, reason, refers to the replaced claim) and a paired `claim` (actor = new reviewer, refers to the reassign), plus the `reassigned` audit event, all in one transaction. The original claim row is never touched. The effective assignee is the claim no reassign refers to; only that person may approve or return |
+
+## Design constraint: why two linked actions
+
+`ReportCardAction` has no column for a target reviewer and `prisma generate` is blocked (HTTP 403), so no `tenant.prisma` change could be made. The prior reviewer, new reviewer, actor, time and reason are all recorded through the pair and the audit event. If the schema becomes changeable later, a dedicated column is a pure refactor of the read side.
+
+## Evidence (local, real PostgreSQL 16, `TZ=UTC`)
+
+| Check | Result |
+|---|---|
+| `review-lifecycle.db.test.ts` | 33 tests, 33 pass. New: stale return keeps history and starts N+1; refusals write nothing (no permission, no reason, released); publication gate (approved is refused by the legacy release route, a returned revision cannot be released by route or DB); two simultaneous returns (10 rounds, one winner); reassignment history, repeated reassignment, review-manage required, ineligible targets (no permission, not staff, other branch, ASSIGNED scope, account mismatch, same reviewer, blank reason), strict separation, only while `under_review`, former assignee refused, approve versus reassign (15 rounds), two simultaneous managers, audit-failure rollback for both new actions |
+| `revision-integrity.db.test.ts` | 27 pass: approved to returned and no way out, released cannot return, reassign and paired-claim linkage and uniqueness, append-only |
+| `review-policy.test.ts` | pure tests for effective claim, history, scope, eligibility |
+| Full API suite `npm test` | 2488 tests, 528 suites, 2488 pass, 0 fail, 0 cancelled, 0 skipped, 203.8 s |
+| `npx tsc --noEmit -p .` | exit 0 |
+| `npm run check:db-budget` | exit 0, committed 448, headroom 24 |
+
+Local only. **CI: not run** (no PR; the workflow does not run for this branch). **Prisma generate and validate: not run, blocked by the HTTP 403; no `tenant.prisma` change.** Migration drift unverified; nothing run against a live tenant. The R0.2 fail-closed tenant migration gate is unproven and remains a hard rollout blocker for all three R2.3 migrations.
+
+## Open items handed to later pieces
+
+1. **Piece 2:** add `report_cards.review` and `report_cards.review_manage` to the permissions registry, role templates and baseline JSON; grant `review_manage` to the Principal only; a grant step and dry-run report for customised roles (`sync:school-roles` skips them). Until then no role can use either method.
+2. **Piece 3:** the use case must resolve the target's `Access` (`AccessService.load`) and pass `target: { userId, access }`; HTTP DTOs for return-from-approved and reassign; scope on every mutation.
+3. **Piece 4:** release only from `approved`, which also requires the stale check at release; strict separation at release. Today the legacy `/publish` route refuses an approved revision (`revision_locked`), asserted in the tests, so a returned or stale approval cannot reach families.
+4. Reassignment of an `approved` revision is deliberately not allowed (decision B: only under review); an approved one is returned instead.
