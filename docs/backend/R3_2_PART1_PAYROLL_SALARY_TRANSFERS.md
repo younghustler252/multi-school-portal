@@ -12,20 +12,20 @@ Base: `refactor/modules` @ `6a315106` (PR #119 / R3.1 merged). Nothing from R3.1
 
 ## 2. Baseline audit: REM-037 to REM-050
 
-Legend: **Verified** = already correct on the baseline, now proven on PostgreSQL + HTTP. **Fixed** = defect reproduced on the baseline, then fixed. **Raised** = real gap, product rule not established, behaviour pinned by a test and a decision requested (nothing invented).
+Legend: **Verified** = already correct on the baseline, now proven on PostgreSQL + HTTP. **Fixed** = defect reproduced on the baseline, then fixed. **Raised** = real gap, product rule not established, behaviour pinned by a test and a decision requested (nothing invented). *Both gaps raised in the first version of this PR were then decided by the product owner (PR comment, 2026-12-16) and are now implemented: see section 6.*
 
 | REM | Register claim | Baseline finding | Disposition | Evidence (in `payroll-r32` / `salary-transfers-r32` `.db.test.ts`) |
 |---|---|---|---|---|
 | 037 One live run per month | partial unique index | Present (migration `20261115090000`), `CreateRun` maps `P2002` | **Verified** | index definition read from `pg_indexes`; 6 concurrent `POST /payroll/runs`: one `201`, five `409 PAYROLL_RUN_EXISTS`; cancel then replace, history kept; **migration safety**: with the index dropped and two live runs for one month the migration raises *"duplicates exist for 2001-03 (2 runs)"*, creates no index and changes no data, and succeeds once a person cancels one |
 | 038 Approval threshold | used gross + employer cost | Fixed already (`run.employerCostKobo`) | **Verified** | cost exactly at threshold → two different approvers; threshold − 1 → one; a threshold between the run's cost (260000) and the old double-counted figure (510000) needs only one; maker-checker `403 SELF_APPROVAL_NOT_ALLOWED` and the school switch |
 | 039 Profile replacement | transaction + lock | Present (R3.1 proved the lock) | **Verified** | a change that fails *part-way* (duplicate component) leaves the old profile open and creates nothing; 5 simultaneous changes with different dates leave exactly one open profile and no overlap, losers refused by the date rule |
-| 040 Stale calculation inputs | approval reads current profile | **Not implemented** | **Raised** (section 6, D1) | profile changed between calculate and approve: approval succeeds, amounts stay as calculated, **bank details come from the new profile** |
+| 040 Stale calculation inputs | approval reads current profile | **Not implemented** | **Fixed (decision 1 approved)** | baseline: approval succeeded with amounts from the old profile and bank details from the new one. Now `409 PAYROLL_STALE_INPUTS` (section 6); replaced profile, changed pay and a newly payable person all block; calculating again approves |
 | 041 Remittance balance read under lock | lock before balance read | Present (R3.1) | **Verified** | two simultaneous `POST /payroll/remittances` for the whole liability: `201` + `400 REMITTANCE_ACCOUNT_INVALID`, owed ends exactly 0 |
 | 042 Due list vs component setup | mismatch | **Real, and worse than the register says** (below) | **Fixed** | tax payable and a general liability missing from due; salaries payable listed |
 | 043 HTTP + Postgres tests | missing | Missing | **Done** + defects found (section 5) | 25 Payroll tests: 401, 403 with the permission named, per-action permission matrix, tenant mismatch, feature switch, validation, money contract, OWN/ALL payslip scope |
 | 044 Run reversal/pay vs transfers | guard + lock | Present | **Verified** | reversal refused (`409 RUN_HAS_TRANSFERS`, nothing voided) in PENDING, SENDING, PROCESSING, UNKNOWN and SUCCESS; manual pay refused; **race windows**: reverse vs start (3 rounds) and manual pay vs start (2 rounds) never both win and always end consistent; all-cancelled runs can be reversed |
 | 045 Reconcile with sending off | reconcile not gated | Present | **Verified** | platform switch off + school switch off: start/send/retry `409 TRANSFERS_DISABLED` (message says which switch); reconciling the UNKNOWN transfer still works and settles it |
-| 046 Attribution | initiator recorded as payer | **Real** | **Fixed** | run `paidById` equalled the person who started the transfers although the provider/reconcile confirmed it |
+| 046 Attribution | initiator recorded as payer | **Real** | **Fixed (decision 3 accepted)** | run `paidById` equalled the person who started the transfers although the provider/reconcile confirmed it |
 | 047 BigInt → Number total | `Number(total)` | **Real** | **Fixed** | returned `10000000000250000` for an exact `10000000000250001` |
 | 048 Preflight | checked only in send | **Real** | **Fixed** | an amount above `MAX_SAFE_INTEGER` was accepted (`201`, PENDING rows created) |
 | 049 Reversed transfer reopens run | missing | Present (`reopenAfterReturn`) | **Verified** | webhook `transfer.reversed`: journal reversed, run PAID → APPROVED with `paidById` null, only that payslip back to FINAL, retry creates attempt 2, success pays the run again |
@@ -49,6 +49,8 @@ Fix (register option B, because restricting component setup could break existing
 | F5 REM-050 | `start` and `retry` re-check live transfers **after** acquiring the run lock (they used a read taken before the wait), and a violation of the one-live-transfer index (raw SQL reports it as `P2010`/`23505`, not `P2002`) becomes `409 TRANSFER_ALREADY_LIVE` instead of `500` | `transfer.usecases.ts`, `salary-transfer.repository.impl.ts` |
 | F6 race losers | a unique-key violation or `DUPLICATE_POSTING` inside approve / reverse / pay, **when the run changed underneath**, is answered `409 STALE_VERSION` ("reload and try again"). If the run did not change it is rethrown untouched (no masking) | `run.usecases.ts` |
 | F7 cross-cutting | a request body that is not valid JSON was a **500** (and went to Sentry); now `400 INVALID_JSON` (and `413 PAYLOAD_TOO_LARGE`) | `error-handler.middleware.ts` |
+| F9 decision 1 | approval recomputes the run from today's pay profiles and loans and compares it with the stored calculation; see section 6 | `run.usecases.ts`, `payroll.errors.ts`, `payroll.repositories(.impl).ts` |
+| F10 decision 2 | manual-payment path for payslips that cannot be paid by transfer, plus the integrity guards it needs (section 6) | `manual-payment.usecases.ts` (new), `transfer.dto/routes/controller/container`, `run.usecases.ts`, `payroll.repositories.impl.ts`, `transfer-outcome.service.ts` |
 | F8 message | a missing payroll run in transfers said "Salary transfer not found"; now "Payroll run not found" | `transfer.usecases.ts` |
 
 **No schema or migration changes.** `tests/finance/support/payroll-world.ts` (in-memory world) gained the one new repository method.
@@ -58,7 +60,7 @@ Fix (register option B, because restricting component setup could break existing
 **Before** (new files on the *unchanged* `src/`): Payroll 20 pass / **5 fail**; Transfers 23 pass / **5 fail** (28 tests then). The failures are the defects above: REM-042 ×2, approval race, payment race, malformed JSON (Payroll); REM-046, retry race, REM-047, REM-048, malformed-JSON-shaped validation (Transfers).
 Honest note: the 4-way concurrent **start** failed with `500` in my first baseline run but passed in the clean "before" run: before the fix it is timing-dependent. The retry race fails consistently. After the fix both are deterministic.
 
-**After:** Payroll **25/25**, Transfers **29/29** (the 29th pins the unchanged no-bank-details behaviour, section 6 D2). Six consecutive runs of each file (28 tests at that time): 12/12 green. Full API suite at the time of the run: **2443/2443**, 0 failed, 0 skipped (previous baseline 2390 + 53 new). Existing in-memory finance suites (1148 tests across finance, staff and events) pass unchanged.
+**After (final, including decisions 1-3):** Payroll **25/25**, Transfers **36/36**. Stability: 12/12 green runs before the decisions and 6/6 after. Full API suite: **2451/2451**, 0 failed, 0 skipped (1549 + 902 in two runs; previous baseline 2390). Existing in-memory finance, staff and events suites (1148 tests) pass unchanged. The "before" figures above were taken before decisions 1-2 were implemented (REM-040 then only characterised).
 
 Commands (from `apps/api`; PostgreSQL 16.16, Redis 7.0.15, Node 22.23.5, `@prisma/client` and `@prisma/adapter-pg` 7.8.0, `pg` 8.22.0):
 ```
@@ -84,19 +86,49 @@ In CI a missing `TEST_DATABASE_URL` makes both files **fail**, not skip.
 4. **Wrong not-found entity** (fixed, F8).
 5. Checked and found **correct**: no token → `401 TOKEN_MISSING` on all 20+ routes; no permission → `403 PERMISSION_DENIED` naming the permission; view ≠ create ≠ approve ≠ pay ≠ send ≠ reconcile; school A's token on school B's host → `403 TENANT_MISMATCH`, unknown host `404`; plan switch off → `403 FEATURE_NOT_AVAILABLE`; stored account numbers are encrypted and never returned; forged webhook → `401`, replayed webhook harmless; money is exact (`koboOut`).
 
-## 6. Decisions raised (not changed: no product rule exists)
+## 6. Product decisions (confirmed by the product owner) and how they are implemented
 
-* **D1 — REM-040 stale inputs.** Today approval succeeds after the staff member's pay profile changed, with amounts from the old profile and **bank details from the new one**. Options: (a) record the profile id/version at calculation and refuse approval with a "calculate again" error, mirroring `PAYROLL_STALE_LOAN`; (b) freeze bank details at calculation. Recommended: (a). Pinned by a test; the decision changes that test.
-* **D2 — staff without bank details.** `start` skips them, so the run can never reach PAID by transfers, and once any transfer is live manual payment (`RUN_HAS_TRANSFERS`) and reversal are both refused: a run can be stuck with paid and unpaid payslips and no allowed way to finish or undo it. Options: allow manual payment of the payslips that have no live transfer; refuse `start` until everyone is transferable; or an explicit "pay the rest manually" step. Pinned by the last Transfers test.
-* **D3 — `paidById` semantics (F2).** `null` after a webhook-confirmed payment, the confirming person otherwise. A null `paidById` already occurs after a returned transfer reopens a run (REM-049), so consumers should already tolerate it. Confirm this is the wanted rule.
-* **D4 — Salaries payable removed from the due list (F1).** Confirm nobody relies on seeing it there.
-* **D5 — advisory-lock keys are not school-qualified** (carried over from R3.1): unchanged, UUID ids make a collision unrealistic.
-* `GET /payroll/transfers/runs/:unknownRunId` returns `200` with an empty list (list-by-run semantics), not `404`. Left as is.
+### Decision 1 — REM-040 stale inputs: implemented
+**Rule:** a run can only be approved while it still matches what it was calculated from. **No schema change** (the sandbox cannot regenerate the committed Prisma client, and `Payslip.snapshot` cannot hold a calculation record because the API treats any non-null snapshot as a frozen, approved payslip). The calculation itself is the snapshot: the stored payslips (amounts and lines).
+At approval (the first or only approval, before anything is recorded) the run is recomputed from today's pay profiles and compared, per staff member:
+* `NO_LONGER_PAID`: a paid person no longer has an effective, active profile;
+* `NOT_IN_RUN`: someone is now payable who has no payslip in the run;
+* `PAY_PROFILE_REPLACED`: the effective profile version was **created after** the run was calculated (this is how bank details change: a new profile version, never an edit);
+* `PAY_CHANGED`: gross, employer contribution or any non-loan line differs (component value, override, deactivated component).
+Any difference: `409 PAYROLL_STALE_INPUTS` with `details.changes = [{staffId, reason}]`, nothing approved, no accrual, no payslip number. Workflow: reject the run, calculate again, submit, approve. Loan repayments keep their own check (`PAYROLL_STALE_LOAN`); loan-only changes are deliberately left to it.
+Tests: replaced profile (bank only) blocked and nothing recorded; new person blocked; reject and recalculate; unchanged inputs approve and the frozen payslip carries the confirmed bank details. All other approval tests (unchanged inputs) pass unchanged.
+
+### Decision 2 — manual payment for payslips that cannot be paid by transfer: implemented
+`POST /api/v1/payroll/transfers/runs/:runId/manual-payments` · permission **`payroll.runs.pay`** (the permission that already allows paying a run by hand) · plan feature `modules.payroll`.
+Body (strict): `{ payslipIds: [1..200 unique], accountId, reference (required, 3-100 chars), paidOn? (not future, not before the month), note? (<=500) }`.
+
+**Eligibility (a payslip is refused unless ALL hold):** run is `APPROVED`; payslip is `FINAL` with net pay > 0; it has **no live transfer** (pending, sending, processing, unknown, paid); and its staff member has **no usable bank details**. A payslip that *can* be paid by transfer is refused (`CAN_BE_PAID_BY_TRANSFER`): this path never bypasses transfers. **All or nothing:** if any listed payslip is not eligible, nothing is paid and `409 MANUAL_PAYMENT_NOT_ALLOWED` names each problem (`NOT_IN_THIS_RUN`, `ALREADY_PAID`, `NOTHING_TO_PAY`, `HAS_LIVE_TRANSFER`, `CAN_BE_PAID_BY_TRANSFER`).
+**What it does, in one transaction under the run's row lock** (the lock start and reverse use; eligibility is re-checked inside it): one journal per payslip (Dr Salaries payable for that person, Cr the chosen money account; key = the payslip, so it can only ever post once), the payslip changes `FINAL` -> `PAID` with the reference as evidence (compare-and-set), and the person who did it is the journal actor.
+**Afterwards:** when the last unpaid salary of the run is settled (confirmed transfer or by hand) the run becomes `PAID` through the same completion transfers use, attributed to the person who completed it. **Audit:** `payroll.payslips.manually_paid` (payslips, staff, total, account, date, reference, note, actor) and, on completion, `payroll.run.paid` with `confirmationSource: "manual"`.
+**Integrity guards this required (without them the path would double-pay or corrupt the books):**
+* paying the whole run by hand now pays **only the payslips still unpaid** (it used to pay all);
+* a run with a payslip already paid cannot be reversed: `409 RUN_HAS_PAYMENTS`;
+* marking a run's payslips paid no longer touches payslips already paid by hand (it overwrote their reference);
+* transfer safeguards are untouched: with live transfers, whole-run payment and reversal still answer `RUN_HAS_TRANSFERS`.
+**Not covered / limitation:** there is no way to *undo* a manual payment (a correction is a ledger adjustment outside this slice); a payslip whose transfer FAILED but who has bank details must be retried, not paid by hand.
+Tests (Transfers, 8): transfers + skip, runs stays waiting and guarded; permissions, required evidence, strict body, bad account/date, nothing paid on refusal; eligibility and all-or-nothing; a person with bank details refused; successful payment (evidence, actor, journal once, audit); duplicate and 3-way concurrent requests (one 200, one journal); run PAID with each payslip keeping its own reference; reversal and whole-run payment guards.
+
+### Decision 3 — REM-046 attribution: accepted and extended
+The initiator stays on each transfer (`initiatedById`); `paidById` and the payment journal name whoever triggered the confirmation, and are **null** for a provider webhook (no signed-in user). The audit trail now also says what confirmed it: `payroll.run.paid` carries `confirmationSource` (`webhook`, `reconcile`, `response`, `manual`) and, for a webhook, the actor is the system (`SYSTEM_PAYROLL_TRANSFERS`, actor type `system`). Tests assert both.
+
+### Decision 4 — REM-042 Salaries payable excluded: accepted
+Kept out of Remittances Due (settled through payroll). No change beyond what is already in F1.
+
+### Still open (not part of these decisions)
+* Advisory-lock keys are not school-qualified (carried over from R3.1): unchanged, UUID ids make a collision unrealistic.
+* `GET /payroll/transfers/runs/:unknownRunId` returns `200` with an empty list (list-by-run semantics), not `404`.
 
 ## 7. API contract changes (for the web client and other consumers)
 * `POST …/transfers/runs/:id/start` → `totalKobo` is now a number while safe and an exact **digit string** above `Number.MAX_SAFE_INTEGER` (same rule as every other money field).
 * New error `409 TRANSFER_AMOUNT_UNSUPPORTED` on start; `409 TRANSFER_ALREADY_LIVE` / `NOTHING_TO_SEND` on concurrent start/retry (previously `500`).
 * `GET /payroll/remittances/due` content changes as in F1.
+* **New** `POST /payroll/transfers/runs/:runId/manual-payments` (permission `payroll.runs.pay`); new errors `409 PAYROLL_STALE_INPUTS`, `409 MANUAL_PAYMENT_NOT_ALLOWED`, `409 RUN_HAS_PAYMENTS`. `POST /payroll/runs/:id/approve` can now answer `PAYROLL_STALE_INPUTS`: the client should offer "reject and calculate again".
+* `POST /payroll/runs/:id/pay` pays only unpaid payslips; `payroll.run.paid` audit rows gain `confirmationSource`.
 * `paidById` on a run may be `null` when a provider webhook confirmed the payment.
 * New `400 INVALID_JSON`, `413 PAYLOAD_TOO_LARGE` for unreadable bodies (previously `500`).
 * Approve / reverse / pay losing a race: `409 STALE_VERSION`.

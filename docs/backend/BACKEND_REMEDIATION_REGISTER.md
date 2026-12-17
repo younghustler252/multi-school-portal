@@ -485,7 +485,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Persist the profile ID/version and relevant component snapshot at calculation; before approval, either verify the source inputs are unchanged or require recalculation. Use the same frozen profile snapshot for bank details.
 - **Owner/workstream:** Payroll developer
 - **Acceptance criteria:** Changes to pay profiles/components after calculation either block approval as stale or are deliberately excluded from the run; payslip amounts and bank details reference the same source profile.
-- **R3.2 Part 1 (Issue #120):** **Raised, not implemented**: no product rule. Current behaviour pinned by a test; decision D1. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
+- **R3.2 Part 1 (Issue #120):** **Fixed (product decision approved)**: approval recomputes the run and blocks stale inputs with `409 PAYROLL_STALE_INPUTS`; reject, recalculate, approve. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-041 — Payroll remittance can overpay a liability under concurrency
 
@@ -510,7 +510,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Either restrict payroll component liability accounts to the PAYROLL_LIABILITY subtype or derive the due-account set from configured payroll components and include all their liability accounts.
 - **Owner/workstream:** Payroll developer
 - **Acceptance criteria:** Every liability account used by payroll deductions/employer contributions appears in the due list, or cannot be selected in component setup.
-- **R3.2 Part 1 (Issue #120):** **Fixed**: due list now follows the accounts payroll accrues to; Salaries payable excluded. Tax payable and general liabilities were missing in the default chart. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
+- **R3.2 Part 1 (Issue #120):** **Fixed (Salaries payable exclusion accepted)**: due list now follows the accounts payroll accrues to; Salaries payable excluded. Tax payable and general liabilities were missing in the default chart. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-043 — Payroll lacks HTTP and real-Postgres concurrency tests
 
@@ -560,7 +560,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Record a system/provider actor for webhook/reconcile-confirmed outcomes and preserve `initiatedById` as a separate transfer initiator field. Distinguish human send action from provider-confirmed settlement.
 - **Owner/workstream:** Salary Transfers/audit developer
 - **Acceptance criteria:** Journal actor, run paidBy and audit event accurately identify human initiation versus system/provider confirmation.
-- **R3.2 Part 1 (Issue #120):** **Fixed**: run `paidById` and the payment journal name whoever triggered the confirmation, not the initiator. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
+- **R3.2 Part 1 (Issue #120):** **Fixed (decision accepted)**: run `paidById` and the payment journal name whoever triggered the confirmation (null for a provider webhook); the audit trail records the confirmation source. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-047 — Salary-transfer start response converts BigInt batch total to Number
 

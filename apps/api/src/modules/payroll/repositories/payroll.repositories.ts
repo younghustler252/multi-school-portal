@@ -22,7 +22,7 @@ export interface NewProfile {
 }
 
 /** One staff member as a run sees them on the last day of the month. */
-export interface RunSubject { staffId: string; profileId: string; basicSalaryKobo: bigint; assigned: AssignedComponent[] }
+export interface RunSubject { staffId: string; profileId: string; /** when this pay profile version was created: a version created after a run was calculated is a change to its inputs (R3.2, REM-040) */ profileCreatedAt?: Date; basicSalaryKobo: bigint; assigned: AssignedComponent[] }
 
 export interface IPayProfileRepository {
     findById(id: string): Promise<PayProfileEntity | null>;
@@ -60,6 +60,7 @@ export interface IPayrollRunRepository {
     listPayslips(f: PayslipFilters, page?: number, limit?: number): Promise<PaginatedResult<PayslipEntity>>;
     finalizePayslip(id: string, payslipNumber: string, snapshot: PayslipSnapshot): Promise<void>;
     markPayslipsPaid(runId: string, at: Date, reference: string | null): Promise<void>;
+    markPayslipPaid(payslipId: string, at: Date, reference: string): Promise<boolean>;       // one payslip, only while it is FINAL (paid by hand); false = it was not payable any more
     /** One payslip goes back from PAID to FINAL (its bank transfer was returned). Only when it is PAID with this payment reference, so a payslip paid another way is never touched. False when nothing changed. */
     markPayslipUnpaid(payslipId: string, paidWithReference: string): Promise<boolean>;
     markPayslipsVoid(runId: string): Promise<void>;                         // the run was reversed

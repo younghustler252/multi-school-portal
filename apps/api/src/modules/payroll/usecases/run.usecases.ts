@@ -41,6 +41,36 @@ class Base {
     /* R3.2: a unique-key violation inside a run transition (a payslip number, or the journal's idempotency key which the posting service reports as DUPLICATE_POSTING) means ANOTHER request did the same transition first.
        Answer it as the stale-run conflict it is (409 STALE_VERSION: "reload and try again") instead of a raw "A record with this value already exists".
        If the run did NOT change underneath us the violation is a real fault and is rethrown untouched. The transaction has already rolled back. */
+    /* R3.2 decision 1 (REM-040): approval only goes ahead if the run still matches the inputs it was calculated from. The calculation IS the snapshot (the stored
+       payslips: amounts and lines), so it is recomputed from today's pay profiles and loans and compared, exactly; a pay profile version created after the calculation
+       (that is how bank details change) and a change in WHO is paid also count. Anything different: 409 PAYROLL_STALE_INPUTS, nothing is approved or recorded. */
+    protected async assertInputsUnchanged(run: PayrollRunEntity): Promise<void> {
+        const d = this.d;
+        const lastDay = lastDayOfMonth(run.periodYear, run.periodMonth);
+        const subjects = await d.payProfileRepository.subjectsFor(parseDay(lastDay));
+        const info = await d.payrollContextRepository.staffInfo(subjects.map(s => s.staffId));
+        const active = new Set(info.filter(s => s.isActive).map(s => s.id));
+        const current = new Map(subjects.filter(s => active.has(s.staffId)).map(s => [s.staffId, s]));
+        const loansByStaff = new Map<string, LoanDue[]>();
+        for (const l of await d.loanRepository.dueFor([...current.keys()], run.periodYear, run.periodMonth)) loansByStaff.set(l.staffId, [...(loansByStaff.get(l.staffId) ?? []), l]);
+
+        const sig = (ls: { kind: string; componentId: string | null; loanId: string | null; amountKobo: bigint }[]) => ls.map(l => `${l.kind}|${l.componentId ?? ""}|${l.loanId ?? ""}|${l.amountKobo}`).sort().join(";");
+        const slips = new Map(run.payslips.map(p => [p.staffId, p]));
+        const changes: { staffId: string; reason: string }[] = [];
+        for (const sid of slips.keys()) if (!current.has(sid)) changes.push({ staffId: sid, reason: "NO_LONGER_PAID" });
+        for (const [sid, s] of current) {
+            const p = slips.get(sid);
+            if (!p) { changes.push({ staffId: sid, reason: "NOT_IN_RUN" }); continue; }
+            if (run.calculatedAt && s.profileCreatedAt && s.profileCreatedAt > run.calculatedAt) { changes.push({ staffId: sid, reason: "PAY_PROFILE_REPLACED" }); continue; }
+            const c = calculatePay(s.basicSalaryKobo, s.assigned, loansByStaff.get(sid) ?? []);
+            // Loan repayments are left to their own, more specific check at approval (PAYROLL_STALE_LOAN): compare everything EXCEPT the loan lines
+            const noLoans = <L extends { kind: string }>(ls: L[]) => ls.filter(l => l.kind !== "LOAN");
+            const same = c.grossKobo === p.grossKobo && c.employerContributionKobo === p.employerContributionKobo && sig(noLoans(c.lines)) === sig(noLoans(p.lines));
+            if (!same) changes.push({ staffId: sid, reason: "PAY_CHANGED" });
+        }
+        if (changes.length > 0) throw payrollErrors.staleInputs(changes);
+    }
+
     protected async raceGuard<T>(run: PayrollRunEntity, fn: () => Promise<T>): Promise<T> {
         try { return await fn(); }
         catch (e: any) {
@@ -171,6 +201,7 @@ export class ApproveRunUseCase extends Base {
         if (run.status !== "PENDING_APPROVAL") throw payrollErrors.runState(run.status, "approved");
         const settings = await settingsOf(d);
         if (run.createdById === actorUserId && !settings.allowSelfApproval) throw payrollErrors.selfApproval();
+        await this.assertInputsUnchanged(run);
 
         // Above the school's second approval amount two different people approve: the first only records who, the second posts the run
         const steps = approvalsRequired(run.employerCostKobo, settings)   // the amount of the run is its total cost to the school (gross + employer contributions), counted once (REM-038);
@@ -268,6 +299,7 @@ export class ReverseRunUseCase extends Base {
         if (!reason) throw payrollErrors.reasonRequired();
         // Cheap early answer; the check that counts is the one inside the transaction below (REM-044).
         if (await d.salaryTransferRepository?.hasLiveTransfers(id)) throw payrollErrors.hasTransfersReverse();
+        if (run.payslips.some(p => p.status === "PAID")) throw payrollErrors.hasPayments();         // a payslip paid by hand: its cash journal would be left without its accrual
 
         await this.raceGuard(run, () => this.transaction(async () => {
             // Claim the run first (compare-and-set locks its row): a transfer start that is queued behind this sees CANCELLED and is refused,
@@ -299,10 +331,12 @@ export class PayRunUseCase extends Base {
         if (paidOn < firstDayOfMonth(run.periodYear, run.periodMonth)) throw payrollErrors.payDateInvalid("The payment cannot be dated before the month it pays");
         const account = await resolveMoneyAccount(d.ledgerAccountRepository, dto.accountId);
 
+        // payslips already paid by hand (R3.2 manual payments) are not paid again
+        const unpaid = run.payslips.filter(p => p.status !== "PAID");
         await this.raceGuard(run, () => this.transaction(async () => {
             const posted = await d.postingService.post({
                 entryDate: paidOn, description: `Salaries paid ${run.runNumber}`, sourceType: "PAYROLL_PAYMENT", sourceId: run.id, purpose: "PAY",
-                lines: paymentLines(run.payslips, account.id), actorUserId,
+                lines: paymentLines(unpaid, account.id), actorUserId,
             });
             const ok = await d.payrollRunRepository.transition(id, ["APPROVED"], run.version, {
                 status: "PAID", paidAt: this.now(), paidById: actorUserId, paidOn: parseDay(paidOn), paidFromAccountId: account.id, paymentReference: dto.reference ?? null, paymentJournalId: posted.journal.id,

@@ -157,24 +157,37 @@ describe("R3.2 Part 1: Payroll (real PostgreSQL + real Express)", { skip: dbTest
     });
 
     /* ───────────────────────── REM-040: calculation inputs vs approval ───────────────────────── */
-    describe("REM-040 profile changed between calculation and approval (CURRENT behaviour, product decision pending)", () => {
-        it("amounts stay as calculated, but the payslip's bank details are read at APPROVAL time: the run is NOT flagged stale", async () => {
+    describe("REM-040 stale inputs cannot be approved (product decision 1: approved)", () => {
+        const reject = (id: string) => w.request("POST", `/payroll/runs/${id}/reject`, { token: approver.token, body: { reason: "inputs changed" } });
+        const recalc = async (id: string) => { ok(await w.request("POST", `/payroll/runs/${id}/calculate`, { token: creator.token })); ok(await w.request("POST", `/payroll/runs/${id}/submit`, { token: creator.token })); };
+        const slipsNumbered = (id: string) => count(`SELECT count(*)::int AS n FROM "Payslip" WHERE "runId" = $1 AND "payslipNumber" IS NOT NULL`, id);
+        const accruals = (id: string) => count(`SELECT count(*)::int AS n FROM "JournalEntry" WHERE "sourceType" = 'PAYROLL_ACCRUAL' AND "sourceId" = $1`, id);
+
+        it("a replaced pay profile (here only the bank account changed), or a newly paid person, blocks approval with 409 PAYROLL_STALE_INPUTS naming who and why; nothing is approved; calculating again makes it approvable; unchanged inputs approve", async () => {
             const s = await w.addPaidStaff({ first: "Stale", basicKobo: 70_000n });
             const month = 8; await openPeriod(Y, month);
             const run = j(ok(await createRun(month), 201)).id;
-            ok(await w.request("POST", `/payroll/runs/${run}/calculate`, { token: creator.token })); ok(await w.request("POST", `/payroll/runs/${run}/submit`, { token: creator.token }));
-            const slipBefore = j(ok(await w.request("GET", `/payroll/runs/${run}`, { token: admin.token }))).payslips.find((p: any) => p.staff.id === s.staffId);
-            assert.equal(Number(slipBefore.grossKobo), 70000);
-            // salary AND bank account change after calculation (effective inside the same month, so it is the profile in force on month end)
-            ok(await w.request("POST", "/payroll/profiles", { token: admin.token, body: { staffId: s.staffId, effectiveFrom: `${Y}-${String(month).padStart(2, "0")}-10`, basicSalaryKobo: 999_000, accountNumber: "9876543210", bankCode: "044", bankName: "Other Bank", accountName: "Changed", components: [] } }), 201);
-            const approved = j(ok(await approve(run)));
-            assert.equal(approved.status, "APPROVED", "approval is NOT blocked: no stale-input detection exists");
+            await recalc(run);
+
+            // (1) same salary, different bank account: a new pay profile version
+            ok(await w.request("POST", "/payroll/profiles", { token: admin.token, body: { staffId: s.staffId, effectiveFrom: `${Y}-${String(month).padStart(2, "0")}-10`, basicSalaryKobo: 70_000, accountNumber: "9876543210", bankCode: "044", bankName: "Other Bank", accountName: "Changed", components: [] } }), 201);
+            let r = await approve(run); assert.equal(r.status, 409, r.raw.slice(0, 300)); assert.equal(code(r), "PAYROLL_STALE_INPUTS");
+            assert.ok(r.body.details.changes.some((c: any) => c.staffId === s.staffId && c.reason === "PAY_PROFILE_REPLACED"), JSON.stringify(r.body.details));
+            assert.equal(j(ok(await w.request("GET", `/payroll/runs/${run}`, { token: admin.token }))).status, "PENDING_APPROVAL", "still waiting: nothing was approved");
+            assert.equal(await accruals(run), 0, "no accrual was posted"); assert.equal(await slipsNumbered(run), 0, "no payslip was numbered or frozen");
+
+            // reject, calculate again, and the SAME inputs now approve: but first (2) a new person becomes payable after the calculation
+            ok(await reject(run)); await recalc(run);
+            const late = await w.addPaidStaff({ first: "Late", basicKobo: 10_000n });
+            r = await approve(run); assert.equal(r.status, 409); assert.equal(code(r), "PAYROLL_STALE_INPUTS");
+            assert.ok(r.body.details.changes.some((c: any) => c.staffId === late.staffId && c.reason === "NOT_IN_RUN"), JSON.stringify(r.body.details));
+
+            ok(await reject(run)); await recalc(run);
+            const approved = j(ok(await approve(run))); assert.equal(approved.status, "APPROVED", "unchanged inputs can be approved");
+            assert.ok(approved.payslips.some((p: any) => p.staff.id === late.staffId), "the newly paid person is in the run");
             const slip = approved.payslips.find((p: any) => p.staff.id === s.staffId);
-            assert.equal(Number(slip.grossKobo), 70000, "the amounts are the ones calculated from the OLD profile");
             const [row] = await w.run(() => w.db().$queryRawUnsafe(`SELECT snapshot FROM "Payslip" WHERE id = $1`, slip.id));
-            const bank = row.snapshot?.bank;
-            console.log("   REM-040 observed: payslip gross 70000 (old profile) but bank snapshot =", JSON.stringify(bank), "(new profile)");
-            assert.equal(bank.accountNumberLast4 ?? bank.last4, "3210", "the bank details come from the NEW profile: amounts and bank come from different profile versions");
+            assert.equal(row.snapshot.bank.last4, "3210", "the frozen payslip uses the bank details the run was calculated with, which were confirmed by this approval");
         });
     });
 

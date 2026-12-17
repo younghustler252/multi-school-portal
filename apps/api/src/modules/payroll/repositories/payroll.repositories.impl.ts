@@ -72,7 +72,7 @@ export class PayProfileRepositoryImpl extends BaseTenantRepository<PayProfileEnt
             include: { components: { where: { isActive: true }, include: { component: true } } },
         });
         return rows.map((r: any) => ({
-            staffId: r.staffId, profileId: r.id, basicSalaryKobo: r.basicSalaryKobo,
+            staffId: r.staffId, profileId: r.id, profileCreatedAt: r.createdAt, basicSalaryKobo: r.basicSalaryKobo,
             assigned: r.components.filter((c: any) => c.component.isActive && !c.component.deletedAt)
                 .map((c: any) => ({ component: this.componentMapper.toDomain(c.component), valueOverride: c.valueOverride })),
         }));
@@ -132,7 +132,13 @@ export class PayrollRunRepositoryImpl extends BaseTenantRepository<PayrollRunEnt
     }
 
     async markPayslipsPaid(runId: string, at: Date, reference: string | null): Promise<void> {
-        await this.prisma.payslip.updateMany({ where: { runId }, data: { status: "PAID", paidAt: at, paymentReference: reference } });
+        // only payslips still waiting: one already paid by hand keeps its own date and reference
+        await this.prisma.payslip.updateMany({ where: { runId, status: "FINAL" }, data: { status: "PAID", paidAt: at, paymentReference: reference } });
+    }
+
+    async markPayslipPaid(payslipId: string, at: Date, reference: string): Promise<boolean> {
+        const r = await this.prisma.payslip.updateMany({ where: { id: payslipId, status: "FINAL" }, data: { status: "PAID", paidAt: at, paymentReference: reference } });
+        return r.count > 0;
     }
 
     async markPayslipUnpaid(payslipId: string, paidWithReference: string): Promise<boolean> {

@@ -50,6 +50,7 @@ describe("R3.2 Part 1: Salary transfers (real PostgreSQL + real Express, provide
         return w.request("POST", "/webhooks/paystack", { rawBody: raw, host: "localhost", headers: { "x-paystack-signature": o.signature ?? sign(raw) } });
     };
     const ENABLED = "finance.payroll_transfers_enabled";
+    const runPaidAudit = async (runId: string): Promise<any[]> => (await import("../../src/infrastructure/database/prisma/prisma.client")).prisma.auditLog.findMany({ where: { action: "payroll.run.paid", entityId: runId }, orderBy: { createdAt: "desc" } }) as any;
 
     before(async () => {
         w = await buildFinanceWorld();
@@ -149,6 +150,8 @@ describe("R3.2 Part 1: Salary transfers (real PostgreSQL + real Express, provide
                 assert.notEqual(jr.createdById, sender.userId, "the payment journal does not name the initiator as the person who confirmed it");
             }
             assert.equal(await n(`SELECT count(*)::int AS n FROM "Payslip" WHERE "runId" = $1 AND status = 'PAID'`, run), 2);
+            const audit = await runPaidAudit(run);
+            assert.equal(audit[0].newValue.confirmationSource, "reconcile", "the audit trail says what confirmed it"); assert.equal(audit[0].userId, reconciler.userId);
         });
 
         it("REM-049 (verified, already in the baseline): a returned transfer reverses its journal, reopens the run (PAID -> APPROVED) and its payslip; a retry that succeeds pays the run again", async () => {
@@ -163,6 +166,10 @@ describe("R3.2 Part 1: Salary transfers (real PostgreSQL + real Express, provide
             ok(await send(run));
             ok(await hook("transfer.success", { reference: re.reference }));
             assert.equal((await runOf(run)).status, "PAID", "paid again once the retry succeeded");
+            const again = await runPaidAudit(run);
+            assert.equal(again[0].newValue.confirmationSource, "webhook", "confirmed by the provider's webhook: the audit names the webhook as the source");
+            assert.equal(again[0].userId, "SYSTEM_PAYROLL_TRANSFERS"); assert.equal(String(again[0].actorType).toLowerCase(), "system", "no signed-in user: the actor is the system, not the person who started the transfers");
+            assert.equal((await runOf(run)).paidById, null, "and the run keeps a null user actor");
             assert.equal(await n(`SELECT count(*)::int AS n FROM "SalaryTransfer" WHERE "payslipId" = $1 AND status IN ('PENDING','SENDING','PROCESSING','UNKNOWN','SUCCESS')`, back.payslipId), 1, "one live transfer per payslip");
         });
     });
@@ -366,22 +373,102 @@ describe("R3.2 Part 1: Salary transfers (real PostgreSQL + real Express, provide
         });
     });
 
-    /* ───────────────────────── a gap found while building this suite: raised for a product decision, NOT changed ───────────────────────── */
-    describe("CURRENT behaviour, product decision raised: a staff member with no bank details", () => {
-        it("their salary is skipped by start, and once transfers exist the run can neither complete by transfers nor be paid by hand nor be reversed", async () => {
+    /* ───────────────────────── product decision 2: controlled manual payment ───────────────────────── */
+    describe("product decision 2: a controlled manual-payment path, so a run is never stuck on someone who cannot receive a transfer", () => {
+        let nb1: { staffId: string }, nb2: { staffId: string }, run: string; const slip: Record<string, string> = {};
+        const manual = (runId: string, body: object, t: Persona | null = payer) => w.request("POST", `/payroll/transfers/runs/${runId}/manual-payments`, { ...(t ? { token: t.token } : {}), body });
+        const body = (ids: string[], extra: object = {}) => ({ payslipIds: ids, accountId: w.accounts.cash, reference: "RCPT-0001", ...extra });
+        const slipsOf = async (runId: string) => { const r = await runOf(runId); for (const p of r.payslips) slip[`${runId}:${p.staff.id}`] = p.id; return r.payslips; };
+        const journals = (payslipId: string) => sql(`SELECT "createdById" FROM "JournalEntry" WHERE "sourceType" = 'PAYROLL_PAYMENT' AND "sourceId" = $1`, payslipId);
+
+        before(async () => {
             w.provider.reset(); await w.setSetting(ENABLED, true);
-            await w.addPaidStaff({ first: "NoBank", basicKobo: 50_000n, bank: false });
-            const id = await approvedRun(12);
-            const started = j(ok(await start(id), 201));
-            assert.equal(started.skipped.length, 1); assert.match(started.skipped[0].reason, /No bank details/);
-            ok(await send(id));
-            for (const t of await transfersOf(id)) ok(await hook("transfer.success", { reference: t.reference }));
-            assert.ok((await transfersOf(id)).every(t => t.status === "SUCCESS"), "everyone who COULD be paid by transfer was");
-            assert.equal((await runOf(id)).status, "APPROVED", "the run is never marked PAID: the person without bank details has no transfer");
-            const pay = await w.request("POST", `/payroll/runs/${id}/pay`, { token: payer.token, body: { accountId: w.accounts.cash } });
-            assert.equal(pay.status, 409); assert.equal(code(pay), "RUN_HAS_TRANSFERS", "the remaining salary cannot be recorded as a manual payment either");
-            const rev = await reverseRun(id); assert.equal(rev.status, 409); assert.equal(code(rev), "RUN_HAS_TRANSFERS");
-            console.log("   DECISION RAISED: this run has paid transfers, one unpaid payslip, and no allowed way to finish or undo it (see the R3.2 Part 1 document).");
+            nb1 = await w.addPaidStaff({ first: "NoBankA", basicKobo: 50_000n, bank: false }); nb2 = await w.addPaidStaff({ first: "NoBankB", basicKobo: 60_000n, bank: false });
+            run = await approvedRun(12);
+        });
+
+        it("transfers go to those who can receive them; the two without bank details are skipped, so the run waits, and cannot be paid whole or reversed while transfers are live", async () => {
+            const started = j(ok(await start(run), 201)); assert.equal(started.started, 2); assert.equal(started.skipped.length, 2); assert.match(started.skipped[0].reason, /No bank details/);
+            ok(await send(run));
+            for (const t of await transfersOf(run)) ok(await hook("transfer.success", { reference: t.reference }));
+            assert.equal((await runOf(run)).status, "APPROVED", "two salaries are paid by transfer, two are not: the run is not PAID yet");
+            await slipsOf(run);
+            const pay = await w.request("POST", `/payroll/runs/${run}/pay`, { token: payer.token, body: { accountId: w.accounts.cash } }); assert.equal(code(pay), "RUN_HAS_TRANSFERS", "transfer safeguards are unchanged");
+            assert.equal(code(await reverseRun(run)), "RUN_HAS_TRANSFERS");
+        });
+
+        it("who and what: needs payroll.runs.pay; the reference is required; strict body; nothing is paid by a refused request", async () => {
+            const a = slip[`${run}:${nb1.staffId}`];
+            assert.equal((await manual(run, body([a]), null)).status, 401);
+            for (const t of [sender, reconciler, approver, viewer, nobody]) { const r = await manual(run, body([a]), t); assert.equal(r.status, 403, t.label); assert.equal(r.body.details.permission, "payroll.runs.pay"); }
+            for (const bad of [{ payslipIds: [a], accountId: w.accounts.cash }, body([a], { reference: "ab" }), body([a], { reference: "   " }), body([], {}), body([a, a]), body([a], { extra: 1 }), body([a], { paidOn: "yesterday" })])
+                assert.equal((await manual(run, bad)).status, 400, JSON.stringify(bad));
+            const future = await manual(run, body([a], { paidOn: "2999-01-01" })); assert.equal(future.status, 400); assert.equal(code(future), "PAY_DATE_INVALID");
+            const notMoney = await manual(run, body([a], { accountId: w.accounts.taxPayable })); assert.equal(code(notMoney), "TRANSFER_ACCOUNT_INVALID");
+            assert.equal((await journals(a)).length, 0, "no journal"); assert.equal((await sql(`SELECT status::text AS s FROM "Payslip" WHERE id = $1`, a))[0].s, "FINAL");
+        });
+
+        it("only payslips that cannot be paid by transfer: one that has a live transfer, or is not in the run, is refused, and the whole request pays NOTHING (all or nothing)", async () => {
+            const a = slip[`${run}:${nb1.staffId}`], t1 = slip[`${run}:${T1.staffId}`];
+            const r = await manual(run, body([a, t1, randomUUID()])); assert.equal(r.status, 409); assert.equal(code(r), "MANUAL_PAYMENT_NOT_ALLOWED");
+            const reasons = Object.fromEntries(r.body.details.problems.map((p: any) => [p.payslipId === t1 ? "t1" : "other", p.reason]));
+            assert.equal(reasons.t1, "HAS_LIVE_TRANSFER"); assert.equal(reasons.other, "NOT_IN_THIS_RUN");
+            assert.equal((await journals(a)).length, 0, "the eligible payslip in the same request was not paid either"); assert.equal((await sql(`SELECT status::text AS s FROM "Payslip" WHERE id = $1`, a))[0].s, "FINAL");
+            assert.equal((await manual(randomUUID(), body([a]))).status, 404);
+        });
+
+        it("a payslip whose staff DOES have bank details is refused even with no transfer started (the path does not bypass transfers)", async () => {
+            const other = await approvedRun(7 /* free again: its earlier run was cancelled */).catch(() => null);
+            if (!other) return;
+            const t = (await slipsOf(other)).find((p: any) => p.staff.id === T2.staffId);
+            const r = await manual(other, body([t.id])); assert.equal(r.status, 409); assert.equal(r.body.details.problems[0].reason, "CAN_BE_PAID_BY_TRANSFER");
+            ok(await reverseRun(other));
+        });
+
+        it("pays one payslip by hand: evidence kept, actor attributed, journal booked once, audit written, the run still waits for the other", async () => {
+            const a = slip[`${run}:${nb1.staffId}`];
+            const r = j(ok(await manual(run, body([a], { reference: "RCPT-0001", note: "cash handed over, receipt signed" }))));
+            assert.deepEqual([r.paid, r.totalKobo, r.runStatus], [1, 50_000, "APPROVED"]);
+            const [p] = await sql(`SELECT status::text AS s, "paymentReference" AS ref, "paidAt" FROM "Payslip" WHERE id = $1`, a);
+            assert.deepEqual([p.s, p.ref], ["PAID", "RCPT-0001"]); assert.ok(p.paidAt);
+            const jr = await journals(a); assert.equal(jr.length, 1); assert.equal(jr[0].createdById, payer.userId, "the journal names the person who recorded the payment");
+            const audit = await (await import("../../src/infrastructure/database/prisma/prisma.client")).prisma.auditLog.findMany({ where: { action: "payroll.payslips.manually_paid", entityId: run } }) as any[];
+            assert.equal(audit.length, 1); assert.equal(audit[0].userId, payer.userId); assert.equal(audit[0].newValue.reference, "RCPT-0001"); assert.equal(audit[0].newValue.note, "cash handed over, receipt signed"); assert.equal(audit[0].newValue.totalKobo, "50000");
+            assert.equal((await runOf(run)).status, "APPROVED");
+            const again = await manual(run, body([a], { reference: "RCPT-0002" })); assert.equal(again.status, 409); assert.equal(again.body.details.problems[0].reason, "ALREADY_PAID");
+            assert.equal((await journals(a)).length, 1, "a repeat never pays twice"); assert.equal((await sql(`SELECT "paymentReference" AS r FROM "Payslip" WHERE id = $1`, a))[0].r, "RCPT-0001", "and never changes the evidence");
+        });
+
+        it("three simultaneous requests for the last unpaid payslip: exactly one pays (and completes the run), one journal, the others are refused with a clean 409", async () => {
+            const b = slip[`${run}:${nb2.staffId}`];
+            const res = await Promise.all([manual(run, body([b], { reference: "RCPT-A" })), manual(run, body([b], { reference: "RCPT-B" })), manual(run, body([b], { reference: "RCPT-C" }))]);
+            assert.equal(res.filter(r => r.status === 200).length, 1, res.map(r => `${r.status} ${code(r) ?? ""}`).join(", "));
+            for (const l of res.filter(r => r.status !== 200)) { assert.equal(l.status, 409, l.raw.slice(0, 200)); assert.ok(["MANUAL_PAYMENT_NOT_ALLOWED", "RUN_NOT_APPROVED", "STALE_VERSION"].includes(code(l)), code(l)); }
+            assert.equal((await journals(b)).length, 1);
+        });
+
+        it("the run is PAID once the last salary is settled (transfers + by hand): completion attributed to the person who completed it; every payslip keeps its own reference", async () => {
+            const r = await runOf(run); assert.equal(r.status, "PAID"); assert.equal(r.paidById, payer.userId);
+            const refs = Object.fromEntries((await sql(`SELECT "staffId", "paymentReference" AS ref FROM "Payslip" WHERE "runId" = $1`, run)).map((x: any) => [x.staffId, x.ref]));
+            assert.equal(refs[T1.staffId], "bank transfers"); assert.equal(refs[T2.staffId], "bank transfers"); assert.equal(refs[nb1.staffId], "RCPT-0001", "the manual evidence was not overwritten by the run completing");
+            assert.match(refs[nb2.staffId], /^RCPT-[ABC]$/);
+            const audit = await runPaidAudit(run); assert.equal(audit[0].newValue.confirmationSource, "manual"); assert.equal(audit[0].userId, payer.userId);
+            const late = await manual(run, body([slip[`${run}:${nb1.staffId}`]])); assert.equal(late.status, 409); assert.equal(code(late), "RUN_NOT_APPROVED");
+        });
+
+        it("no transfers at all: after one payslip is paid by hand the run cannot be reversed (RUN_HAS_PAYMENTS), and paying the whole run pays ONLY what is still unpaid", async () => {
+            const id = await approvedRun(6);
+            const slips = await slipsOf(id); const a = slips.find((p: any) => p.staff.id === nb1.staffId).id;
+            ok(await manual(id, body([a], { reference: "VCH-77" })));
+            const rev = await reverseRun(id); assert.equal(rev.status, 409); assert.equal(code(rev), "RUN_HAS_PAYMENTS");
+            assert.equal((await runOf(id)).status, "APPROVED");
+            const unpaidNet = slips.filter((p: any) => p.id !== a).reduce((sum: bigint, p: any) => sum + BigInt(p.netKobo), 0n);
+            ok(await w.request("POST", `/payroll/runs/${id}/pay`, { token: payer.token, body: { accountId: w.accounts.cash, reference: "BULK-1" } }));
+            const [wholeRun] = await sql(`SELECT sum(l."debitKobo")::text AS d FROM "JournalEntry" e JOIN "JournalLine" l ON l."journalId" = e.id WHERE e."sourceType" = 'PAYROLL_PAYMENT' AND e."sourceId" = $1 AND l."debitKobo" > 0`, id);
+            assert.equal(BigInt(wholeRun.d), unpaidNet, "the whole-run payment covers only the unpaid payslips: the one paid by hand is not paid twice");
+            assert.equal((await runOf(id)).status, "PAID");
+            assert.equal((await sql(`SELECT "paymentReference" AS r FROM "Payslip" WHERE id = $1`, a))[0].r, "VCH-77", "and keeps its own evidence");
+            assert.equal(await n(`SELECT count(*)::int AS n FROM "Payslip" WHERE "runId" = $1 AND status = 'PAID'`, id), slips.length);
         });
     });
 });

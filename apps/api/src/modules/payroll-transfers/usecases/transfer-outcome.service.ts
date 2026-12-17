@@ -61,7 +61,7 @@ export class TransferOutcomeService {
         if (outcome === "success") {
             await this.bookSuccess(t, info);
             await audit(t.status === "FAILED" ? "payroll.transfer.late_success" : "payroll.transfer.succeeded", { amountKobo: t.amountKobo.toString(), status: "SUCCESS" });
-            await this.completeRunIfPaid(t.runId, info.actorUserId);
+            await this.completeRunIfPaid(t.runId, { source: info.source, schoolId: info.schoolId, actorUserId: info.actorUserId });
             return { result: "applied", status: "SUCCESS" };
         }
 
@@ -126,17 +126,26 @@ export class TransferOutcomeService {
 
     /* When every salary of an approved run has a confirmed transfer, the run is PAID and its payslips are marked paid. */
     /* REM-046: `paidById` is whoever triggered the confirmation (the person who sent it, or ran the reconcile), or null when the provider's webhook confirmed it with nobody signed in. The person who STARTED the transfers stays on each transfer as initiatedById; they are not the person who confirmed the payment. */
-    private async completeRunIfPaid(runId: string, paidById: string | null): Promise<void> {
+    async completeRunIfPaid(runId: string, info: { source: string; schoolId: string; actorUserId: string | null }): Promise<boolean> {
+        const paidById = info.actorUserId;
         const d = this.d;
         const run = await d.payrollRunRepository.findById(runId);
-        if (!run || run.status !== "APPROVED") return;
-        const paid = new Set((await d.salaryTransferRepository.listByRun(runId)).filter(x => x.status === "SUCCESS").map(x => x.payslipId));
-        if (!run.payslips.filter(p => p.netKobo > 0n).every(p => paid.has(p.id))) return;
+        if (!run || run.status !== "APPROVED") return false;
+        // paid = a confirmed transfer, or a payslip already paid by hand (R3.2 manual payments)
+        const paid = new Set([...(await d.salaryTransferRepository.listByRun(runId)).filter(x => x.status === "SUCCESS").map(x => x.payslipId), ...run.payslips.filter(p => p.status === "PAID").map(p => p.id)]);
+        if (!run.payslips.filter(p => p.netKobo > 0n).every(p => paid.has(p.id))) return false;
         const today = todayInFinanceZone(this.now());
         const accounts = new Set((await d.salaryTransferRepository.listByRun(runId)).filter(x => x.status === "SUCCESS").map(x => x.fromAccountId));
         const ok = await d.payrollRunRepository.transition(runId, ["APPROVED"], run.version, {
             status: "PAID", paidAt: this.now(), paidById, paidOn: parseDay(today), paidFromAccountId: accounts.size === 1 ? [...accounts][0] : null, paymentReference: BANK_TRANSFERS,
         });
-        if (ok) await d.payrollRunRepository.markPayslipsPaid(runId, this.now(), BANK_TRANSFERS);
+        if (!ok) return false;
+        await d.payrollRunRepository.markPayslipsPaid(runId, this.now(), BANK_TRANSFERS);
+        // who confirmed it, and through what: a provider webhook has no signed-in user (the actor is then the system), a person's send / reconcile / manual payment is that person
+        await d.auditService.log({
+            userId: paidById ?? "SYSTEM_PAYROLL_TRANSFERS", ...(paidById ? {} : { actorType: ActorType.SYSTEM }), schoolId: info.schoolId, action: "payroll.run.paid", entity: "PayrollRun", entityId: runId,
+            oldValue: { status: "APPROVED" }, newValue: { status: "PAID", via: BANK_TRANSFERS, confirmationSource: info.source, confirmedBy: paidById, netKobo: run.netKobo.toString() },
+        });
+        return true;
     }
 }
