@@ -48,7 +48,8 @@ export class ManageInvitesUseCase {
 
         const rawToken  = d.tokenService.generateInviteToken();
         const expiresAt = d.inviteService.expiresAt();
-        await d.inviteRepository.replaceToken(invite.id, d.inviteService.hash(rawToken), expiresAt);
+        // Conditional: if the invite was accepted, revoked or started being accepted since the checks above, do not rotate its token or send mail
+        if (!(await d.inviteRepository.replaceToken(invite.id, d.inviteService.hash(rawToken), expiresAt))) throw authErrors.inviteUsed();
 
         const school = await d.inviteService.getSchool(schoolId);
         await d.inviteService.deliver({ ...invite, expiresAt }, rawToken, school);

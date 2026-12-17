@@ -73,4 +73,16 @@ export interface InviteEntity {
     revokedAt:       Date | null;
     expiresAt:       Date;
     createdAt:       Date;
+    // R4.1.2A durable acceptance state. `accepted === true` if and only if `phase === "COMPLETED"` (every writer keeps this).
+    phase:           InvitePhaseName;
+    /** Fencing token of the current owner. Secret to the server: never copy it into a response, log line or audit row. */
+    claimToken:      string | null;
+    claimedAt:       Date | null;
+    claimExpiresAt:  Date | null;
+    claimAttempts:   number;
+    acceptedUserId:  string | null;
+    completedAt:     Date | null;
+    lastError:       string | null;
 }
+
+export type InvitePhaseName = "PENDING" | "CLAIMED" | "USER_READY" | "COMPLETED";
