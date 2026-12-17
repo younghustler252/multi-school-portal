@@ -57,9 +57,9 @@ Commit `3a0aa2e` on `feature/report-cards-r2.3`. Implements future decisions A a
 | Area | Change |
 |---|---|
 | Migration `20261217100000_report_card_approved_return_and_reassign` | Revision guard allows `approved -> returned`. Action check allows `reassign`. A reassign must name the claim it replaces. Trigger rules: invalidate names an approve of the same revision; reassign names a claim of the same revision; a paired claim names a reassign of the same revision; reassign and paired claim only while `under_review`. Partial unique indexes allow one reassign per claim and one paired claim per reassign. Re-runnable. Changes no row. SQL only |
-| Domain | `approved -> returned` in `TRANSITIONS`. `review-policy.ts`: `REVIEW_MANAGE_PERMISSION` (`report_cards.review_manage`), `effectiveClaim`, `assignmentHistory`, `mayReviewIn` (ALL, or BRANCH covering the class branch; nothing else), `reviewerIneligibleReason`, `assertMayManageReviews`. Errors `REPORT_CARD_REVIEWER_INELIGIBLE` (422), `REPORT_CARD_SAME_REVIEWER` (409) |
+| Domain | `approved -> returned` in `TRANSITIONS`. `review-policy.ts`: `REVIEW_MANAGE_PERMISSION` (`report_cards.review_manage`), `effectiveClaim`, `assignmentHistory`, `mayReviewIn` (corrected in the piece 2 scope correction below: replaced by `mayReview`, ALL scope only), `reviewerIneligibleReason`, `assertMayManageReviews`. Errors `REPORT_CARD_REVIEWER_INELIGIBLE` (422), `REPORT_CARD_SAME_REVIEWER` (409) |
 | `returnForCorrection` | Now also accepts `approved`. Any holder of the review permission may return an approved revision (the claimer rule applies only to `under_review`). It appends `invalidate` for each effective approval and a `return`, keeps the approval stamps, content and hash as history, clears the open pointer, and the audit event carries `fromStatus`. A mandatory reason. Released revisions are refused (`REPORT_CARD_NOTHING_TO_REVIEW`). Correction is the existing `correct()`: revision N+1, origin `correction`, based on the returned revision |
-| `reassign` | Needs `report_cards.review_manage` (never inferred from `report_cards.review`), a reason, a revision `under_review`, a target different from the current reviewer, and an eligible target: staff, verified account, review permission covering the class branch, not the submitter when strict separation is on. Appends a `reassign` action (actor = manager, reason, refers to the replaced claim) and a paired `claim` (actor = new reviewer, refers to the reassign), plus the `reassigned` audit event, all in one transaction. The original claim row is never touched. The effective assignee is the claim no reassign refers to; only that person may approve or return |
+| `reassign` | Needs `report_cards.review_manage` (never inferred from `report_cards.review`), a reason, a revision `under_review`, a target different from the current reviewer, and an eligible target: staff, verified account, review permission at ALL scope (corrected, see below), not the submitter when strict separation is on. Appends a `reassign` action (actor = manager, reason, refers to the replaced claim) and a paired `claim` (actor = new reviewer, refers to the reassign), plus the `reassigned` audit event, all in one transaction. The original claim row is never touched. The effective assignee is the claim no reassign refers to; only that person may approve or return |
 
 ## Design constraint: why two linked actions
 
@@ -128,3 +128,42 @@ For the disposable test school: the untouched Principal copy gains both keys thr
 3. `candidate_custom` is a heuristic (a custom role that already publishes report cards). It is only a hint; nothing is granted from it.
 4. The opt-in tool is operator-run per school. A school-admin UI to grant it is out of R2.3 scope.
 5. Piece 3 still has to resolve the target `Access` for reassignment, and add the HTTP routes and DTOs.
+
+---
+
+# Piece 2 scope correction: review is strictly ALL scope
+
+Finding closed: the Piece 1b policy let a BRANCH-scoped review grant act on classes in its own branch, which contradicts PD-12 (review is school-wide). Worse, `assertMayReview` and `assertMayManageReviews` only checked `Access.can`, which is true for a grant at any scope, so a BRANCH, ASSIGNED or OWN grant of `report_cards.review` could still claim, approve and return, and the same for `report_cards.review_manage`. The registry only offers ALL, but stored role data is not trusted.
+
+## Change
+
+| Area | Change |
+|---|---|
+| `review-policy.ts` | `mayReviewIn(access, branchId)` removed. `mayReview(access)` and `mayManageReviews(access)` are true only when the grant exists and `scopeOf(key) === "ALL"`. `assertMayReview` and `assertMayManageReviews` use them, so claim, approve, return (including the stale-approved return) and reassign refuse any other scope with `FORBIDDEN`. `reviewerIneligibleReason` no longer takes a branch; a target without ALL scope is ineligible (`REPORT_CARD_REVIEWER_INELIGIBLE`, "must be ALL scope") |
+| Service and repository | `reassign` no longer looks up the class branch; the unused `classBranchOf` is removed |
+| Rollout | No change needed: the opt-in tool already grants only at ALL |
+
+## Tests added or changed
+
+- `review-policy.test.ts`: `mayReview` and `mayManageReviews` are false for BRANCH, ASSIGNED and OWN, even for the person's own branch; eligibility refuses a non-ALL target.
+- `review-permissions.test.ts`: a person holding the key at BRANCH, ASSIGNED or OWN has `can() === true` yet both guards refuse.
+- `review-lifecycle.db.test.ts`: new regression test that BRANCH, ASSIGNED and OWN grants cannot claim, approve, return, return a stale approved revision, or reassign, and cannot be a reassignment target, with nothing written; ALL-scope reviewers can. The old "BRANCH covering this class is eligible" case now expects refusal, and an OWN case was added.
+
+## Final evidence (local, real PostgreSQL 16, `TZ=UTC`)
+
+| Check | Result |
+|---|---|
+| `review-lifecycle.db.test.ts`, `review-policy.test.ts`, `review-permissions.test.ts`, `review-rollout.db.test.ts` | 75 tests, 75 pass |
+| Full API suite `npm test` | 2522 tests, 533 suites, 2522 pass, 0 fail, 0 cancelled, 0 skipped, 198.2 s |
+| `npx tsc --noEmit -p .` | exit 0 |
+| `npm run check:db-budget` | exit 0, committed 448, headroom 24 |
+
+Local only. **CI: not run** (no PR; the workflow does not run for this branch). **Prisma generate and validate: not run, blocked by the HTTP 403; not needed, no schema change.** Migration drift unverified; nothing run against a live tenant. The R0.2 fail-closed tenant migration gate is unproven and remains a hard rollout blocker.
+
+## Unresolved limitations
+
+1. A customised Principal copy lacking the keys cannot review or reassign until the explicit opt-in is run (approved G8 behaviour).
+2. `candidate_custom` in the rollout report is only a hint.
+3. The opt-in tool is operator-run per school; no school-admin UI (out of R2.3 scope).
+4. Piece 3 must still resolve the reassignment target `Access` and add routes and DTOs; the BRANCH allowance must not be reintroduced there.
+5. The rollout report has not been produced for any live school.

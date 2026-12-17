@@ -244,7 +244,7 @@ export class ReportCardLifecycleService {
 			if (!current) throw reportCardErrors.wrongState("reassigned", open.status);
 			if (current.actorId === input.target.userId) throw reportCardErrors.sameReviewer();
 			const strict = await this.strictSeparation();
-			const why = reviewerIneligibleReason(input.target, await this.repo.classBranchOf(card.classId), strict, open.submittedById);
+			const why = reviewerIneligibleReason(input.target, strict, open.submittedById);
 			if (why) throw reportCardErrors.reviewerIneligible(why);
 			const reassignId = await this.repo.appendAction({ reportCardId: card.id, revisionId: open.id, action: "reassign", step: REVIEW_STEP, actorId: input.actor.userId, reason, fromStatus: "under_review", toStatus: "under_review", refersToActionId: current.id, contentHash: open.contentHash, createdAt: input.now });
 			const claimId = await this.repo.appendAction({ reportCardId: card.id, revisionId: open.id, action: "claim", step: REVIEW_STEP, actorId: input.target.userId, fromStatus: "under_review", toStatus: "under_review", refersToActionId: reassignId, contentHash: open.contentHash, createdAt: input.now });

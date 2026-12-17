@@ -4,7 +4,7 @@ import { PERMISSION_REGISTRY, permissionByKey, validatePermissionRegistry } from
 import { ROLE_TEMPLATES } from "../../src/foundation/role-templates.registry";
 import { Access } from "../../src/foundation/access.service";
 import { REVIEW_ROLLOUT_KEYS, planRollout, refusalFor, type RolloutRoleView } from "../../src/modules/report-cards/migration/review-permission-rollout";
-import { mayReviewIn, assertMayReview, assertMayManageReviews } from "../../src/modules/report-cards/domain/review-policy";
+import { mayReview, mayManageReviews, assertMayReview, assertMayManageReviews } from "../../src/modules/report-cards/domain/review-policy";
 import type { TemplateView } from "../../src/foundation/role-grants.planner";
 
 const REVIEW = "report_cards.review", MANAGE = "report_cards.review_manage";
@@ -55,17 +55,23 @@ describe("permission checks are default-deny", () => {
 		assert.equal(nobody.can(REVIEW), false); assert.equal(nobody.can(MANAGE), false);
 		assert.throws(() => assertMayReview(nobody, "approve"), /not allowed/i);
 		assert.throws(() => assertMayManageReviews(nobody, "reassign"), /not allowed/i);
-		assert.equal(mayReviewIn(nobody, "b1"), false);
+		assert.equal(mayReview(nobody), false);
 	});
 	it("review does not imply review management, and management does not imply review", () => {
 		const reviewer = school([[REVIEW, "ALL"]]); const manager = school([[MANAGE, "ALL"]]);
 		assert.equal(reviewer.can(MANAGE), false); assert.throws(() => assertMayManageReviews(reviewer, "reassign"), /not allowed/i);
-		assert.equal(manager.can(REVIEW), false); assert.equal(mayReviewIn(manager, "b1"), false);
+		assert.equal(manager.can(REVIEW), false); assert.equal(mayReview(manager), false);
 	});
-	it("review is ALL-scope: ALL reviews every branch, while an ASSIGNED or OWN grant (not offered by the registry) reviews nothing", () => {
-		assert.equal(mayReviewIn(school([[REVIEW, "ALL"]]), "any"), true);
-		assert.equal(mayReviewIn(school([[REVIEW, "ASSIGNED"]]), "any"), false);
-		assert.equal(mayReviewIn(school([[REVIEW, "OWN"]]), "any"), false);
+	it("review is ALL-scope: ALL reviews every branch, while a BRANCH, ASSIGNED or OWN grant (not offered by the registry, but possible in stored data) reviews nothing and manages nothing", () => {
+		assert.equal(mayReview(school([[REVIEW, "ALL"]])), true);
+		assert.equal(mayManageReviews(school([[MANAGE, "ALL"]])), true);
+		for (const scope of ["BRANCH", "ASSIGNED", "OWN"]) {
+			const a = school([[REVIEW, scope], [MANAGE, scope]], false, "STAFF", ["b1"]);
+			assert.equal(a.can(REVIEW), true, "the grant exists");
+			assert.equal(mayReview(a), false, scope); assert.equal(mayManageReviews(a), false, scope);
+			assert.throws(() => assertMayReview(a, "approve"), /not allowed/i, scope);
+			assert.throws(() => assertMayManageReviews(a, "reassign"), /not allowed/i, scope);
+		}
 	});
 	it("a platform session never holds a school permission, and a school Access never holds a platform one", () => {
 		const platform = new Access("platform", "u", "m", null, null, new Set(), true, new Map());

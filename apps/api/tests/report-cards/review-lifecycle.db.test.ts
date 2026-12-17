@@ -482,13 +482,14 @@ describe("report card review lifecycle (real database)", { skip: dbTestsEnabled 
 		assert.equal(JSON.stringify([await revisions(id), await actions(id)]), was);
 	});
 
-	it("the new reviewer must be eligible: staff, with the review permission covering this class; the reason is mandatory; the same reviewer is refused", async () => {
+	it("the new reviewer must be eligible: staff, with the review permission at ALL scope; the reason is mandatory; the same reviewer is refused", async () => {
 		const id = await underReview(BOB);
 		const was = JSON.stringify([await revisions(id), await actions(id)]);
 		const cases: Array<[string, Parameters<typeof t.lifecycle.reassign>[0]["target"], string, RegExp | string]> = [
 			["no review permission", target("carol", ["report_cards.view"]), "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
 			["not staff", target("carol", ["report_cards.view", "report_cards.review"], { persona: "GUARDIAN" }), "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
-			["scope is another branch", target("carol", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "BRANCH" }, branches: ["other-branch"] }), "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
+			["BRANCH scope, even for this class's own branch", target("carol", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "BRANCH" }, branches: [(await run(() => db().class.findUnique({ where: { id: "c1" }, select: { branchId: true } }))).branchId] }), "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
+			["OWN scope", target("carol", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "OWN" } }), "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
 			["ASSIGNED scope means nothing for review", target("carol", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "ASSIGNED" } }), "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
 			["account mismatch", { userId: "carol", access: staff("someone-else", ["report_cards.review"]) }, "ok", "REPORT_CARD_REVIEWER_INELIGIBLE"],
 			["the reviewer already holds it", target("bob"), "ok", "REPORT_CARD_SAME_REVIEWER"],
@@ -496,8 +497,7 @@ describe("report card review lifecycle (real database)", { skip: dbTestsEnabled 
 		];
 		for (const [name, tg, reason, code] of cases) await rejectsWith(run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: tg, reason, now: T(3) })), code as string).catch(e => { throw new Error(`${name}: ${e.message}`); });
 		assert.equal(JSON.stringify([await revisions(id), await actions(id)]), was, "nothing was written for any refusal");
-		const branch = await run(() => db().class.findUnique({ where: { id: "c1" }, select: { branchId: true } }));
-		await run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target("carol", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "BRANCH" }, branches: [branch.branchId] }), reason: "branch reviewer", now: T(3) }));
+		await run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target("carol", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "ALL" } }), reason: "school-wide reviewer", now: T(3) }));
 		assert.deepEqual(await effective(id), ["carol"]);
 	});
 
@@ -573,5 +573,31 @@ describe("report card review lifecycle (real database)", { skip: dbTestsEnabled 
 		await assert.rejects(run(() => t.lifecycle.returnForCorrection({ cardId: id, reason: "stale", actor: CAROL, access: reviewer(), now: T(4) })), /audit write failed/);
 		failAuditOn = null;
 		assert.equal(JSON.stringify([await revisions(id), await actions(id), await card("a")]), was);
+	});
+
+	it("only an ALL-scope grant can claim, approve, return or reassign: a BRANCH, ASSIGNED or OWN grant of the same permission is refused everywhere and nothing is written", async () => {
+		const id = await submitted();
+		const branchId = (await run(() => db().class.findUnique({ where: { id: "c1" }, select: { branchId: true } }))).branchId;
+		const narrow = (scope: string) => staff("narrow", ["report_cards.view", "report_cards.review", "report_cards.review_manage"], { scopes: { "report_cards.review": scope, "report_cards.review_manage": scope }, branches: [branchId] });
+		for (const scope of ["BRANCH", "ASSIGNED", "OWN"]) {
+			const was = JSON.stringify([await revisions(id), await actions(id)]);
+			await rejectsWith(run(() => t.lifecycle.claim({ cardId: id, actor: { userId: "narrow" }, access: narrow(scope), now: T(2) })), /not allowed/i);
+			assert.equal(JSON.stringify([await revisions(id), await actions(id)]), was, scope);
+		}
+		await run(() => t.lifecycle.claim({ cardId: id, actor: { userId: "narrow" }, access: staff("narrow", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "ALL" } }), now: T(2) }));
+		for (const scope of ["BRANCH", "ASSIGNED", "OWN"]) {
+			const was = JSON.stringify([await revisions(id), await actions(id)]);
+			await rejectsWith(run(() => t.lifecycle.approve({ cardId: id, actor: { userId: "narrow" }, access: narrow(scope), now: T(3) })), /not allowed/i);
+			await rejectsWith(run(() => t.lifecycle.returnForCorrection({ cardId: id, reason: "x", actor: { userId: "narrow" }, access: narrow(scope), now: T(3) })), /not allowed/i);
+			await rejectsWith(run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "narrow" }, access: narrow(scope), target: target("carol"), reason: "x", now: T(3) })), /not allowed/i);
+			await rejectsWith(run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target("carol", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": scope }, branches: [branchId] }), reason: "x", now: T(3) })), "REPORT_CARD_REVIEWER_INELIGIBLE");
+			assert.equal(JSON.stringify([await revisions(id), await actions(id)]), was, scope);
+		}
+		assert.deepEqual(await effective(id), ["narrow"]);
+		await run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "mgr" }, access: manager(), target: target("carol", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "ALL" } }), reason: "ok", now: T(4) }));
+		assert.deepEqual(await effective(id), ["carol"]);
+		const stale = await (async () => { await db_clean(); return approved(); })();
+		for (const scope of ["BRANCH", "ASSIGNED", "OWN"]) await rejectsWith(run(() => t.lifecycle.returnForCorrection({ cardId: stale, reason: "stale", actor: { userId: "narrow" }, access: narrow(scope), now: T(5) })), /not allowed/i);
+		assert.equal((await revisions(stale))[0].status, "approved");
 	});
 });

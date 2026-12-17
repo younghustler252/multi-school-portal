@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { effectiveClaim, assignmentHistory, mayReviewIn, reviewerIneligibleReason, claimerOf, effectiveApprovals, isSelfReview, assertSeparation, cleanClarification, REPORT_CARD_SETTING_DEFS, STRICT_SEPARATION_SETTING } from "../../src/modules/report-cards/domain/review-policy";
+import { effectiveClaim, assignmentHistory, mayReview, mayManageReviews, reviewerIneligibleReason, claimerOf, effectiveApprovals, isSelfReview, assertSeparation, cleanClarification, REPORT_CARD_SETTING_DEFS, STRICT_SEPARATION_SETTING } from "../../src/modules/report-cards/domain/review-policy";
 import { SETTING_BY_KEY, validateSettingsRegistry } from "../../src/foundation/settings.registry";
 
 const at = (id: string, action: string, actorId: string | null, refersToActionId: string | null = null) => ({ id, action, actorId, refersToActionId, createdAt: new Date() });
@@ -52,23 +52,22 @@ describe("report-level review policy (pure)", () => {
 		canActInBranch: (_p: string, b: string) => (o.branches ?? []).includes(b),
 	}) as any;
 
-	it("review scope: ALL covers any class, BRANCH only its branches, anything else nothing", () => {
-		assert.equal(mayReviewIn(acc({}), "b1"), true);
-		assert.equal(mayReviewIn(acc({ scope: "BRANCH", branches: ["b1"] }), "b1"), true);
-		assert.equal(mayReviewIn(acc({ scope: "BRANCH", branches: ["b1"] }), "b2"), false);
-		assert.equal(mayReviewIn(acc({ scope: "BRANCH", branches: ["b1"] }), null), false);
-		assert.equal(mayReviewIn(acc({ scope: "ASSIGNED" }), "b1"), false);
-		assert.equal(mayReviewIn(acc({ can: false }), "b1"), false);
+	it("review is school-wide: only an ALL-scope grant counts; BRANCH, ASSIGNED and OWN never do, even for the person's own branch", () => {
+		assert.equal(mayReview(acc({})), true);
+		for (const scope of ["BRANCH", "ASSIGNED", "OWN"]) assert.equal(mayReview(acc({ scope, branches: ["b1"] })), false, scope);
+		assert.equal(mayReview(acc({ can: false })), false);
+		assert.equal(mayManageReviews(acc({})), true);
+		for (const scope of ["BRANCH", "ASSIGNED", "OWN"]) assert.equal(mayManageReviews(acc({ scope, branches: ["b1"] })), false, scope);
 	});
 
-	it("an eligible reviewer is verified staff with the review permission covering the class; strict separation also excludes the submitter", () => {
+	it("an eligible reviewer is verified staff with the review permission at ALL scope; strict separation also excludes the submitter", () => {
 		const ok = { userId: "u", access: acc({}) };
-		assert.equal(reviewerIneligibleReason(ok, "b1", false, "s"), null);
-		assert.match(reviewerIneligibleReason({ userId: "x", access: acc({}) }, "b1", false, "s") ?? "", /verified/);
-		assert.match(reviewerIneligibleReason({ userId: "u", access: acc({ persona: "GUARDIAN" }) }, "b1", false, "s") ?? "", /staff/);
-		assert.match(reviewerIneligibleReason({ userId: "u", access: acc({ can: false }) }, "b1", false, "s") ?? "", /permission/);
-		assert.match(reviewerIneligibleReason({ userId: "u", access: acc({ scope: "BRANCH" }) }, "b1", false, "s") ?? "", /cover/);
-		assert.equal(reviewerIneligibleReason({ userId: "s", access: acc({ id: "s" }) }, "b1", false, "s"), null);
-		assert.match(reviewerIneligibleReason({ userId: "s", access: acc({ id: "s" }) }, "b1", true, "s") ?? "", /different person/);
+		assert.equal(reviewerIneligibleReason(ok, false, "s"), null);
+		assert.match(reviewerIneligibleReason({ userId: "x", access: acc({}) }, false, "s") ?? "", /verified/);
+		assert.match(reviewerIneligibleReason({ userId: "u", access: acc({ persona: "GUARDIAN" }) }, false, "s") ?? "", /staff/);
+		assert.match(reviewerIneligibleReason({ userId: "u", access: acc({ can: false }) }, false, "s") ?? "", /permission/);
+		assert.match(reviewerIneligibleReason({ userId: "u", access: acc({ scope: "BRANCH" }) }, false, "s") ?? "", /ALL scope/);
+		assert.equal(reviewerIneligibleReason({ userId: "s", access: acc({ id: "s" }) }, false, "s"), null);
+		assert.match(reviewerIneligibleReason({ userId: "s", access: acc({ id: "s" }) }, true, "s") ?? "", /different person/);
 	});
 });

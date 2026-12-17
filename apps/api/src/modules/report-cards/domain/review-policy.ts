@@ -47,21 +47,19 @@ export function assignmentHistory(actions: readonly ReviewActionRow[]): Array<{ 
 	return actions.filter(a => a.action === "claim").map(a => ({ actionId: a.id, reviewerId: a.actorId, via: a.refersToActionId ? "reassign" as const : "claim" as const }));
 }
 
-/** May this person review a card of a class in this branch? ALL, or BRANCH covering that branch. Review has no ASSIGNED or OWN meaning. */
-export function mayReviewIn(access: Access, branchId: string | null): boolean {
-	if (!access.can(REVIEW_PERMISSION)) return false;
-	const scope = access.scopeOf(REVIEW_PERMISSION);
-	if (scope === "ALL") return true;
-	if (scope === "BRANCH") return !!branchId && access.canActInBranch(REVIEW_PERMISSION, branchId);
-	return false;
-}
+/** Review and review management are school-wide (PD-12): only an ALL-scope grant counts. BRANCH, ASSIGNED and OWN grants never do, whatever the registry or a role says. */
+const holdsAll = (access: Access, key: string): boolean => access.can(key) && access.scopeOf(key) === "ALL";
 
-/** Why a person cannot be given a review, or null when they can. Staff only; needs the review permission for this class's branch; not the submitter under strict separation. */
-export function reviewerIneligibleReason(target: { userId: string; access: Access }, branchId: string | null, strict: boolean, submitterId: string | null): string | null {
+export const mayReview = (access: Access): boolean => holdsAll(access, REVIEW_PERMISSION);
+
+export const mayManageReviews = (access: Access): boolean => holdsAll(access, REVIEW_MANAGE_PERMISSION);
+
+/** Why a person cannot be given a review, or null when they can. Staff only; needs the review permission at ALL scope; not the submitter under strict separation. */
+export function reviewerIneligibleReason(target: { userId: string; access: Access }, strict: boolean, submitterId: string | null): string | null {
 	if (target.access.userId !== target.userId) return "their account could not be verified";
 	if (target.access.persona !== "STAFF") return "only staff can review report cards";
 	if (!target.access.can(REVIEW_PERMISSION)) return "they do not have the review permission";
-	if (!mayReviewIn(target.access, branchId)) return "their review permission does not cover this class";
+	if (!mayReview(target.access)) return "their review permission is not school-wide (it must be ALL scope)";
 	if (strict && isSelfReview(submitterId, target.userId)) return "your school requires a different person from the one who submitted it";
 	return null;
 }
@@ -75,11 +73,11 @@ export function effectiveApprovals(actions: readonly ReviewActionRow[]): ReviewA
 export const isSelfReview = (submitterId: string | null, actorId: string): boolean => !!submitterId && submitterId === actorId;
 
 export function assertMayManageReviews(access: Access, what: string): void {
-	if (!access.can(REVIEW_MANAGE_PERMISSION)) throw reportCardErrors.notAllowed(what);
+	if (!mayManageReviews(access)) throw reportCardErrors.notAllowed(what);
 }
 
 export function assertMayReview(access: Access, what: string): void {
-	if (!access.can(REVIEW_PERMISSION)) throw reportCardErrors.notAllowed(what);
+	if (!mayReview(access)) throw reportCardErrors.notAllowed(what);
 }
 
 export function assertSeparation(strict: boolean, submitterId: string | null, actorId: string, what: string): void {
