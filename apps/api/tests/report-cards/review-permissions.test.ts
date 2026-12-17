@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { PERMISSION_REGISTRY, permissionByKey, validatePermissionRegistry } from "../../src/foundation/permissions.registry";
 import { ROLE_TEMPLATES } from "../../src/foundation/role-templates.registry";
 import { Access } from "../../src/foundation/access.service";
-import { REVIEW_ROLLOUT_KEYS, planRollout, refusalFor, type RolloutRoleView } from "../../src/modules/report-cards/migration/review-permission-rollout";
+import { REVIEW_ROLLOUT_KEYS, planRollout, refusalFor, grantDivergesFromTemplate, type RolloutRoleView } from "../../src/modules/report-cards/migration/review-permission-rollout";
 import { mayReview, mayManageReviews, assertMayReview, assertMayManageReviews } from "../../src/modules/report-cards/domain/review-policy";
 import type { TemplateView } from "../../src/foundation/role-grants.planner";
 
@@ -96,6 +96,20 @@ describe("rollout plan (pure)", () => {
 	it("a custom role that publishes report cards is listed as a candidate; one that does not is not listed", () => {
 		assert.deepEqual(statuses(role({ kind: "CUSTOM", sourceTemplateKey: null, grants: [{ key: "report_cards.publish", scope: "ALL" }] })), [`${REVIEW}=candidate_custom`, `${MANAGE}=candidate_custom`]);
 		assert.equal(planRollout([role({ kind: "CUSTOM", sourceTemplateKey: null })], tpl([REVIEW, MANAGE])).roles.length, 0);
+	});
+	it("a customised role from another template that publishes report cards is listed as a candidate; an uncustomised or non-publishing one is not", () => {
+		const publish = [{ key: "report_cards.publish", scope: "ALL" }];
+		assert.deepEqual(statuses(role({ sourceTemplateKey: "branch_principal", isCustomized: true, grants: publish })), [`${REVIEW}=candidate_custom`, `${MANAGE}=candidate_custom`]);
+		for (const r of [role({ sourceTemplateKey: "branch_principal", grants: publish }), role({ sourceTemplateKey: "branch_principal", isCustomized: true })]) assert.equal(planRollout([r], tpl([REVIEW, MANAGE])).roles.length, 0);
+	});
+	it("an opt-in grant marks an editable role customised only when it takes the role away from its template", () => {
+		const t = tpl([REVIEW, MANAGE]);
+		assert.equal(grantDivergesFromTemplate(role({ sourceTemplateKey: "branch_principal" }), REVIEW, new Map([...t, ["branch_principal", { key: "branch_principal", version: 1, isActive: true, grantsAll: false, grants: [] }]])), true);
+		assert.equal(grantDivergesFromTemplate(role(), REVIEW, t), false, "the template already holds it: the role converges, it is not customised");
+		assert.equal(grantDivergesFromTemplate(role(), REVIEW, tpl([REVIEW], { isActive: false })), true, "an inactive template cannot vouch for it");
+		assert.equal(grantDivergesFromTemplate(role(), REVIEW, undefined), true, "unknown template: assume it diverges (safe)");
+		assert.equal(grantDivergesFromTemplate(role({ isCustomized: true }), REVIEW, t), false, "already customised");
+		assert.equal(grantDivergesFromTemplate(role({ kind: "CUSTOM", sourceTemplateKey: null }), REVIEW, t), false, "custom roles are never synced");
 	});
 	it("Branch Principal, teacher and other template roles, non-staff roles and all-access roles are never listed for a grant", () => {
 		for (const r of [role({ sourceTemplateKey: "branch_principal" }), role({ sourceTemplateKey: "branch_principal", isCustomized: true }), role({ sourceTemplateKey: "teacher" }), role({ persona: "GUARDIAN" })]) assert.equal(planRollout([r], tpl([REVIEW, MANAGE])).roles.length, 0);

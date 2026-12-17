@@ -7,7 +7,7 @@ import { REVIEW_PERMISSION, REVIEW_MANAGE_PERMISSION } from "../domain/review-po
 | REPORT CARD REVIEW PERMISSIONS: ROLLOUT TO EXISTING SCHOOLS (R2.3 piece 2, decision G8)
 | Two steps, dry run first, nothing granted by surprise:
 |   1. `npm run sync:school-roles` (dry run first) adds the keys to roles still made from the Principal template and not customised.
-|   2. This module REPORTS every other role that does not hold them (customised Principal copies, custom roles that publish report cards)
+|   2. This module REPORTS every other role that does not hold them (customised Principal copies, and custom or other customised roles that publish report cards)
 |      and, only when a person names a role and a key, grants or revokes that one permission, in one transaction, with an audit event.
 | Never inferred: a role is changed only when named. Scope is always ALL (review is school-wide, PD-12). Idempotent: repeating a grant or a
 | revoke changes nothing and writes no audit event.
@@ -44,7 +44,7 @@ export function planRollout(roles: readonly RolloutRoleView[], templates: Readon
 		if (role.grantsAll) { allAccessRoles++; continue; }
 		const held = new Set(role.grants.map(g => g.key));
 		const fromPrincipal = role.sourceTemplateKey === ROLLOUT_TEMPLATE_KEY && role.kind !== "CUSTOM";
-		const publishesCards = role.kind === "CUSTOM" && held.has(PUBLISH_PERMISSION);
+		const publishesCards = !fromPrincipal && (role.kind === "CUSTOM" || role.isCustomized) && held.has(PUBLISH_PERMISSION);
 		if (!fromPrincipal && !publishesCards) continue;
 		const template = templates.get(ROLLOUT_TEMPLATE_KEY);
 		const items: RolloutRoleReport["items"] = [];
@@ -93,7 +93,15 @@ export function refusalFor(role: RolloutRoleView | undefined, key: string): Extr
 
 export interface RolloutActor { name: string; reason: string; schoolId: string | null }
 
-export async function applyRolloutOps(client: SqlClient, kind: RolloutOpKind, ops: readonly RolloutOp[], opts: { dryRun: boolean; actor: RolloutActor }): Promise<RolloutOpResult[]> {
+/** An opt-in grant that takes an editable role away from its template (the template does not hold the key) must mark the role customised, exactly as an
+ *  administrator's permission edit does, or `sync:school-roles --prune` would quietly strip the grant. Unknown template: assume it diverges (safe). */
+export function grantDivergesFromTemplate(role: RolloutRoleView, key: string, templates?: ReadonlyMap<string, TemplateView>): boolean {
+	if (role.kind !== "SYSTEM_EDITABLE" || role.isCustomized) return false;
+	const template = role.sourceTemplateKey ? templates?.get(role.sourceTemplateKey) : undefined;
+	return !(template?.isActive && template.grants.some(g => g.key === key && g.scope === "ALL"));
+}
+
+export async function applyRolloutOps(client: SqlClient, kind: RolloutOpKind, ops: readonly RolloutOp[], opts: { dryRun: boolean; actor: RolloutActor; templates?: ReadonlyMap<string, TemplateView> }): Promise<RolloutOpResult[]> {
 	if (!opts.dryRun && !opts.actor.reason.trim()) throw new Error("A reason is required to change a role");
 	const roles = new Map((await loadRolloutRoles(client)).map(r => [r.id, r]));
 	const results: RolloutOpResult[] = [];
@@ -105,6 +113,7 @@ export async function applyRolloutOps(client: SqlClient, kind: RolloutOpKind, op
 		const role = roles.get(op.roleId);
 		const refused = refusalFor(role, op.key);
 		if (refused) { results.push({ ...op, outcome: "refused", reason: refused }); continue; }
+		let markedCustomised = false;
 		const holds = role!.grants.some(g => g.key === op.key);
 		if (kind === "grant" ? holds : !holds) { results.push({ ...op, outcome: kind === "grant" ? "already_held" : "not_held" }); continue; }
 		if (opts.dryRun) { results.push({ ...op, outcome: kind === "grant" ? "would_grant" : "would_revoke" }); continue; }
@@ -112,26 +121,28 @@ export async function applyRolloutOps(client: SqlClient, kind: RolloutOpKind, op
 			const r = await client.query(
 				`INSERT INTO "SchoolRolePermission" ("roleId","permissionKey",scope) VALUES ($1,$2,'ALL'::"PermissionScope") ON CONFLICT ("roleId","permissionKey") DO NOTHING RETURNING "roleId"`, [op.roleId, op.key]);
 			if (!r.rows.length) { results.push({ ...op, outcome: "already_held" }); continue; }
-			await client.query(`UPDATE "SchoolRole" SET "updatedAt" = now() WHERE id = $1`, [op.roleId]);
+			const diverges = grantDivergesFromTemplate(role!, op.key, opts.templates);
+			await client.query(`UPDATE "SchoolRole" SET "updatedAt" = now(), "isCustomized" = CASE WHEN $2::boolean THEN true ELSE "isCustomized" END WHERE id = $1`, [op.roleId, diverges]);
+			markedCustomised = diverges;
 		} else {
 			const r = await client.query(`DELETE FROM "SchoolRolePermission" WHERE "roleId" = $1 AND "permissionKey" = $2 RETURNING "roleId"`, [op.roleId, op.key]);
 			if (!r.rows.length) { results.push({ ...op, outcome: "not_held" }); continue; }
 			await client.query(`UPDATE "SchoolRole" SET "updatedAt" = now(), "isCustomized" = CASE WHEN kind = 'SYSTEM_EDITABLE' THEN true ELSE "isCustomized" END WHERE id = $1`, [op.roleId]);
 		}
-		await audit(client, kind, role!, op.key, opts.actor);
+		await audit(client, kind, role!, op.key, opts.actor, markedCustomised || (kind === "revoke" && role!.kind === "SYSTEM_EDITABLE" && !role!.isCustomized));
 		results.push({ ...op, outcome: kind === "grant" ? "granted" : "revoked" });
 	}
 	return results;
 }
 
-async function audit(client: SqlClient, kind: RolloutOpKind, role: RolloutRoleView, key: string, actor: RolloutActor): Promise<void> {
+async function audit(client: SqlClient, kind: RolloutOpKind, role: RolloutRoleView, key: string, actor: RolloutActor, nowCustomised: boolean): Promise<void> {
 	const id = randomUUID();
 	const payload = {
 		id, createdAt: new Date().toISOString(), userId: null, actorMembershipId: null, actorName: actor.name, schoolId: actor.schoolId, actorType: "system",
 		action: kind === "grant" ? "report_cards.review_permission_granted" : "report_cards.review_permission_revoked",
 		entity: "SchoolRole", entityId: role.id, module: "report_cards", requestId: null,
 		oldValue: { key, held: kind === "revoke" }, newValue: { key, held: kind === "grant", scope: kind === "grant" ? "ALL" : null }, ipAddress: null, userAgent: null,
-		metadata: { source: "report-cards-review-rollout", role: role.name, roleKind: role.kind, sourceTemplateKey: role.sourceTemplateKey, wasCustomised: role.isCustomized, reason: actor.reason.trim() },
+		metadata: { source: "report-cards-review-rollout", role: role.name, roleKind: role.kind, sourceTemplateKey: role.sourceTemplateKey, wasCustomised: role.isCustomized, nowCustomised: role.isCustomized || nowCustomised, reason: actor.reason.trim() },
 	};
 	await client.query(`INSERT INTO "AuditOutbox" (id, payload) VALUES ($1, $2::jsonb)`, [id, JSON.stringify(payload)]);
 }
