@@ -6,10 +6,12 @@ export const parts = [{ position: 1, name: "CA", kind: "ca", maxScore: 40 }, { p
 export const scale = [{ minScore: 0, grade: "F", remark: "Fail", isPass: false }, { minScore: 40, grade: "C", remark: "Credit", isPass: true }, { minScore: 70, grade: "A", remark: "Excellent", isPass: true }];
 export const BANDS = scale;
 
-export function access(over: { can?: string[]; scopes?: Record<string, string>; persona?: string; me?: string | null; branches?: string[] } = {}) {
-    const can = new Set(over.can ?? []);
+export function access(over: { can?: string[]; scopes?: Record<string, string>; persona?: string; me?: string | null; branches?: string[]; grantsAll?: boolean } = {}) {
+    const listed = new Set(over.can ?? []);
+    const can = over.grantsAll ? { has: (_: string) => true } : listed;
     return {
         persona: over.persona ?? "STAFF", personaEntityId: over.me === undefined ? "t1" : over.me,
+        explicitScopeOf: (k: string) => listed.has(k) ? (over.scopes?.[k] ?? "ALL") : null,
         can: (k: string) => can.has(k), scopeOf: (k: string) => can.has(k) ? (over.scopes?.[k] ?? "ALL") : null,
         branchScope: (k: string) => !can.has(k) ? null : (over.scopes?.[k] ?? "ALL") === "ALL" ? "ALL" : (over.branches ?? []),
         canActInBranch: (k: string, b: string) => can.has(k) && ((over.scopes?.[k] ?? "ALL") === "ALL" || (over.branches ?? []).includes(b)),

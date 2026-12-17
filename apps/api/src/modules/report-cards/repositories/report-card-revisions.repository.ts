@@ -13,6 +13,7 @@ export interface RevisionRow {
 	totalScore: number | null; averageScore: number | null; position: number | null; totalStudents: number | null;
 	incompleteOverride: boolean; missingSubjects: unknown; amendmentReason: string | null; withdrawReason: string | null;
 	releaseId: string | null; contentHash: string | null; createdById: string | null; createdAt: Date; releasedAt: Date | null; releasedById: string | null;
+	submittedById: string | null; submittedAt: Date | null; approvedById: string | null; approvedAt: Date | null;
 }
 export interface CardState extends CardRow { releasedRevisionId: string | null; openRevisionId: string | null; releasedRevision: RevisionRow | null; openRevision: RevisionRow | null }
 
@@ -21,7 +22,7 @@ export interface NewRevision {
 	teacherRemark: string | null; principalRemark: string | null; totalScore: number | null; averageScore: number | null; position: number | null; totalStudents: number | null;
 	missingSubjects: unknown; amendmentReason?: string | null; createdById: string | null;
 }
-export interface NewAction { reportCardId: string; revisionId: string; action: string; step?: string | null; actorId: string | null; reason?: string | null; fromStatus?: string | null; toStatus?: string | null; contentHash?: string | null; releaseId?: string | null; createdAt: Date }
+export interface NewAction { reportCardId: string; revisionId: string; action: string; step?: string | null; actorId: string | null; reason?: string | null; fromStatus?: string | null; toStatus?: string | null; contentHash?: string | null; releaseId?: string | null; refersToActionId?: string | null; createdAt: Date }
 
 export class ReportCardRevisionsRepository {
 	private get db() { return getTenantClient(); }
@@ -69,8 +70,12 @@ export class ReportCardRevisionsRepository {
 	async updateLegacy(cardId: string, data: Record<string, unknown>): Promise<void> {
 		await this.db.reportCard.update({ where: { id: cardId }, data: data as never });
 	}
+	/** Every action of one revision, oldest first (ties broken by id so the order is stable). */
+	async actionsOf(revisionId: string): Promise<Array<{ id: string; action: string; actorId: string | null; refersToActionId: string | null; createdAt: Date }>> {
+		return (await this.db.reportCardAction.findMany({ where: { revisionId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, action: true, actorId: true, refersToActionId: true, createdAt: true } })) as never;
+	}
 	async appendAction(a: NewAction): Promise<string> {
-		return (await this.db.reportCardAction.create({ data: { ...a, step: a.step ?? null, reason: a.reason ?? null, fromStatus: a.fromStatus ?? null, toStatus: a.toStatus ?? null, contentHash: a.contentHash ?? null, releaseId: a.releaseId ?? null }, select: { id: true } })).id;
+		return (await this.db.reportCardAction.create({ data: { ...a, step: a.step ?? null, reason: a.reason ?? null, fromStatus: a.fromStatus ?? null, toStatus: a.toStatus ?? null, contentHash: a.contentHash ?? null, releaseId: a.releaseId ?? null, refersToActionId: a.refersToActionId ?? null }, select: { id: true } })).id;
 	}
 	async createRelease(data: { classId: string; termId: string; actorId: string | null; readiness: unknown; createdAt: Date }): Promise<string> {
 		return (await this.db.reportRelease.create({ data: { classId: data.classId, termId: data.termId, mode: "manual", policy: "all_required", actorId: data.actorId, readiness: data.readiness as never, createdAt: data.createdAt }, select: { id: true } })).id;
