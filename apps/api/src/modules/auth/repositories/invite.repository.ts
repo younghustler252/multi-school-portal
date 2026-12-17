@@ -34,6 +34,12 @@ export interface IInviteRepository {
     /** Ownership-safe release: only the owner (matching token), only while CLAIMED with no user decided. A committed P2 can never be undone by it. */
     releaseClaim(id: string, claimToken: string, reason: string | null): Promise<boolean>;
 
+    /**
+     * Read-only, database-clock ownership check used before a USER_READY attempt is resumed: true only when this exact owner still holds
+     * the live claim on this invite at USER_READY for this exact user (matching token, `accepted = false`, not revoked, lease not expired).
+     */
+    verifyUserReadyOwnership(id: string, claimToken: string, acceptedUserId: string): Promise<boolean>;
+
     /** Conditional: false when the invite is no longer a plain pending one (accepted, revoked or in flight). */
     replaceToken(id: string, tokenHash: string, expiresAt: Date): Promise<boolean>;
     deleteExpired(): Promise<void>;

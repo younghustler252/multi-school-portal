@@ -69,6 +69,21 @@ describe("InviteClaimService", () => {
     });
 });
 
+describe("InviteClaimService.ownsUserReady", () => {
+    const handle = (over: object = {}) => ({ inviteId: "i1", claimToken: "tok", phase: "USER_READY" as const, claimExpiresAt: new Date(), claimAttempts: 1, acceptedUserId: "u1", ...over });
+    it("asks the database with the handle's exact invite, token and user, and returns its answer", async () => {
+        const seen: unknown[][] = [];
+        const s = new InviteClaimService({ inviteRepository: { verifyUserReadyOwnership: async (...a: unknown[]) => { seen.push(a); return a[1] === "tok"; } } as any });
+        assert.equal(await s.ownsUserReady(handle()), true);
+        assert.equal(await s.ownsUserReady(handle({ claimToken: "stale" })), false);
+        assert.deepEqual(seen[0], ["i1", "tok", "u1"]);
+    });
+    it("a handle with no recorded user can never own a USER_READY claim, and the database is not even asked", async () => {
+        const s = new InviteClaimService({ inviteRepository: { verifyUserReadyOwnership: () => { throw new Error("must not query"); } } as any });
+        assert.equal(await s.ownsUserReady(handle({ acceptedUserId: null })), false);
+    });
+});
+
 describe("InviteRepositoryImpl.claimForAcceptance argument validation", () => {
     it("rejects a lease outside 1..3600 whole seconds before any query is made", async () => {
         const repo = new InviteRepositoryImpl({ prismaClient: { $queryRaw: () => { throw new Error("must not query"); } } as any });

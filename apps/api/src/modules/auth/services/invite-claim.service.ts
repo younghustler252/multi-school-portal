@@ -60,6 +60,15 @@ export class InviteClaimService {
         return new InviteClaim(row.id, row.claimToken, row.phase, row.claimExpiresAt, row.claimAttempts, row.acceptedUserId);
     }
 
+    /**
+     * True only while THIS handle is still the live owner of a USER_READY claim for the user it records (database-backed; the lease is judged
+     * on the database clock). A stale, taken-over, expired, revoked or forged handle gets false. Read-only: it never changes the invite.
+     */
+    async ownsUserReady(handle: ClaimHandle): Promise<boolean> {
+        if (!handle.acceptedUserId) return false;
+        return this.invites.verifyUserReadyOwnership(handle.inviteId, handle.claimToken, handle.acceptedUserId);
+    }
+
     /** True only if this owner's claim was still releasable (CLAIMED, no user decided). Never undoes a committed P2. */
     release(handle: ClaimHandle, reason?: string): Promise<boolean> {
         return this.invites.releaseClaim(handle.inviteId, handle.claimToken, reason && INVITE_LAST_ERROR_PATTERN.test(reason) ? reason : null);

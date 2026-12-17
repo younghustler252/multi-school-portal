@@ -332,6 +332,103 @@ describe("R4.1.2A P2 atomic user resolution (real PostgreSQL + Redis)", { skip: 
         assert.equal((await w.invite(inv.id)).acceptedUserId, first.userId, "never re-pointed at the other account");
     });
 
+    // ───────────────── resume is FENCED: only the CURRENT owner of a live USER_READY claim may resume (PR #123 review) ─────────────────
+    /** P2 commits under a first owner; a takeover then yields a handle that carries `acceptedUserId` (the resume case). */
+    const userReadyHandle = async (label: string) => {
+        const { inv, claim } = await claimed(label);
+        const ip = w.ip(); w.track(inv.email, ip);
+        const first = await w.resolution.resolveUser({ claim, inviteEmail: inv.email, password: w.PW, ip, newAccount: await newAccount() });
+        await w.expireLease(inv.id);
+        const handle = (await w.claims.claim(inv.id))!;
+        assert.deepEqual([handle.phase, handle.acceptedUserId], ["USER_READY", first.userId]);
+        return { inv, ip, userId: first.userId, original: claim, A: handle };
+    };
+    const rowState = async (id: string) => { const r = await w.invite(id); return { claimToken: r.claimToken, phase: r.phase, acceptedUserId: r.acceptedUserId, claimExpiresAt: r.claimExpiresAt?.getTime(), claimAttempts: r.claimAttempts, lastError: r.lastError, accepted: r.accepted, revokedAt: r.revokedAt }; };
+    const resume = (h: any, inv: { email: string }, ip: string, password = w.PW) => w.resolution.resolveUser({ claim: h, inviteEmail: inv.email, password, ip });
+
+    it("STALE after takeover: A commits P2, A's lease expires, B takes over: A's old handle cannot resume", async () => {
+        const { inv, ip, A } = await userReadyHandle("fence-stale");
+        await w.expireLease(inv.id);
+        const B = (await w.claims.claim(inv.id))!; assert.notEqual(B.claimToken, A.claimToken);
+        await rejectsWith(resume(A, inv, ip), "ACCEPT_IN_PROGRESS");
+    });
+
+    it("EXPIRED without a takeover: the lease ran out and nobody took over: the old handle cannot resume", async () => {
+        const { inv, ip, A } = await userReadyHandle("fence-expired");
+        await w.expireLease(inv.id);
+        await rejectsWith(resume(A, inv, ip), "ACCEPT_IN_PROGRESS");
+        assert.equal((await w.invite(inv.id)).claimToken, A.claimToken, "nothing was released or changed");
+    });
+
+    it("the CURRENT owner B can still resume the same recorded user after the takeover", async () => {
+        const { inv, ip, userId, A } = await userReadyHandle("fence-b-resumes");
+        await w.expireLease(inv.id);
+        const B = (await w.claims.claim(inv.id))!;
+        await rejectsWith(resume(A, inv, ip), "ACCEPT_IN_PROGRESS");
+        const ok = await resume(B, inv, ip);
+        assert.deepEqual([ok.userId, ok.created, ok.resumed], [userId, false, true]);
+        assert.equal((await w.userRows(inv.email)).length, 1);
+    });
+
+    it("a rejected stale resume leaves B's token, phase, acceptedUserId, lease and attempts exactly as they were", async () => {
+        const { inv, ip, A } = await userReadyHandle("fence-untouched");
+        await w.expireLease(inv.id);
+        const B = (await w.claims.claim(inv.id))!;
+        const before = await rowState(inv.id);
+        assert.equal(before.claimToken, B.claimToken);
+        await rejectsWith(resume(A, inv, ip), "ACCEPT_IN_PROGRESS");
+        await rejectsWith(resume(A, inv, ip, "Wrong-Passw0rd!"), "ACCEPT_IN_PROGRESS");   // even with a wrong password: refused on ownership, not credentials
+        assert.deepEqual(await rowState(inv.id), before);
+    });
+
+    it("a stale handle is refused BEFORE the password proof: it cannot burn the real owner's login throttle", async () => {
+        const { inv, ip, userId, A } = await userReadyHandle("fence-throttle");
+        await w.expireLease(inv.id);
+        const B = (await w.claims.claim(inv.id))!;
+        for (let i = 0; i < 8; i++) await rejectsWith(resume(A, inv, ip, "Wrong-Passw0rd!"), "ACCEPT_IN_PROGRESS");
+        const ok = await resume(B, inv, ip);       // would be LOGIN_RATE_LIMITED if the stale calls had been counted as failures
+        assert.equal(ok.userId, userId);
+    });
+
+    it("the ORIGINAL pre-commit handle (no acceptedUserId) cannot create a user after the invite reached USER_READY either", async () => {
+        const { inv, ip, original } = await userReadyHandle("fence-original");
+        await rejectsWith(w.resolution.resolveUser({ claim: original, inviteEmail: inv.email, password: w.PW, ip, newAccount: await newAccount() }), "ACCEPT_IN_PROGRESS");
+        assert.equal((await w.userRows(inv.email)).length, 1, "still exactly the one user");
+    });
+
+    it("a handle whose acceptedUserId does not match the recorded user cannot resume", async () => {
+        const { inv, ip, A } = await userReadyHandle("fence-forged");
+        const other = await w.makeUser("fence-forged-other");
+        await rejectsWith(resume({ ...A, acceptedUserId: other.id }, inv, ip), "ACCEPT_IN_PROGRESS");
+        assert.equal((await w.invite(inv.id)).acceptedUserId, A.acceptedUserId, "write-once value untouched");
+    });
+
+    it("an invite revoked or marked accepted after USER_READY cannot be resumed, even by the live owner", async () => {
+        const a = await userReadyHandle("fence-revoked");
+        await w.prisma.invite.update({ where: { id: a.inv.id }, data: { revokedAt: new Date() } });
+        await rejectsWith(resume(a.A, a.inv, a.ip), "ACCEPT_IN_PROGRESS");
+        const b = await userReadyHandle("fence-accepted");
+        await w.prisma.invite.update({ where: { id: b.inv.id }, data: { accepted: true, acceptedAt: new Date() } });
+        await rejectsWith(resume(b.A, b.inv, b.ip), "ACCEPT_IN_PROGRESS");
+    });
+
+    it("an invite already COMPLETED cannot be resumed, even with the live token and a legacy flag that is somehow still false", async () => {
+        const { inv, ip, A } = await userReadyHandle("fence-completed");
+        await w.prisma.$executeRaw`UPDATE "Invite" SET "phase" = 'COMPLETED'::"InvitePhase", "completedAt" = now() WHERE "id" = ${inv.id}`;
+        await rejectsWith(resume(A, inv, ip), "ACCEPT_IN_PROGRESS");
+    });
+
+    it("the lease running out DURING the slow password proof is caught by the final ownership check", async () => {
+        const { inv, ip, A } = await userReadyHandle("fence-during-proof");
+        const slowUsers = Object.create(w.users);
+        slowUsers.findByEmailWithPassword = async (email: string) => { await w.expireLease(inv.id); return w.users.findByEmailWithPassword(email); };
+        const svc2 = new svc.InviteUserResolutionService({
+            prismaClient: w.prisma, userRepository: slowUsers, passwordService: new (await import("../../src/shared/services/password.service")).PasswordService(),
+            loginAttemptService: w.loginAttemptService, inviteClaimService: w.claims,
+        });
+        await rejectsWith(svc2.resolveUser({ claim: A, inviteEmail: inv.email, password: w.PW, ip }), "ACCEPT_IN_PROGRESS");
+    });
+
     it("a double submit while P2 is in flight cannot start a second P2", async () => {
         const { inv, claim } = await claimed("double");
         let release!: () => void; const gate = new Promise<void>(r => { release = r; });

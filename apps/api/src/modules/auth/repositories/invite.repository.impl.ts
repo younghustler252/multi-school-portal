@@ -100,6 +100,20 @@ export class InviteRepositoryImpl implements IInviteRepository {
         return res.count === 1;
     }
 
+    // Fenced read for resume (R4.1.1 design 6.4 rule 1: stale or expired owners must not proceed). The lease is judged on the DATABASE clock.
+    async verifyUserReadyOwnership(id: string, claimToken: string, acceptedUserId: string): Promise<boolean> {
+        const rows = await this.prisma.$queryRaw<{ ok: number }[]>`
+            SELECT 1 AS ok FROM "Invite"
+            WHERE "id" = ${id}
+              AND "claimToken" = ${claimToken}
+              AND "phase" = 'USER_READY'::"InvitePhase"
+              AND "acceptedUserId" = ${acceptedUserId}
+              AND "accepted" = false
+              AND "revokedAt" IS NULL
+              AND "claimExpiresAt" > timezone('UTC', now())`;
+        return rows.length === 1;
+    }
+
     // Conditional: a resend must not rotate the token of an invite that was accepted, revoked or is being accepted
     async replaceToken(id: string, tokenHash: string, expiresAt: Date): Promise<boolean> {
         const res = await this.prisma.invite.updateMany({

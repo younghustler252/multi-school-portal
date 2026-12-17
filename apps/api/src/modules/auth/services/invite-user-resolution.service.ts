@@ -92,6 +92,12 @@ const reasonOf = (e: unknown): string => (e instanceof AppError && e.code && /^[
 | Any failure rolls the fence update back too: a User never exists without the invite recording it, and the invite never
 | records a user that was not created or proven. Created users are never deleted.
 |
+| RESUME (a handle that already carries acceptedUserId) writes nothing, but it is FENCED too: it is refused unless the database
+| confirms this handle is still the live owner of the USER_READY claim for that user (token, phase, user, not accepted/revoked,
+| lease unexpired on the DB clock). Checked before the throttle/proof and again right after the slow proof. A stale, taken-over or
+| expired handle gets ACCEPT_IN_PROGRESS and must not release anything. The result is a point-in-time check: P3/P4 must fence their
+| own writes on the claim token and renew the lease at phase boundaries.
+|
 | NOT yet called by the accept endpoint.
 |--------------------------------------------------------------------------
 */
@@ -218,12 +224,22 @@ export class InviteUserResolutionService {
     // ── a P2 that already committed: resume, never recreate ──────────────────────────────────────────────────────────────────
     private async resume(input: ResolveUserInput): Promise<ResolveUserResult> {
         const decided = input.claim.acceptedUserId!;
+        // FENCE 1, before anything else: only the current owner of a live USER_READY claim may resume. A stale or expired handle is refused
+        // here without touching the login throttle or the user, so it can neither proceed nor burn the real owner's attempts.
+        await this.assertOwnsUserReady(input.claim);
         const user = await this.users.findById(decided);
         // Fail closed: the recorded user is gone or no longer matches this invitation. Never create a replacement.
         if (!user || user.email !== input.inviteEmail) throw authErrors.acceptStateInconsistent();
         const snapshot = await this.proveExistingAccount(input.inviteEmail, input.password, input.ip);
         if (!snapshot) throw authErrors.invalidCredentials();
         if (snapshot.id !== decided) throw authErrors.acceptStateInconsistent();
+        // FENCE 2, immediately before returning: the bcrypt proof above is slow, so the lease may have run out or the claim been taken over meanwhile.
+        await this.assertOwnsUserReady(input.claim);
         return { userId: decided, created: false, resumed: true };
+    }
+
+    /** Throws the lost-claim error (ACCEPT_IN_PROGRESS) unless the handle is the live owner. Callers must NOT release on it: the claim is not theirs. */
+    private async assertOwnsUserReady(claim: ClaimHandle): Promise<void> {
+        if (!(await this.claims.ownsUserReady(claim))) throw authErrors.acceptInProgress();
     }
 }
