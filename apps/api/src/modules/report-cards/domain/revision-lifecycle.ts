@@ -7,26 +7,27 @@ import { reportCardErrors } from "./report-cards.errors";
 |
 |   draft ----------> submitted ---> under_review ---> approved ---> released ---> superseded   (a newer revision was released)
 |     |  ^                 |              |                |             \--------> withdrawn   (taken back, with a reason)
-|     |  \--- returned <---+--------------+                \-> replaced
-|     |        (reopen)
-|     \--> released   TEMPORARY direct release by an authorised publisher (no submit/review/approve is recorded), until R2.3
+|     |  |  (recall)       v              v                \-> replaced
+|     |  \-----------+--- returned (frozen history: the correction is a NEW revision, origin 'correction')
+|     \--> released   TEMPORARY direct release by an authorised publisher (no submit/review/approve is recorded), removed in R2.3 piece 4
 |     \--> discarded
 |
-| Open revisions (at most one per card, named by ReportCard.openRevisionId): draft, submitted, under_review, returned, approved.
+| Open revisions (at most one per card, named by ReportCard.openRevisionId): draft, submitted, under_review, approved.
+| A returned revision is history: it keeps its status for ever and leaves the open set, so the correction can be opened beside it.
 | Released (at most one per card, named by ReportCard.releasedRevisionId): released.
 |--------------------------------------------------------------------------
 */
 export const REVISION_STATUSES = ["draft", "submitted", "under_review", "returned", "approved", "released", "superseded", "withdrawn", "replaced", "discarded"] as const;
 export type RevisionStatus = typeof REVISION_STATUSES[number];
 
-export const OPEN_STATUSES: readonly RevisionStatus[] = ["draft", "submitted", "under_review", "returned", "approved"];
+export const OPEN_STATUSES: readonly RevisionStatus[] = ["draft", "submitted", "under_review", "approved"];
 export const isOpenStatus = (s: string): boolean => (OPEN_STATUSES as readonly string[]).includes(s);
 
 export const TRANSITIONS: Readonly<Record<RevisionStatus, readonly RevisionStatus[]>> = {
 	draft: ["submitted", "released", "discarded"],
 	submitted: ["under_review", "returned", "draft"],
 	under_review: ["returned", "approved"],
-	returned: ["draft"],
+	returned: [],
 	approved: ["released", "replaced"],
 	released: ["superseded", "withdrawn"],
 	superseded: [], withdrawn: [], replaced: [], discarded: [],

@@ -97,33 +97,51 @@ describe("report card revision integrity", { skip: dbTestsEnabled ? false : skip
 		await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot) VALUES ($1,$2,2,'draft','amendment','{}')`, [randomUUID(), other], "23505");
 	});
 
-	it("a returned revision is still open: no second open revision beside it, and the pointer must keep naming it", async () => {
-		const cid = await card(); const r = await revision(cid, 1);
-		await q(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [cid, r]);
-		await setStatus(r, "submitted", `, "contentHash" = 'h', "submittedAt" = now(), "submittedById" = 'u'`);
-		await setStatus(r, "returned");
-		await q("SET CONSTRAINTS ALL IMMEDIATE");
-		await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot) VALUES ($1,$2,2,'draft','generated','{}')`, [randomUUID(), cid], "23505");
-		await q("SET CONSTRAINTS ALL DEFERRED");
-		await q(`UPDATE "ReportCard" SET "openRevisionId" = NULL WHERE id = $1`, [cid]);
-		await rejects("SET CONSTRAINTS ALL IMMEDIATE", [], "23514");
-	});
-
-	it("returned -> draft reopens the revision for editing (contentHash cleared), then it can be submitted again; no other way out of returned", async () => {
+	it("a returned revision is frozen history outside the open set: the correction is a new revision beside it, and the returned one has no way out", async () => {
 		const cid = await card(); const r = await revision(cid, 1);
 		await q(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [cid, r]);
 		await setStatus(r, "submitted", `, "contentHash" = 'h1', "submittedAt" = now(), "submittedById" = 'u'`);
 		await setStatus(r, "returned");
-		await rejects(`UPDATE "ReportCardRevision" SET status = 'approved', "approvedAt" = now(), "approvedById" = 'u' WHERE id = $1`, [r], "23514");
-		await rejects(`UPDATE "ReportCardRevision" SET status = 'released', "releasedAt" = now() WHERE id = $1`, [r], "23514");
+		await rejects("SET CONSTRAINTS ALL IMMEDIATE", [], "23514");
+		await q("SET CONSTRAINTS ALL DEFERRED");
+		await q(`UPDATE "ReportCard" SET "openRevisionId" = NULL WHERE id = $1`, [cid]);
+		const next = randomUUID();
+		await q(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,"basedOnRevisionId",snapshot) VALUES ($1,$2,2,'draft','correction',$3,'{}')`, [next, cid, r]);
+		await q(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [cid, next]);
+		await q("SET CONSTRAINTS ALL IMMEDIATE");
+		for (const to of ["draft", "submitted", "under_review", "approved", "released", "replaced", "discarded"]) {
+			await rejects(`UPDATE "ReportCardRevision" SET status = '${to}' WHERE id = $1`, [r], "23514");
+		}
+		await rejects(`UPDATE "ReportCardRevision" SET "teacherRemark" = 'sneaky' WHERE id = $1`, [r], "23001");
+		await rejects(`UPDATE "ReportCardRevision" SET "contentHash" = 'other' WHERE id = $1`, [r], "23001");
+		const row = (await q(`SELECT status, "contentHash" h FROM "ReportCardRevision" WHERE id = $1`, [r])).rows[0];
+		assert.deepEqual([row.status, row.h], ["returned", "h1"]);
+	});
+
+	it("a second open revision is still refused while a submitted, under review or approved revision exists", async () => {
+		for (const to of ["submitted", "under_review", "approved"]) {
+			const cid = await card(); const r = await revision(cid, 1);
+			await q(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [cid, r]);
+			await setStatus(r, "submitted", `, "contentHash" = 'h', "submittedAt" = now(), "submittedById" = 'u'`);
+			if (to !== "submitted") await setStatus(r, "under_review");
+			if (to === "approved") await setStatus(r, "approved", `, "approvedAt" = now(), "approvedById" = 'u'`);
+			await rejects(`INSERT INTO "ReportCardRevision"(id,"reportCardId","revisionNumber",status,origin,snapshot) VALUES ($1,$2,2,'draft','correction','{}')`, [randomUUID(), cid], "23505");
+		}
+	});
+
+	it("recalling a submitted revision (submitted -> draft) may clear contentHash; no other way to change a frozen hash", async () => {
+		const cid = await card(); const r = await revision(cid, 1);
+		await q(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [cid, r]);
+		await setStatus(r, "submitted", `, "contentHash" = 'h1', "submittedAt" = now(), "submittedById" = 'u'`);
 		await rejects(`UPDATE "ReportCardRevision" SET status = 'draft', "teacherRemark" = 'sneaky' WHERE id = $1`, [r], "23001");
 		await rejects(`UPDATE "ReportCardRevision" SET status = 'draft', "contentHash" = 'other' WHERE id = $1`, [r], "23001");
 		await setStatus(r, "draft", `, "contentHash" = NULL`);
-		await q(`UPDATE "ReportCardRevision" SET "teacherRemark" = 'edited after return' WHERE id = $1`, [r]);
+		await q(`UPDATE "ReportCardRevision" SET "teacherRemark" = 'edited after recall' WHERE id = $1`, [r]);
 		await setStatus(r, "submitted", `, "contentHash" = 'h2', "submittedAt" = now(), "submittedById" = 'u2'`);
 		await q("SET CONSTRAINTS ALL IMMEDIATE");
 		const row = (await q(`SELECT status, "teacherRemark" t, "contentHash" h FROM "ReportCardRevision" WHERE id = $1`, [r])).rows[0];
-		assert.deepEqual([row.status, row.t, row.h], ["submitted", "edited after return", "h2"]);
+		assert.deepEqual([row.status, row.t, row.h], ["submitted", "edited after recall", "h2"]);
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'under_review', "contentHash" = 'x' WHERE id = $1`, [r], "23001");
 	});
 
 	it("rejects UPDATE, DELETE and TRUNCATE on actions and releases", async () => {

@@ -22,6 +22,7 @@ import { backfill, clientRunner, inventory, reconcile } from "../../src/modules/
 
 const EXPAND = "20261211090000_report_card_revisions";
 const FOLLOW_UP = "20261213090000_report_card_returned_is_open";
+const RETURNED_IS_HISTORY = "20261217090000_report_card_returned_is_history";
 const SNAPSHOT = { version: 1, generatedAt: "2026-02-01T10:00:00.000Z", fingerprint: ["cs1@2026-01-30T00:00:00.000Z"], result: { missing: [], average: 71.5 } };
 
 describe("report card migrations on a populated pre-revision school", { skip: dbTestsEnabled ? false : skipReason }, () => {
@@ -73,7 +74,7 @@ describe("report card migrations on a populated pre-revision school", { skip: db
 		reopened = await seedCard("draft", { unpublishReason: "Wrong remark" });
 		const rows = async () => (await c.query(`SELECT * FROM "ReportCard" ORDER BY id`)).rows;
 		before = Object.fromEntries((await rows()).map(r => [r.id, r]));
-		await c.query("BEGIN"); await c.query(sql(EXPAND)); await c.query(sql(FOLLOW_UP)); await c.query("COMMIT");
+		await c.query("BEGIN"); await c.query(sql(EXPAND)); await c.query(sql(FOLLOW_UP)); await c.query(sql(RETURNED_IS_HISTORY)); await c.query("COMMIT");
 		for (const r of await rows()) {
 			const { releasedRevisionId, openRevisionId, ...rest } = r;
 			const { releasedRevisionId: _a, openRevisionId: _b, ...was } = before[r.id];
@@ -89,13 +90,13 @@ describe("report card migrations on a populated pre-revision school", { skip: db
 		assert.match(s.rows[0].d, /flag_outdated/); assert.equal(s.rows[0].nl, "NO");
 	});
 
-	it("creates the indexes (one released and one open revision per card; the open set includes returned after the follow-up) and the constraints", async () => {
+	it("creates the indexes (one released and one open revision per card; the open set excludes returned after the R2.3 migration) and the constraints", async () => {
 		const idx = await c.query(`SELECT indexname n, indexdef d FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'ReportCardRevision'`);
 		const def = (n: string) => idx.rows.find(r => r.n === n)?.d as string | undefined;
 		assert.ok(def("ReportCardRevision_reportCardId_revisionNumber_key")?.includes("UNIQUE"), "one revision number per card");
 		assert.ok(def("ReportCardRevision_one_released_per_card")?.includes("WHERE") && def("ReportCardRevision_one_released_per_card")!.includes("'released'"));
 		const open = def("ReportCardRevision_one_open_per_card")!;
-		assert.ok(open.includes("UNIQUE") && open.includes("'returned'") && open.includes("'approved'"), open);
+		assert.ok(open.includes("UNIQUE") && !open.includes("'returned'") && open.includes("'approved'"), open);
 		const cons = await names(`SELECT conname n FROM pg_constraint WHERE connamespace = current_schema()::regnamespace`);
 		for (const n of ["ReportCardRevision_reportCardId_fkey", "ReportCardRevision_basedOn_fkey", "ReportCardRevision_releaseId_fkey", "ReportCardAction_revision_fkey", "ReportCard_releasedRevision_fkey", "ReportCard_openRevision_fkey", "SchoolSettings_reportReopenPolicy_check"]) assert.ok(cons.includes(n), `constraint ${n}`);
 	});
@@ -124,15 +125,15 @@ describe("report card migrations on a populated pre-revision school", { skip: db
 		assert.ok(re.openRevisionId, "a card with an unpublish reason keeps its work as an open draft");
 	});
 
-	it("is re-run safe where designed: the backfill and the follow-up migration change nothing the second time", async () => {
+	it("is re-run safe where designed: the backfill and the follow-up migrations change nothing the second time", async () => {
 		const counts = async () => (await c.query(`SELECT (SELECT count(*) FROM "ReportCardRevision")::int r, (SELECT count(*) FROM "ReportCardAction")::int a`)).rows[0];
 		const was = await counts();
 		await backfill(clientRunner(c));
 		assert.deepEqual(await counts(), was, "backfill again: nothing new");
-		await c.query("BEGIN"); await c.query(sql(FOLLOW_UP)); await c.query("COMMIT");
+		await c.query("BEGIN"); await c.query(sql(FOLLOW_UP)); await c.query(sql(RETURNED_IS_HISTORY)); await c.query("COMMIT");
 		assert.deepEqual(await counts(), was);
 		const open = (await c.query(`SELECT indexdef d FROM pg_indexes WHERE schemaname = current_schema() AND indexname = 'ReportCardRevision_one_open_per_card'`)).rows;
-		assert.equal(open.length, 1, "exactly one open-revision index after the follow-up ran twice");
+		assert.equal(open.length, 1, "exactly one open-revision index after the follow-ups ran twice");
 	});
 
 	it("the expand migration is a ONE-SHOT by design: a second run fails as a whole and leaves the data and structure as they were", async () => {

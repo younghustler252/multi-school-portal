@@ -1,6 +1,7 @@
 import { NOTIFICATION_SETTING_DEFS } from "../modules/notifications/notifications.settings";
 import { EVENT_SETTING_DEFS } from "../modules/events/events.settings";
 import { AUTOMATION_SETTING_DEFS } from "../modules/automation/automation.settings";
+import { REPORT_CARD_SETTING_DEFS } from "../modules/report-cards/domain/review-policy";
 import { SettingDef, SettingValue, resolveValues, validateDefinitions } from "./settings.engine";
 
 /*
@@ -15,6 +16,7 @@ export const SETTING_DEFS: readonly SettingDef[] = [
     ...NOTIFICATION_SETTING_DEFS,
     ...EVENT_SETTING_DEFS,
     ...AUTOMATION_SETTING_DEFS,
+    ...REPORT_CARD_SETTING_DEFS,
 ];
 
 export const SETTING_BY_KEY: ReadonlyMap<string, SettingDef> = new Map(SETTING_DEFS.map(d => [d.key, d]));

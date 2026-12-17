@@ -6,8 +6,11 @@ import type { CardState, ReportCardRevisionsRepository, RevisionRow } from "../r
 import { CardSnapshot, isVisibleCard } from "../domain/report-card.policy";
 import { assertMove, DEFAULT_REOPEN_POLICY, ReopenPolicy, REOPEN_POLICIES, requireReason } from "../domain/revision-lifecycle";
 import { reportCardErrors } from "../domain/report-cards.errors";
+import type { Access } from "../../../foundation/access.service";
+import { preferencesOf, type PreferencesReader } from "../../../foundation/settings.registry";
+import { REVIEW_STEP, STRICT_SEPARATION_SETTING, assertMayReview, assertSeparation, claimerOf, cleanClarification, effectiveApprovals, isSelfReview } from "../domain/review-policy";
 
-interface Dependencies { reportCardRevisionsRepository: ReportCardRevisionsRepository; reportCardsRepository: ReportCardsRepository; auditService: AuditService }
+interface Dependencies { reportCardRevisionsRepository: ReportCardRevisionsRepository; reportCardsRepository: ReportCardsRepository; auditService: AuditService; schoolPreferencesService?: PreferencesReader }
 export interface Actor { userId: string }
 /** How a unit of work is made atomic. The app uses withTenantTransaction; unit tests with in-memory stores pass a plain call. */
 export type TxRunner = <T>(work: () => Promise<T>) => Promise<T>;
@@ -139,6 +142,148 @@ export class ReportCardLifecycleService {
 			await this.act(card, rev, { action: "amend_open", actor: input.actor, now: input.now, to: "draft", reason });
 			await this.audit("amendment_started", input.actor, card.id, { revisionId: rev.id, revisionNumber: rev.revisionNumber, basedOn: released.id, reason });
 			return { cardId: card.id, revisionId: rev.id, revisionNumber: rev.revisionNumber };
+		});
+	}
+
+	/* ── report-level review (R2.3, decisions PD-1, PD-4, G1, G2, G3) ──
+	|  One review stage between submission and release. Every method: one tenant transaction, the card row locked first, the status read AFTER
+	|  the lock and moved with a compare-and-set (so claim and recall of the same revision cannot both win), an append-only action and an
+	|  audit event in the same transaction. Approval never releases. A returned revision is frozen history; correct() opens revision n+1. */
+
+	private async strictSeparation(): Promise<boolean> {
+		return (await preferencesOf(this.d))[STRICT_SEPARATION_SETTING] === true;
+	}
+	private async reviewable(cardId: string, what: string, from: string[]): Promise<{ card: CardState; open: RevisionRow }> {
+		await this.repo.lockCards([cardId]);
+		const card = await this.repo.cardState(cardId);
+		if (!card) throw reportCardErrors.notFound();
+		const open = card.openRevision;
+		if (!open) throw reportCardErrors.nothingToReview();
+		if (!from.includes(open.status)) throw reportCardErrors.wrongState(what, open.status);
+		return { card, open };
+	}
+
+	/** draft -> submitted: freezes the content and stamps its hash. The caller has checked who may work on this class. */
+	async submit(input: { cardId: string; actor: Actor; now: Date }) {
+		return this.tx(async () => {
+			const { card, open } = await this.reviewable(input.cardId, "submitted for review", ["draft"]);
+			const snap = open.snapshot as { result?: unknown } | null;
+			if (!snap || typeof snap !== "object" || !snap.result) throw reportCardErrors.noContent();
+			assertMove("draft", "submitted");
+			const contentHash = contentHashOf(open);
+			if (!(await this.repo.move(open.id, "draft", { status: "submitted", contentHash, submittedAt: input.now, submittedById: input.actor.userId }))) throw reportCardErrors.wrongState("submitted for review", "changed");
+			await this.act(card, open, { action: "submit", actor: input.actor, now: input.now, from: "draft", to: "submitted", step: REVIEW_STEP, contentHash });
+			await this.audit("submitted", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber, contentHash });
+			return { cardId: card.id, revisionId: open.id, revisionNumber: open.revisionNumber, contentHash };
+		});
+	}
+
+	/** submitted -> under_review: the reviewer takes it. Under strict separation the submitter cannot. */
+	async claim(input: { cardId: string; actor: Actor; access: Access; now: Date }) {
+		assertMayReview(input.access, "review report cards");
+		return this.tx(async () => {
+			const { card, open } = await this.reviewable(input.cardId, "claimed", ["submitted"]);
+			const strict = await this.strictSeparation();
+			assertSeparation(strict, open.submittedById, input.actor.userId, "review report cards");
+			assertMove("submitted", "under_review");
+			if (!(await this.repo.move(open.id, "submitted", { status: "under_review" }))) throw reportCardErrors.wrongState("claimed", "changed");
+			await this.act(card, open, { action: "claim", actor: input.actor, now: input.now, from: "submitted", to: "under_review", step: REVIEW_STEP, contentHash: open.contentHash });
+			await this.audit("claimed", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber, separationOfDuties: isSelfReview(open.submittedById, input.actor.userId) ? "self_review" : "independent" });
+			return { cardId: card.id, revisionId: open.id };
+		});
+	}
+
+	/** under_review -> approved, by the reviewer who claimed it. Not a release. A self-approval (allowed by default) is flagged in the audit event. */
+	async approve(input: { cardId: string; actor: Actor; access: Access; now: Date }) {
+		assertMayReview(input.access, "approve report cards");
+		return this.tx(async () => {
+			const { card, open } = await this.reviewable(input.cardId, "approved", ["under_review"]);
+			const actions = await this.repo.actionsOf(open.id);
+			if (claimerOf(actions) !== input.actor.userId) throw reportCardErrors.notClaimer();
+			const strict = await this.strictSeparation();
+			assertSeparation(strict, open.submittedById, input.actor.userId, "approve report cards");
+			assertMove("under_review", "approved");
+			if (!(await this.repo.move(open.id, "under_review", { status: "approved", approvedAt: input.now, approvedById: input.actor.userId }))) throw reportCardErrors.wrongState("approved", "changed");
+			await this.act(card, open, { action: "approve", actor: input.actor, now: input.now, from: "under_review", to: "approved", step: REVIEW_STEP, contentHash: open.contentHash });
+			const self = isSelfReview(open.submittedById, input.actor.userId);
+			await this.audit("approved", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber, contentHash: open.contentHash, separationOfDuties: self ? "self_approval" : "independent" });
+			return { cardId: card.id, revisionId: open.id, selfApproval: self };
+		});
+	}
+
+	/** submitted or under_review -> returned, with a reason. Any effective approval is cancelled by an appended invalidate. The revision stays as it was; the card has no open revision until correct(). */
+	async returnForCorrection(input: { cardId: string; reason: string; actor: Actor; access: Access; now: Date }) {
+		assertMayReview(input.access, "return report cards");
+		const reason = requireReason(input.reason, "return this report card");
+		return this.tx(async () => {
+			const { card, open } = await this.reviewable(input.cardId, "returned", ["submitted", "under_review"]);
+			const actions = await this.repo.actionsOf(open.id);
+			if (open.status === "under_review" && claimerOf(actions) !== input.actor.userId) throw reportCardErrors.notClaimer();
+			assertMove(open.status, "returned");
+			if (!(await this.repo.move(open.id, open.status, { status: "returned" }))) throw reportCardErrors.wrongState("returned", "changed");
+			const cancelled: string[] = [];
+			for (const approval of effectiveApprovals(actions)) {
+				await this.repo.appendAction({ reportCardId: card.id, revisionId: open.id, action: "invalidate", step: REVIEW_STEP, actorId: input.actor.userId, reason, refersToActionId: approval.id, contentHash: open.contentHash, createdAt: input.now });
+				cancelled.push(approval.id);
+			}
+			await this.act(card, open, { action: "return", actor: input.actor, now: input.now, from: open.status, to: "returned", step: REVIEW_STEP, reason, contentHash: open.contentHash });
+			await this.repo.setPointers(card.id, { openRevisionId: null });
+			await this.audit("returned", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber, reason, invalidated: cancelled });
+			return { cardId: card.id, revisionId: open.id, invalidated: cancelled.length };
+		});
+	}
+
+	/** After a return: opens revision n+1 (origin correction, based on the returned one) as a draft. The returned revision is not touched. */
+	async correct(input: { cardId: string; actor: Actor; now: Date }) {
+		return this.tx(async () => {
+			await this.repo.lockCards([input.cardId]);
+			const card = await this.repo.cardState(input.cardId);
+			if (!card) throw reportCardErrors.notFound();
+			if (card.openRevision) throw reportCardErrors.openRevisionExists();
+			const latest = await this.repo.latestRevision(card.id);
+			if (!latest || latest.status !== "returned") throw reportCardErrors.notReturned();
+			const rev = await this.repo.createRevision({
+				reportCardId: card.id, revisionNumber: latest.revisionNumber + 1, origin: "correction", basedOnRevisionId: latest.id,
+				snapshot: latest.snapshot, sourceFingerprint: latest.sourceFingerprint, teacherRemark: latest.teacherRemark, principalRemark: latest.principalRemark,
+				totalScore: latest.totalScore, averageScore: latest.averageScore, position: latest.position, totalStudents: latest.totalStudents,
+				missingSubjects: latest.missingSubjects, amendmentReason: latest.amendmentReason, createdById: input.actor.userId,
+			});
+			await this.repo.setPointers(card.id, { openRevisionId: rev.id });
+			await this.act(card, rev, { action: "correct_open", actor: input.actor, now: input.now, to: "draft", step: REVIEW_STEP });
+			await this.mirrorOpenIfNothingReleased(card, rev);
+			await this.audit("correction_started", input.actor, card.id, { revisionId: rev.id, revisionNumber: rev.revisionNumber, basedOn: latest.id });
+			return { cardId: card.id, revisionId: rev.id, revisionNumber: rev.revisionNumber, basedOnRevisionId: latest.id };
+		});
+	}
+
+	/** submitted -> draft, by the submitter, only while nobody has claimed it. */
+	async recall(input: { cardId: string; actor: Actor; now: Date }) {
+		return this.tx(async () => {
+			await this.repo.lockCards([input.cardId]);
+			const card = await this.repo.cardState(input.cardId);
+			if (!card) throw reportCardErrors.notFound();
+			const open = card.openRevision;
+			if (!open) throw reportCardErrors.nothingToReview();
+			if (open.status === "under_review") throw reportCardErrors.alreadyClaimed();
+			if (open.status !== "submitted") throw reportCardErrors.wrongState("taken back", open.status);
+			if (open.submittedById !== input.actor.userId) throw reportCardErrors.notSubmitter();
+			assertMove("submitted", "draft");
+			if (!(await this.repo.move(open.id, "submitted", { status: "draft", contentHash: null }))) throw reportCardErrors.alreadyClaimed();
+			await this.act(card, open, { action: "recall", actor: input.actor, now: input.now, from: "submitted", to: "draft", step: REVIEW_STEP });
+			await this.audit("recalled", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber });
+			return { cardId: card.id, revisionId: open.id };
+		});
+	}
+
+	/** A message on the review record (staff only). No status change. Reviewers and the submitter may write. */
+	async clarify(input: { cardId: string; message: string; actor: Actor; access: Access; now: Date }) {
+		const message = cleanClarification(input.message);
+		return this.tx(async () => {
+			const { card, open } = await this.reviewable(input.cardId, "discussed", ["submitted", "under_review"]);
+			if (!input.access.can("report_cards.review") && open.submittedById !== input.actor.userId) throw reportCardErrors.notAllowed("write on this review");
+			const id = await this.act(card, open, { action: "clarify", actor: input.actor, now: input.now, from: open.status, to: open.status, step: REVIEW_STEP, reason: message });
+			await this.audit("clarification", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber, actionId: id, length: message.length });
+			return { cardId: card.id, revisionId: open.id, actionId: id };
 		});
 	}
 

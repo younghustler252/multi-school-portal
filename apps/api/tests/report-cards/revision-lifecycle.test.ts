@@ -6,7 +6,7 @@ const LEGAL: Record<string, string[]> = {
 	draft: ["submitted", "released", "discarded"],
 	submitted: ["under_review", "returned", "draft"],
 	under_review: ["returned", "approved"],
-	returned: ["draft"],
+	returned: [],
 	approved: ["released", "replaced"],
 	released: ["superseded", "withdrawn"],
 	superseded: [], withdrawn: [], replaced: [], discarded: [],
@@ -19,10 +19,10 @@ describe("revision lifecycle transitions", () => {
 		}
 	});
 
-	it("returned reopens to draft only, and is an open status", () => {
-		assert.equal(canMove("returned", "draft"), true);
-		assert.equal(canMove("returned", "released"), false);
-		assert.equal(isOpenStatus("returned"), true);
+	it("returned is frozen history: it has no way out and is not an open status", () => {
+		for (const to of REVISION_STATUSES) assert.equal(canMove("returned", to), false, `returned -> ${to}`);
+		assert.equal(isOpenStatus("returned"), false);
+		assert.equal(isOpenStatus("approved"), true);
 		assert.equal(isOpenStatus("released"), false);
 	});
 
