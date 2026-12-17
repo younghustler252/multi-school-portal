@@ -77,6 +77,17 @@ describe("permission checks are default-deny", () => {
 		const platform = new Access("platform", "u", "m", null, null, new Set(), true, new Map());
 		assert.equal(platform.can(REVIEW), false);
 	});
+	it("School Admin: holds review through blanket access, but cannot reassign unless review_manage is listed on one of their roles", () => {
+		const admin = school([], true);
+		assert.equal(admin.can(MANAGE), true, "blanket access still answers can() for everything else");
+		assert.equal(mayReview(admin), true);
+		assert.equal(mayManageReviews(admin), false);
+		assert.throws(() => assertMayManageReviews(admin, "reassign"), /not allowed/i);
+		assert.equal(mayManageReviews(school([[MANAGE, "ALL"]], true)), true, "an explicit grant on another role of the same person counts");
+		assert.equal(mayManageReviews(school([[MANAGE, "ALL"]])), true, "the Principal");
+		assert.equal(mayManageReviews(school([[REVIEW, "ALL"]])), false, "review alone never");
+		assert.equal(mayManageReviews(school([[MANAGE, "BRANCH"]], true)), false, "and only at ALL");
+	});
 	it("the School Admin (holds everything) can; a revoked grant means it can no more", () => {
 		assert.equal(school([], true).can(REVIEW), true);
 		assert.equal(school([[REVIEW, "ALL"]]).can(REVIEW), true);
@@ -114,7 +125,10 @@ describe("rollout plan (pure)", () => {
 	it("Branch Principal, teacher and other template roles, non-staff roles and all-access roles are never listed for a grant", () => {
 		for (const r of [role({ sourceTemplateKey: "branch_principal" }), role({ sourceTemplateKey: "branch_principal", isCustomized: true }), role({ sourceTemplateKey: "teacher" }), role({ persona: "GUARDIAN" })]) assert.equal(planRollout([r], tpl([REVIEW, MANAGE])).roles.length, 0);
 		const all = planRollout([role({ grantsAll: true, sourceTemplateKey: null, kind: "SYSTEM_LOCKED" })], tpl([]));
-		assert.deepEqual([all.roles.length, all.allAccessRoles], [0, 1]);
+		assert.deepEqual(all.roles.length, 0);
+		assert.deepEqual(all.allAccessRoles.map(a => [a.review, a.reviewManage]), [["implicit", "implicit_not_authorised"]]);
+		const listed = planRollout([role({ grantsAll: true, sourceTemplateKey: null, kind: "SYSTEM_EDITABLE", grants: [{ key: MANAGE, scope: "ALL" }] })], tpl([])).allAccessRoles;
+		assert.deepEqual(listed.map(a => [a.review, a.reviewManage]), [["implicit", "explicit"]]);
 	});
 	it("the summary counts every status, and the same input gives the same plan", () => {
 		const list = [role({ id: "a" }), role({ id: "b", isCustomized: true })];

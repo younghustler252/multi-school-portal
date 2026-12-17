@@ -29,19 +29,30 @@ export interface RolloutRoleReport {
 	items: Array<{ key: string; status: RolloutStatus }>;
 }
 
+/** How a role that holds every permission stands on the two keys. Review comes with the blanket access; review management does not: it must be listed on a role. */
+export interface AllAccessRoleReport {
+	roleId: string; role: string; kind: RolloutRoleView["kind"]; sourceTemplateKey: string | null;
+	review: "implicit" | "explicit";
+	reviewManage: "implicit_not_authorised" | "explicit";
+}
+
 export interface RolloutReport {
 	roles: RolloutRoleReport[];
-	allAccessRoles: number;
+	allAccessRoles: AllAccessRoleReport[];
 	summary: Record<RolloutStatus, number>;
 }
 
 export function planRollout(roles: readonly RolloutRoleView[], templates: ReadonlyMap<string, TemplateView>): RolloutReport {
 	const summary: Record<RolloutStatus, number> = { holds: 0, via_sync: 0, blocked_template: 0, needs_opt_in: 0, candidate_custom: 0 };
 	const out: RolloutRoleReport[] = [];
-	let allAccessRoles = 0;
+	const allAccessRoles: AllAccessRoleReport[] = [];
 	for (const role of roles) {
 		if (role.persona !== "STAFF") continue;
-		if (role.grantsAll) { allAccessRoles++; continue; }
+		if (role.grantsAll) {
+			const explicit = (key: string) => role.grants.some(g => g.key === key && g.scope === "ALL");
+			allAccessRoles.push({ roleId: role.id, role: role.name, kind: role.kind, sourceTemplateKey: role.sourceTemplateKey, review: explicit(REVIEW_PERMISSION) ? "explicit" : "implicit", reviewManage: explicit(REVIEW_MANAGE_PERMISSION) ? "explicit" : "implicit_not_authorised" });
+			continue;
+		}
 		const held = new Set(role.grants.map(g => g.key));
 		const fromPrincipal = role.sourceTemplateKey === ROLLOUT_TEMPLATE_KEY && role.kind !== "CUSTOM";
 		const publishesCards = !fromPrincipal && (role.kind === "CUSTOM" || role.isCustomized) && held.has(PUBLISH_PERMISSION);

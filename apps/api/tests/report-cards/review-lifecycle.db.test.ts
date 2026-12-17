@@ -600,4 +600,32 @@ describe("report card review lifecycle (real database)", { skip: dbTestsEnabled 
 		for (const scope of ["BRANCH", "ASSIGNED", "OWN"]) await rejectsWith(run(() => t.lifecycle.returnForCorrection({ cardId: stale, reason: "stale", actor: { userId: "narrow" }, access: narrow(scope), now: T(5) })), /not allowed/i);
 		assert.equal((await revisions(stale))[0].status, "approved");
 	});
+
+	it("School Admin (holds everything) cannot reassign by blanket access; the same person can once review_manage is listed on a role; their other abilities are unchanged", async () => {
+		const id = await underReview(BOB);
+		const was = JSON.stringify([await revisions(id), await actions(id)]);
+		const admin = Object.assign(access({ me: "adm", can: [], grantsAll: true }), { userId: "adm" });
+		assert.equal(admin.can("report_cards.review_manage"), true, "blanket access answers can() as before");
+		await rejectsWith(run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "adm" }, access: admin, target: target("carol"), reason: "mine now", now: T(3) })), /not allowed/i);
+		assert.equal(JSON.stringify([await revisions(id), await actions(id)]), was);
+		const adminAndManager = Object.assign(access({ me: "adm", can: ["report_cards.review_manage"], grantsAll: true }), { userId: "adm" });
+		await run(() => t.lifecycle.reassign({ cardId: id, actor: { userId: "adm" }, access: adminAndManager, target: target("carol"), reason: "assigned deliberately", now: T(3) }));
+		assert.deepEqual(await effective(id), ["carol"]);
+		const adminCan = await run(() => t.generate.execute({ classId: "c1" }, "sch", admin, ALICE, T(4)));
+		assert.ok(adminCan, "the school admin still generates report cards");
+	});
+
+	it("clarification: an ALL-scope reviewer or the submitter may write; a BRANCH, ASSIGNED or OWN review grant may not; a reviewer without the grant may not", async () => {
+		const id = await underReview(BOB);
+		const branchId = (await run(() => db().class.findUnique({ where: { id: "c1" }, select: { branchId: true } }))).branchId;
+		const narrow = (scope: string) => staff("narrow", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": scope }, branches: [branchId] });
+		for (const scope of ["BRANCH", "ASSIGNED", "OWN"]) {
+			const was = JSON.stringify(await actions(id));
+			await rejectsWith(run(() => t.lifecycle.clarify({ cardId: id, message: "hello", actor: { userId: "narrow" }, access: narrow(scope), now: T(3) })), /not allowed/i);
+			assert.equal(JSON.stringify(await actions(id)), was, scope);
+		}
+		await run(() => t.lifecycle.clarify({ cardId: id, message: "from the submitter, any access", actor: ALICE, access: narrow("OWN"), now: T(4) }));
+		await run(() => t.lifecycle.clarify({ cardId: id, message: "from an ALL reviewer", actor: { userId: "narrow" }, access: staff("narrow", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "ALL" } }), now: T(5) }));
+		assert.equal((await actions(id)).filter((a: any) => a.action === "clarify").length, 2);
+	});
 });

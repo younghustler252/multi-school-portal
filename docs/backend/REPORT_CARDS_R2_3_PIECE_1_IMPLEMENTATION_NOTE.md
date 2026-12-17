@@ -196,3 +196,37 @@ Evidence on the merged tree (local, real PostgreSQL 16, `TZ=UTC`), which superse
 CI not run (no PR). Prisma generate and validate blocked (HTTP 403) and not needed (no schema change). Nothing run against a live tenant. R0.2 gate still unproven.
 
 Integration path, as confirmed: each approved Report Cards task merges into `feature/report-cards`; when all are approved, `feature/report-cards` merges into `refactor/modules`. Nothing here targets `refactor/modules` or `main`.
+
+---
+
+# Review of the combined branch: two authorization fixes and a clearer rollout report
+
+## Findings and fixes
+
+1. **School Admin satisfied review management implicitly.** `mayManageReviews` used `Access.can`, which is true for any key on a `grantsAll` role, so the School Admin could reassign without the permission ever being granted. Decision B allows only the Principal or a user with an explicitly granted `report_cards.review_manage`. Fix: `Access.explicitScopeOf(key)` (new, in `foundation/access.service.ts`) returns the scope a person's roles list for a key, ignoring blanket access; `mayManageReviews` is true only when that is `ALL`. The Principal template lists the key, so the Principal qualifies; a School Admin qualifies only through an extra role that lists it. `Access.can` is unchanged, so nothing else a School Admin can do is affected (the regression test confirms the admin still generates report cards). Review itself (`mayReview`) is unchanged: blanket access still counts for claim, approve and return, which decision B did not restrict.
+2. **Clarification used the broad review check.** `clarify` allowed anyone for whom `can("report_cards.review")` was true, so a BRANCH, ASSIGNED or OWN review grant could write on a review. Fix: it uses `mayReview` (ALL scope). The submitter's permitted access is unchanged.
+3. **Rollout report hid all-access roles.** `allAccessRoles` was a bare count. It is now a list, one entry per full-access role: `review` is `implicit` or `explicit`, `reviewManage` is `implicit_not_authorised` or `explicit`. The script prints a line per role and says such a role cannot reassign until the permission is listed on a role. The opt-in command still refuses full-access roles (`holds_everything`); to authorise a School Admin, grant `report_cards.review_manage` on a separate role they also hold.
+
+## Tests added or changed
+
+- `review-permissions.test.ts`: School Admin cannot manage but `can()` stays true; an explicit grant on another role of the same person, and the Principal, can; review alone never; BRANCH never; the report lists all-access roles with both states.
+- `review-lifecycle.db.test.ts`: School Admin cannot reassign by blanket access and nothing is written; the same person can once the key is listed; the admin still generates. Clarification refused for BRANCH, ASSIGNED and OWN review grants with nothing written; allowed for the submitter (any access) and an ALL-scope reviewer.
+- `review-rollout.db.test.ts`: the report shows both all-access roles with `implicit` and `implicit_not_authorised`.
+- `review-policy.test.ts` and the test `access()` helper gained `explicitScopeOf`.
+
+## Evidence (local, real PostgreSQL 16, `TZ=UTC`)
+
+| Check | Result |
+|---|---|
+| Lifecycle, policy, permissions and rollout test files | 81 tests, 81 pass |
+| Full API suite `npm test` | 2528 tests, 533 suites, 2528 pass, 0 fail, 0 cancelled, 0 skipped, 217.4 s |
+| `npx tsc --noEmit -p .` | exit 0 |
+| `npm run check:db-budget` | exit 0, committed 448, headroom 24 |
+
+CI not run (no PR). Prisma generate and validate blocked (HTTP 403), not needed (no schema change). Nothing run against a live tenant. R0.2 gate unproven.
+
+## Unresolved limitations
+
+1. Review (not review management) is still implied for a School Admin by blanket access. If the approved rule should exclude that too, it is a one-line change in `mayReview` plus its tests; it was not requested.
+2. Piece 3 must pass the real `Access` (with `explicitScopeOf`) from the use case; any stub used in other tests needs the method.
+3. The earlier limitations (customised Principal copies need the opt-in, `candidate_custom` is a hint, no live-school report yet, operator-run opt-in) stand.

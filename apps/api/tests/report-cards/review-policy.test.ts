@@ -48,7 +48,7 @@ describe("report-level review policy (pure)", () => {
 	});
 
 	const acc = (o: { id?: string; persona?: string; can?: boolean; scope?: string; branches?: string[] }) => ({
-		userId: o.id ?? "u", persona: o.persona ?? "STAFF", can: () => o.can ?? true, scopeOf: () => o.scope ?? "ALL",
+		userId: o.id ?? "u", explicitScopeOf: (k: string) => (o.can ?? true) ? (o.scope ?? "ALL") : null, persona: o.persona ?? "STAFF", can: () => o.can ?? true, scopeOf: () => o.scope ?? "ALL",
 		canActInBranch: (_p: string, b: string) => (o.branches ?? []).includes(b),
 	}) as any;
 

@@ -8,7 +8,7 @@ import { assertMove, DEFAULT_REOPEN_POLICY, ReopenPolicy, REOPEN_POLICIES, requi
 import { reportCardErrors } from "../domain/report-cards.errors";
 import type { Access } from "../../../foundation/access.service";
 import { preferencesOf, type PreferencesReader } from "../../../foundation/settings.registry";
-import { REVIEW_STEP, STRICT_SEPARATION_SETTING, assertMayManageReviews, assertMayReview, assertSeparation, claimerOf, effectiveClaim, reviewerIneligibleReason, cleanClarification, effectiveApprovals, isSelfReview } from "../domain/review-policy";
+import { REVIEW_STEP, STRICT_SEPARATION_SETTING, assertMayManageReviews, assertMayReview, mayReview, assertSeparation, claimerOf, effectiveClaim, reviewerIneligibleReason, cleanClarification, effectiveApprovals, isSelfReview } from "../domain/review-policy";
 
 interface Dependencies { reportCardRevisionsRepository: ReportCardRevisionsRepository; reportCardsRepository: ReportCardsRepository; auditService: AuditService; schoolPreferencesService?: PreferencesReader }
 export interface Actor { userId: string }
@@ -300,7 +300,7 @@ export class ReportCardLifecycleService {
 		const message = cleanClarification(input.message);
 		return this.tx(async () => {
 			const { card, open } = await this.reviewable(input.cardId, "discussed", ["submitted", "under_review"]);
-			if (!input.access.can("report_cards.review") && open.submittedById !== input.actor.userId) throw reportCardErrors.notAllowed("write on this review");
+			if (!mayReview(input.access) && open.submittedById !== input.actor.userId) throw reportCardErrors.notAllowed("write on this review");
 			const id = await this.act(card, open, { action: "clarify", actor: input.actor, now: input.now, from: open.status, to: open.status, step: REVIEW_STEP, reason: message });
 			await this.audit("clarification", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber, actionId: id, length: message.length });
 			return { cardId: card.id, revisionId: open.id, actionId: id };
