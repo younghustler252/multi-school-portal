@@ -91,6 +91,11 @@ describe("rollout plan (pure)", () => {
 		assert.deepEqual(statuses(role({ kind: "CUSTOM", sourceTemplateKey: null, grants: [{ key: "report_cards.publish", scope: "ALL" }] })), [`${REVIEW}=candidate_custom`, `${MANAGE}=candidate_custom`]);
 		assert.equal(planRollout([role({ kind: "CUSTOM", sourceTemplateKey: null })], tpl([REVIEW, MANAGE])).roles.length, 0);
 	});
+	it("a customised role from another template that publishes report cards is listed as a candidate; an uncustomised or non-publishing one is not", () => {
+		const publish = [{ key: "report_cards.publish", scope: "ALL" }];
+		assert.deepEqual(statuses(role({ sourceTemplateKey: "branch_principal", isCustomized: true, grants: publish })), [`${REVIEW}=candidate_custom`, `${MANAGE}=candidate_custom`]);
+		for (const r of [role({ sourceTemplateKey: "branch_principal", grants: publish }), role({ sourceTemplateKey: "branch_principal", isCustomized: true })]) assert.equal(planRollout([r], tpl([REVIEW, MANAGE])).roles.length, 0);
+	});
 	it("Branch Principal, teacher and other template roles, non-staff roles and all-access roles are never listed for a grant", () => {
 		for (const r of [role({ sourceTemplateKey: "branch_principal" }), role({ sourceTemplateKey: "branch_principal", isCustomized: true }), role({ sourceTemplateKey: "teacher" }), role({ persona: "GUARDIAN" })]) assert.equal(planRollout([r], tpl([REVIEW, MANAGE])).roles.length, 0);
 		const all = planRollout([role({ grantsAll: true, sourceTemplateKey: null, kind: "SYSTEM_LOCKED" })], tpl([]));

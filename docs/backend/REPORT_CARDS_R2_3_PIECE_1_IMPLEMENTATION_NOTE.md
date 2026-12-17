@@ -89,7 +89,7 @@ Local only. **CI: not run** (no PR; the workflow does not run for this branch). 
 
 # Piece 2: Permissions and role templates
 
-Decisions implemented: PD-12 (school-wide review, ALL scope, no Branch Principal default) and G8 (dry-run-first rollout, customised roles preserved, idempotent, auditable, reversible). Piece 1b item 1 of "Open items" is closed except the HTTP side, which is piece 3.
+Commit `63f7135` on `feature/report-cards-r2.3`, plus a follow-up (findings 6 to 9 below). Decisions implemented: PD-12 (school-wide review, ALL scope, no Branch Principal default) and G8 (dry-run-first rollout, customised roles preserved, idempotent, auditable, reversible). Piece 1b item 1 of "Open items" is closed except the HTTP side, which is piece 3.
 
 ## What changed
 
@@ -98,8 +98,8 @@ Decisions implemented: PD-12 (school-wide review, ALL scope, no Branch Principal
 | Registry (`report-cards.permissions.ts`) | `report_cards.review` and `report_cards.review_manage`: school realm, STAFF only, scope ALL only, sensitive |
 | Principal template | Holds both at ALL. No other template holds them. The School Admin template holds everything (`grantsAll`), as for every key. Branch Principal, Teacher, Bursar, Student and Guardian templates are unchanged |
 | Existing schools, step 1 | `npm run sync:school-roles` (use `:dry-run` first). It already adds missing grants to roles still made from an editable template and never touches customised or custom roles. Behaviour unchanged. Requires `npm run sync:registries` first (the report shows `blocked_template` otherwise) |
-| Existing schools, step 2 (new) | `npm run report-cards:review-rollout`. Default is a report only. It lists, per school and role, each key as `holds`, `via_sync`, `blocked_template`, `needs_opt_in` (customised Principal copy) or `candidate_custom` (a custom role that already holds `report_cards.publish`). Branch Principal, teacher and other roles are never listed. An opt-in is explicit: `-- --grant <schema>:<roleId>:<key> --reason "..."`; without `--apply` it is only previewed, with `--apply` it is committed per school. `--revoke` reverses one named grant |
-| Rollout module | `report-cards/migration/review-permission-rollout.ts`. Grants are always scope ALL, only for the two keys, refused for unknown roles or keys, locked roles, non-staff roles and roles that already hold everything. A grant or revoke that changes something writes one `AuditOutbox` event in the same transaction (`report_cards.review_permission_granted` or `_revoked`: role, key, wasCustomised, reason). A repeat is a no-op and writes nothing. Revoking from an untouched editable role marks it customised so the sync does not put the permission back |
+| Existing schools, step 2 (new) | `npm run report-cards:review-rollout`. Default is a report only. It lists, per school and role, each key as `holds`, `via_sync`, `blocked_template`, `needs_opt_in` (customised Principal copy) or `candidate_custom` (a custom role, or a customised copy of another template, that already holds `report_cards.publish`). Other roles, including untouched Branch Principal and teacher copies, are not listed. An opt-in is explicit: `-- --grant <schema>:<roleId>:<key> --reason "..."`; without `--apply` it is only previewed, with `--apply` it is committed per school. `--revoke` reverses one named grant |
+| Rollout module | `report-cards/migration/review-permission-rollout.ts`. Grants are always scope ALL, only for the two keys, refused for unknown roles or keys, locked roles, non-staff roles and roles that already hold everything. A grant or revoke that changes something writes one `AuditOutbox` event in the same transaction (`report_cards.review_permission_granted` or `_revoked`: role, key, wasCustomised, reason). A repeat is a no-op and writes nothing. A refused grant or revoke makes the command exit 1; the other named roles are still processed. Revoking from an untouched editable role marks it customised so the sync does not put the permission back |
 | Migrations | None. No SQL, no `tenant.prisma` change. Role grants are data, changed only by the two commands above |
 | Baseline | `role-templates.baseline.json` is the historical pre-events snapshot and is not edited. The two new Principal grants are recorded in `laterAdditions` in `events.test.ts` |
 | Server-side enforcement | Unchanged and default-deny: `Access.can` is false unless the role holds the key; the review service already calls it; the routes in piece 3 add the use-case checks |
@@ -119,12 +119,16 @@ Local only. **CI: not run.** **Prisma generate and validate: not run, blocked (H
 
 ## Permission rollout report (what a school would see)
 
-For the disposable test school: the untouched Principal copy gains both keys through step 1; a customised Principal copy is `needs_opt_in`; a custom role that publishes is `candidate_custom`; nothing else is listed. The real report must be produced per live school by running the report command, which is a rollout step and was not run against any live tenant.
+For the disposable test school: the untouched Principal copy gains both keys through step 1; a customised Principal copy is `needs_opt_in`; a custom or customised role that publishes is `candidate_custom`; nothing else is listed. The real report must be produced per live school by running the report command, which is a rollout step and was not run against any live tenant.
 
 ## Findings and unresolved items
 
 1. The School Admin holds both keys implicitly (`grantsAll`). That is how every key works for that locked role; "Principal only by default" is read as "among the editable default roles".
 2. A customised Principal copy that lacks the keys cannot review or reassign until someone runs the opt-in. This is the approved G8 behaviour; the report is how those schools are found.
-3. `candidate_custom` is a heuristic (a custom role that already publishes report cards). It is only a hint; nothing is granted from it.
-4. The opt-in tool is operator-run per school. A school-admin UI to grant it is out of R2.3 scope.
+3. `candidate_custom` is a heuristic (a custom or customised role that already publishes report cards). It is only a hint; nothing is granted from it.
+4. The opt-in command is operator-run. A school can also grant the keys itself through the existing role editor (`PUT /roles/:id`, needs `roles.manage`, and the editor must hold the key).
 5. Piece 3 still has to resolve the target `Access` for reassignment, and add the HTTP routes and DTOs.
+6. Revoking a key from an untouched editable role marks it customised, so that role stops receiving every later template addition, not only this key.
+7. A revoke issued before the sync changes nothing (`not_held`), and the sync then grants the key. To withhold it, run the sync first and revoke afterwards.
+8. The review policy from piece 1 would honour a stored `BRANCH`-scoped review grant, and `claim`/`approve`/`return` check only that the key is held. The registry offers ALL only, so the role editor cannot create such a grant.
+9. Follow-up verification after `63f7135` (candidate listing for customised non-Principal publishers, non-zero exit on refusal): the two pure review test files pass (28 of 28), and the sync and rollout module were exercised on a throwaway PostgreSQL built from all 51 tenant migrations. The full suite, the rollout DB test file, `tsc` and `check:db-budget` were **not** re-run for this change (package installs unavailable), so the figures above are those recorded for `63f7135`.

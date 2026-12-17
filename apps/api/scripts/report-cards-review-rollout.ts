@@ -2,7 +2,7 @@
 //   npm run report-cards:review-rollout                       report only (default, writes nothing)
 //   npm run report-cards:review-rollout -- --grant <schema>:<roleId>:<key> [--grant ...] --reason "why" [--apply]
 //   npm run report-cards:review-rollout -- --revoke <schema>:<roleId>:<key> ... --reason "why" [--apply]
-// Without --apply every grant/revoke is only previewed. Roles are changed only when named.
+// Without --apply every grant/revoke is only previewed. Roles are changed only when named. Exit code 1 if any was refused or a school failed.
 import { env } from "../src/config/env";
 import { createBoundedPool } from "../src/infrastructure/database/prisma/pool/unmanaged-pool";
 import { prisma } from "../src/infrastructure/database/prisma/prisma.client";
@@ -39,7 +39,10 @@ async function main() {
 			for (const [kind, list] of [["grant", mine(grants)], ["revoke", mine(revokes)]] as Array<[RolloutOpKind, typeof grants]>) {
 				if (!list.length) continue;
 				const ops: RolloutOp[] = list.map(x => ({ roleId: x.roleId, key: x.key }));
-				for (const x of await applyRolloutOps(client, kind, ops, { dryRun: !APPLY, actor: { name: "report-cards review rollout script", reason, schoolId: school.id } })) console.log(`   ${kind} ${x.roleId} ${x.key}: ${x.outcome}${"reason" in x ? ` (${x.reason})` : ""}`);
+				for (const x of await applyRolloutOps(client, kind, ops, { dryRun: !APPLY, actor: { name: "report-cards review rollout script", reason, schoolId: school.id } })) {
+					if (x.outcome === "refused") failed++; // the other named roles are still processed; the exit code says one was not
+					console.log(`   ${kind} ${x.roleId} ${x.key}: ${x.outcome}${"reason" in x ? ` (${x.reason})` : ""}`);
+				}
 			}
 			await client.query(APPLY ? "COMMIT" : "ROLLBACK");
 		} catch (err) {

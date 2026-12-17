@@ -7,7 +7,7 @@ import { REVIEW_PERMISSION, REVIEW_MANAGE_PERMISSION } from "../domain/review-po
 | REPORT CARD REVIEW PERMISSIONS: ROLLOUT TO EXISTING SCHOOLS (R2.3 piece 2, decision G8)
 | Two steps, dry run first, nothing granted by surprise:
 |   1. `npm run sync:school-roles` (dry run first) adds the keys to roles still made from the Principal template and not customised.
-|   2. This module REPORTS every other role that does not hold them (customised Principal copies, custom roles that publish report cards)
+|   2. This module REPORTS every other role that does not hold them (customised Principal copies, and custom or other customised roles that publish report cards)
 |      and, only when a person names a role and a key, grants or revokes that one permission, in one transaction, with an audit event.
 | Never inferred: a role is changed only when named. Scope is always ALL (review is school-wide, PD-12). Idempotent: repeating a grant or a
 | revoke changes nothing and writes no audit event.
@@ -44,7 +44,7 @@ export function planRollout(roles: readonly RolloutRoleView[], templates: Readon
 		if (role.grantsAll) { allAccessRoles++; continue; }
 		const held = new Set(role.grants.map(g => g.key));
 		const fromPrincipal = role.sourceTemplateKey === ROLLOUT_TEMPLATE_KEY && role.kind !== "CUSTOM";
-		const publishesCards = role.kind === "CUSTOM" && held.has(PUBLISH_PERMISSION);
+		const publishesCards = !fromPrincipal && (role.kind === "CUSTOM" || role.isCustomized) && held.has(PUBLISH_PERMISSION);
 		if (!fromPrincipal && !publishesCards) continue;
 		const template = templates.get(ROLLOUT_TEMPLATE_KEY);
 		const items: RolloutRoleReport["items"] = [];
