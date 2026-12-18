@@ -1,16 +1,19 @@
 import type { Access, AccessService } from "../../../foundation/access.service";
 import type { ReportCardLifecycleService } from "../services/report-card-lifecycle.service";
 import type { ReportCardRevisionsRepository } from "../repositories/report-card-revisions.repository";
-import { assertMayManageReviews } from "../domain/review-policy";
+import type { ReportCardsRepository } from "../repositories/report-cards.repository";
+import { CARD_INCLUDE } from "../repositories/card-table";
+import { cardsViewWhere, mayWorkOnClass } from "../services/report-card-scope";
+import { assertMayManageReviews, mayReview } from "../domain/review-policy";
 import { reportCardErrors } from "../domain/report-cards.errors";
-import type { ReassignReviewDtoType, ReviewReturnDtoType } from "../dtos/report-card.dto";
+import type { ClarifyReviewDtoType, ReassignReviewDtoType, ReviewReturnDtoType } from "../dtos/report-card.dto";
 
 /*
 | REVIEW ACTIONS (staff). The lifecycle service is the authority: it checks the actor's own Access (ALL scope, never BRANCH, ASSIGNED or OWN; reassignment
 | needs report_cards.review_manage listed explicitly, a School Admin's blanket access does not count) inside the transaction. These use cases only pass the
 | authenticated actor and Access through, and for a reassignment resolve the target's real Access on the server.
 */
-interface Dependencies { reportCardLifecycleService: ReportCardLifecycleService; reportCardRevisionsRepository: ReportCardRevisionsRepository; accessService: AccessService }
+interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardLifecycleService: ReportCardLifecycleService; reportCardRevisionsRepository: ReportCardRevisionsRepository; accessService: AccessService }
 type Actor = { userId: string };
 
 export class ClaimReviewUseCase {
@@ -59,5 +62,68 @@ export class ReassignReviewUseCase {
 		} catch {
 			throw reportCardErrors.reviewerIneligible("their access could not be verified");
 		}
+	}
+}
+
+/*
+| PREPARER ACTIONS (staff): submit, correct, recall. The route guard is report_cards.generate; here the card must be visible to the actor (404 otherwise) and
+| the actor must be allowed to work on THAT class (ALL, or the class teacher): 403 otherwise. Families and every non-staff account are refused first.
+| The lifecycle service then decides state, content and, for recall, that the actor is the submitter.
+*/
+async function assertMayWorkOnCard(d: Dependencies, cardId: string, access: Access, what: string): Promise<void> {
+	if (access.persona !== "STAFF") throw reportCardErrors.notAllowed(what);
+	const card = await d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id: cardId }, cardsViewWhere(access, { requireReleased: false })] }, include: CARD_INCLUDE });
+	if (!card) throw reportCardErrors.notFound();
+	if (!mayWorkOnClass(access, card.class?.classTeacherId ?? null)) throw reportCardErrors.notYourClass();
+}
+
+/** draft -> submitted. The actor becomes the preparer (submitter) of the revision. */
+export class SubmitReviewUseCase {
+	constructor(private readonly d: Dependencies) {}
+	async execute(cardId: string, access: Access, actor: Actor) {
+		await assertMayWorkOnCard(this.d, cardId, access, "submit report cards for review");
+		return this.d.reportCardLifecycleService.submit({ cardId, actor, now: new Date() });
+	}
+}
+
+/** After a return: opens revision n+1 as a draft. Anyone who may work on the class can do it, not only the original submitter. */
+export class CorrectReviewUseCase {
+	constructor(private readonly d: Dependencies) {}
+	async execute(cardId: string, access: Access, actor: Actor) {
+		await assertMayWorkOnCard(this.d, cardId, access, "correct report cards");
+		return this.d.reportCardLifecycleService.correct({ cardId, actor, now: new Date() });
+	}
+}
+
+/** submitted -> draft, only by the account that submitted it and only while nobody has claimed it (the service checks both). */
+export class RecallReviewUseCase {
+	constructor(private readonly d: Dependencies) {}
+	async execute(cardId: string, access: Access, actor: Actor) {
+		await assertMayWorkOnCard(this.d, cardId, access, "take back a submitted report card");
+		return this.d.reportCardLifecycleService.recall({ cardId, actor, now: new Date() });
+	}
+}
+
+/** A message on the review record: an ALL-scope reviewer, or the submitter of the open revision (the service decides which). Staff only. */
+export class ClarifyReviewUseCase {
+	constructor(private readonly d: Dependencies) {}
+	async execute(cardId: string, dto: ClarifyReviewDtoType, access: Access, actor: Actor) {
+		if (access.persona !== "STAFF") throw reportCardErrors.notAllowed("write on this review");
+		return this.d.reportCardLifecycleService.clarify({ cardId, message: dto.message, actor, access, now: new Date() });
+	}
+}
+
+/** The messages on a card's review record. Staff only: an ALL-scope reviewer, or an account that submitted a revision of this card. Nobody else learns whether the card exists. */
+export class ListClarificationsUseCase {
+	constructor(private readonly d: Dependencies) {}
+	async execute(cardId: string, access: Access, actor: Actor) {
+		if (access.persona !== "STAFF") throw reportCardErrors.notAllowed("read this review");
+		const revs = this.d.reportCardRevisionsRepository;
+		if (mayReview(access)) {
+			if (!(await this.d.reportCardsRepository.cards.findFirst({ where: { id: cardId }, select: { id: true } }))) throw reportCardErrors.notFound();
+		} else if (!(await revs.hasSubmitted(cardId, actor.userId))) {
+			throw reportCardErrors.notAllowed("read this review");
+		}
+		return { cardId, clarifications: await revs.clarificationsOf(cardId) };
 	}
 }

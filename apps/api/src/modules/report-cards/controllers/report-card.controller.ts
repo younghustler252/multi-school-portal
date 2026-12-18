@@ -4,10 +4,10 @@ import { GenerateReportCardsUseCase } from "../usecases/generate-report-cards.us
 import { UpdateRemarksUseCase } from "../usecases/update-remarks.usecase";
 import { PublishReportCardsUseCase, UnpublishReportCardsUseCase } from "../usecases/publish-report-cards.usecases";
 import { ReportCardPdfUseCase, ReportCardPreviewUseCase, ListTemplatesUseCase, TemplatePreviewUseCase, ClassPdfUseCase, ClassPdfStatusUseCase } from "../usecases/report-card-render.usecases";
-import { ClaimReviewUseCase, ApproveReviewUseCase, ReturnReviewUseCase, ReturnApprovedReviewUseCase, ReassignReviewUseCase } from "../usecases/review-actions.usecases";
+import { ClaimReviewUseCase, ApproveReviewUseCase, ReturnReviewUseCase, ReturnApprovedReviewUseCase, ReassignReviewUseCase, SubmitReviewUseCase, CorrectReviewUseCase, RecallReviewUseCase, ClarifyReviewUseCase, ListClarificationsUseCase } from "../usecases/review-actions.usecases";
 import { sendSuccess } from "../../../shared/utils/api-response";
 import { getAccess } from "../../../infrastructure/middleware/rbac.middleware";
-import { CardParams, TemplateQuery, ListCardsQuery, OverviewQuery, GenerateDto, RemarksDto, PublishDto, UnpublishDto, ClassPdfQuery, ClassPdfJobParams, ReviewReturnDto, ReassignReviewDto, ReviewActionDto } from "../dtos/report-card.dto";
+import { CardParams, TemplateQuery, ListCardsQuery, OverviewQuery, GenerateDto, RemarksDto, PublishDto, UnpublishDto, ClassPdfQuery, ClassPdfJobParams, ReviewReturnDto, ReassignReviewDto, ReviewActionDto, ClarifyReviewDto } from "../dtos/report-card.dto";
 import { reportCardErrors } from "../domain/report-cards.errors";
 
 interface Dependencies {
@@ -18,6 +18,8 @@ interface Dependencies {
     classPdfUseCase: ClassPdfUseCase; classPdfStatusUseCase: ClassPdfStatusUseCase;
     claimReviewUseCase: ClaimReviewUseCase; approveReviewUseCase: ApproveReviewUseCase; returnReviewUseCase: ReturnReviewUseCase;
     returnApprovedReviewUseCase: ReturnApprovedReviewUseCase; reassignReviewUseCase: ReassignReviewUseCase;
+    submitReviewUseCase: SubmitReviewUseCase; correctReviewUseCase: CorrectReviewUseCase; recallReviewUseCase: RecallReviewUseCase;
+    clarifyReviewUseCase: ClarifyReviewUseCase; listClarificationsUseCase: ListClarificationsUseCase;
 }
 
 /* REPORT CARD CONTROLLER (school realm). The acting person comes ONLY from the verified session, never the body. */
@@ -67,6 +69,21 @@ export class ReportCardController {
     };
     reassignReview = async (req: Request, res: Response, next: NextFunction) => {
         try { sendSuccess(res, await this.d.reassignReviewUseCase.execute(idOf(req), ReassignReviewDto.parse(req.body), getAccess(req), actorOf(req)), "Review reassigned"); } catch (e) { next(e); }
+    };
+    submitReview = async (req: Request, res: Response, next: NextFunction) => {
+        try { ReviewActionDto.parse(req.body ?? {}); sendSuccess(res, await this.d.submitReviewUseCase.execute(idOf(req), getAccess(req), actorOf(req)), "Report card submitted for review"); } catch (e) { next(e); }
+    };
+    correctReview = async (req: Request, res: Response, next: NextFunction) => {
+        try { ReviewActionDto.parse(req.body ?? {}); sendSuccess(res, await this.d.correctReviewUseCase.execute(idOf(req), getAccess(req), actorOf(req)), "Correction started"); } catch (e) { next(e); }
+    };
+    recallReview = async (req: Request, res: Response, next: NextFunction) => {
+        try { ReviewActionDto.parse(req.body ?? {}); sendSuccess(res, await this.d.recallReviewUseCase.execute(idOf(req), getAccess(req), actorOf(req)), "Report card taken back"); } catch (e) { next(e); }
+    };
+    clarifyReview = async (req: Request, res: Response, next: NextFunction) => {
+        try { sendSuccess(res, await this.d.clarifyReviewUseCase.execute(idOf(req), ClarifyReviewDto.parse(req.body), getAccess(req), actorOf(req)), "Message added to the review"); } catch (e) { next(e); }
+    };
+    clarifications = async (req: Request, res: Response, next: NextFunction) => {
+        try { sendSuccess(res, await this.d.listClarificationsUseCase.execute(idOf(req), getAccess(req), actorOf(req)), "Review messages retrieved successfully"); } catch (e) { next(e); }
     };
     pdf = async (req: Request, res: Response, next: NextFunction) => {
         try {

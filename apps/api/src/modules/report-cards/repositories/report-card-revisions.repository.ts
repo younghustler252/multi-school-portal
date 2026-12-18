@@ -78,6 +78,18 @@ export class ReportCardRevisionsRepository {
 	async actionsOf(revisionId: string): Promise<Array<{ id: string; action: string; actorId: string | null; refersToActionId: string | null; createdAt: Date }>> {
 		return (await this.db.reportCardAction.findMany({ where: { revisionId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { id: true, action: true, actorId: true, refersToActionId: true, createdAt: true } })) as never;
 	}
+	/** Every clarification message on a card, across its revisions, oldest first. */
+	async clarificationsOf(reportCardId: string): Promise<Array<{ id: string; revisionId: string; revisionNumber: number; authorId: string | null; message: string; createdAt: Date }>> {
+		const rows = await this.db.reportCardAction.findMany({
+			where: { reportCardId, action: "clarify" }, orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+			select: { id: true, revisionId: true, actorId: true, reason: true, createdAt: true, revision: { select: { revisionNumber: true } } },
+		});
+		return rows.map(r => ({ id: r.id, revisionId: r.revisionId, revisionNumber: r.revision.revisionNumber, authorId: r.actorId, message: r.reason ?? "", createdAt: r.createdAt }));
+	}
+	/** True when this account submitted any revision of the card. */
+	async hasSubmitted(reportCardId: string, userId: string): Promise<boolean> {
+		return (await this.revisions.count({ where: { reportCardId, submittedById: userId } })) > 0;
+	}
 	async appendAction(a: NewAction): Promise<string> {
 		return (await this.db.reportCardAction.create({ data: { ...a, step: a.step ?? null, reason: a.reason ?? null, fromStatus: a.fromStatus ?? null, toStatus: a.toStatus ?? null, contentHash: a.contentHash ?? null, releaseId: a.releaseId ?? null, refersToActionId: a.refersToActionId ?? null }, select: { id: true } })).id;
 	}

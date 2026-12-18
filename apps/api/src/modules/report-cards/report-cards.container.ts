@@ -15,7 +15,7 @@ import { ReportCardPdfUseCase, ReportCardPreviewUseCase, ListTemplatesUseCase, T
 import { ReportCardRenderer } from "./services/report-card-renderer.service";
 import { PdfCacheService, SupabasePdfCacheStore } from "./services/pdf-cache.service";
 import { env } from "../../config/env";
-import { ClaimReviewUseCase, ApproveReviewUseCase, ReturnReviewUseCase, ReturnApprovedReviewUseCase, ReassignReviewUseCase } from "./usecases/review-actions.usecases";
+import { ClaimReviewUseCase, ApproveReviewUseCase, ReturnReviewUseCase, ReturnApprovedReviewUseCase, ReassignReviewUseCase, SubmitReviewUseCase, CorrectReviewUseCase, RecallReviewUseCase, ClarifyReviewUseCase, ListClarificationsUseCase } from "./usecases/review-actions.usecases";
 import { ReportCardController } from "./controllers/report-card.controller";
 
 /*
@@ -60,6 +60,11 @@ export const registerReportCards = (container: AwilixContainer): void => {
         returnReviewUseCase:          asClass(ReturnReviewUseCase).scoped(),
         returnApprovedReviewUseCase:  asClass(ReturnApprovedReviewUseCase).scoped(),
         reassignReviewUseCase:        asClass(ReassignReviewUseCase).scoped(),
+        submitReviewUseCase:          asClass(SubmitReviewUseCase).scoped(),
+        correctReviewUseCase:         asClass(CorrectReviewUseCase).scoped(),
+        recallReviewUseCase:          asClass(RecallReviewUseCase).scoped(),
+        clarifyReviewUseCase:         asClass(ClarifyReviewUseCase).scoped(),
+        listClarificationsUseCase:    asClass(ListClarificationsUseCase).scoped(),
         reportCardController:         asClass(ReportCardController).scoped(),
     });
 };
