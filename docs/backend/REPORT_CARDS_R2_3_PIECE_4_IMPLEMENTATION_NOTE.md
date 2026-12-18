@@ -48,9 +48,15 @@ Family APIs read released revisions only and were not changed; `family-read.db.t
 
 New: DB-guard test in `revision-integrity.db.test.ts` (draft->released rejected; approved->released rejected without or with an invalidated approval; accepted with an effective one). New in `review-lifecycle.db.test.ts`: unapproved states refused via use case; return after approval blocks release; strict vs default separation; audit failure rolls the release back and leaves the revision approved. Rewritten: lifecycle, family-read, publish, http, review routes, source-lock concurrency, ordering and row-order fixtures; `revision-lifecycle.test.ts` asserts `draft -> released` is illegal. Exact results are in section 6.
 
+New file `tests/report-cards/release-approved.http.db.test.ts` (real router and middleware, two real tenant schemas, 4/4 pass):
+1. unapproved states refused over HTTP (draft, submitted, under_review, returned) with `not_approved`, state byte-identical;
+2. an approved revision cannot be released by viewer, preparer or reviewer (403), state unchanged;
+3. tenant isolation: school A's publisher cannot release or change school B's approved cards (403 on B's host, unknown ids inside A, review mutations refused); B's and A's revisions, pointers, actions and release records unchanged;
+4. approved release through `POST /report-cards/publish` by an authorized publisher after submit, claim, approve over HTTP: response shape, released pointers, one release record, guardian visibility (404 before, 200 after) and privacy of card and history responses; a second publish adds no release.
+
 ## 6. Verification (local; CI NOT RUN for this branch)
 
-From `apps/api` with the test env exported (disposable PG16 and Redis, TZ=UTC): `npm test` 2611 tests, 2611 pass, 0 fail; `npx tsc --noEmit -p .` exit 0; `npm run check:db-budget` committed 448, headroom 24, satisfied. Web checks not run (no web files changed). Prisma `generate` and `validate` are BLOCKED (schema engine download returns HTTP 403); there is no `tenant.prisma` change; migration drift is unverified. The R0.2 fail-closed tenant migration gate remains unproven and is a production blocker. No live tenant migration was run.
+From `apps/api` with the test env exported (disposable PG16 and Redis, TZ=UTC): `npm test` 2615 tests, 2615 pass, 0 fail; `npx tsc --noEmit -p .` exit 0; `npm run check:db-budget` committed 448, headroom 24, satisfied. Web checks not run (no web files changed). Prisma `generate` and `validate` are BLOCKED (schema engine download returns HTTP 403); there is no `tenant.prisma` change; migration drift is unverified. The R0.2 fail-closed tenant migration gate remains unproven and is a production blocker. No live tenant migration was run.
 
 ## 7. Limitations
 
