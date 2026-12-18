@@ -1,6 +1,7 @@
-import { IPayrollRunRepository, IPayProfileRepository, ILoanRepository, IPayrollContextRepository, NewPayslip, RunSubject } from "../repositories/payroll.repositories";
+import { IPayrollRunRepository, IPayProfileRepository, ILoanRepository, IPayrollContextRepository, NewPayslip, RunSubject, StaffInfo } from "../repositories/payroll.repositories";
 import { ILedgerAccountRepository } from "../../ledger/repositories/ledger-account.repository";
 import { PostingService } from "../../ledger/services/posting.service";
+import { IPayInputsLock } from "../services/pay-inputs-lock";
 import { RunMapper } from "../mappers/payroll.mapper";
 import { NumberSequenceService } from "../../../shared/services/number-sequence.service";
 import { AuditService } from "../../audit/services/audit.service";
@@ -14,6 +15,7 @@ import { CreateRunDtoType, ApproveRunDtoType, RejectRunDtoType, CancelRunDtoType
 import { PayrollOptions, defaultTransaction, namesOf, resolveMoneyAccount } from "./payroll-shared";
 
 interface Dependencies {
+    payInputsLock: IPayInputsLock;
     payrollRunRepository: IPayrollRunRepository; payProfileRepository: IPayProfileRepository; loanRepository: ILoanRepository;
     payrollContextRepository: IPayrollContextRepository; ledgerAccountRepository: ILedgerAccountRepository; postingService: PostingService;
     numberSequenceService: NumberSequenceService; runMapper: RunMapper; auditService: AuditService;
@@ -45,7 +47,7 @@ class Base {
        payslips: amounts and lines), so it is recomputed from today's pay profiles and loans and compared, exactly; a pay profile version created after the calculation
        (that is how bank details change) and a change in WHO is paid also count. Anything different: 409 PAYROLL_STALE_INPUTS, nothing is approved or recorded.
        Call it inside the approval transaction after lockPayInputs: the profiles it returns are the ones it validated, and the only ones approval may freeze. */
-    protected async assertInputsUnchanged(run: PayrollRunEntity): Promise<Map<string, RunSubject>> {
+    protected async assertInputsUnchanged(run: PayrollRunEntity): Promise<{ subjects: Map<string, RunSubject>; staff: Map<string, StaffInfo> }> {
         const d = this.d;
         const lastDay = lastDayOfMonth(run.periodYear, run.periodMonth);
         const subjects = await d.payProfileRepository.subjectsFor(parseDay(lastDay));
@@ -64,13 +66,22 @@ class Base {
             if (!p) { changes.push({ staffId: sid, reason: "NOT_IN_RUN" }); continue; }
             if (run.calculatedAt && s.profileCreatedAt && s.profileCreatedAt > run.calculatedAt) { changes.push({ staffId: sid, reason: "PAY_PROFILE_REPLACED" }); continue; }
             const c = calculatePay(s.basicSalaryKobo, s.assigned, loansByStaff.get(sid) ?? []);
-            // Loan repayments are left to their own, more specific check at approval (PAYROLL_STALE_LOAN): compare everything EXCEPT the loan lines
+            // Loans are compared line by line. A loan that is NEW and now due (created or started after the calculation) is a stale input; a loan on the payslip that has
+            // changed or gone (cancelled, a different balance) keeps its established answer, PAYROLL_STALE_LOAN (see the end of this method).
             const noLoans = <L extends { kind: string }>(ls: L[]) => ls.filter(l => l.kind !== "LOAN");
+            const loanMap = (ls: { kind: string; loanId: string | null; amountKobo: bigint }[]) => new Map(ls.filter(l => l.kind === "LOAN").map(l => [l.loanId!, l.amountKobo]));
             const same = c.grossKobo === p.grossKobo && c.employerContributionKobo === p.employerContributionKobo && sig(noLoans(c.lines)) === sig(noLoans(p.lines));
             if (!same) changes.push({ staffId: sid, reason: "PAY_CHANGED" });
+            const now = loanMap(c.lines), then = loanMap(p.lines);
+            if ([...now.keys()].some(id => !then.has(id))) changes.push({ staffId: sid, reason: "LOAN_ADDED" });
+            if ([...then].some(([id, amount]) => now.get(id) !== amount)) changes.push({ staffId: sid, reason: "LOAN_CHANGED" });
         }
-        if (changes.length > 0) throw payrollErrors.staleInputs(changes);
-        return current;
+        if (changes.length > 0) {
+            if (changes.every(c => c.reason === "LOAN_CHANGED")) throw payrollErrors.staleLoan();           // the established answer when only an existing loan changed
+            throw payrollErrors.staleInputs(changes);
+        }
+        // the very reads that were validated: approval freezes the payslips from these and re-reads nothing
+        return { subjects: current, staff: new Map(info.map(s => [s.id, s])) };
     }
 
     protected async raceGuard<T>(run: PayrollRunEntity, fn: () => Promise<T>): Promise<T> {
@@ -211,7 +222,6 @@ export class ApproveRunUseCase extends Base {
         const lastDay = lastDayOfMonth(run.periodYear, run.periodMonth);
         const entryDate = lastDay < today ? lastDay : today;
         const header = await d.paymentContextRepository.schoolHeader(schoolId);
-        const staff = new Map((await d.payrollContextRepository.staffInfo(run.payslips.map(p => p.staffId))).map(s => [s.id, s]));
         const label = monthLabel(run.periodYear, run.periodMonth);
 
         const firstApprovalOnly = await this.raceGuard(run, () => this.transaction(async () => {
@@ -240,8 +250,8 @@ export class ApproveRunUseCase extends Base {
 
             const year = today.slice(0, 4);
             for (const p of run.payslips) {
-                const person = staff.get(p.staffId);
-                const bank = validated.get(p.staffId)!.bank;          // never re-read: the validated version (REM-040)
+                const person = validated.staff.get(p.staffId);          // the identity read under the same lock
+                const bank = validated.subjects.get(p.staffId)!.bank;          // never re-read: the validated version (REM-040)
                 const number = payslipNumber(year, await d.numberSequenceService.next("payslip", year));
                 const snapshot: PayslipSnapshot = {
                     payslipNumber: number, school: { name: header.name, address: header.address, logoUrl: header.logoUrl },
@@ -315,6 +325,7 @@ export class ReverseRunUseCase extends Base {
         if (run.payslips.some(p => p.status === "PAID")) throw payrollErrors.hasPayments();         // a payslip paid by hand: its cash journal would be left without its accrual
 
         await this.raceGuard(run, () => this.transaction(async () => {
+            await d.payInputsLock.lock(schoolId, "change");          // REM-040: restoring loan repayments changes what another run would deduct
             // Claim the run first (compare-and-set locks its row): a transfer start that is queued behind this sees CANCELLED and is refused,
             // and one that got in first is seen here, so the accrual is never reversed under a transfer that is moving or has paid.
             const ok = await d.payrollRunRepository.transition(id, ["APPROVED"], run.version, { status: "CANCELLED", cancelledAt: this.now(), cancelledById: actorUserId, cancelReason: reason });

@@ -198,6 +198,7 @@ export function payrollWorld() {
     let clock = NOW;
     const o = { now: () => clock, transaction: tx };
     const d: any = {
+        payInputsLock: { async lock() { /* nothing to lock in memory */ } },
         payComponentRepository, payProfileRepository, payrollRunRepository, loanRepository, remittanceRepository, payrollContextRepository, ledgerAccountRepository, ledgerReportRepository,
         paymentContextRepository, postingService: ew.d.postingService, numberSequenceService: books.deps.numberSequenceService, encryptionService, auditService,
         componentMapper, profileMapper, runMapper, loanMapper, remittanceMapper,
@@ -206,7 +207,7 @@ export function payrollWorld() {
     const world = {
         d, books, accounts, audit, staff, components, profiles, runs, loans, repayments, remittances,
         setNow(date: Date) { clock = date; },
-        createComponent: new CreateComponentUseCase(d), updateComponent: new UpdateComponentUseCase(d), setComponentActive: new SetComponentActiveUseCase(d), deleteComponent: new DeleteComponentUseCase(d),
+        createComponent: new CreateComponentUseCase(d), updateComponent: new UpdateComponentUseCase(d, o), setComponentActive: new SetComponentActiveUseCase(d, o), deleteComponent: new DeleteComponentUseCase(d),
         setProfile: new SetPayProfileUseCase(d, o), getProfile: new GetPayProfileUseCase(d, o),
         createRun: new CreateRunUseCase(d, o), calculate: new CalculateRunUseCase(d, o), submit: new SubmitRunUseCase(d, o), approve: new ApproveRunUseCase(d, o),
         reject: new RejectRunUseCase(d, o), cancel: new CancelRunUseCase(d, o), reverse: new ReverseRunUseCase(d, o), pay: new PayRunUseCase(d, o), getRun: new GetRunUseCase(d), listRuns: new ListRunsUseCase(d),

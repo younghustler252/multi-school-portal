@@ -1,3 +1,4 @@
+import { lockPayInputs } from "../services/pay-inputs-lock";
 import { BaseTenantRepository } from "../../../infrastructure/repository/base.repository";
 import { getTenantClient } from "../../../infrastructure/database/prisma/prisma.client";
 import { ComponentMapper, LoanMapper, ProfileMapper, RemittanceMapper, RunMapper, payslipOf } from "../mappers/payroll.mapper";
@@ -54,10 +55,7 @@ export class PayProfileRepositoryImpl extends BaseTenantRepository<PayProfileEnt
         await getTenantClient().$executeRawUnsafe(`SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, `payprofile:${staffId}`);
     }
 
-    async lockPayInputs(schoolId: string, mode: "change" | "approve"): Promise<void> {
-        const lock = mode === "approve" ? "pg_advisory_xact_lock" : "pg_advisory_xact_lock_shared";
-        await getTenantClient().$executeRawUnsafe(`SELECT ${lock}(hashtextextended($1::text, 0))`, `payinputs:${schoolId}`);
-    }
+    async lockPayInputs(schoolId: string, mode: "change" | "approve"): Promise<void> { await lockPayInputs(schoolId, mode); }
 
     async latest(staffId: string) {
         const rows = await this.model().findMany({ where: { staffId }, orderBy: { effectiveFrom: "desc" }, take: 1, include: PROFILE_INCLUDE });
