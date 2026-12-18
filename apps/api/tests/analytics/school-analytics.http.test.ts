@@ -250,7 +250,7 @@ describe("school analytics endpoints (real app, two real tenant schemas)", { ski
         assert.equal(r.body.data.newEnrolments.current, 4);
     });
 
-    it("no Part 3 route is mounted", async () => {
-        for (const p of ["academics", "finance", "exports/attendance"]) assert.equal((await call(p, "m-admin")).status, 404, p);
+    it("no platform (Stage 4) route is mounted", async () => {
+        for (const p of ["platform", "platform/overview"]) assert.equal((await call(p, "m-admin")).status, 404, p);
     });
 });

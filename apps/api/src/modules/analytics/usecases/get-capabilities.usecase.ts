@@ -16,7 +16,7 @@ export const WEEK_START_DEFAULT: WeekStart = "monday";
 export type AvailabilityReason = "permission_missing" | "plan_not_included" | "no_source_data" | "not_released" | null;
 
 /** Areas whose endpoints exist. An area the person may use but that is not built yet is "not_released", so the web app never links to a missing screen. */
-export const RELEASED_AREAS: ReadonlySet<AnalyticsArea> = new Set<AnalyticsArea>(["overview", "students", "enrolments", "staff", "attendance", "attendance_advanced"]);
+export const RELEASED_AREAS: ReadonlySet<AnalyticsArea> = new Set<AnalyticsArea>(["overview", "students", "enrolments", "staff", "attendance", "attendance_advanced", "academics", "finance", "export"]);
 export interface AreaAvailability { available: boolean; reason: AvailabilityReason }
 
 export interface CapabilitiesData {

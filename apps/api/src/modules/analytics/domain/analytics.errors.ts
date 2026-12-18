@@ -22,4 +22,7 @@ export const analyticsErrors = {
     exportRowsExceeded: (limitRows: number | null, rows: number) =>
         new AppError(`This export has ${rows} rows; your plan allows ${limitRows ?? 0}. Narrow the filters or upgrade your plan.`, 403, true,
             "ANALYTICS_EXPORT_ROWS_EXCEEDED", { limitRows, rows }),
+    exportUnavailable: (reason: string) =>
+        new AppError("This export cannot be produced completely for the chosen period, so no file was made. Choose a shorter period or a coarser grouping.", 422, true,
+            "ANALYTICS_EXPORT_UNAVAILABLE", { reason }),
 };

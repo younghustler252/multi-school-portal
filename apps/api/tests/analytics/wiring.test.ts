@@ -15,11 +15,12 @@ describe("analytics container wiring", () => {
     it("resolves the controller, the use cases, the access pipeline and the repositories", () => {
         const s = scope();
         for (const name of ["analyticsController", "schoolAnalyticsUseCases", "getAnalyticsCapabilitiesUseCase", "analyticsAccessService", "analyticsEntitlementsService",
-            "analyticsPeriodService", "schoolTimeZoneService", "analyticsReadRepository", "timezoneHistoryRepository"]) assert.ok(s.resolve(name), name);
+            "analyticsPeriodService", "schoolTimeZoneService", "analyticsReadRepository", "timezoneHistoryRepository",
+            "academicsAnalyticsUseCase", "financeAnalyticsUseCase", "analyticsExportUseCase", "analyticsAcademicsRepository", "analyticsFinanceRepository"]) assert.ok(s.resolve(name), name);
     });
     it("the controller exposes every route handler", () => {
         const c = scope().resolve("analyticsController");
-        for (const h of ["capabilities", "overview", "students", "enrolments", "staff", "attendance"]) assert.equal(typeof c[h], "function", h);
+        for (const h of ["capabilities", "overview", "students", "enrolments", "staff", "attendance", "academics", "finance", "exportCsv"]) assert.equal(typeof c[h], "function", h);
     });
     it("the school update path can reach the timezone recorder (the analytics hook)", () => {
         const uc = scope().resolve("updateSchoolUseCase");
@@ -33,6 +34,6 @@ describe("analytics container wiring", () => {
     it("the routes module loads (every guard and handler is importable)", () => {
         const router = require("../../src/modules/analytics/routes/analytics.routes").default;
         const paths = router.stack.filter((l: any) => l.route).map((l: any) => `${Object.keys(l.route.methods)[0].toUpperCase()} ${l.route.path}`).sort();
-        assert.deepEqual(paths, ["GET /attendance", "GET /capabilities", "GET /enrolments", "GET /overview", "GET /staff", "GET /students"]);
+        assert.deepEqual(paths, ["GET /academics", "GET /attendance", "GET /capabilities", "GET /enrolments", "GET /exports/:key", "GET /finance", "GET /overview", "GET /staff", "GET /students"]);
     });
 });

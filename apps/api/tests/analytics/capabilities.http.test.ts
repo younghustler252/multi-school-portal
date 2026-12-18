@@ -109,8 +109,7 @@ describe("GET /api/v1/analytics/capabilities (real app, real tenant resolution)"
         assert.equal(d.entitlements.basic, true);
         assert.equal(d.limits.lookbackDays, 365);
         assert.equal(d.limits.maxDateRangeDays, 366);
-        for (const area of ["overview", "students", "enrolments", "staff", "attendance", "attendance_advanced"]) assert.deepEqual(d.areas[area], { available: true, reason: null }, area);
-        for (const area of ["academics", "finance", "export"]) assert.deepEqual(d.areas[area], { available: false, reason: "not_released" }, `${area} is Part 3`);
+        for (const area of ["overview", "students", "enrolments", "staff", "attendance", "attendance_advanced", "academics", "finance", "export"]) assert.deepEqual(d.areas[area], { available: true, reason: null }, area);
         assert.deepEqual(d.areas.admissions, { available: false, reason: "no_source_data" });
     });
 
@@ -188,11 +187,11 @@ describe("GET /api/v1/analytics/capabilities (real app, real tenant resolution)"
         assert.equal(r.body.data.timezone.current, "Europe/London", "still school A's zone, not school B's");
     });
 
-    it("Part 3 routes (academics, finance, exports) and platform analytics do not exist yet", async () => {
+    it("platform analytics (Stage 4) does not exist: no route answers for it", async () => {
         const token = tokenFor({ sub: "u-admin", tid: schoolA, mid: "m-admin" });
-        for (const p of ["academics", "finance", "exports/attendance"]) {
+        for (const p of ["platform", "platform/overview", "schools"]) {
             const r = await get(host(subA), token, `/api/v1/analytics/${p}`);
-            assert.equal(r.status, 404, `/analytics/${p} must not exist yet`);
+            assert.equal(r.status, 404, `/analytics/${p} must not exist`);
         }
     });
 });
