@@ -75,7 +75,7 @@ describe("review permission rollout on a real school schema", { skip: dbTestsEna
 			"Principal (ours)": [`${REVIEW}=needs_opt_in`, `${MANAGE}=needs_opt_in`],
 			"Head of exams": [`${REVIEW}=candidate_custom`, `${MANAGE}=candidate_custom`],
 		});
-		assert.deepEqual(report.allAccessRoles.map(a => [a.role, a.review, a.reviewManage]).sort(), [["Everything", "implicit", "implicit_not_authorised"], ["School Admin", "implicit", "implicit_not_authorised"]]);
+		assert.deepEqual(report.allAccessRoles.map(a => [a.role, a.review, a.reviewManage]).sort(), [["Everything", "implicit_not_authorised", "implicit_not_authorised"], ["School Admin", "implicit_not_authorised", "implicit_not_authorised"]]);
 	});
 
 	it("a preview changes nothing: no permission, no audit event", async () => {

@@ -15,6 +15,7 @@ import { ReportCardPdfUseCase, ReportCardPreviewUseCase, ListTemplatesUseCase, T
 import { ReportCardRenderer } from "./services/report-card-renderer.service";
 import { PdfCacheService, SupabasePdfCacheStore } from "./services/pdf-cache.service";
 import { env } from "../../config/env";
+import { ClaimReviewUseCase, ApproveReviewUseCase, ReturnReviewUseCase, ReturnApprovedReviewUseCase, ReassignReviewUseCase, SubmitReviewUseCase, CorrectReviewUseCase, RecallReviewUseCase, ClarifyReviewUseCase, ListClarificationsUseCase } from "./usecases/review-actions.usecases";
 import { ReportCardController } from "./controllers/report-card.controller";
 
 /*
@@ -22,7 +23,7 @@ import { ReportCardController } from "./controllers/report-card.controller";
 | Requires: registerAudit (auditService), registerGradesSetup (gradesSheetsRepository), the notifications container
 | (notificationDispatchService, channelPolicyService), the message templates container (messageTemplateService),
 | the school container (schoolRepository) and the school settings container (schoolSettingsRepository), the foundation container (entitlementsService),
-| registerShared (storageService, for the PDF cache).
+| the foundation container (accessService, used to load a reassignment target), registerShared (storageService, for the PDF cache).
 */
 export const registerReportCards = (container: AwilixContainer): void => {
     container.register({
@@ -54,6 +55,16 @@ export const registerReportCards = (container: AwilixContainer): void => {
         classPdfUseCase:              asClass(ClassPdfUseCase).scoped(),
         classPdfStatusUseCase:        asClass(ClassPdfStatusUseCase).scoped(),
         classPdfJobRunner:            asClass(ClassPdfJobRunner).scoped(),   // resolved by the worker, not by any route
+        claimReviewUseCase:           asClass(ClaimReviewUseCase).scoped(),
+        approveReviewUseCase:         asClass(ApproveReviewUseCase).scoped(),
+        returnReviewUseCase:          asClass(ReturnReviewUseCase).scoped(),
+        returnApprovedReviewUseCase:  asClass(ReturnApprovedReviewUseCase).scoped(),
+        reassignReviewUseCase:        asClass(ReassignReviewUseCase).scoped(),
+        submitReviewUseCase:          asClass(SubmitReviewUseCase).scoped(),
+        correctReviewUseCase:         asClass(CorrectReviewUseCase).scoped(),
+        recallReviewUseCase:          asClass(RecallReviewUseCase).scoped(),
+        clarifyReviewUseCase:         asClass(ClarifyReviewUseCase).scoped(),
+        listClarificationsUseCase:    asClass(ListClarificationsUseCase).scoped(),
         reportCardController:         asClass(ReportCardController).scoped(),
     });
 };

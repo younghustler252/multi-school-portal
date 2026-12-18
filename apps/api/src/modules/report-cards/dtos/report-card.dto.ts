@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { MAX_CARDS_PER_REQUEST, REMARK_MAX, UNPUBLISH_REASON_MIN } from "../domain/report-card.policy";
+import { CLARIFICATION_MAX_LENGTH } from "../domain/review-policy";
+import { MAX_CARDS_PER_REQUEST, REMARK_MAX, UNPUBLISH_REASON_MIN, REVIEW_REASON_MAX } from "../domain/report-card.policy";
 
 /* REPORT CARD DTOs. Strict (unknown fields are rejected). */
 const id = z.string().uuid();
@@ -40,6 +41,21 @@ export const UnpublishDto = z.object({
     reason: z.string().trim().min(UNPUBLISH_REASON_MIN, `Please say why (at least ${UNPUBLISH_REASON_MIN} characters)`).max(500),
 }).strict();
 
+/** A reason for a return or a reassignment: trimmed, never blank. */
+const reviewReason = z.string().trim().min(1, "Please say why").max(REVIEW_REASON_MAX);
+
+/** POST /report-cards/:id/review/return and /return-approved. */
+export const ReviewReturnDto = z.object({ reason: reviewReason }).strict();
+
+/** POST /report-cards/:id/review/reassign. Only who and why: the new reviewer's role, permission and scope are always read from the server, never from the request. */
+export const ReassignReviewDto = z.object({ reviewerUserId: id, reason: reviewReason }).strict();
+
+/** POST /report-cards/:id/review/clarify. The message only: who writes it is the authenticated account. */
+export const ClarifyReviewDto = z.object({ message: z.string().trim().min(1).max(CLARIFICATION_MAX_LENGTH) }).strict();
+
+/** Review actions with no input (claim, approve, submit, recall, correct): an empty body, nothing else. */
+export const ReviewActionDto = z.object({}).strict();
+
 /** ?template= on the preview and the PDF (staff only; families always get the school's own template). */
 export const TemplateQuery = z.object({ template: z.enum(["classic", "modern", "minimal", "custom_letterhead"]).optional() });
 
@@ -57,4 +73,7 @@ export type GenerateDtoType    = z.infer<typeof GenerateDto>;
 export type RemarksDtoType     = z.infer<typeof RemarksDto>;
 export type PublishDtoType     = z.infer<typeof PublishDto>;
 export type UnpublishDtoType   = z.infer<typeof UnpublishDto>;
+export type ReviewReturnDtoType = z.infer<typeof ReviewReturnDto>;
+export type ClarifyReviewDtoType = z.infer<typeof ClarifyReviewDto>;
+export type ReassignReviewDtoType = z.infer<typeof ReassignReviewDto>;
 export type ClassPdfQueryType  = z.infer<typeof ClassPdfQuery>;
