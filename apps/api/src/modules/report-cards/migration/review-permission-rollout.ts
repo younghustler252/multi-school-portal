@@ -29,10 +29,10 @@ export interface RolloutRoleReport {
 	items: Array<{ key: string; status: RolloutStatus }>;
 }
 
-/** How a role that holds every permission stands on the two keys. Review comes with the blanket access; review management does not: it must be listed on a role. */
+/** How a role that holds every permission stands on the two keys. Neither key comes with the blanket access: each must be listed on a role at ALL scope. */
 export interface AllAccessRoleReport {
 	roleId: string; role: string; kind: RolloutRoleView["kind"]; sourceTemplateKey: string | null;
-	review: "implicit" | "explicit";
+	review: "implicit_not_authorised" | "explicit";
 	reviewManage: "implicit_not_authorised" | "explicit";
 }
 
@@ -50,7 +50,7 @@ export function planRollout(roles: readonly RolloutRoleView[], templates: Readon
 		if (role.persona !== "STAFF") continue;
 		if (role.grantsAll) {
 			const explicit = (key: string) => role.grants.some(g => g.key === key && g.scope === "ALL");
-			allAccessRoles.push({ roleId: role.id, role: role.name, kind: role.kind, sourceTemplateKey: role.sourceTemplateKey, review: explicit(REVIEW_PERMISSION) ? "explicit" : "implicit", reviewManage: explicit(REVIEW_MANAGE_PERMISSION) ? "explicit" : "implicit_not_authorised" });
+			allAccessRoles.push({ roleId: role.id, role: role.name, kind: role.kind, sourceTemplateKey: role.sourceTemplateKey, review: explicit(REVIEW_PERMISSION) ? "explicit" : "implicit_not_authorised", reviewManage: explicit(REVIEW_MANAGE_PERMISSION) ? "explicit" : "implicit_not_authorised" });
 			continue;
 		}
 		const held = new Set(role.grants.map(g => g.key));

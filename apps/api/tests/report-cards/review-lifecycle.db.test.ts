@@ -615,6 +615,28 @@ describe("report card review lifecycle (real database)", { skip: dbTestsEnabled 
 		assert.ok(adminCan, "the school admin still generates report cards");
 	});
 
+	it("School Admin blanket access does not review: claim, approve, return and clarify are refused and write nothing; the same person with review listed on a role at ALL can", async () => {
+		const sub = await submitted();
+		const blanket = Object.assign(access({ me: "adm", can: [], grantsAll: true }), { userId: "adm" });
+		assert.equal(blanket.can("report_cards.review"), true, "can() is true for everything, which is why the policy asks for the listed grant");
+		const was = JSON.stringify([await revisions(sub), await actions(sub)]);
+		await rejectsWith(run(() => t.lifecycle.claim({ cardId: sub, actor: { userId: "adm" }, access: blanket, now: T(3) })), /not allowed/i);
+		await rejectsWith(run(() => t.lifecycle.clarify({ cardId: sub, message: "hello", actor: { userId: "adm" }, access: blanket, now: T(3) })), /not allowed/i);
+		await rejectsWith(run(() => t.lifecycle.returnForCorrection({ cardId: sub, reason: "x", actor: { userId: "adm" }, access: blanket, now: T(3) })), /not allowed/i);
+		assert.equal(JSON.stringify([await revisions(sub), await actions(sub)]), was);
+		const listed = Object.assign(access({ me: "adm", can: ["report_cards.review"], grantsAll: true }), { userId: "adm" });
+		await run(() => t.lifecycle.claim({ cardId: sub, actor: { userId: "adm" }, access: listed, now: T(4) }));
+		assert.deepEqual(await effective(sub), ["adm"]);
+	});
+
+	it("clarify decides who may write before it says anything about the card: a stranger gets 'not allowed' for an unknown card, a draft and a submitted card alike", async () => {
+		const sub = await submitted(), unknown = "00000000-0000-4000-8000-000000000000";
+		const stranger = staff("stranger", ["report_cards.view", "report_cards.generate"]);
+		for (const id of [sub, unknown]) await rejectsWith(run(() => t.lifecycle.clarify({ cardId: id, message: "hello", actor: { userId: "stranger" }, access: stranger, now: T(3) })), /not allowed/i);
+		const reviewerAccess = reviewer();
+		await rejectsWith(run(() => t.lifecycle.clarify({ cardId: unknown, message: "hello", actor: BOB, access: reviewerAccess, now: T(3) })), /not found/i);
+	});
+
 	it("clarification: an ALL-scope reviewer or the submitter may write; a BRANCH, ASSIGNED or OWN review grant may not; a reviewer without the grant may not", async () => {
 		const id = await underReview(BOB);
 		const branchId = (await run(() => db().class.findUnique({ where: { id: "c1" }, select: { branchId: true } }))).branchId;

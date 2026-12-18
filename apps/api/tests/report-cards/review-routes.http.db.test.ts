@@ -56,6 +56,7 @@ describe("review routes over HTTP (real middleware, real tenant schema)", { skip
 			await person("manage-branch", "STAFF", { ...view, [REVIEW]: "ALL", [MANAGE]: "BRANCH" }, { branches: [S.branchId] });
 			await person("school-admin", "STAFF", {}, { grantsAll: true });
 			await person("admin-manager", "STAFF", {}, { grantsAll: true, extraRole: { [MANAGE]: "ALL" } });
+			await person("admin-reviewer", "STAFF", {}, { grantsAll: true, extraRole: { [REVIEW]: "ALL" } });
 			await person("viewer", "STAFF", view);
 			await person("nobody", "STAFF", {});
 			await person("no-review-perm", "STAFF", view);
@@ -309,13 +310,39 @@ describe("review routes over HTTP (real middleware, real tenant schema)", { skip
 			assert.equal((await reassign("admin-manager", id, user("rev-b"))).status, 200);
 			assert.deepEqual(await effective(id), [user("rev-b")]);
 			const sub = await card("submitted");
-			assert.equal((await review("school-admin", sub, "claim")).status, 200, "the school admin can still review");
+			const sWas = await snapshot(sub);
+			assert.equal((await review("school-admin", sub, "claim")).status, 403, "PD-1: review is an explicit grant, blanket access is not one");
+			assert.equal((await review("admin-manager", sub, "claim")).status, 403, "review_manage does not imply review");
+			assert.equal(await snapshot(sub), sWas);
 		});
 		it("a refused caller cannot probe which accounts exist: the permission check comes before the target lookup", async () => {
 			const id = await card("under_review");
 			const a = await reassign("rev-a", id, user("rev-b")), b = await reassign("rev-a", id, randomUUID());
 			assert.deepEqual([a.status, b.status], [403, 403]);
 			assert.equal(a.body.message, b.body.message);
+		});
+	});
+
+	describe("School Admin blanket access is not a review grant (PD-1)", () => {
+		it("claim, approve, return and return-approved are refused (403) and write nothing; clarify too", async () => {
+			const sub = await card("submitted"), rev = await card("under_review"), apr = await card("approved");
+			const was = JSON.stringify([await snapshot(sub), await snapshot(rev), await snapshot(apr)]);
+			assert.equal((await review("school-admin", sub, "claim")).status, 403);
+			assert.equal((await review("school-admin", rev, "approve")).status, 403);
+			assert.equal((await review("school-admin", rev, "return", { reason: "x" })).status, 403);
+			assert.equal((await review("school-admin", apr, "return-approved", { reason: "x" })).status, 403);
+			assert.equal((await review("school-admin", sub, "clarify", { message: "x" })).status, 403);
+			assert.equal(JSON.stringify([await snapshot(sub), await snapshot(rev), await snapshot(apr)]), was);
+		});
+		it("the same person with review listed on another role at ALL reviews normally, and is a valid reassignment target; as a target without it they are ineligible (422)", async () => {
+			const id = await card("under_review", "rev-a");
+			const bad = await reassign("principal", id, user("school-admin"));
+			assert.deepEqual([bad.status, bad.body.code], [422, "REPORT_CARD_REVIEWER_INELIGIBLE"]);
+			assert.equal((await reassign("principal", id, user("admin-reviewer"))).status, 200);
+			assert.deepEqual(await effective(id), [user("admin-reviewer")]);
+			assert.equal((await review("admin-reviewer", id, "approve")).status, 200);
+			const sub = await card("submitted");
+			assert.equal((await review("admin-reviewer", sub, "claim")).status, 200);
 		});
 	});
 

@@ -295,12 +295,19 @@ export class ReportCardLifecycleService {
 		});
 	}
 
-	/** A message on the review record (staff only). No status change. Reviewers and the submitter may write. */
+	/** A message on the review record (staff only). No status change. An explicit ALL-scope reviewer or the submitter may write; that is decided BEFORE any state or existence answer, so nobody else learns whether the card exists or what state it is in. */
 	async clarify(input: { cardId: string; message: string; actor: Actor; access: Access; now: Date }) {
 		const message = cleanClarification(input.message);
 		return this.tx(async () => {
-			const { card, open } = await this.reviewable(input.cardId, "discussed", ["submitted", "under_review"]);
-			if (!mayReview(input.access) && open.submittedById !== input.actor.userId) throw reportCardErrors.notAllowed("write on this review");
+			await this.repo.lockCards([input.cardId]);
+			const found = await this.repo.cardState(input.cardId);
+			const current = found?.openRevision ?? null;
+			const mayWrite = mayReview(input.access) || (current ? current.submittedById === input.actor.userId : await this.repo.hasSubmitted(input.cardId, input.actor.userId));
+			if (!mayWrite) throw reportCardErrors.notAllowed("write on this review");
+			if (!found) throw reportCardErrors.notFound();
+			if (!current) throw reportCardErrors.nothingToReview();
+			if (current.status !== "submitted" && current.status !== "under_review") throw reportCardErrors.wrongState("discussed", current.status);
+			const card = found, open = current;
 			const id = await this.act(card, open, { action: "clarify", actor: input.actor, now: input.now, from: open.status, to: open.status, step: REVIEW_STEP, reason: message });
 			await this.audit("clarification", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber, actionId: id, length: message.length });
 			return { cardId: card.id, revisionId: open.id, actionId: id };

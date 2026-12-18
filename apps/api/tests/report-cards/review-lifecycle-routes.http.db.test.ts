@@ -158,15 +158,66 @@ describe("submit, correct, recall, clarify over HTTP (real middleware, real tena
 			}
 			assert.equal(await snapshot(id), was);
 		});
-		it("view-only, no-permission, student and family accounts are refused on every new route, and nothing is written", async () => {
+		it("view-only, no-permission, student and family accounts are refused on clarify and the read path (403), and nothing is written", async () => {
 			const id = await card("submitted");
 			const was = await snapshot(id);
 			for (const who of ["viewer", "nobody", "guardian", "student"]) {
-				for (const verb of VERBS) assert.equal((await act(who, id, verb)).status, 403, `${who} ${verb}`);
 				assert.equal((await act(who, id, "clarify", { message: "hello" })).status, 403, `${who} clarify`);
 				assert.equal((await messages(who, id)).status, 403, `${who} read`);
 			}
 			assert.equal(await snapshot(id), was);
+		});
+	});
+
+	describe("submit, correct, recall: the order is 404 (visibility), then 403 (generate and class scope), then 409 (state)", () => {
+		it("a caller who can see the card but holds no generate grant gets 403; the same caller on a card that does not exist gets 404", async () => {
+			const drafted = await card("draft"), submitted = await card("submitted"), returned = await card("returned");
+			const was = JSON.stringify([await snapshot(drafted), await snapshot(submitted), await snapshot(returned)]);
+			const rows: Array<[string, string, string]> = [[drafted, "submit", "draft"], [submitted, "recall", "submitted"], [returned, "correct", "returned"]];
+			for (const [id, verb] of rows) {
+				for (const who of ["viewer", "rev-a", "rev-branch"]) assert.equal((await act(who, id, verb)).status, 403, `${who} ${verb} on a ${rows.find(r => r[0] === id)![2]} card`);
+				assert.equal((await act("viewer", randomUUID(), verb)).status, 404, `viewer ${verb} unknown`);
+			}
+			assert.equal(JSON.stringify([await snapshot(drafted), await snapshot(submitted), await snapshot(returned)]), was);
+		});
+		it("a caller with no view scope at all (no grants) cannot see any card: 404 for existing and unknown cards alike, so nothing is revealed", async () => {
+			const id = await card("submitted");
+			const was = await snapshot(id);
+			for (const verb of VERBS) {
+				const a = await act("nobody", id, verb), b = await act("nobody", randomUUID(), verb);
+				assert.deepEqual([a.status, b.status], [404, 404], verb);
+				assert.equal(a.body.message, b.body.message, verb);
+			}
+			assert.equal(await snapshot(id), was);
+		});
+		it("a generator whose view scope excludes the card gets 404 even though they hold generate; the state of the card never changes the answer", async () => {
+			const states = [await card("draft", { kind: "other" }), await card("submitted", { kind: "other" }), await card("under_review", { kind: "other" }), await card("approved", { kind: "other" }), await card("returned", { kind: "other" })];
+			const was = JSON.stringify(await Promise.all(states.map(snapshot)));
+			for (const id of states) for (const verb of VERBS) assert.equal((await act("teacher1", id, verb)).status, 404, `${verb} ${await status(id)}`);
+			assert.equal(JSON.stringify(await Promise.all(states.map(snapshot))), was);
+		});
+		it("students and family accounts never get past visibility: an unreleased card is 404 whatever their grants, and the same for unknown ids", async () => {
+			const id = await card("submitted");
+			const was = await snapshot(id);
+			for (const who of ["guardian", "student"]) for (const verb of VERBS) {
+				assert.equal((await act(who, id, verb)).status, 404, `${who} ${verb}`);
+				assert.equal((await act(who, randomUUID(), verb)).status, 404, `${who} ${verb} unknown`);
+			}
+			assert.equal(await snapshot(id), was);
+		});
+		it("visible and permitted but wrong state is the last answer (409), after both checks", async () => {
+			const sub = await card("submitted", { kind: "mine", submitter: "teacher1" });
+			assert.equal((await act("teacher1", sub, "submit")).status, 409);
+			assert.equal((await act("teacher1", sub, "correct")).status, 409);
+			assert.equal((await act("viewer", sub, "submit")).status, 403, "403 outranks the 409 the same card would give a permitted caller");
+		});
+		it("tenant isolation is untouched: another school's token is 403 and an unknown school 404 before any card is looked at", async () => {
+			const id = await card("draft");
+			for (const verb of VERBS) {
+				assert.equal((await call("POST", `/${id}/review/${verb}`, { token: otherSchoolToken, body: {} })).status, 403, verb);
+				assert.equal((await call("POST", `/${id}/review/${verb}`, { who: "gen-all", host: "nosuch.localhost", body: {} })).status, 404, verb);
+				assert.equal((await call("POST", `/${id}/review/${verb}`, { body: {} })).status, 401, verb);
+			}
 		});
 	});
 
@@ -201,7 +252,7 @@ describe("submit, correct, recall, clarify over HTTP (real middleware, real tena
 			assert.equal((await act("gen-noview", id, "submit")).status, 404, "an invisible card is not found");
 			assert.equal(await snapshot(id), was);
 		});
-		it("review alone does not allow submitting: a reviewer without generate is refused at the guard", async () => {
+		it("review alone does not allow submitting: a reviewer without generate is refused (403)", async () => {
 			const id = await card("draft");
 			const was = await snapshot(id);
 			for (const who of ["rev-a", "rev-branch"]) assert.equal((await act(who, id, "submit")).status, 403, who);

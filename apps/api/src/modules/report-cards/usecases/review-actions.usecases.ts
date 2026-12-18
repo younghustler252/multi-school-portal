@@ -10,7 +10,7 @@ import type { ClarifyReviewDtoType, ReassignReviewDtoType, ReviewReturnDtoType }
 
 /*
 | REVIEW ACTIONS (staff). The lifecycle service is the authority: it checks the actor's own Access (ALL scope, never BRANCH, ASSIGNED or OWN; reassignment
-| needs report_cards.review_manage listed explicitly, a School Admin's blanket access does not count) inside the transaction. These use cases only pass the
+| needs report_cards.review_manage listed explicitly, and review itself must be listed explicitly at ALL too: a School Admin's blanket access counts for neither) inside the transaction. These use cases only pass the
 | authenticated actor and Access through, and for a reassignment resolve the target's real Access on the server.
 */
 interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardLifecycleService: ReportCardLifecycleService; reportCardRevisionsRepository: ReportCardRevisionsRepository; accessService: AccessService }
@@ -66,14 +66,16 @@ export class ReassignReviewUseCase {
 }
 
 /*
-| PREPARER ACTIONS (staff): submit, correct, recall. The route guard is report_cards.generate; here the card must be visible to the actor (404 otherwise) and
-| the actor must be allowed to work on THAT class (ALL, or the class teacher): 403 otherwise. Families and every non-staff account are refused first.
-| The lifecycle service then decides state, content and, for recall, that the actor is the submitter.
+| PREPARER ACTIONS (staff): submit, correct, recall. After authentication and tenant resolution the order is fixed: 404, then 403, then 409.
+|  1. the card must be visible to the actor under their report_cards.view scope (404 otherwise; the route has no permission guard so that a caller without the
+|     generate grant learns nothing about cards they cannot see)
+|  2. a non-staff account, a caller without report_cards.generate, or a caller who may not work on THAT class (ALL, or its class teacher) is refused: 403
+|  3. the lifecycle service decides state, content and, for recall, that the actor is the submitter (409 / 403)
 */
 async function assertMayWorkOnCard(d: Dependencies, cardId: string, access: Access, what: string): Promise<void> {
-	if (access.persona !== "STAFF") throw reportCardErrors.notAllowed(what);
-	const card = await d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id: cardId }, cardsViewWhere(access, { requireReleased: false })] }, include: CARD_INCLUDE });
+	const card = await d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id: cardId }, cardsViewWhere(access)] }, include: CARD_INCLUDE });
 	if (!card) throw reportCardErrors.notFound();
+	if (access.persona !== "STAFF" || !access.can("report_cards.generate")) throw reportCardErrors.notAllowed(what);
 	if (!mayWorkOnClass(access, card.class?.classTeacherId ?? null)) throw reportCardErrors.notYourClass();
 }
 

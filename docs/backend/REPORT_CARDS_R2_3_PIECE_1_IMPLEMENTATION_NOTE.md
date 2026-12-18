@@ -230,3 +230,5 @@ CI not run (no PR). Prisma generate and validate blocked (HTTP 403), not needed 
 1. Review (not review management) is still implied for a School Admin by blanket access. If the approved rule should exclude that too, it is a one-line change in `mayReview` plus its tests; it was not requested.
 2. Piece 3 must pass the real `Access` (with `explicitScopeOf`) from the use case; any stub used in other tests needs the method.
 3. The earlier limitations (customised Principal copies need the opt-in, `candidate_custom` is a hint, no live-school report yet, operator-run opt-in) stand.
+
+> Superseded in part (Piece 3 revision after owner review): review itself, not only review management, now requires an explicit ALL-scope grant listed on a role. A School Admin's blanket access (`grantsAll`) no longer satisfies `mayReview`; see the Piece 3 implementation note. Earlier statements in this note that School Admin holds review implicitly describe the previous behaviour.

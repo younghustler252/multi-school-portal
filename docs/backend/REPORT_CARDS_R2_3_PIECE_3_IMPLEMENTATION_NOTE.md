@@ -11,9 +11,9 @@ Scope: GitHub issue #126 (authorised in its comment). Branch `feature/report-car
 | `POST /:id/review/return` | `report_cards.review` | `{ reason }` | submitted or under_review -> returned (under review: effective assignee only) |
 | `POST /:id/review/return-approved` | `report_cards.review` | `{ reason }` | approved, not released -> returned. Approval cancelled by an appended `invalidate`; revision kept as history; correction is revision N+1 through the normal lifecycle |
 | `POST /:id/review/reassign` | `report_cards.review_manage` | `{ reviewerUserId, reason }` | under_review only. Appends `reassign` plus a paired `claim` for the new reviewer; original claim untouched |
-| `POST /:id/review/submit` | `report_cards.generate` | `{}` | draft -> submitted. The caller becomes the submitter (`submittedById`); content is frozen and hashed |
-| `POST /:id/review/correct` | `report_cards.generate` | `{}` | returned, nothing open -> revision N+1 (origin `correction`, based on the returned one) as a draft |
-| `POST /:id/review/recall` | `report_cards.generate` | `{}` | submitted -> draft, by the submitter only, only while unclaimed |
+| `POST /:id/review/submit` | none (visibility, then generate, in the use case) | `{}` | draft -> submitted. The caller becomes the submitter (`submittedById`); content is frozen and hashed |
+| `POST /:id/review/correct` | none (as submit) | `{}` | returned, nothing open -> revision N+1 (origin `correction`, based on the returned one) as a draft |
+| `POST /:id/review/recall` | none (as submit) | `{}` | submitted -> draft, by the submitter only, only while unclaimed |
 | `POST /:id/review/clarify` | `report_cards.review` or `report_cards.generate` | `{ message }` | a message on the review record while submitted or under review; no status change |
 | `GET /:id/review/clarifications` | `report_cards.review` or `report_cards.generate` | none | the messages of the card across its revisions, oldest first |
 
@@ -27,25 +27,27 @@ Submit, correct, recall and clarify, and the clarification read path, were added
 
 Data: submit `{cardId, revisionId, revisionNumber, contentHash}`; correct `{cardId, revisionId, revisionNumber, basedOnRevisionId}`; recall `{cardId, revisionId}`; clarify `{cardId, revisionId, actionId}` (no message echoed); read `{cardId, clarifications: [{id, revisionId, revisionNumber, authorId, message, createdAt}]}`. `message` is trimmed, 1 to 2000 characters (`CLARIFICATION_MAX_LENGTH`), strict DTO. Submit, correct and recall take an empty body.
 
-Authorization, in this order, always server-side from the verified session:
+Authorization, always server-side from the verified session. After authentication and tenant resolution (401 / 403 cross-tenant / 404 unknown school, unchanged):
 
-1. Route guard (coarse). Staff persona is then required in the use case; families, students and any non-STAFF account get 403.
-2. submit, correct, recall: the card must be visible to the caller under their `report_cards.view` scope (otherwise 404, the card is not revealed), then `mayWorkOnClass`: `report_cards.generate` at ALL, or ASSIGNED as the class teacher of that class (otherwise 403 "class teacher"). BRANCH and OWN generate grants never qualify. The lifecycle service then decides state (409) and content (409 `REPORT_CARD_EMPTY`).
-3. recall additionally requires the caller to be the submitter of the open revision (403 `notSubmitter`; a reviewer, even an ALL-scope Principal, uses return instead). Under review is 409 `REPORT_CARD_ALREADY_CLAIMED`.
-4. correct is open to anyone who passes step 2, not only the original submitter. Strict separation is still enforced at claim and approve against whoever resubmits.
-5. clarify: an ALL-scope reviewer (`mayReview`) or the submitter of the open revision. BRANCH, ASSIGNED and OWN review grants and other generators get 403. 404 for an unknown card.
-6. read path: an ALL-scope reviewer, or an account that submitted any revision of the card. Everyone else gets the same 403 whether or not the card exists. Messages are not included in the card, list or history responses.
+1. **submit, correct, recall** have no route permission guard, so that the order is exactly 404, then 403, then 409:
+   1. Visibility: the card must be visible under the caller's `report_cards.view` scope, else 404. A caller with no view scope sees nothing, so existing and unknown cards both give the same 404. Families and students only ever see released cards of their own, so an unreleased card is 404 for them too.
+   2. Then 403: a non-STAFF account, a caller without `report_cards.generate`, or a caller who may not work on that class (`generate` at ALL, or ASSIGNED as the class teacher; BRANCH and OWN never qualify) is refused.
+   3. Then the lifecycle service decides state (409), content (409 `REPORT_CARD_EMPTY`) and, for recall, that the caller is the submitter (403 `notSubmitter`; under review is 409 `REPORT_CARD_ALREADY_CLAIMED`).
+2. **correct** is open to anyone who passes step 1, not only the original submitter (approved decision). Strict separation is still enforced at claim and approve against whoever resubmits.
+3. **clarify** and **clarifications** keep a coarse route guard (`report_cards.review` or `report_cards.generate`). The use case then allows an explicit ALL-scope reviewer, or the submitter of the open revision (the read path: an account that submitted any revision of the card). The lifecycle service decides this BEFORE it says anything about the card, so a caller who may not write gets the same 403 for an unknown card, a draft and a submitted card, and the read path answers 403 whether or not the card exists.
 
-A teacher of another class therefore sees 404 (the card is outside their view scope); 403 "class teacher" applies to someone who can view the card but may not work on its class (for example view ALL with generate ASSIGNED).
+**Review needs an explicit grant (owner review, PD-1).** `report_cards.review` is satisfied only by a role that lists it at ALL scope (`Access.explicitScopeOf`), exactly like `review_manage`. A School Admin's blanket access (`grantsAll`) satisfies neither. The Principal template holds both; a School Admin or any custom role gets review only if it is granted explicitly (for example with `report-cards:review-rollout --grant`). The same rule applies to reassignment targets (a blanket-access account is ineligible, 422) and to clarify. The rollout report now shows `review: implicit_not_authorised | explicit` for every full-access role. PD-1 itself is not redefined: it already said Principal by default and other roles only by grant.
 
-Files for the extension: `usecases/review-actions.usecases.ts` (`SubmitReviewUseCase`, `CorrectReviewUseCase`, `RecallReviewUseCase`, `ClarifyReviewUseCase`, `ListClarificationsUseCase`), controller, routes, container, `ClarifyReviewDto`, repository `clarificationsOf` and `hasSubmitted`, and `tests/report-cards/review-lifecycle-routes.http.db.test.ts` (33 tests). No schema, permission key, rollout or lifecycle-service change.
+A teacher of another class sees 404 (outside their view scope); 403 applies to someone who can view the card but holds no generate grant or may not work on its class (for example view ALL with generate ASSIGNED).
+
+Files for the extension: `usecases/review-actions.usecases.ts` (`SubmitReviewUseCase`, `CorrectReviewUseCase`, `RecallReviewUseCase`, `ClarifyReviewUseCase`, `ListClarificationsUseCase`), controller, routes, container, `ClarifyReviewDto`, repository `clarificationsOf` and `hasSubmitted`, and `tests/report-cards/review-lifecycle-routes.http.db.test.ts`. No schema or permission-key change.
 
 
 ## Authorization flow
 
 1. `authenticate`, `requireTenant`, `requirePermission(key)`: the verified session's `Access` is loaded per request from the tenant schema (never from the request). Key present at any scope passes this coarse guard only.
 2. The controller passes the actor (`req.auth.userId`) and `getAccess(req)` to the use case. Nothing about the actor comes from the body.
-3. The lifecycle service decides, inside its transaction: `mayReview` (STAFF persona, permission held, scope exactly ALL) for claim, approve, return and return-approved; `mayManageReviews` (STAFF persona, `report_cards.review_manage` listed on a role at ALL, `Access.explicitScopeOf`) for reassign. BRANCH, ASSIGNED and OWN grants and a School Admin's blanket access never satisfy reassignment. Approve and return from review also need the effective assignee; strict separation applies as before.
+3. The lifecycle service decides, inside its transaction: `mayReview` (STAFF persona, permission listed explicitly on a role at ALL scope; blanket access does not count) for claim, approve, return and return-approved; `mayManageReviews` (STAFF persona, `report_cards.review_manage` listed on a role at ALL, `Access.explicitScopeOf`) for reassign. BRANCH, ASSIGNED and OWN grants and a School Admin's blanket access never satisfy reassignment. Approve and return from review also need the effective assignee; strict separation applies as before.
 4. Reassign resolves the target on the server: authorise the actor first (so a refused caller cannot probe which accounts exist), look the account up as the STAFF membership of this school's tenant schema, require it active, invalidate any cached Access for that membership and load it fresh with `AccessService.load` (the same path a session uses). The service then requires: verified account, STAFF persona, review permission at ALL, not the current reviewer, not the submitter under strict separation. A missing, inactive, non-staff, cross-tenant or unverifiable account is `REPORT_CARD_REVIEWER_INELIGIBLE` (422) and writes nothing.
 
 ## Changed files
@@ -76,9 +78,15 @@ The service-level atomicity tests from Piece 1b still prove rollback when the au
 | `npm run check:db-budget` | exit 0, committed 448, headroom 24 |
 
 
-Scope extension, local: `review-lifecycle-routes.http.db.test.ts` 33 of 33 pass; focused review set (lifecycle, policy, permissions, both HTTP files) 128 of 128 pass; full suite 2590 tests, 552 suites, 2590 pass, 0 fail, 0 skipped (193.9 s); `tsc` exit 0; `check:db-budget` exit 0 (448, headroom 24). These supersede the table above for the final tree.
+Final tree after the owner-review revision, local: focused review set (lifecycle-routes HTTP, review-routes HTTP, lifecycle, policy, permissions, rollout) 153 of 153 pass; full suite 2600 tests, 554 suites, 2600 pass, 0 fail, 0 cancelled, 0 skipped (221.2 s); `tsc` exit 0; `check:db-budget` exit 0 (448, headroom 24). These supersede the table above.
 
 **CI: NOT RUN.** The workflow triggers only on pushes to `main` and `refactor/modules` and on pull requests, with no manual trigger, and no PR may be opened. Prisma generate and validate: not run, blocked (HTTP 403), not needed (no schema change). Nothing was run against a live tenant. The R0.2 fail-closed tenant migration gate is unproven and remains a hard production prerequisite.
+
+## Revision after owner review (two findings, plus self-review)
+
+1. **School Admin blanket access granted review** (fixed). `mayReview` and the reassignment-target check now use `explicitScopeOf`. Tests: policy (blanket refused, explicit ALL on another role accepted, BRANCH refused), service (claim, clarify and return refused with nothing written; allowed once review is listed), HTTP (every review route 403 for a School Admin, the same person with review on another role works and is a valid target, a blanket-access target is 422), rollout report values. Existing tests that assumed the old behaviour were changed, not removed.
+2. **404, 403, 409 order was not enforced for submit, correct and recall** (fixed). The generate route guard ran first. The guard is removed from those three routes (`loadAccess` only) and the use case resolves visibility first. HTTP tests: no-generate caller on visible cards of every state is 403, on unknown ids 404; no-view caller 404 for existing and unknown alike with an identical message; generator outside their view scope 404 in every state; family and student 404; 409 only after both checks; tenant isolation unchanged.
+3. **Found in self-review (fixed):** `clarify` ran its state checks before its authorization, so any generator or reviewer-without-ALL could tell an unknown card (404) from a draft (409) from a submitted one by probing. Authorization now comes first (service test and HTTP test added).
 
 ## Findings
 

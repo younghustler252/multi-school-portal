@@ -8,8 +8,8 @@
 | report_cards.publish_incomplete publish a card although some subjects are not published yet (ALL, sensitive). Needs report_cards.publish as well; the
 |                               override is explicit (allowMissing) and written to the audit log with the subjects that were missing.
 | report_cards.review           claim, approve or return a submitted report card revision, and return an approved one that is not released yet. ALL only: review is school-wide in R2.3
-|                               (PD-12), so there is no BRANCH or ASSIGNED meaning. Sensitive. Default: Principal.
-| report_cards.review_manage    reassign a revision under review to another eligible reviewer, with a reason. ALL only. Never implied by report_cards.review. Sensitive. Default: Principal.
+|                               (PD-12), so there is no BRANCH or ASSIGNED meaning. Must be listed on a role: a School Admin's blanket access does not carry it (PD-1). Sensitive. Default: Principal.
+| report_cards.review_manage    reassign a revision under review to another eligible reviewer, with a reason. ALL only. Never implied by report_cards.review or by blanket access. Sensitive. Default: Principal.
 | The PDF is part of report_cards.view (and needs the plan feature report_cards.pdf).
 */
 export const REPORT_CARD_PERMISSIONS = [

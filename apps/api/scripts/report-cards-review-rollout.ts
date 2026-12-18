@@ -35,7 +35,7 @@ async function main() {
 			const report = planRollout(await loadRolloutRoles(client), templates);
 			const lines = report.roles.filter(r => r.items.some(i => i.status !== "holds"));
 			console.log(`\n${school.name} (${school.schemaName}): ${report.roles.length} relevant role(s), ${report.allAccessRoles.length} with full access`);
-			for (const a of report.allAccessRoles) console.log(`   ${a.roleId}  ${a.role} [full access]: review=${a.review}, review_manage=${a.reviewManage}${a.reviewManage === "implicit_not_authorised" ? " (cannot reassign: list the permission on a role)" : ""}`);
+			for (const a of report.allAccessRoles) console.log(`   ${a.roleId}  ${a.role} [full access]: review=${a.review}${a.review === "implicit_not_authorised" ? " (cannot review: list the permission on a role)" : ""}, review_manage=${a.reviewManage}${a.reviewManage === "implicit_not_authorised" ? " (cannot reassign: list the permission on a role)" : ""}`);
 			for (const r of lines) console.log(`   ${r.roleId}  ${r.role}${r.customised ? " [customised]" : ""}: ${r.items.map(i => `${i.key}=${i.status}`).join(", ")}`);
 			for (const [kind, list] of [["grant", mine(grants)], ["revoke", mine(revokes)]] as Array<[RolloutOpKind, typeof grants]>) {
 				if (!list.length) continue;
