@@ -1,6 +1,6 @@
 # Analytics Testing Strategy and Acceptance Cases
 
-> **Status:** Draft for review, written before implementation. Nothing here has been run.
+> **Status:** Executed for Parts 1, 2 and 3. Sections 2 to 5 are the acceptance cases and strategy; sections 6, 7 and 8 record what was actually run for each part and what it returned. Stage 4 (Platform Analytics) has no tests because it is not built.
 > **Rule:** a test is reported as passed only if it was executed. Anything not run is listed as not run, with the reason, in the PR description (CONTRIBUTING rule 4).
 
 ## 1. Framework and layout
@@ -198,11 +198,14 @@ Revocations: 0 role(s) would lose named permissions.
 
 ## 8. Part 3 results
 
-Full API suite on the Part 3 branch (PostgreSQL 16 and Redis, real tenant schemas): **2,561 tests, 2,561 passed, 0 failed, 0 skipped, 0 cancelled** (2,492 on `analytics-module` after Part 2; +69). `tsc --noEmit` is clean for the API and the web app, `check:db-budget` is satisfied, web lint has 0 errors.
+**Local run** of the full API suite on the Part 3 branch (PostgreSQL 16 and Redis, real tenant schemas): **2,581 tests, 2,581 passed, 0 failed, 0 skipped, 0 cancelled** (2,492 on the Part 2 branch; +89). `tsc --noEmit` is clean for the API and the web app, `check:db-budget` is satisfied, web lint has 0 errors.
+
+**CI.** CI run #515 (head `e7309b4`) completed successfully: `api` (typecheck, connection budget, API tests including the PostgreSQL-backed suites), `web`, `audit` and GitGuardian all passed. The CI job log, not this document, is the record of CI's own test total: it was not retrievable from the environment this was written in, so no CI count is stated here. The counts above are the local run and are labelled as such.
 
 New files (all in `apps/api/tests/analytics/`):
-- `advanced-analytics.db.test.ts` (27 tests, real database): academics (published and locked only, scope, class and subject breakdown, lookback, trend), finance (journal-date basis, received/reversed/refunded, weekly tiling, outstanding, collection rate) and every export checked against its JSON report.
+- `advanced-analytics.db.test.ts` (27 tests, real database): academics (published and locked only, scope, class and subject breakdown, lookback, trend), finance (journal-date basis, received/reversed/refunded, weekly tiling, outstanding, collection rate) and the export access, audit-log, formula-defusing and plan-limit cases. Source-report parity for all eight export keys is in `advanced-analytics.export.db.test.ts` below.
 - `advanced-analytics.rules.db.test.ts` (14; the last two are the PR #127 P2 regression: a confirmed payment with an active allocation whose journal is later reversed in the ledger is out of the collection-rate numerator while received and reversed keep their journal dates): the scale frozen on the sheet beats today's grading configuration; a grade missing from the frozen scale is reported, not guessed; adjacent terms never leak; empty results; exact kobo above 2^53; nothing invoiced; a school with no data; and a **drift guard** that reads the payments module's source to pin the journal shapes analytics depends on.
+- `advanced-analytics.export.db.test.ts` (20, real database, PR #127 review): a seeded two-branch school (enrolments, staff joins, attendance, academics, finance with a reversal). For **each of the eight export keys** the CSV header, every row, the period and time-zone metadata, the applied filters and branch scope (read back from the audit entry) and the data-quality codes are compared with rows built from the source JSON report, for an all-access admin and (for the six scoped keys) a branch-scoped person; plus hand-checked values, an admin `branchId` filter, a branch person who cannot widen to another branch, the same error on export and report for a person without the report's permissions, and refusal of branch-scoped finance and of `branchId` on both finance exports. Mutation-checked: pointing `staff-trend` at the enrolments report, or swapping a `finance-collections` column, fails four of them.
 - `advanced-analytics.http.test.ts` (14, real Express app): permissions, plan gates, tenant isolation, the CSV headers, the refusal of `branchId` on finance, 401s, and the export limiter (10 per user per minute, then 429 `RATE_LIMITED`; refused requests do not spend the budget).
 - `analytics-export.unit.test.ts` (9, no database): unknown key, finance `branchId`, incomplete trend refused, row limit, RFC 4180 quoting and formula defusing, exact money, audit entry.
 - `advanced.unit.test.ts`: pure helpers.
