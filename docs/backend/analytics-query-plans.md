@@ -56,7 +56,7 @@ Measured on PostgreSQL 16 with `EXPLAIN (ANALYZE, BUFFERS)` on a local fixture: 
 | finance reversed (both forms) | 23 ms | `JournalEntry_sourceType_sourceId_idx` and the date index, then primary-key lookups |
 | finance refunded | 6.5 ms | date index, hash join to refunds |
 | finance invoiced (one month) | 41 ms | parallel sequential scan of `FeeInvoice` (no index on `issueDate`) |
-| finance collection cohort | 103 ms | one scan of the month's invoices, then `PaymentAllocation_invoiceId_idx` per invoice. The first form (a grouped subquery over all allocations) took 290 ms and read every allocation; it was replaced |
+| finance collection cohort | 96 to 100 ms (warm, three runs) | one scan of the month's invoices, then `PaymentAllocation_invoiceId_idx` and the payment's primary key per invoice, then an index-backed anti join on `JournalEntry_reversalOfId_key` (the PR #127 P2 fix: allocations of a payment whose journal was reversed in the ledger are not collected). Measured with 2,001 ledger reversals in the fixture; without the exclusion the same query took about 77 ms. The first form (a grouped subquery over all allocations) took 290 ms and read every allocation; it was replaced. A cold-cache first run of the new form took 3.4 s once and is not representative |
 | finance outstanding now | 12 ms | `FeeInvoice_status_dueDate_idx` |
 | academics grades by class-subject and grade | 124 ms | parallel scan of `Grade` joined to the 400 sheets |
 | attendance by branch, new form (all branches in one grouped read) | 257 ms | parallel scan of `Attendance`, hash join to `Class` |

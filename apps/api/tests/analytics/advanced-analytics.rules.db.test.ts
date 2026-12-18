@@ -152,6 +152,57 @@ describe("Part 3 rules (real database)", { skip: dbTestsEnabled ? false : skipRe
     });
 });
 
+/* PR #127 review finding (P2): a confirmed payment keeps status CONFIRMED and its invoice allocation stays active when its journal is
+   reversed in the LEDGER (sourceType REVERSAL, reversalOfId = the payment's journal). The collection rate must not count that money as
+   collected, while the received / reversed journal-date totals still show both events on their own days. */
+describe("collection rate excludes allocations of a payment whose journal was reversed in the ledger (PR #127 P2)", { skip: dbTestsEnabled ? false : skipReason }, () => {
+    let s: TestSchool;
+    const SEPT = { from: "2026-09-01", to: "2026-10-01" };
+    const financeOf = async (query: Record<string, unknown>) => s.run(async () => { const b = build(); const g = everything(); return b.finance.execute(g, await b.gate.authorize(g, s.schoolId, "finance"), query, NOW); });
+
+    before(async () => {
+        s = await createTestSchool();
+        await s.run(async () => {
+            const d = db(); const main = await mainBranchId(d);
+            await d.student.create({ data: { id: "l1", firstName: "L", lastName: "One", branchId: main } });
+            // one invoice of 150,000, fully paid on paper by two allocations: lx 100,000 (later reversed in the ledger) and ly 50,000 (untouched)
+            await d.feeInvoice.create({ data: { id: "li1", studentId: "l1", status: "paid", invoiceNumber: "INV-li1", issueDate: new Date("2026-09-02T00:00:00Z"), subtotalKobo: 150000n, totalKobo: 150000n, paidKobo: 150000n, balanceKobo: 0n } });
+            const acct = (await d.ledgerAccount.create({ data: { code: "1010", name: "Bank", type: "ASSET", isMoneyAccount: true } })).id;
+            const other = (await d.ledgerAccount.create({ data: { code: "1200", name: "Fees receivable", type: "ASSET" } })).id;
+            const period = (await d.financePeriod.create({ data: { name: "2026", startDate: new Date("2026-01-01"), endDate: new Date("2026-12-31") } })).id;
+            let n = 0;
+            const journal = async (day: string, extra: Record<string, unknown>, amount: bigint) => (await d.journalEntry.create({ data: { number: `J-${++n}`, entryDate: new Date(`${day}T00:00:00Z`), periodId: period, description: "t", purpose: "T", idempotencyKey: `k-${n}`, totalKobo: amount,
+                lines: { create: [{ lineNumber: 1, ledgerAccountId: acct, debitKobo: amount }, { lineNumber: 2, ledgerAccountId: other, creditKobo: amount }] }, ...extra } })).id;
+            for (const [id, day, amount] of [["lx", "2026-09-02", 100000n], ["ly", "2026-09-04", 50000n]] as const) {
+                const jid = await journal(day, { sourceType: "PAYMENT", purpose: "CONFIRM", sourceId: id }, amount);
+                await d.payment.create({ data: { id, method: "cash", amountKobo: amount, accountId: acct, status: "CONFIRMED", journalId: jid, paidAt: new Date(`${day}T00:00:00Z`) } });
+                await d.paymentAllocation.create({ data: { paymentId: id, invoiceId: "li1", studentId: "l1", amountKobo: amount } });          // active: reversedAt stays null
+            }
+            // the ledger reversal of lx's own journal, posted 20 Sept: lx stays CONFIRMED and its allocation stays active
+            const lx = (await d.payment.findUnique({ where: { id: "lx" } }))!;
+            await journal("2026-09-20", { sourceType: "REVERSAL", purpose: "REVERSE", reversalOfId: lx.journalId, sourceId: lx.journalId }, 100000n);
+        });
+    });
+    after(async () => { await s.drop(); });
+
+    it("the numerator leaves out the allocation of the ledger-reversed payment; the denominator is unchanged", async () => {
+        const r = await financeOf(SEPT);
+        assert.deepEqual([r.collectionRate.invoicedKobo, r.collectionRate.collectedKobo, r.collectionRate.value], ["150000", "50000", 33.3]);   // not 150,000 / 100%
+    });
+
+    it("received and reversed keep their own journal dates and the net is the books' figure", async () => {
+        const r = await financeOf(SEPT);
+        assert.deepEqual([r.received.grossKobo, r.received.paymentCount], ["150000", 2]);              // lx on 2 Sept and ly on 4 Sept, as booked
+        assert.deepEqual([r.reversals.totalKobo, r.reversals.count], ["100000", 1]);                   // the ledger reversal on 20 Sept
+        assert.equal(r.netReceivedKobo, "50000");
+        // before the reversal date the books still show lx as received and not yet reversed ...
+        const early = await financeOf({ from: "2026-09-01", to: "2026-09-15" });
+        assert.deepEqual([early.received.grossKobo, early.reversals.totalKobo, early.netReceivedKobo], ["150000", "0", "150000"]);
+        // ... while the collection rate is "paid against these invoices as of now", so it already leaves the reversed payment out
+        assert.equal(early.collectionRate.collectedKobo, "50000");
+    });
+});
+
 /* The finance queries read the journals the payments module writes. These guard against the two modules drifting apart: if the
    payments module changed how it posts a confirmation, a reversal or a refund payout, analytics would silently stop counting it. */
 describe("finance analytics reads the journal shapes the payments module writes (drift guard)", () => {

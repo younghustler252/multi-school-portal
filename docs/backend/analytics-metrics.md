@@ -94,7 +94,7 @@ Reporting timezone: `PlatformSettings.defaultTimezone` (currently `Africa/Lagos`
 - Reversed: the journal that reverses a payment (`PAYMENT`/`REVERSE`, or a ledger `REVERSAL` of the payment's journal), on the day it is posted.
 - Refunded: `PAID` refunds, on their journal date.
 - Net received = received - reversed - refunded (can be negative in a period).
-- Collection rate = collected / invoiced, for invoices issued in the period (collected = active allocations of confirmed payments, as of now); null with `nothing_invoiced` when nothing was invoiced.
+- Collection rate = collected / invoiced, for invoices issued in the period (collected = active allocations of confirmed payments whose confirmation journal has not been reversed, as of now; a ledger reversal of a payment's journal leaves the payment `CONFIRMED` and its allocation active, so the reversal journal itself excludes it; received and reversed keep their own journal dates); null with `nothing_invoiced` when nothing was invoiced.
 - Outstanding: open balance right now on `unpaid` and `partial` invoices.
 
 **Exports** write a report's table as CSV; the figures are the report's, not recomputed. Column labels carry the basis (for example "Received (journal date)").

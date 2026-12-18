@@ -198,11 +198,11 @@ Revocations: 0 role(s) would lose named permissions.
 
 ## 8. Part 3 results
 
-Full API suite on the Part 3 branch (PostgreSQL 16 and Redis, real tenant schemas): **2,559 tests, 2,559 passed, 0 failed, 0 skipped, 0 cancelled** (2,492 on `analytics-module` after Part 2; +67). `tsc --noEmit` is clean for the API and the web app, `check:db-budget` is satisfied, web lint has 0 errors.
+Full API suite on the Part 3 branch (PostgreSQL 16 and Redis, real tenant schemas): **2,561 tests, 2,561 passed, 0 failed, 0 skipped, 0 cancelled** (2,492 on `analytics-module` after Part 2; +69). `tsc --noEmit` is clean for the API and the web app, `check:db-budget` is satisfied, web lint has 0 errors.
 
 New files (all in `apps/api/tests/analytics/`):
 - `advanced-analytics.db.test.ts` (27 tests, real database): academics (published and locked only, scope, class and subject breakdown, lookback, trend), finance (journal-date basis, received/reversed/refunded, weekly tiling, outstanding, collection rate) and every export checked against its JSON report.
-- `advanced-analytics.rules.db.test.ts` (12): the scale frozen on the sheet beats today's grading configuration; a grade missing from the frozen scale is reported, not guessed; adjacent terms never leak; empty results; exact kobo above 2^53; nothing invoiced; a school with no data; and a **drift guard** that reads the payments module's source to pin the journal shapes analytics depends on.
+- `advanced-analytics.rules.db.test.ts` (14; the last two are the PR #127 P2 regression: a confirmed payment with an active allocation whose journal is later reversed in the ledger is out of the collection-rate numerator while received and reversed keep their journal dates): the scale frozen on the sheet beats today's grading configuration; a grade missing from the frozen scale is reported, not guessed; adjacent terms never leak; empty results; exact kobo above 2^53; nothing invoiced; a school with no data; and a **drift guard** that reads the payments module's source to pin the journal shapes analytics depends on.
 - `advanced-analytics.http.test.ts` (14, real Express app): permissions, plan gates, tenant isolation, the CSV headers, the refusal of `branchId` on finance, 401s, and the export limiter (10 per user per minute, then 429 `RATE_LIMITED`; refused requests do not spend the budget).
 - `analytics-export.unit.test.ts` (9, no database): unknown key, finance `branchId`, incomplete trend refused, row limit, RFC 4180 quoting and formula defusing, exact money, audit entry.
 - `advanced.unit.test.ts`: pure helpers.

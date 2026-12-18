@@ -36,6 +36,10 @@ export class AnalyticsFinanceRepositoryImpl implements AnalyticsFinanceRepositor
     }
 
     async cohortCollection(from: string, to: string) {
+        // Collected = active allocations of CONFIRMED payments whose confirmation journal has NOT been reversed. The payments module marks its own
+        // reversals (status REVERSED, allocations reversed), but a ledger reversal of the payment's journal leaves the payment CONFIRMED and the
+        // allocation active, so it is excluded here by the reversal journal itself. This is "as of now", like the rest of the collection rate; the
+        // received / reversed totals are unaffected and keep their journal dates.
         // LATERAL: look up the allocations of only THIS period's invoices through PaymentAllocation_invoiceId_idx, so the cost follows
         // the month's invoices, not every allocation ever made (the grouped-subquery form read them all; see analytics-query-plans.md).
         const rows = await this.db.$queryRaw<Array<{ invoiced: string; collected: string }>>`
@@ -43,7 +47,8 @@ export class AnalyticsFinanceRepositoryImpl implements AnalyticsFinanceRepositor
               FROM "FeeInvoice" i
               LEFT JOIN LATERAL (SELECT SUM(a."amountKobo") AS collected
                                    FROM "PaymentAllocation" a JOIN "Payment" p ON p.id = a."paymentId"
-                                  WHERE a."invoiceId" = i.id AND a."reversedAt" IS NULL AND p.status = 'CONFIRMED') c ON TRUE
+                                  WHERE a."invoiceId" = i.id AND a."reversedAt" IS NULL AND p.status = 'CONFIRMED'
+                                    AND NOT EXISTS (SELECT 1 FROM "JournalEntry" r WHERE r."sourceType" = 'REVERSAL' AND r."reversalOfId" = p."journalId")) c ON TRUE
              WHERE i.status IN ('unpaid','partial','paid') AND i."issueDate" >= ${from}::date AND i."issueDate" < ${to}::date`;
         return { invoicedKobo: BIG(rows[0]?.invoiced), collectedKobo: BIG(rows[0]?.collected) };
     }
