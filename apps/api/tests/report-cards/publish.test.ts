@@ -5,7 +5,7 @@ import { PublishReportCardsUseCase, UnpublishReportCardsUseCase } from "../../sr
 import { UpdateRemarksUseCase } from "../../src/modules/report-cards/usecases/update-remarks.usecase";
 import { ReportCardNotifier } from "../../src/modules/report-cards/services/report-card-notifier.service";
 import { PublishDto, UnpublishDto, RemarksDto } from "../../src/modules/report-cards/dtos/report-card.dto";
-import { admin, classTeacher, access, fakeRepo, worldWith, pub, auditLog, lifecycleOf } from "./helpers";
+import { admin, classTeacher, access, fakeRepo, worldWith, pub, auditLog, lifecycleOf, approveCards, reviewerAccess } from "./helpers";
 
 const NOW = new Date("2026-10-05T09:00:00Z");
 const allPublished = () => worldWith(
@@ -17,10 +17,12 @@ const partial = () => worldWith(
     { sm: { a: [30, 50], b: [20, 40], c: [10, 20] } },
 );
 
-async function setup(world = allPublished(), notifier?: any) {
+/** Cards are generated and then, unless `approve` is false, submitted, reviewed and approved: release needs approved revisions. */
+async function setup(world = allPublished(), notifier?: any, approve = true) {
     const { repo, rows, builder } = fakeRepo(world); const a = auditLog();
     const lc = lifecycleOf({ repo, rows, builder } as any, a.svc);
     await new GenerateReportCardsUseCase({ reportCardsRepository: repo, reportCardBuilder: builder, reportCardLifecycleService: lc.lifecycle, auditService: a.svc }, w => w()).execute({ classId: "c1" }, "sch", admin(), { userId: "u1" }, NOW);
+    if (approve) await approveCards(lc.lifecycle, rows.map(x => x.id));
     const sent: any[] = [];
     const n = notifier ?? { notifyPublished: async (_s: string, _u: string, cards: any[]) => { sent.push(...cards); return { told: cards.map(c => c.id), created: cards.length, duplicates: 0 }; } };
     const deps = { reportCardsRepository: repo, reportCardReleaseService: lc.release, reportCardLifecycleService: lc.lifecycle, reportCardNotifier: n, auditService: a.svc };
@@ -83,10 +85,12 @@ test("a class is released as a whole (PD-3): asking for only some of its cards r
 });
 
 test("one stale card holds back the whole class, and says which", async () => {
-    const s = await setup(partial());
+    const s = await setup(partial(), undefined, false);
+    await approveCards(s.lc.lifecycle, s.rows.filter(x => x.studentId === "c").map(x => x.id));
     s.world.subjects[1].sheet = pub("se", "published", "2026-10-02T10:00:00Z");
     s.world.scores.se = { a: [30, 30], b: [30, 30], c: [30, 30] };
     await new GenerateReportCardsUseCase({ reportCardsRepository: s.repo, reportCardBuilder: s.builder, reportCardLifecycleService: s.lc.lifecycle, auditService: auditLog().svc }, w => w()).execute({ classId: "c1", studentIds: ["a", "b"] }, "sch", admin(), { userId: "u1" }, NOW);
+    await approveCards(s.lc.lifecycle, s.rows.filter(x => x.studentId !== "c").map(x => x.id));
     const r = await s.pubUc.execute({ ids: s.rows.map(x => x.id), allowMissing: true }, "sch", admin(), { userId: "p1" }, NOW);
     assert.equal(r.published, 0);
     const by = Object.fromEntries(r.results.map(x => [s.rows.find(y => y.id === x.id)!.studentId, x.reason]));
@@ -123,7 +127,7 @@ test("taking back returns cards to draft, hides them and keeps the reason; remar
 });
 
 test("remarks: the class teacher writes the teacher remark, only the principal permission writes the principal remark; blank clears", async () => {
-    const s = await setup();
+    const s = await setup(allPublished(), undefined, false);
     const id = s.rows[0].id;
     await s.remarksUc.execute(id, { teacherRemark: "  Works hard  " }, "sch", classTeacher("t1"), { userId: "u" });
     assert.equal(s.rows[0].teacherRemark, "Works hard");
@@ -190,4 +194,18 @@ test("an override is audited with the subjects that were missing", async () => {
     const log = s.audit.at(-1).newValue;
     assert.equal(log.incompleteOverride, true);
     assert.ok(log.overridden.length > 0 && log.overridden[0].missing.length > 0);
+});
+
+test("a card that has not been approved is refused with a stable reason and nothing is written: draft, submitted and under review", async () => {
+    const s = await setup(allPublished(), undefined, false);
+    const [d, sub, rev] = s.rows.map(x => x.id);
+    await s.lc.lifecycle.submit({ cardId: sub, actor: { userId: "preparer-1" }, now: NOW });
+    await s.lc.lifecycle.submit({ cardId: rev, actor: { userId: "preparer-1" }, now: NOW });
+    await s.lc.lifecycle.claim({ cardId: rev, actor: { userId: "reviewer-1" }, access: reviewerAccess(), now: NOW });
+    const r = await s.pubUc.execute({ ids: [d, sub, rev] }, "sch", admin(), { userId: "p1" }, NOW);
+    assert.equal(r.published, 0);
+    assert.deepEqual(r.results.map(x => [x.ok, x.reason]), [[false, "not_approved"], [false, "not_approved"], [false, "not_approved"]]);
+    assert.match(r.results[0].detail![0], /draft/); assert.match(r.results[1].detail![0], /submitted/); assert.match(r.results[2].detail![0], /under_review/);
+    assert.ok(s.rows.every(x => x.status === "draft" && !x.releasedRevisionId));
+    assert.equal(s.lc.releases.length, 0); assert.equal(s.sent.length, 0);
 });

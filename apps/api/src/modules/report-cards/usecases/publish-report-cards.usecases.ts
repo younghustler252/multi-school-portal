@@ -17,11 +17,11 @@ interface Dependencies {
 export type { CardOutcome };
 
 /*
-| PUBLISH report cards (report_cards.publish). TEMPORARY direct release: see ReportCardReleaseService.
+| PUBLISH report cards (report_cards.publish). Only an approved revision is released: see ReportCardReleaseService.
 |  - a class/term goes out as a whole (all-required): if one student's card is missing or not ready, none of that class/term is published
-|  - only a DRAFT revision built from the sheets AS THEY ARE NOW can go out: a card that has gone stale must be generated again first
+|  - only an APPROVED revision with an effective approval (not invalidated by a later return) and sources that are still fresh can be released; a draft, submitted, under review or returned card is refused as not_approved, and a card whose sources changed since approval must be returned for correction and approved again
 |  - a card with no scored subject cannot be published; with subjects still unpublished it needs allowMissing AND report_cards.publish_incomplete (audited with the missing subjects)
-|  - publishing freezes the revision (its content never changes again), shows it to the student and guardians, and tells the guardians
+|  - releasing keeps the approved revision's content frozen (it never changes again), shows it to the student and guardians, and tells the guardians
 |  - the answer lists each card
 */
 export class PublishReportCardsUseCase {

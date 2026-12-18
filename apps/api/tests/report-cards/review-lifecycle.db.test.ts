@@ -7,7 +7,7 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { createTestSchool, dbTestsEnabled, mainBranchId, skipReason, TestSchool } from "../helpers/test-database";
-import { access, admin, auditLog, BANDS, fakeRepo, pub, worldWith } from "./helpers";
+import { access, admin, approveCards, auditLog, BANDS, fakeRepo, pub, worldWith } from "./helpers";
 import { ReportCardsRepository } from "../../src/modules/report-cards/repositories/report-cards.repository";
 import { ReportCardRevisionsRepository } from "../../src/modules/report-cards/repositories/report-card-revisions.repository";
 import { ReportCardBuilder } from "../../src/modules/report-cards/services/report-card-builder.service";
@@ -399,11 +399,13 @@ describe("report card review lifecycle (real database)", { skip: dbTestsEnabled 
 		assert.equal(JSON.stringify([await revisions(id), await actions(id), await card("a")]), was);
 		const ids = (await run(() => db().reportCard.findMany({ select: { id: true } }))).map((c: any) => c.id);
 		const gate = await run(() => t.publish.execute({ ids }, "sch", admin(), { userId: "pub" }, T(5)));
-		assert.equal(gate.published, 0, "an approved revision is not released by the legacy route before piece 4");
+		assert.equal(gate.published, 0, "a class is released as a whole: the approved card alone is not enough while the rest of the class is still in draft");
+		assert.equal(gate.results.find((r: any) => r.id === id)!.reason, "class_not_ready");
 		assert.equal(JSON.stringify([await revisions(id), await actions(id), await card("a")]), was);
 		await db_clean();
 		await gen();
 		const fresh = (await run(() => db().reportCard.findMany({ select: { id: true } }))).map((c: any) => c.id);
+		await run(() => approveCards(t.lifecycle, fresh, { now: T(4) }));
 		const pub = await run(() => t.publish.execute({ ids: fresh }, "sch", admin(), { userId: "pub" }, T(5)));
 		assert.equal(pub.published, 3, JSON.stringify(pub.results));
 		const rel = (await card("a")).id;
@@ -649,5 +651,67 @@ describe("report card review lifecycle (real database)", { skip: dbTestsEnabled 
 		await run(() => t.lifecycle.clarify({ cardId: id, message: "from the submitter, any access", actor: ALICE, access: narrow("OWN"), now: T(4) }));
 		await run(() => t.lifecycle.clarify({ cardId: id, message: "from an ALL reviewer", actor: { userId: "narrow" }, access: staff("narrow", ["report_cards.view", "report_cards.review"], { scopes: { "report_cards.review": "ALL" } }), now: T(5) }));
 		assert.equal((await actions(id)).filter((a: any) => a.action === "clarify").length, 2);
+	});
+
+	it("approved-only release: an unapproved or invalidated revision is refused through the use case and the lifecycle service, and nothing is written", async () => {
+		await gen(); const a = await card("a"), b = await card("b");
+		const snapshot = async () => JSON.stringify([await revisions(a.id), await actions(a.id), await run(() => db().reportRelease.count())]);
+		const before = await snapshot();
+		for (const stage of ["draft", "submitted", "under_review"] as const) {
+			if (stage === "submitted") await run(() => t.lifecycle.submit({ cardId: a.id, actor: ALICE, now: T(1) }));
+			if (stage === "under_review") await run(() => t.lifecycle.claim({ cardId: a.id, actor: BOB, access: reviewer(), now: T(2) }));
+			const res = await run(() => t.publish.execute({ ids: [a.id] }, "sch", admin(), { userId: "pub" }, T(5)));
+			assert.equal(res.published, 0);
+			assert.equal(res.results.find((r: any) => r.id === a.id)?.reason, "not_approved");
+			assert.equal(await run(() => db().reportRelease.count()), 0);
+			if (stage === "draft") assert.equal(await snapshot(), before);
+		}
+		assert.equal((await card("a")).releasedRevisionId, null);
+		assert.equal((await card("b")).releasedRevisionId, null);
+		void b;
+	});
+
+	it("approved-only release: a return after approval invalidates it, and a content hash that no longer matches is refused", async () => {
+		await gen(); const a = await card("a");
+		await run(() => approveCards(t.lifecycle, [a.id], { now: T(1) }));
+		await run(() => t.lifecycle.returnForCorrection({ cardId: a.id, reason: "wrong remark", actor: { userId: "r1" }, access: reviewer(), now: T(2), from: ["approved"] }));
+		const res = await run(() => t.publish.execute({ ids: [a.id] }, "sch", admin(), { userId: "pub" }, T(5)));
+		assert.equal(res.published, 0);
+		assert.equal(res.results.find((r: any) => r.id === a.id)?.reason, "not_approved");
+		assert.equal((await card("a")).releasedRevisionId, null);
+	});
+
+	it("approved-only release: strict separation blocks the submitter releasing their own revision; the default allows it and records a self_release flag", async () => {
+		const ids = async () => (await Promise.all(["a", "b", "c"].map(card))).map((c: any) => c.id as string);
+		strict = true; await gen(); let all = await ids();
+		await run(() => approveCards(t.lifecycle, all, { submitter: "pub", now: T(1) }));
+		const blocked = await run(() => t.publish.execute({ ids: all }, "sch", admin(), { userId: "pub" }, T(5)));
+		assert.equal(blocked.published, 0);
+		assert.ok(blocked.results.every((r: any) => r.reason === "separation_of_duties"), JSON.stringify(blocked.results));
+		assert.equal((await card("a")).releasedRevisionId, null);
+		assert.equal((await revisions(all[0]))[0].status, "approved");
+		const other = await run(() => t.publish.execute({ ids: all }, "sch", admin(), { userId: "someone-else" }, T(6)));
+		assert.equal(other.published, 3);
+		assert.ok(!JSON.stringify(audit.entries).includes("self_release"));
+
+		await db_clean(); strict = false; audit = auditLog(); t = wire(); await gen(); all = await ids();
+		await run(() => approveCards(t.lifecycle, all, { submitter: "pub", now: T(1) }));
+		const ok = await run(() => t.publish.execute({ ids: all }, "sch", admin(), { userId: "pub" }, T(5)));
+		assert.equal(ok.published, 3);
+		assert.ok(JSON.stringify(audit.entries).includes("self_release"));
+		assert.ok(audit.entries.some(e => e.action === "report_cards.revisions_released" && JSON.stringify(e).includes("selfReleased")));
+	});
+
+	it("approved-only release: a failing audit write rolls the whole release back and leaves the revision approved", async () => {
+		await gen(); const a = await card("a");
+		await run(() => approveCards(t.lifecycle, [a.id], { now: T(1) }));
+		failAuditOn = "report_cards.revisions_released";
+		await run(() => t.publish.execute({ ids: [a.id] }, "sch", admin(), { userId: "pub" }, T(5))).catch(() => undefined);
+		failAuditOn = null;
+		const [rev] = await revisions(a.id);
+		assert.equal(rev.status, "approved");
+		assert.equal((await card("a")).releasedRevisionId, null);
+		assert.equal(await run(() => db().reportRelease.count()), 0);
+		assert.equal((await names(a.id)).includes("release"), false);
 	});
 });

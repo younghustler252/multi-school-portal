@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { REVISION_STATUSES, assertMove, canMove, isOpenStatus, requireReason } from "../../src/modules/report-cards/domain/revision-lifecycle";
 
 const LEGAL: Record<string, string[]> = {
-	draft: ["submitted", "released", "discarded"],
+	draft: ["submitted", "discarded"],
 	submitted: ["under_review", "returned", "draft"],
 	under_review: ["returned", "approved"],
 	returned: [],
@@ -28,7 +28,8 @@ describe("revision lifecycle transitions", () => {
 
 	it("an illegal move throws the lifecycle error code", () => {
 		assert.throws(() => assertMove("withdrawn", "released"), (e: any) => e.code === "REPORT_CARD_ILLEGAL_TRANSITION");
-		assert.doesNotThrow(() => assertMove("draft", "released"));
+		assert.throws(() => assertMove("draft", "released"), (e: any) => e.code === "REPORT_CARD_ILLEGAL_TRANSITION", "there is no direct draft release");
+		assert.doesNotThrow(() => assertMove("approved", "released"));
 	});
 
 	it("a reason must be non-empty after trimming", () => {

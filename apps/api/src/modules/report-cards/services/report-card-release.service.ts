@@ -7,6 +7,8 @@ import type { ReportCardLifecycleService, Actor, TxRunner } from "./report-card-
 import { CardSnapshot, isLegacyFingerprint, isVisibleCard, publishBlockers, staleness } from "../domain/report-card.policy";
 import { reportCardErrors } from "../domain/report-cards.errors";
 import { snapshotOf } from "../repositories/card-table";
+import { effectiveApprovals, isSelfReview } from "../domain/review-policy";
+import { contentHashOf } from "./report-card-lifecycle.service";
 
 interface Dependencies {
 	reportCardsRepository: ReportCardsRepository; reportCardRevisionsRepository: ReportCardRevisionsRepository;
@@ -19,8 +21,10 @@ export interface ReleaseResult { outcomes: CardOutcome[]; released: ReleasedRef[
 
 /*
 | THE RELEASE SERVICE: the one way a report card revision becomes visible to families (the publish route and any internal caller use it).
-| TEMPORARY COMPATIBILITY (pending the R2.3 Report Desk): an authorised publisher releases a ready draft directly. The real publisher and
-| time are recorded; no submit, review or approval is invented.
+| APPROVED ONLY (R2.3 piece 4): only a revision that completed submit, review and approval, whose approval is still in force and whose content still
+| matches what was approved, can be released. A draft, submitted, under-review or returned revision is refused with reason "not_approved" and nothing
+| is written. With strict separation (PD-4) the submitter cannot release their own revision; by default they can and it is flagged in the audit trail.
+| Every check is made again inside the lifecycle transaction (releaseApproved), after the card rows are locked.
 |
 | ALL-REQUIRED PER CLASS AND TERM (PD-3). A class/term is released as a whole or not at all. The required set is every student on the
 | class list: each must have a report card that is either (a) in this request and ready, or (b) already released with nothing pending.
@@ -43,6 +47,7 @@ export class ReportCardReleaseService {
 		return this.tx(async () => {
 			const revs = this.d.reportCardRevisionsRepository, repo = this.d.reportCardsRepository;
 			const ids = [...new Set(input.ids)];
+			const strict = await this.d.reportCardLifecycleService.strictSeparation();
 			await revs.lockSourcesForRelease(ids);   // first statement: nothing is read before the sources are locked
 			const rows = await revs.cardStates({ id: { in: ids } });
 			const by = new Map(rows.map(r => [r.id, r]));
@@ -59,7 +64,7 @@ export class ReportCardReleaseService {
 			for (const id of ids) {
 				const row = by.get(id);
 				if (!row) { outcome.set(id, { id, ok: false, reason: "not_found" }); continue; }
-				const own = await this.ownReason(row, input.allowMissing, prints);
+				const own = await this.ownReason(row, input.allowMissing, prints, input.actor, strict);
 				if (own) { outcome.set(id, { id, ok: false, ...own }); if (own.reason === "already_published") continue; }
 				if (!row.classId) continue;
 				const key = `${row.classId}:${row.termId}`;
@@ -97,7 +102,7 @@ export class ReportCardReleaseService {
 					const snap = snapshotOf({ snapshot: by.get(id)!.openRevision!.snapshot })!;
 					return { cardId: id, snap, missing: snap.result.missing.map(m => m.subjectName) };
 				});
-				const done = await this.d.reportCardLifecycleService.releaseDrafts({
+				const done = await this.d.reportCardLifecycleService.releaseApproved({
 					classId: g.classId, termId: g.termId, actor: input.actor, now: input.now,
 					items: items.map(i => ({ cardId: i.cardId, missingOverride: i.missing.length ? i.missing : null })),
 					readiness: { required: enrolled.length, requested: asked.length, alreadyReleased: enrolled.length - asked.length, incompleteOverride: items.filter(i => i.missing.length).map(i => i.cardId) },
@@ -109,12 +114,12 @@ export class ReportCardReleaseService {
 					if (it.missing.length) overridden.push({ id: r.cardId, missing: it.missing });
 				}
 
-				const rankingChanged = done.released.some(r => r.origin === "amendment" && r.previous && r.previous.averageScore !== r.released.averageScore);
+				const rankingChanged = done.released.some(r => (r.origin === "amendment" || r.origin === "correction") && r.previous && r.previous.averageScore !== r.released.averageScore);
 				if (rankingChanged) {
 					const ctx = await this.d.reportCardBuilder.loadClass(g.classId, g.termId);
 					if (ctx) {
 						const positions = new Map([...ctx.results].map(([sid, r]) => [sid, { position: r.position, outOf: r.outOf }]));
-						const recalculated = await this.d.reportCardLifecycleService.createPositionDrafts({ classId: g.classId, termId: g.termId, positions, excludeCardIds: done.released.map(r => r.cardId), actor: input.actor, now: input.now });
+						const recalculated = await this.d.reportCardLifecycleService.createPositionDrafts({ classId: g.classId, termId: g.termId, positions, excludeCardIds: [], actor: input.actor, now: input.now });
 						if (recalculated.blocked.length) throw reportCardErrors.positionReconciliationBlocked(recalculated.blocked);
 						positionRevisions += recalculated.created.length + recalculated.updated.length;
 					}
@@ -125,20 +130,25 @@ export class ReportCardReleaseService {
 	}
 
 	/** Why ONE card cannot go out on its own account (null = fine). */
-	private async ownReason(row: CardState, allowMissing: boolean, prints: Map<string, string[]>): Promise<{ reason: string; detail?: string[] } | null> {
+	private async ownReason(row: CardState, allowMissing: boolean, prints: Map<string, string[]>, actor: Actor, strict: boolean): Promise<{ reason: string; detail?: string[] } | null> {
 		const open = row.openRevision;
 		if (!open) {
 			if (row.releasedRevision) return { reason: "already_published" };
+			const latest = await this.d.reportCardRevisionsRepository.latestRevision(row.id);
+			if (latest?.status === "returned") return { reason: "not_approved", detail: ["This report card was returned for correction. It must be corrected, resubmitted, reviewed and approved before it can be released"] };
 			return { reason: isVisibleCard(row.status) ? "not_backfilled" : "not_generated" };
 		}
-		if (open.status !== "draft") return { reason: "revision_locked", detail: [`This report card is ${open.status}`] };
+		if (open.status !== "approved") return { reason: "not_approved", detail: [`This report card is ${open.status}. Only an approved report card can be released: it must be submitted, reviewed and approved first`] };
+		if (!effectiveApprovals(await this.d.reportCardRevisionsRepository.actionsOf(open.id)).length) return { reason: "not_approved", detail: ["The approval of this report card is no longer in force. It must be reviewed and approved again"] };
+		if (open.contentHash !== contentHashOf(open)) return { reason: "not_approved", detail: ["The content of this report card no longer matches what was approved"] };
+		if (strict && isSelfReview(open.submittedById, actor.userId)) return { reason: "separation_of_duties", detail: ["Your school requires a different person to release this report card: you submitted it"] };
 		const snap = snapshotOf({ snapshot: open.snapshot });
 		if (!snap || !row.classId) return { reason: "not_generated" };
 		const key = `${row.classId}:${row.termId}`;
 		if (!prints.has(key)) prints.set(key, await this.d.reportCardBuilder.currentFingerprint(row.classId, row.termId));
-		if (isLegacyFingerprint(snap.fingerprint)) return { reason: "stale", detail: ["This card was made before class lists and subject sets were tracked. Generate it again"] };
+		if (isLegacyFingerprint(snap.fingerprint)) return { reason: "stale", detail: ["This card was made before class lists and subject sets were tracked. Return it for correction and generate it again"] };
 		const st = staleness(snap, prints.get(key)!);
-		if (st.stale) return { reason: "stale", detail: [st.reason ?? "The mark sheets changed. Generate this card again"] };
+		if (st.stale) return { reason: "stale", detail: [st.reason ?? "The mark sheets changed since this card was approved. Return it for correction"] };
 		const blockers = publishBlockers(snap, allowMissing);
 		if (blockers.length) return { reason: "blocked", detail: blockers };
 		return null;

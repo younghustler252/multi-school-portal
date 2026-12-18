@@ -9,7 +9,7 @@ import { reportCardErrors } from "./report-cards.errors";
 |     |  ^                 |              |                |             \--------> withdrawn   (taken back, with a reason)
 |     |  |  (recall)       v              v                \-> replaced
 |     |  \-----------+--- returned <--- approved too (stale return, N+1 correction; frozen history: the correction is a NEW revision, origin 'correction')
-|     \--> released   TEMPORARY direct release by an authorised publisher (no submit/review/approve is recorded), removed in R2.3 piece 4
+|     (there is NO draft -> released: a revision is released only from approved, after submit, review and approval)
 |     \--> discarded
 |
 | Open revisions (at most one per card, named by ReportCard.openRevisionId): draft, submitted, under_review, approved.
@@ -24,7 +24,7 @@ export const OPEN_STATUSES: readonly RevisionStatus[] = ["draft", "submitted", "
 export const isOpenStatus = (s: string): boolean => (OPEN_STATUSES as readonly string[]).includes(s);
 
 export const TRANSITIONS: Readonly<Record<RevisionStatus, readonly RevisionStatus[]>> = {
-	draft: ["submitted", "released", "discarded"],
+	draft: ["submitted", "discarded"],
 	submitted: ["under_review", "returned", "draft"],
 	under_review: ["returned", "approved"],
 	returned: [],

@@ -14,7 +14,7 @@ import { ReportCardReleaseService } from "../../src/modules/report-cards/service
 import { GenerateReportCardsUseCase } from "../../src/modules/report-cards/usecases/generate-report-cards.usecase";
 import { GradesSheetsRepository } from "../../src/modules/grades/repositories/grades-sheets.repository";
 import { SheetTransitionUseCase } from "../../src/modules/grades/usecases/sheet-transition.usecase";
-import { admin } from "./helpers";
+import { admin, approveCards } from "./helpers";
 
 export const PARTS = [{ position: 1, name: "CA", kind: "ca", maxScore: 40 }, { position: 2, name: "Exam", kind: "exam", maxScore: 60 }];
 export const SCALE = [{ minScore: 0, grade: "F", remark: "Fail", isPass: false }, { minScore: 40, grade: "C", remark: "Credit", isPass: true }, { minScore: 70, grade: "A", remark: "Excellent", isPass: true }];
@@ -117,8 +117,12 @@ export async function addClass(s: Source, name: string, sheetId: string): Promis
 	});
 }
 
-export const releaseAll = (s: Source, t: ReturnType<typeof wire>, ids: string[]) =>
-	s.school.run(() => t.release.release({ ids, allowMissing: true, access: admin(), actor: { userId: "publisher-1" }, now: NOW }));
+/** Releases the cards the only way that exists: they are submitted, reviewed and approved first (`approve: false` leaves them as they are, to prove the refusal). */
+export const releaseAll = (s: Source, t: ReturnType<typeof wire>, ids: string[], o: { approve?: boolean; submitter?: string; actor?: string } = {}) =>
+	s.school.run(async () => {
+		if (o.approve !== false) await approveCards(t.lifecycle, ids, { submitter: o.submitter });
+		return t.release.release({ ids, allowMissing: true, access: admin(), actor: { userId: o.actor ?? "publisher-1" }, now: NOW });
+	});
 
 /** A separate connection pool that only observes pg_locks and holds the test's gate lock. */
 export const openObserver = () => new Pool({ connectionString: testDatabaseUrl, max: 3 });

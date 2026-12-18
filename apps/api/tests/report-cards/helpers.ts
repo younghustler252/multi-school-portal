@@ -18,6 +18,17 @@ export function access(over: { can?: string[]; scopes?: Record<string, string>; 
     } as any;
 }
 export const admin = () => access({ can: ["report_cards.view", "report_cards.generate", "report_cards.principal_remark", "report_cards.publish", "report_cards.publish_incomplete"] });
+/** What a release now needs: each card submitted by `submitter`, claimed and approved by `reviewer` (an explicit ALL-scope review grant). Uses the real lifecycle methods, nothing is written around them. */
+export const REVIEWER_ID = "reviewer-1", PREPARER_ID = "preparer-1";
+export const reviewerAccess = (userId = REVIEWER_ID) => Object.assign(access({ me: userId, can: ["report_cards.view", "report_cards.review"] }), { userId });
+export async function approveCards(lifecycle: { submit: Function; claim: Function; approve: Function }, ids: string[], o: { submitter?: string; reviewer?: string; now?: Date } = {}) {
+    const now = o.now ?? new Date("2026-10-05T09:00:00Z"), submitter = { userId: o.submitter ?? PREPARER_ID }, reviewer = { userId: o.reviewer ?? REVIEWER_ID }, acc = reviewerAccess(reviewer.userId);
+    for (const id of ids) {
+        await lifecycle.submit({ cardId: id, actor: submitter, now });
+        await lifecycle.claim({ cardId: id, actor: reviewer, access: acc, now });
+        await lifecycle.approve({ cardId: id, actor: reviewer, access: acc, now });
+    }
+}
 export const classTeacher = (me = "t1") => access({ me, can: ["report_cards.view", "report_cards.generate"], scopes: { "report_cards.view": "ASSIGNED", "report_cards.generate": "ASSIGNED" } });
 
 function matches(row: any, where: any): boolean {
@@ -120,7 +131,9 @@ export function fakeRevisions(rows: any[], table: any, opts: { policy?: { value:
 		move: async (id: string, from: string, data: any) => { const r = byId(id); if (!r || r.status !== from) return false; Object.assign(r, data); return true; },
 		setPointers: async (cid: string, p: any) => { Object.assign(rows.find(r => r.id === cid), p); },
 		updateLegacy: async (cid: string, data: any) => { Object.assign(rows.find(r => r.id === cid), data); },
-		appendAction: async (a: any) => { actions.push(a); return `act${actions.length}`; },
+		appendAction: async (a: any) => { const id = `act${actions.length + 1}`; actions.push({ ...a, id }); return id; },
+		actionsOf: async (revisionId: string) => actions.filter((x: any) => x.revisionId === revisionId).map((x: any) => ({ id: x.id, action: x.action, actorId: x.actorId ?? null, refersToActionId: x.refersToActionId ?? null, createdAt: x.createdAt })),
+		hasSubmitted: async (cardId: string, userId: string) => revs.some(r => r.reportCardId === cardId && r.submittedById === userId),
 		createRelease: async (d: any) => { releases.push(d); return `rel${releases.length}`; },
 		releasedOf: async (ids: string[]) => new Map(revs.filter(r => r.status === "released" && ids.includes(r.reportCardId)).map(r => [r.reportCardId, r])),
 		currentReleased: async (ids: string[]) => new Map(rows.filter(c => ids.includes(c.id) && c.releasedRevisionId).map(c => [c.id, byId(c.releasedRevisionId)] as const).filter(([id, r]) => r && r.reportCardId === id && r.status === "released") as any),
