@@ -71,7 +71,11 @@ export type DataQualityCode =
     | "ENROLMENT_RESULT_TRUNCATED"              // too many records to inspect for bulk recording
     | "STAFF_JOIN_DATE_MISSING"                 // active staff with no join date cannot be counted as new
     | "ATTENDANCE_WITHOUT_CLASS"                // old attendance rows with no class cannot be attributed to a branch
-    | "PREVIOUS_PERIOD_UNAVAILABLE";
+    | "PREVIOUS_PERIOD_UNAVAILABLE"
+    | "ACADEMICS_UNPUBLISHED_SHEETS_EXCLUDED"    // mark sheets of the term that are not published or locked are in no figure
+    | "ACADEMICS_PASS_UNKNOWN"                   // a result whose grade is not in the sheet's frozen scale cannot be classed pass or fail
+    | "ACADEMICS_TREND_LIMITED_BY_PLAN"          // earlier terms older than the plan's lookback are left out of the trend
+    | "FINANCE_DATE_BASIS";
 export interface DataQualityNote { code: DataQualityCode; message: string; details?: Record<string, unknown> }
 
 /**

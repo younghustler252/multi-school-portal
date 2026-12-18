@@ -46,7 +46,7 @@ app.use(cors({
         else callback(new Error("Not allowed by CORS"));
     },
     credentials: true,
-    exposedHeaders: ["x-request-id"],       // so the web app can show the id to quote to support
+    exposedHeaders: ["x-request-id", "content-disposition", "x-analytics-generated-at", "x-analytics-period", "x-analytics-rows", "x-analytics-time-zone", "x-analytics-data-quality"],   // the request id is shown to quote to support; the rest let the web app read a CSV export's file name and metadata cross-origin
 }));
 
 // Provider webhooks come BEFORE the global rate limit and the JSON parser (own higher limit, raw body for the signature).

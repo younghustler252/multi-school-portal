@@ -45,3 +45,21 @@ Observations: the per-branch breakdown originally issued one grouped query per b
 ## 5. Reproducing
 
 Seed a tenant schema with the volumes above (SQL `generate_series` inserts), `ANALYZE`, then `ALTER DATABASE <test db> SET session_preload_libraries = 'auto_explain'` with `auto_explain.log_min_duration = 0`, `log_analyze = on`, `log_buffers = on`, open new connections, run each report through `SchoolAnalyticsUseCases`, and read the plans from the PostgreSQL log (a marker query such as `SELECT 'MARK_x'` separates reports).
+
+## Part 3 plans (finance, academics, branch attendance)
+
+Measured on PostgreSQL 16 with `EXPLAIN (ANALYZE, BUFFERS)` on a local fixture: 120,000 payments (6,000 reversed) with 129,000 journals and their lines, 120,000 invoices, 114,000 allocations, 3,000 paid refunds, 400 result sheets with 200,000 grades, 400,000 attendance rows in 40 classes and 4 branches. Single connection, warm cache, `ANALYZE` run. These are not the larger 1.83M-row fixtures; **re-measure at that volume before relying on them for the biggest schools.**
+
+| Query | Time | Plan |
+|---|---|---|
+| finance received (one month) | 68 ms | bitmap scan on `JournalEntry_entryDate_idx` (11,700 journals), hash join to a scan of all payments |
+| finance reversed (both forms) | 23 ms | `JournalEntry_sourceType_sourceId_idx` and the date index, then primary-key lookups |
+| finance refunded | 6.5 ms | date index, hash join to refunds |
+| finance invoiced (one month) | 41 ms | parallel sequential scan of `FeeInvoice` (no index on `issueDate`) |
+| finance collection cohort | 96 to 100 ms (warm, three runs) | one scan of the month's invoices, then `PaymentAllocation_invoiceId_idx` and the payment's primary key per invoice, then an index-backed anti join on `JournalEntry_reversalOfId_key` (the PR #127 P2 fix: allocations of a payment whose journal was reversed in the ledger are not collected). Measured with 2,001 ledger reversals in the fixture; without the exclusion the same query took about 77 ms. The first form (a grouped subquery over all allocations) took 290 ms and read every allocation; it was replaced. A cold-cache first run of the new form took 3.4 s once and is not representative |
+| finance outstanding now | 12 ms | `FeeInvoice_status_dueDate_idx` |
+| academics grades by class-subject and grade | 124 ms | parallel scan of `Grade` joined to the 400 sheets |
+| attendance by branch, new form (all branches in one grouped read) | 257 ms | parallel scan of `Attendance`, hash join to `Class` |
+| attendance by branch, previous form (per branch) | about 126 ms per branch, so about 500 ms for 4 branches | the same scan repeated once per branch |
+
+**Decisions.** No index was added: nothing measured is slow enough at this size to justify the write cost. The two candidates, `FeeInvoice(issueDate)` and `Grade(termId)`, should be revisited only if a larger fixture shows them dominating. The by-branch attendance form added in review is faster in total than the per-branch form and uses two connections' worth of work instead of one query per branch; the figures in the section above were measured before that change.

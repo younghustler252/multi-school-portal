@@ -123,30 +123,32 @@ describe("capabilities", () => {
         assert.deepEqual(c.limits, { lookbackDays: 90, maxDateRangeDays: 31, maxExportRows: 0, maxBuckets: 400 });
         assert.deepEqual(c.permissions, { view: "ALL", financeView: null, export: null });
     });
-    it("Part 2 releases exactly the five basic school reports (and the attendance trend); the other areas say they are not released", async () => {
-        assert.deepEqual([...RELEASED_AREAS].sort(), ["attendance", "attendance_advanced", "enrolments", "overview", "staff", "students"]);
+    it("Part 3 releases every school area (basic reports, attendance trend, academics, finance, exports); admissions still has no source data", async () => {
+        assert.deepEqual([...RELEASED_AREAS].sort(), ["academics", "attendance", "attendance_advanced", "enrolments", "export", "finance", "overview", "staff", "students"]);
         const c = await caps(STANDARD_PLAN).execute(staff({ "analytics.view": "ALL", "analytics.finance.view": "ALL", "analytics.export": "ALL" }), SCHOOL);
-        for (const area of ["overview", "students", "enrolments", "staff", "attendance", "attendance_advanced"] as const)
+        for (const area of ["overview", "students", "enrolments", "staff", "attendance", "attendance_advanced", "academics", "finance", "export"] as const)
             assert.deepEqual(c.areas[area], { available: true, reason: null }, area);
-        for (const area of ["academics", "finance", "export"] as const)
-            assert.deepEqual(c.areas[area], { available: false, reason: "not_released" }, area);
         assert.deepEqual(c.areas.admissions, { available: false, reason: "no_source_data" });
     });
     it("precedence: permission_missing, then plan_not_included, then not_released", async () => {
-        const c = await caps(STARTER_PLAN).execute(staff({ "analytics.view": "ALL" }), SCHOOL);
-        assert.deepEqual(c.areas.academics, { available: false, reason: "plan_not_included" });   // not_released never hides a plan gap
-        assert.deepEqual(c.areas.finance,   { available: false, reason: "permission_missing" });
-        const std = await caps(STANDARD_PLAN).execute(staff({ "analytics.view": "ALL" }), SCHOOL);
-        assert.deepEqual(std.areas.academics, { available: false, reason: "not_released" });   // permitted and entitled, but Part 3
-    });
-    it("a later part releases an area by adding it to RELEASED_AREAS, and only then does it read as available", async () => {
         const released = RELEASED_AREAS as Set<string>;
-        released.add("academics");
+        released.delete("academics");                                   // stand in for an area that is built later
         try {
-            const c = await caps(STANDARD_PLAN).execute(staff({ "analytics.view": "ALL" }), SCHOOL);
-            assert.deepEqual(c.areas.academics, { available: true, reason: null });
-            assert.deepEqual(c.areas.finance, { available: false, reason: "permission_missing" });
-        } finally { released.delete("academics"); }
+            const c = await caps(STARTER_PLAN).execute(staff({ "analytics.view": "ALL" }), SCHOOL);
+            assert.deepEqual(c.areas.academics, { available: false, reason: "plan_not_included" });   // not_released never hides a plan gap
+            assert.deepEqual(c.areas.finance,   { available: false, reason: "permission_missing" });
+            const std = await caps(STANDARD_PLAN).execute(staff({ "analytics.view": "ALL" }), SCHOOL);
+            assert.deepEqual(std.areas.academics, { available: false, reason: "not_released" });      // permitted and entitled, but not built
+        } finally { released.add("academics"); }
+    });
+    it("an area reads as available only while it is in RELEASED_AREAS; finance still needs its own permission", async () => {
+        const released = RELEASED_AREAS as Set<string>;
+        const c = await caps(STANDARD_PLAN).execute(staff({ "analytics.view": "ALL" }), SCHOOL);
+        assert.deepEqual(c.areas.academics, { available: true, reason: null });
+        assert.deepEqual(c.areas.finance, { available: false, reason: "permission_missing" });
+        released.delete("academics");
+        try { assert.deepEqual((await caps(STANDARD_PLAN).execute(staff({ "analytics.view": "ALL" }), SCHOOL)).areas.academics, { available: false, reason: "not_released" }); }
+        finally { released.add("academics"); }
     });
     it("T10 `today` is the school's day, not the viewer's: 22:30Z is already tomorrow in Lagos", async () => {
         const c = await caps(STANDARD_PLAN).execute(staff({ "analytics.view": "ALL" }), SCHOOL, Date.parse("2026-11-21T23:30:00Z"));
