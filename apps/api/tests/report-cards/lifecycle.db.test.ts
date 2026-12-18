@@ -6,7 +6,7 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { createTestSchool, dbTestsEnabled, mainBranchId, skipReason, TestSchool } from "../helpers/test-database";
-import { access, admin, auditLog, BANDS, fakeRepo, pub, worldWith } from "./helpers";
+import { access, admin, approveCards, reviewerAccess, auditLog, BANDS, fakeRepo, pub, worldWith } from "./helpers";
 import { ReportCardsRepository } from "../../src/modules/report-cards/repositories/report-cards.repository";
 import { ReportCardRevisionsRepository } from "../../src/modules/report-cards/repositories/report-card-revisions.repository";
 import { ReportCardBuilder } from "../../src/modules/report-cards/services/report-card-builder.service";
@@ -73,7 +73,15 @@ describe("report card revision lifecycle (real database)", { skip: dbTestsEnable
 
 	const run = <T>(fn: () => Promise<T>) => school.run(fn);
 	const gen = (ids?: string[], when = NOW) => run(() => t.generate.execute({ classId: "c1", ...(ids ? { studentIds: ids } : {}) }, "sch", admin(), { userId: "teacher-1" }, when));
-	const publishAll = (when = NOW, ids?: string[]) => run(async () => t.publish.execute({ ids: ids ?? (await db().reportCard.findMany({ select: { id: true } })).map((c: any) => c.id) }, "sch", admin(), { userId: "publisher-1" }, when));
+	/** Release needs approved revisions: the open DRAFTS among `ids` are submitted, claimed and approved first (the real lifecycle), then the publish route's use case runs. `approve: false` publishes the cards as they are. */
+	const publishAll = (when = NOW, ids?: string[], o: { approve?: boolean; actor?: string } = {}) => run(async () => {
+		const all = ids ?? (await db().reportCard.findMany({ select: { id: true } })).map((c: any) => c.id);
+		if (o.approve !== false) {
+			const drafts = (await db().reportCardRevision.findMany({ where: { reportCardId: { in: all }, status: "draft" }, select: { reportCardId: true } })).map((r: any) => r.reportCardId);
+			await approveCards(t.lifecycle, drafts, { now: when });
+		}
+		return t.publish.execute({ ids: all }, "sch", admin(), { userId: o.actor ?? "publisher-1" }, when);
+	});
 	const card = (studentId: string) => run(() => db().reportCard.findUnique({ where: { studentId_termId: { studentId, termId: "term1" } } }));
 	const revisions = (cardId: string) => run(() => db().reportCardRevision.findMany({ where: { reportCardId: cardId }, orderBy: { revisionNumber: "asc" } }));
 	const actions = (cardId: string) => run(() => db().reportCardAction.findMany({ where: { reportCardId: cardId }, orderBy: { createdAt: "asc" } }));
@@ -108,56 +116,68 @@ describe("report card revision lifecycle (real database)", { skip: dbTestsEnable
 		assert.equal((await revisions(c.id)).length, 1);
 	});
 
-	it("direct release: the real publisher and time are recorded, no submit/approve action is invented, pointers move, legacy columns follow", async () => {
+	it("approved release: the real publisher and time are recorded on the release, the review stamps stay, pointers move, legacy columns follow", async () => {
 		await gen();
 		const r = await publishAll(LATER);
 		assert.equal(r.published, 3);
 		const c = await card("a"); const [rev] = await revisions(c.id);
-		assert.deepEqual([rev.status, rev.releasedById, rev.releasedAt.getTime(), rev.submittedAt, rev.approvedAt], ["released", "publisher-1", LATER.getTime(), null, null]);
-		assert.ok(rev.contentHash && rev.releaseId);
+		assert.deepEqual([rev.status, rev.releasedById, rev.releasedAt.getTime(), rev.submittedById, rev.approvedById], ["released", "publisher-1", LATER.getTime(), "preparer-1", "reviewer-1"]);
+		assert.ok(rev.submittedAt && rev.approvedAt && rev.contentHash && rev.releaseId);
 		assert.deepEqual([c.releasedRevisionId, c.openRevisionId, c.status, c.publishedById, c.publishedAt.getTime()], [rev.id, null, "published", "publisher-1", LATER.getTime()]);
 		const acts = await actions(c.id);
-		assert.deepEqual(acts.map((a: any) => a.action), ["generate", "release"]);
-		assert.equal(acts[1].step, "direct_release_temporary"); assert.equal(acts[1].actorId, "publisher-1"); assert.equal(acts[1].releaseId, rev.releaseId);
+		assert.deepEqual(acts.map((a: any) => a.action), ["generate", "submit", "claim", "approve", "release"]);
+		const rel = acts[4];
+		assert.deepEqual([rel.step, rel.actorId, rel.releaseId, rel.fromStatus, rel.toStatus, rel.contentHash], [null, "publisher-1", rev.releaseId, "approved", "released", rev.contentHash]);
 		const [release] = await run(() => db().reportRelease.findMany());
 		assert.deepEqual([release.classId, release.termId, release.policy, release.mode, release.actorId], ["c1", "term1", "all_required", "manual", "publisher-1"]);
 		assert.equal(await count("reportRelease"), 1);
 	});
 
-	it("all-required: a subset releases nothing; a missing student blocks the class; the per-card incomplete override still needs its permission", async () => {
+	it("all-required: a subset releases nothing, even when the requested card is approved; the rest of the class is named", async () => {
 		await gen();
 		const ids = (await run(() => db().reportCard.findMany({ select: { id: true }, orderBy: { id: "asc" } }))).map((c: any) => c.id);
 		const some = await publishAll(NOW, [ids[0]]);
 		assert.equal(some.published, 0); assert.equal(some.results[0].reason, "class_not_ready");
 		assert.equal(await count("reportRelease"), 0);
+		assert.equal((await revisions(ids[0]))[0].status, "approved", "approved and left alone");
+	});
+
+	it("the per-card incomplete override still needs its permission; it is recorded on the release action and release record, not written into the frozen revision", async () => {
+		await gen();
 		world.subjects.push({ id: "e", name: "English", sheet: null });
 		await gen();
+		const ids = (await run(() => db().reportCard.findMany({ select: { id: true }, orderBy: { id: "asc" } }))).map((c: any) => c.id);
 		const blocked = await publishAll();
 		assert.equal(blocked.published, 0); assert.ok(blocked.results.every(x => x.reason === "blocked"));
 		await assert.rejects(run(() => t.publish.execute({ ids, allowMissing: true }, "sch", publisher(), { userId: "p" }, NOW)), /not allowed/);
 		const ok = await run(() => t.publish.execute({ ids, allowMissing: true }, "sch", admin(), { userId: "p" }, NOW));
 		assert.equal(ok.published, 3);
 		const [rev] = await revisions((await card("a")).id);
-		assert.equal(rev.incompleteOverride, true); assert.deepEqual(rev.missingSubjects, ["English"]);
+		assert.equal(rev.status, "released");
+		const rel = (await actions((await card("a")).id)).find((x: any) => x.action === "release");
+		assert.match(rel.reason, /English/);
+		const [release] = await run(() => db().reportRelease.findMany());
+		assert.deepEqual([...release.readiness.incompleteOverride].sort(), [...ids].sort());
 	});
 
-	it("a release that fails half way leaves no release record, no pointer, no status change and no audit event behind", async () => {
+	it("a release that fails half way leaves no release record, no pointer, no status change and no audit event behind; the approved revisions stay approved", async () => {
 		const real = new AuditService({ auditRepository: { create: async () => {} } as any, auditOutboxRepository: new AuditOutboxRepositoryImpl() });
 		t = wire(real);
 		await gen();
+		await run(async () => approveCards(t.lifecycle, (await db().reportCard.findMany({ select: { id: true } })).map((c: any) => c.id)));
 		const before = await count("auditOutbox");
 		let n = 0; const orig = t.revs.appendAction.bind(t.revs);
 		t.revs.appendAction = async a => { if (a.action === "release" && ++n === 2) throw new Error("boom"); return orig(a); };
-		await assert.rejects(publishAll(), /boom/);
+		await assert.rejects(publishAll(NOW, undefined, { approve: false }), /boom/);
 		assert.equal(await count("reportRelease"), 0);
 		assert.equal(await count("auditOutbox"), before);
 		for (const s of ["a", "b", "c"]) {
 			const c = await card(s); const [rev] = await revisions(c.id);
-			assert.deepEqual([rev.status, rev.releaseId, rev.releasedAt, c.releasedRevisionId, c.openRevisionId, c.status], ["draft", null, null, null, rev.id, "draft"]);
-			assert.deepEqual((await actions(c.id)).map((a: any) => a.action), ["generate"]);
+			assert.deepEqual([rev.status, rev.releaseId, rev.releasedAt, rev.releasedById, c.releasedRevisionId, c.openRevisionId, c.status], ["approved", null, null, null, null, rev.id, "draft"]);
+			assert.deepEqual((await actions(c.id)).map((a: any) => a.action), ["generate", "submit", "claim", "approve"]);
 		}
 		t.revs.appendAction = orig;
-		assert.equal((await publishAll()).published, 3);
+		assert.equal((await publishAll(NOW, undefined, { approve: false })).published, 3);
 	});
 
 	it("the audit outbox row is written in the same transaction as the change: a committed release has its events, a failed one has none", async () => {
@@ -193,7 +213,7 @@ describe("report card revision lifecycle (real database)", { skip: dbTestsEnable
 		await run(() => t.remarks.execute(c.id, { teacherRemark: "Corrected" }, "sch", admin(), { userId: "u" }));
 		const beforeFamily: any = await run(() => t.get.execute(c.id, family()));
 		assert.deepEqual([beforeFamily.amended, beforeFamily.amendedAt, beforeFamily.teacherRemark], [false, null, null], "until released, families still see the original");
-		const rel = await run(() => t.publish.execute({ ids: [c.id] }, "sch", admin(), { userId: "publisher-2" }, LATER));
+		const rel = await publishAll(LATER, [c.id], { actor: "publisher-2" });
 		assert.equal(rel.published, 1);
 		const [r1, r2] = await revisions(c.id);
 		assert.deepEqual([r1.status, r2.status, r2.releasedById], ["superseded", "released", "publisher-2"]);
@@ -222,7 +242,7 @@ describe("report card revision lifecycle (real database)", { skip: dbTestsEnable
 		assert.deepEqual([reopened.status, reopened.origin, reopened.basedOnRevisionId, reopened.revisionNumber], ["draft", "correction", w.id, 2]);
 		const after = await card("a");
 		assert.deepEqual([after.releasedRevisionId, after.openRevisionId, after.status, after.unpublishReason, after.publishedAt], [null, reopened.id, "draft", "Wrong marks for Maths", null]);
-		assert.deepEqual((await actions(c.id)).map((a: any) => a.action), ["generate", "release", "withdraw", "amend_open"]);
+		assert.deepEqual((await actions(c.id)).map((a: any) => a.action), ["generate", "submit", "claim", "approve", "release", "withdraw", "amend_open"]);
 		const again = await run(() => t.unpublish.execute({ ids: [c.id], reason: "Wrong marks again" }, "sch", admin(), { userId: "u" }));
 		assert.deepEqual([again.unpublished, again.results[0].reason], [0, "not_published"]);
 		await run(() => t.remarks.execute(c.id, { teacherRemark: "Fixed" }, "sch", admin(), { userId: "u" }));
@@ -261,7 +281,7 @@ describe("report card revision lifecycle (real database)", { skip: dbTestsEnable
 		await run(() => t.amend.execute(b.id, "Exam score entered wrongly", admin(), { userId: "amender" }, LATER));
 		world.scores.sm.b = [40, 59];
 		await gen(["b"], LATER);
-		const rel = await run(() => t.publish.execute({ ids: [b.id] }, "sch", admin(), { userId: "publisher-2" }, LATER));
+		const rel = await publishAll(LATER, [b.id], { actor: "publisher-2" });
 		assert.deepEqual([rel.published, (rel as any).results[0].ok], [1, true]);
 		assert.equal((await card("b")).position, 1);
 		const aRevs = await revisions(a.id); const cRevs = await revisions(c.id);
@@ -272,7 +292,9 @@ describe("report card revision lifecycle (real database)", { skip: dbTestsEnable
 		assert.deepEqual(cRevs[0].snapshot, cOld.snapshot);
 		const aCard = await card("a"); assert.deepEqual([aCard.position, aCard.status, aCard.releasedRevisionId, aCard.openRevisionId], [1, "published", aRevs[0].id, aRevs[1].id]);
 		await assert.rejects(run(() => t.release.release({ ids: [a.id], allowMissing: false, access: access({ can: ["report_cards.view"] }), actor: { userId: "x" }, now: LATER })), /not allowed/);
-		const out = await run(() => t.publish.execute({ ids: [a.id] }, "sch", admin(), { userId: "publisher-2" }, LATER));
+		const unapproved = await publishAll(LATER, [a.id], { approve: false, actor: "publisher-2" });
+		assert.deepEqual([unapproved.published, unapproved.results[0].reason], [0, "not_approved"], "the position correction is an ordinary draft: it cannot be released before review and approval");
+		const out = await publishAll(LATER, [a.id], { actor: "publisher-2" });
 		assert.equal(out.published, 1);
 		assert.equal((await card("a")).position, 2);
 		assert.deepEqual((await revisions(a.id)).map((x: any) => x.status), ["superseded", "released"]);
@@ -314,6 +336,50 @@ describe("report card revision lifecycle (real database)", { skip: dbTestsEnable
 		assert.equal((await revisions(a.id)).length, 2);
 	});
 
+	for (const state of ["submitted", "under_review", "approved"] as const) {
+		it(`PD-17: another student's open revision that is ${state} blocks the amendment's release (class_not_ready) and is never mutated; nothing is released, nothing shortcuts the review`, async () => {
+			await gen(); await publishAll();
+			const a = await card("a"), b = await card("b");
+			await run(() => t.amend.execute(a.id, "Remark wording", admin(), { userId: "amender" }, LATER));
+			await run(async () => {
+				await t.lifecycle.submit({ cardId: a.id, actor: { userId: "preparer-1" }, now: LATER });
+				if (state === "submitted") return;
+				await t.lifecycle.claim({ cardId: a.id, actor: { userId: "reviewer-1" }, access: reviewerAccess(), now: LATER });
+				if (state === "under_review") return;
+				await t.lifecycle.approve({ cardId: a.id, actor: { userId: "reviewer-1" }, access: reviewerAccess(), now: LATER });
+			});
+			await run(() => t.amend.execute(b.id, "Exam score entered wrongly", admin(), { userId: "amender" }, LATER));
+			world.scores.sm.b = [40, 59];
+			await gen(["b"], LATER);
+			const [, aOpenBefore] = await revisions(a.id);
+			const releases = await count("reportRelease");
+			const r = await publishAll(LATER, [b.id], { actor: "publisher-2" });
+			assert.deepEqual([r.published, r.results[0].reason], [0, "class_not_ready"]);
+			assert.match(r.results[0].detail![0], /not part of this release/);
+			assert.equal(await count("reportRelease"), releases);
+			const [rel, open] = await revisions(a.id);
+			assert.deepEqual([rel.status, open.status, open.position, open.snapshot, (await revisions(a.id)).length], ["released", state, aOpenBefore.position, aOpenBefore.snapshot, 2]);
+			assert.equal((await card("b")).releasedRevisionId, (await revisions(b.id))[0].id, "b is still on its first released revision: the amendment was not released");
+		});
+	}
+
+	it("PD-17: when the other card is approved and goes out in the SAME release with a stale position, its released position is not trusted: a new correction draft carries the right one and must be reviewed", async () => {
+		await gen(); await publishAll();
+		const a = await card("a"), b = await card("b");
+		await run(() => t.amend.execute(a.id, "Remark wording", admin(), { userId: "amender" }, LATER));
+		await run(() => t.amend.execute(b.id, "Exam score entered wrongly", admin(), { userId: "amender" }, LATER));
+		world.scores.sm.b = [40, 59];
+		await gen(["b"], LATER);
+		const out = await publishAll(LATER, [a.id, b.id], { actor: "publisher-2" });
+		assert.equal(out.published, 2);
+		const aRevs = await revisions(a.id);
+		assert.deepEqual(aRevs.map((x: any) => [x.revisionNumber, x.status, x.position]), [[1, "superseded", 1], [2, "released", 1], [3, "draft", 2]]);
+		assert.equal((await card("a")).position, 1, "families still read the released (old) position until the correction is approved and released");
+		assert.equal((aRevs[2].snapshot as any).result.position, 2);
+		const rel = await publishAll(LATER, [a.id], { approve: false, actor: "publisher-2" });
+		assert.deepEqual([rel.published, rel.results[0].reason], [0, "not_approved"]);
+	});
+
 	it("PD-17: a blocked class makes the release throw, and the whole release (including the amended card) rolls back", async () => {
 		await gen(); await publishAll();
 		const a = await card("a"), b = await card("b");
@@ -324,12 +390,12 @@ describe("report card revision lifecycle (real database)", { skip: dbTestsEnable
 		t.lifecycle.createPositionDrafts = async i => ({ ...(await real(i)), blocked: [{ cardId: a.id, studentId: "a", status: "under_review" }] });
 		const releases = await count("reportRelease");
 		await assert.rejects(
-			run(() => t.publish.execute({ ids: [b.id] }, "sch", admin(), { userId: "publisher-2" }, LATER)),
+			publishAll(LATER, [b.id], { actor: "publisher-2" }),
 			(e: any) => e.code === "REPORT_CARD_POSITION_RECONCILIATION_BLOCKED" && e.details?.blocked?.[0]?.cardId === a.id,
 		);
 		assert.equal(await count("reportRelease"), releases);
 		const [bOld, bNew] = await revisions(b.id);
-		assert.deepEqual([bOld.status, bNew.status, (await card("b")).releasedRevisionId, (await card("a")).openRevisionId], ["released", "draft", bOld.id, null]);
+		assert.deepEqual([bOld.status, bNew.status, (await card("b")).releasedRevisionId, (await card("a")).openRevisionId], ["released", "approved", bOld.id, null], "b's amendment stays approved (it was approved before the failed release)");
 		assert.equal((await revisions(a.id)).length, 1, "the correction drafts created before the failure were rolled back too");
 	});
 

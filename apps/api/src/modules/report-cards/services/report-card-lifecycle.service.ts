@@ -43,7 +43,7 @@ const missingOf = (s: CardSnapshot): string[] => (s.result?.missing ?? []).map(m
 |  - the legacy ReportCard columns are written alongside (dual-write until the contract migration): they always mirror what the
 |    families may see (the released revision) or, when nothing is released, the revision being prepared
 |  - released content is never edited: an amendment is a new revision based on the released one
-|  - releaseDrafts refuses to run unless the exclusive source lock of its class/term is held (taken first by ReportCardReleaseService, REM-010)
+|  - releaseApproved refuses to run unless the exclusive source lock of its class/term is held (taken first by ReportCardReleaseService, REM-010)
 */
 export class ReportCardLifecycleService {
 	constructor(private readonly d: Dependencies, private readonly tx: TxRunner = withTenantTransaction) {}
@@ -150,7 +150,8 @@ export class ReportCardLifecycleService {
 	|  the lock and moved with a compare-and-set (so claim and recall of the same revision cannot both win), an append-only action and an
 	|  audit event in the same transaction. Approval never releases. A returned revision is frozen history; correct() opens revision n+1. */
 
-	private async strictSeparation(): Promise<boolean> {
+	/** The school's separation-of-duties switch (PD-4). Public so the release service can refuse early; releaseApproved re-checks it inside its transaction. */
+	async strictSeparation(): Promise<boolean> {
 		return (await preferencesOf(this.d))[STRICT_SEPARATION_SETTING] === true;
 	}
 	private async reviewable(cardId: string, what: string, from: string[]): Promise<{ card: CardState; open: RevisionRow }> {
@@ -347,38 +348,50 @@ export class ReportCardLifecycleService {
 		});
 	}
 
-	/* ── release: draft -> released for the cards of ONE class/term that passed the all-required check ──
-	|  TEMPORARY direct release (R2.3 adds submit/review/approve): the action is "release" by the real publisher, step "direct_release_temporary".
-	|  No submit/approve action is written. The previous released revision of a card (amendments) becomes superseded first. */
-	async releaseDrafts(input: { classId: string; termId: string; items: Array<{ cardId: string; missingOverride: string[] | null }>; actor: Actor; now: Date; readiness: Record<string, unknown> }) {
+	/* ── release: approved -> released for the cards of ONE class/term that passed the all-required check ──
+	|  The only way a revision becomes visible to families. Inside the transaction, after the card rows are locked, it re-checks everything the release
+	|  depends on: the revision is still approved, an approval is still in force (no invalidate refers to it), its content still matches the frozen hash,
+	|  and, when the school enforces strict separation, the releaser is not the submitter. Any failure throws and the whole class/term rolls back.
+	|  The release action is written by the real publisher; the approval and submission actions of the review stay as they are. The previous released
+	|  revision of a card (amendments, corrections) becomes superseded first. */
+	async releaseApproved(input: { classId: string; termId: string; items: Array<{ cardId: string; missingOverride: string[] | null }>; actor: Actor; now: Date; readiness: Record<string, unknown> }) {
 		return this.tx(async () => {
 			if (!(await this.repo.holdsReleaseLock(input.classId, input.termId))) throw reportCardErrors.sourceLockMissing(input.classId, input.termId);
 			const ids = input.items.map(i => i.cardId);
 			await this.repo.lockCards(ids);
-			const releaseId = await this.repo.createRelease({ classId: input.classId, termId: input.termId, actorId: input.actor.userId, readiness: input.readiness, createdAt: input.now });
-			const out: Array<{ cardId: string; revisionId: string; revisionNumber: number; origin: string; supersededRevisionId: string | null; previous: RevisionRow | null; released: RevisionRow }> = [];
+			const strict = await this.strictSeparation();
+			const verified: Array<{ item: typeof input.items[number]; card: CardState; open: RevisionRow; hash: string; selfRelease: boolean }> = [];
 			for (const item of [...input.items].sort((a, b) => a.cardId.localeCompare(b.cardId))) {
 				const card = await this.repo.cardState(item.cardId);
 				const open = card?.openRevision;
-				if (!card || !open) throw reportCardErrors.illegalTransition("none", "released");
-				assertMove(open.status, "released");
-				if (item.missingOverride) await this.repo.updateDraft(open.id, { incompleteOverride: true, missingSubjects: item.missingOverride as never });
+				if (!card || !open) throw reportCardErrors.notApproved("not open", "This report card has no approved revision to release");
+				if (open.status !== "approved") throw reportCardErrors.notApproved(open.status);
+				assertMove("approved", "released");
+				if (!effectiveApprovals(await this.repo.actionsOf(open.id)).length) throw reportCardErrors.notApproved("approved", "The approval of this report card is no longer in force. It must be reviewed and approved again");
+				const hash = contentHashOf(open);
+				if (open.contentHash !== hash) throw reportCardErrors.notApproved("approved", "The content of this report card no longer matches what was approved");
+				assertSeparation(strict, open.submittedById, input.actor.userId, "release report cards");
+				verified.push({ item, card, open, hash, selfRelease: isSelfReview(open.submittedById, input.actor.userId) });
+			}
+			const releaseId = await this.repo.createRelease({ classId: input.classId, termId: input.termId, actorId: input.actor.userId, readiness: { ...input.readiness, strictSeparation: strict }, createdAt: input.now });
+			const out: Array<{ cardId: string; revisionId: string; revisionNumber: number; origin: string; supersededRevisionId: string | null; previous: RevisionRow | null; released: RevisionRow }> = [];
+			for (const { item, card, open, hash, selfRelease } of verified) {
 				const previous = card.releasedRevision;
 				if (previous) {
 					assertMove("released", "superseded");
 					if (!(await this.repo.move(previous.id, "released", { status: "superseded", supersededAt: input.now }))) throw reportCardErrors.notReleased();
 					await this.act(card, previous, { action: "supersede", actor: input.actor, now: input.now, from: "released", to: "superseded", releaseId });
 				}
-				const hash = contentHashOf(open);
-				if (!(await this.repo.move(open.id, "draft", { status: "released", releasedAt: input.now, releasedById: input.actor.userId, releaseId, contentHash: hash }))) throw reportCardErrors.illegalTransition("draft", "released");
+				if (!(await this.repo.move(open.id, "approved", { status: "released", releasedAt: input.now, releasedById: input.actor.userId, releaseId }))) throw reportCardErrors.notApproved("changed");
 				await this.repo.setPointers(card.id, { releasedRevisionId: open.id, openRevisionId: null });
-				await this.act(card, open, { action: "release", actor: input.actor, now: input.now, from: "draft", to: "released", releaseId, contentHash: hash, step: "direct_release_temporary" });
+				await this.act(card, open, { action: "release", actor: input.actor, now: input.now, from: "approved", to: "released", releaseId, contentHash: hash, reason: item.missingOverride ? `Released with unpublished subjects: ${item.missingOverride.join(", ")}` : null });
 				await this.repo.updateLegacy(card.id, { ...this.legacyOf(open), status: "published", publishedAt: input.now, publishedById: input.actor.userId, unpublishReason: null });
 				out.push({ cardId: card.id, revisionId: open.id, revisionNumber: open.revisionNumber, origin: open.origin, supersededRevisionId: previous?.id ?? null, previous, released: open });
+				if (selfRelease) await this.audit("self_release", input.actor, card.id, { revisionId: open.id, revisionNumber: open.revisionNumber, releaseId, separationOfDuties: "self_release", strictSeparation: strict });
 			}
 			await this.d.auditService.log({
 				userId: input.actor.userId, action: "report_cards.revisions_released", entity: "ReportRelease", entityId: releaseId, module: "report_cards",
-				newValue: { releaseId, classId: input.classId, termId: input.termId, policy: "all_required", cards: out.length, revisions: out.slice(0, 100).map(o => o.revisionId), directRelease: true },
+				newValue: { releaseId, classId: input.classId, termId: input.termId, policy: "all_required", cards: out.length, revisions: out.slice(0, 100).map(o => o.revisionId), approvedOnly: true, strictSeparation: strict, selfReleased: verified.filter(v => v.selfRelease).map(v => v.card.id).slice(0, 100) },
 			});
 			return { releaseId, released: out };
 		});

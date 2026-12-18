@@ -11,7 +11,7 @@ import cookieParser from "cookie-parser";
 import { Pool } from "pg";
 import { randomBytes, randomUUID } from "node:crypto";
 import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-database";
-import { addClass, db, generateCards, seedSource, Source, wire, NOW } from "./source-fixture";
+import { addClass, db, generateCards, releaseAll, seedSource, Source, wire, NOW } from "./source-fixture";
 import { access, admin } from "./helpers";
 
 const SUB = `rv${randomBytes(3).toString("hex")}`;
@@ -146,7 +146,7 @@ describe("review routes over HTTP (real middleware, real tenant schema)", { skip
 	const releasedCard = async (): Promise<string> => {
 		const k = await addClass(S, `R${++counter}`, randomUUID());
 		const ids = await generateCards(S, wire(), k.classId);
-		const out = await asService(() => wire().release.release({ ids, allowMissing: true, access: admin(), actor: { userId: "publisher-1" }, now: NOW }));
+		const out = await releaseAll(S, wire(), ids);
 		assert.ok(out.outcomes.every((o: any) => o.ok), JSON.stringify(out.outcomes));
 		return ids[0];
 	};

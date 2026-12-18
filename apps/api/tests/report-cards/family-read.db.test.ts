@@ -6,7 +6,7 @@
 import { describe, it, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { createTestSchool, dbTestsEnabled, mainBranchId, skipReason, TestSchool } from "../helpers/test-database";
-import { access, admin, auditLog, BANDS, fakeRepo, pub, worldWith } from "./helpers";
+import { access, admin, approveCards, auditLog, BANDS, fakeRepo, pub, worldWith } from "./helpers";
 import { ReportCardsRepository } from "../../src/modules/report-cards/repositories/report-cards.repository";
 import { ReportCardRevisionsRepository } from "../../src/modules/report-cards/repositories/report-card-revisions.repository";
 import { ReportCardBuilder } from "../../src/modules/report-cards/services/report-card-builder.service";
@@ -76,7 +76,14 @@ describe("family report-card reads follow releasedRevisionId (real database)", {
 
 	const run = <T>(fn: () => Promise<T>) => school.run(fn);
 	const gen = (ids?: string[], when = NOW) => run(() => t.generate.execute({ classId: "c1", ...(ids ? { studentIds: ids } : {}) }, "sch", admin(), { userId: "teacher-1" }, when));
-	const publishAll = (when = NOW) => run(async () => t.publish.execute({ ids: (await db().reportCard.findMany({ select: { id: true } })).map((c: any) => c.id) }, "sch", admin(), { userId: "publisher-1" }, when));
+	/** Release needs approved revisions: the open drafts among `ids` go through submit, claim and approve first (the real lifecycle). */
+	const publishIds = (ids: string[] | undefined, userId: string, when: Date) => run(async () => {
+		const all = ids ?? (await db().reportCard.findMany({ select: { id: true } })).map((c: any) => c.id);
+		const drafts = (await db().reportCardRevision.findMany({ where: { reportCardId: { in: all }, status: "draft" }, select: { reportCardId: true } })).map((r: any) => r.reportCardId);
+		await approveCards(t.lifecycle, drafts, { now: when });
+		return t.publish.execute({ ids: all }, "sch", admin(), { userId }, when);
+	});
+	const publishAll = (when = NOW) => publishIds(undefined, "publisher-1", when);
 	const card = (studentId: string) => run(() => db().reportCard.findUnique({ where: { studentId_termId: { studentId, termId: "term1" } } }));
 	const revisions = (cardId: string) => run(() => db().reportCardRevision.findMany({ where: { reportCardId: cardId }, orderBy: { revisionNumber: "asc" } }));
 	const listFor = (acc: any) => run(() => t.list.execute({ termId: "term1", page: 1, limit: 50 } as any, acc));
@@ -121,7 +128,7 @@ describe("family report-card reads follow releasedRevisionId (real database)", {
 		await gen(); await publishAll();
 		const a = await card("a");
 		await run(() => t.amend.execute(a.id, "Fix one", admin(), { userId: "x" }, LATER));
-		await run(() => t.publish.execute({ ids: [a.id] }, "sch", admin(), { userId: "p" }, LATER));
+		await publishIds([a.id], "p", LATER);
 		await run(() => t.unpublish.execute({ ids: [a.id], reason: "Secret withdrawal reason" }, "sch", admin(), { userId: "w" }, new Date("2026-11-01T09:00:00Z")));
 		assert.deepEqual((await revisions(a.id)).map((r: any) => [r.revisionNumber, r.status]), [[1, "superseded"], [2, "withdrawn"], [3, "draft"]]);
 		assert.equal((await card("a")).releasedRevisionId, null);
@@ -161,7 +168,7 @@ describe("family report-card reads follow releasedRevisionId (real database)", {
 		const a = await card("a");
 		const amendAndRelease = async (why: string, when: Date) => {
 			await run(() => t.amend.execute(a.id, why, admin(), { userId: "amender" }, when));
-			await run(() => t.publish.execute({ ids: [a.id] }, "sch", admin(), { userId: "publisher-2" }, when));
+			await publishIds([a.id], "publisher-2", when);
 		};
 		await amendAndRelease("First fix", LATER);
 		await amendAndRelease("Second fix", new Date("2026-11-01T09:00:00Z"));
@@ -181,9 +188,9 @@ describe("family report-card reads follow releasedRevisionId (real database)", {
 		await gen(); await publishAll();
 		const a = await card("a");
 		await run(() => t.amend.execute(a.id, "Fix one", admin(), { userId: "x" }, LATER));
-		await run(() => t.publish.execute({ ids: [a.id] }, "sch", admin(), { userId: "p" }, LATER));
+		await publishIds([a.id], "p", LATER);
 		await run(() => t.unpublish.execute({ ids: [a.id], reason: "Bad data" }, "sch", admin(), { userId: "w" }, new Date("2026-11-01T09:00:00Z")));
-		await run(() => t.publish.execute({ ids: [a.id] }, "sch", admin(), { userId: "p" }, new Date("2026-11-02T09:00:00Z")));
+		await publishIds([a.id], "p", new Date("2026-11-02T09:00:00Z"));
 		const h: any = await run(() => t.history.execute(a.id, family()));
 		const statuses = (await revisions(a.id)).map((r: any) => [r.revisionNumber, r.status]);
 		assert.deepEqual(statuses, [[1, "superseded"], [2, "withdrawn"], [3, "released"]]);
@@ -196,7 +203,7 @@ describe("family report-card reads follow releasedRevisionId (real database)", {
 		await gen(); await publishAll();
 		const a = await card("a");
 		await run(() => t.amend.execute(a.id, "Secret reason", admin(), { userId: "staff-9" }, LATER));
-		await run(() => t.publish.execute({ ids: [a.id] }, "sch", admin(), { userId: "staff-9" }, LATER));
+		await publishIds([a.id], "staff-9", LATER);
 		const got: any = await run(() => t.get.execute(a.id, family()));
 		const row = (await listFor(family())).data[0];
 		const hist: any = await run(() => t.history.execute(a.id, family()));

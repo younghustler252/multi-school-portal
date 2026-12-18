@@ -190,7 +190,7 @@ export async function lockReportSourcesExclusiveForCards(db: LockDb, cardIds: st
 
 /**
  * Proof, from PostgreSQL itself, that THIS transaction holds the lock of a class/term in the given mode. The release checks it for every
- * class it releases (a card that changed class after the first statement would otherwise be released unlocked), and releaseDrafts re-checks it.
+ * class it releases (a card that changed class after the first statement would otherwise be released unlocked), and releaseApproved re-checks it.
  * pg_locks shows a bigint advisory key as two unsigned 32-bit halves (classid = high, objid = low, objsubid = 1).
  */
 export async function holdsReportSourceLock(db: LockDb, key: ReportSourceKey, mode: Mode): Promise<boolean> {

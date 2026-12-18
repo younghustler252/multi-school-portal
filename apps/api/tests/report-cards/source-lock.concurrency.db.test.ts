@@ -109,7 +109,7 @@ describe("report source lock: source writers versus release (real PostgreSQL, tw
 		});
 	}
 	const allReleased = (rows: any[]) => rows.every(r => r.releasedRevision?.status === "released" && r.openRevisionId === null);
-	const noneReleased = (rows: any[]) => rows.every(r => r.releasedRevisionId === null && r.openRevision?.status === "draft");
+	const noneReleased = (rows: any[]) => rows.every(r => r.releasedRevisionId === null && r.openRevision?.status === "approved");
 	const stale = (o: Array<{ ok: boolean; reason?: string }>) => o.every(x => !x.ok && x.reason === "stale");
 	const allOk = (o: Array<{ ok: boolean }>) => o.every(x => x.ok);
 

@@ -11,8 +11,7 @@ import cookieParser from "cookie-parser";
 import { Pool } from "pg";
 import { randomBytes, randomUUID } from "node:crypto";
 import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-database";
-import { addClass, db, generateCards, seedSource, Source, wire, NOW } from "./source-fixture";
-import { admin } from "./helpers";
+import { addClass, db, generateCards, releaseAll, seedSource, Source, wire } from "./source-fixture";
 
 const SUB = `lc${randomBytes(3).toString("hex")}`;
 const STRICT = "report_cards.strict_separation";
@@ -383,7 +382,7 @@ describe("submit, correct, recall, clarify over HTTP (real middleware, real tena
 		it("a released card with nothing open is not 'returned': 409 REPORT_CARD_NOT_RETURNED", async () => {
 			const k = await addClass(S, `R${++counter}`, randomUUID());
 			const ids = await generateCards(S, wire(), k.classId);
-			const out = await S.school.run(() => wire().release.release({ ids, allowMissing: true, access: admin(), actor: { userId: "publisher-1" }, now: NOW }));
+			const out = await releaseAll(S, wire(), ids);
 			assert.ok(out.outcomes.every((o: any) => o.ok));
 			const was = await snapshot(ids[0]);
 			const r = await act("gen-all", ids[0], "correct");

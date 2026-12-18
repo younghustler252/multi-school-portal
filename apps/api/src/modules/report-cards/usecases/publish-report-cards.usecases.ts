@@ -17,7 +17,7 @@ interface Dependencies {
 export type { CardOutcome };
 
 /*
-| PUBLISH report cards (report_cards.publish). TEMPORARY direct release: see ReportCardReleaseService.
+| PUBLISH report cards (report_cards.publish). Only an approved revision is released: see ReportCardReleaseService.
 |  - a class/term goes out as a whole (all-required): if one student's card is missing or not ready, none of that class/term is published
 |  - only a DRAFT revision built from the sheets AS THEY ARE NOW can go out: a card that has gone stale must be generated again first
 |  - a card with no scored subject cannot be published; with subjects still unpublished it needs allowMissing AND report_cards.publish_incomplete (audited with the missing subjects)

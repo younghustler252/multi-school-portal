@@ -241,6 +241,10 @@ describe("report card revision integrity", { skip: dbTestsEnabled ? false : skip
 		const cid = await card(); const r1 = await revision(cid, 1);
 		await q(`UPDATE "ReportCard" SET "openRevisionId" = $2 WHERE id = $1`, [cid, r1]);
 		await q("COMMIT"); await q("BEGIN");
+		await setStatus(r1, "submitted", `, "submittedAt" = now(), "contentHash" = 'h'`);
+		await setStatus(r1, "under_review");
+		await setStatus(r1, "approved", `, "approvedAt" = now(), "approvedById" = 'u1'`);
+		await action(cid, r1, "approve");
 		await setStatus(r1, "released", `, "releasedAt" = now()`);                      // status first: pointers are stale until commit
 		await q(`UPDATE "ReportCard" SET "openRevisionId" = NULL, "releasedRevisionId" = $2 WHERE id = $1`, [cid, r1]);
 		await q("COMMIT"); await q("BEGIN");
@@ -279,8 +283,30 @@ describe("report card revision integrity", { skip: dbTestsEnabled ? false : skip
 		await rejects(`DELETE FROM "ReportCard" WHERE id = $1`, [cid], "23503");
 	});
 
+	it("approved-only release: draft never reaches released, and approved needs an effective approve action", async () => {
+		const toApproved = async (n = 1) => {
+			const cid = await card(); const r = await revision(cid, n);
+			await setStatus(r, "submitted", `, "submittedAt" = now(), "contentHash" = 'h'`);
+			await setStatus(r, "under_review");
+			await setStatus(r, "approved", `, "approvedAt" = now(), "approvedById" = 'u1'`);
+			return { cid, r };
+		};
+		const cd = await card(); const rd = await revision(cd, 1);
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'released', "releasedAt" = now() WHERE id = $1`, [rd], "23514");
+		const none = await toApproved();
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'released', "releasedAt" = now() WHERE id = $1`, [none.r], /without an effective approval/);
+		const inv = await toApproved();
+		const ap = await action(inv.cid, inv.r, "approve");
+		await action(inv.cid, inv.r, "invalidate", ap);
+		await rejects(`UPDATE "ReportCardRevision" SET status = 'released', "releasedAt" = now() WHERE id = $1`, [inv.r], /without an effective approval/);
+		const ok = await toApproved();
+		await action(ok.cid, ok.r, "approve");
+		await setStatus(ok.r, "released", `, "releasedAt" = now()`);
+		assert.equal((await q(`SELECT status FROM "ReportCardRevision" WHERE id=$1`, [ok.r])).rows[0].status, "released");
+	});
+
 	it("leaving draft freezes content in the same UPDATE: only the contentHash may be stamped", async () => {
-		for (const to of ["submitted", "released", "discarded"]) {
+		for (const to of ["submitted", "discarded"]) {
 			const cid = await card(); const r = await revision(cid, 1);
 			for (const set of [`snapshot = '{"sneaked":true}'`, `"teacherRemark" = 'sneaked'`, `"principalRemark" = 'x'`, `"totalScore" = 99`, `"averageScore" = 99`, `position = 1`, `"totalStudents" = 9`, `"sourceFingerprint" = ARRAY['x']`, `"templateVersionId" = 't'`, `"brandingSnapshotId" = 'b'`, `"incompleteOverride" = true`, `"missingSubjects" = '[]'`, `"amendmentReason" = 'x'`]) {
 				await rejects(`UPDATE "ReportCardRevision" SET status = '${to}', ${set} WHERE id = $1`, [r], "23001");

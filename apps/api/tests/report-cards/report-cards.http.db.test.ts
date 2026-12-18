@@ -18,6 +18,7 @@ import { Pool } from "pg";
 import { randomBytes, randomUUID } from "node:crypto";
 import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-database";
 import { db, generateCards, releaseAll, seedSource, Source, wire, NOW } from "./source-fixture";
+import { approveCards } from "./helpers";
 
 const SUB = `rc${randomBytes(3).toString("hex")}`;
 const ACTOR = { userId: "publisher-1" };
@@ -207,6 +208,12 @@ describe("report card routes over HTTP (real middleware, populated tenant schema
 
 	describe("the current released pointer moves when a new revision is released", () => {
 		it("after the amendment is released through the route, revision 2 is current and revision 1 stays in the history as superseded", async () => {
+			const unapproved = await call("POST", "/publish", { who: "admin", body: { ids: [cards.a, cards.c] } });
+			assert.equal(unapproved.status, 200); assert.equal(data(unapproved).published, 0);
+			assert.deepEqual(data(unapproved).results.map((r: any) => r.reason), ["not_approved", "not_approved"], "a draft cannot be published through the route: it must be submitted, reviewed and approved first");
+			assert.match(data(unapproved).results[0].detail[0], /draft.*approved/);
+			assert.equal(data(await call("GET", `/${cards.a}/history`, { who: "guardian-a" })).current, 1, "a refused release moves nothing");
+			await S.school.run(() => approveCards(wire().lifecycle, [cards.a, cards.c]));
 			const blocked = await call("POST", "/publish", { who: "admin", body: { ids: [cards.a] } });
 			assert.equal(blocked.status, 200, JSON.stringify(blocked.body));
 			assert.equal(data(blocked).published, 0); assert.equal(data(blocked).results[0].reason, "blocked", "all subjects are required unless the publisher says otherwise");
