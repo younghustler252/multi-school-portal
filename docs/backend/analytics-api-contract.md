@@ -1,4 +1,4 @@
-# Analytics API Contract (Proposal)
+# Analytics API Contract
 
 > **Status:** Revision 8 (R5.1 Parts 1–3: school analytics). **Implemented:** `GET /analytics/capabilities` (Part 1); `GET /analytics/{overview,students,enrolments,staff,attendance}` (Part 2); and `GET /analytics/{academics,finance,exports/:key}` (Part 3). The school-level R5.1 implementation is complete in `analytics-module`, subject to the production/staging verification gates recorded in the Analytics audit and query-plan documents. **Stage 4 / Platform Analytics is not started:** `/platform/analytics/*` does not exist and `platform.analytics.view` remains unregistered. The overview `accounts` section remains unreleased (`not_released`). Envelopes verified against `shared/utils/api-response.ts`.
 
