@@ -1,6 +1,6 @@
 # Analytics API Contract (Proposal)
 
-> **Status:** Revision 7 (R5.1 Part 2: Basic school analytics). **Implemented now: `GET /analytics/capabilities` (Part 1) and `GET /analytics/{overview,students,enrolments,staff,attendance}` (Part 2)**. The academics, finance and CSV export endpoints are **specified here and not implemented** (R5.1 Part 3, after Part 2 is reviewed and merged). Platform analytics is Stage 4 and not started. Envelopes verified against `shared/utils/api-response.ts`. Part numbers map to the earlier checkpoint stages: Part 1 = stage 1, Part 2 = stage 2, Part 3 = stage 3.
+> **Status:** Revision 8 (R5.1 Parts 1–3: school analytics). **Implemented:** `GET /analytics/capabilities` (Part 1); `GET /analytics/{overview,students,enrolments,staff,attendance}` (Part 2); and `GET /analytics/{academics,finance,exports/:key}` (Part 3). The school-level R5.1 implementation is complete in `analytics-module`, subject to the production/staging verification gates recorded in the Analytics audit and query-plan documents. **Stage 4 / Platform Analytics is not started:** `/platform/analytics/*` does not exist and `platform.analytics.view` remains unregistered. The overview `accounts` section remains unreleased (`not_released`). Envelopes verified against `shared/utils/api-response.ts`.
 
 ## Routes
 
