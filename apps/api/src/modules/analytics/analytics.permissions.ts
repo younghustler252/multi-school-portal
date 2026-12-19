@@ -17,13 +17,19 @@
 | pending owner approval and each with an exact Events regression-guard entry. This comment must not be read as meaning that
 | templates stay unchanged for the full rollout.
 |
-| platform.analytics.view is deliberately NOT registered yet: no platform endpoint exists and the key is an open owner decision
-| (R-07). It is added with Stage 4 Platform Analytics, not here.
+| platform.analytics.view (R5.2.1 / S1, Issue #140): the PLATFORM-realm permission for platform analytics. Scope ALL, platform STAFF only,
+| sensitive (owner decision OD-1). It is defined in code here and NOTHING ELSE is done for it: no role template grants it, no school role
+| can hold it (Access.can() is false for a "platform." key in a school session), and there is no automatic grant. Revenue metrics will
+| additionally require platform.subscriptions.view (D2). The key is NOT written to any database by this change: the registry sync is a
+| deployment step, and D3 (owner decision, Issue #140 OD-2) is a hard gate on running it AND on deploying any build that contains the
+| platform analytics route, because Access.can() grants every key to a platform role with grantsAll without consulting the registry.
 */
 export const ANALYTICS_PERMISSIONS = [
     { key: "analytics.view",         realm: "SCHOOL",   module: "analytics", scopes: ["ALL", "BRANCH", "ASSIGNED"], personas: ["STAFF"], label: "View school analytics" },
     { key: "analytics.finance.view", realm: "SCHOOL",   module: "analytics", scopes: ["ALL"],                       personas: ["STAFF"], label: "View finance analytics", isSensitive: true },
     { key: "analytics.export",       realm: "SCHOOL",   module: "analytics", scopes: ["ALL", "BRANCH"],             personas: ["STAFF"], label: "Export analytics as CSV", isSensitive: true },
+    { key: "platform.analytics.view", realm: "PLATFORM", module: "analytics", scopes: ["ALL"],                      personas: ["STAFF"], label: "View platform analytics", isSensitive: true,
+      description: "Aggregate platform analytics (schools, users, subscriptions). Revenue figures also need platform.subscriptions.view." },
 ] as const;
 
 export type AnalyticsPermissionKey = typeof ANALYTICS_PERMISSIONS[number]["key"];

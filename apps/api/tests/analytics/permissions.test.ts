@@ -36,6 +36,17 @@ describe("analytics permission matrix (role templates)", () => {
             assert.equal(grants(t.key).has("platform.analytics.view"), false, `${t.key} platform`);
         }
     });
+    it("platform.analytics.view (R5.2.1 / S1): no role template and no school role can hold it; sensitive; platform STAFF, scope ALL only", () => {
+        const def = permissionByKey("platform.analytics.view")!;
+        assert.ok(def);
+        assert.equal(def.realm, "PLATFORM");
+        assert.deepEqual([...def.scopes], ["ALL"]);
+        assert.deepEqual([...def.personas], ["STAFF"]);
+        assert.equal(def.isSensitive, true);
+        for (const t of ROLE_TEMPLATES) assert.equal(t.permissions.some(p => p.key === "platform.analytics.view"), false, `${t.key} must not list it`);
+        // the all-access school template holds everything of ITS realm only: a school session never holds a platform key
+        assert.equal(ROLE_TEMPLATES.find(t => t.key === "school_admin")!.grantsAll, true);
+    });
     it("every analytics grant is valid for the registry: key exists, scope allowed, persona allowed, school realm", () => {
         for (const t of ROLE_TEMPLATES) for (const g of t.permissions.filter(p => p.key.includes("analytics"))) {
             const def = permissionByKey(g.key)!;

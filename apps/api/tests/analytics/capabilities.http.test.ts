@@ -187,7 +187,7 @@ describe("GET /api/v1/analytics/capabilities (real app, real tenant resolution)"
         assert.equal(r.body.data.timezone.current, "Europe/London", "still school A's zone, not school B's");
     });
 
-    it("platform analytics (Stage 4) does not exist: no route answers for it", async () => {
+    it("nothing platform-related leaks under the SCHOOL /analytics prefix (platform analytics lives at /platform/analytics on the admin host)", async () => {
         const token = tokenFor({ sub: "u-admin", tid: schoolA, mid: "m-admin" });
         for (const p of ["platform", "platform/overview", "schools"]) {
             const r = await get(host(subA), token, `/api/v1/analytics/${p}`);

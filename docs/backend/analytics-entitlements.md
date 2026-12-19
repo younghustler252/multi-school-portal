@@ -16,7 +16,7 @@
 | `analytics.lookback_days` | LIMIT | how far back a query may start; `null` unlimited |
 | `analytics.max_date_range_days` | LIMIT | longest single range |
 | `analytics.max_export_rows` | LIMIT | rows per export |
-| `platform.analytics` | platform permission | **Stage 4, not registered in R5.1 Part 1.** Planned as a separate platform-realm permission, `platform.analytics.view` (D12 below); registering it is an open owner decision (R-07) |
+| `platform.analytics.view` | platform permission (R5.2.1 / S1) | **Defined in code** in `analytics.permissions.ts`: PLATFORM realm, scope `ALL`, platform `STAFF` only, sensitive (owner decision OD-1). **Not a plan entitlement:** the platform is not a plan holder and school `analytics.*` features are not used. **No role template grants it, no school role can hold it, and there is no automatic grant.** It is **not synced to any database** by this change; the sync and any deployment of the route are blocked by the D3 gate (first-deployment role/member inventory and effective-access approval by the owner; a platform `grantsAll` role holds every platform key without a registry lookup). Revenue metrics will additionally require `platform.subscriptions.view` (D2) |
 
 Existing keys already align: `reports.advanced` and `finance.reports.accountant` are on Standard and above. Mapping Advanced and Finance to Standard and above keeps the plan story consistent.
 

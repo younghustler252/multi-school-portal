@@ -14,6 +14,9 @@ import { AnalyticsExportUseCase } from "./usecases/analytics-export.usecase";
 import { SchoolAnalyticsUseCases } from "./usecases/school-analytics.usecases";
 import { GetAnalyticsCapabilitiesUseCase } from "./usecases/get-capabilities.usecase";
 import { AnalyticsController } from "./controllers/analytics.controller";
+import { PlatformAnalyticsSettingsService } from "./services/platform-analytics-settings.service";
+import { GetPlatformAnalyticsCapabilitiesUseCase } from "./usecases/get-platform-capabilities.usecase";
+import { PlatformAnalyticsController } from "./controllers/platform-analytics.controller";
 
 /* Requires: the foundation container (entitlementsService, accessService) and the shared container (prismaClient). */
 export const registerAnalytics = (container: AwilixContainer): void => {
@@ -33,5 +36,10 @@ export const registerAnalytics = (container: AwilixContainer): void => {
         financeAnalyticsUseCase:         asClass(FinanceAnalyticsUseCase).scoped(),
         analyticsExportUseCase:          asClass(AnalyticsExportUseCase).scoped(),
         analyticsController:             asClass(AnalyticsController).scoped(),
+
+        // Platform analytics (R5.2.1 / S1): availability metadata only.
+        platformAnalyticsSettingsService:          asClass(PlatformAnalyticsSettingsService).singleton(),
+        getPlatformAnalyticsCapabilitiesUseCase:   asClass(GetPlatformAnalyticsCapabilitiesUseCase).scoped(),
+        platformAnalyticsController:               asClass(PlatformAnalyticsController).scoped(),
     });
 };

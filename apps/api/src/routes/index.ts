@@ -48,6 +48,7 @@ import platformBillingRouter from "../modules/subscriptions/routes/billing.platf
 import platformAuditRouter from "../modules/audit/routes/audit.platform.routes";
 import platformSettingsRouter from "../modules/platform-settings/routes/platform-settings.route";
 import platformWebhooksRouter from "../modules/webhooks/routes/webhook.routes";
+import platformAnalyticsRouter from "../modules/analytics/routes/analytics.platform.routes";
 import feedbackRouter from "../modules/feedback/routes/feedback.routes";
 
 const router = Router();
@@ -102,6 +103,7 @@ router.use("/platform/subscriptions", platformBillingRouter);
 router.use("/platform/audit", platformAuditRouter);
 router.use("/platform/settings", platformSettingsRouter);
 router.use("/platform/webhooks", platformWebhooksRouter);
+router.use("/platform/analytics", platformAnalyticsRouter);
 router.use("/feedback", feedbackRouter);
 
 export default router;
