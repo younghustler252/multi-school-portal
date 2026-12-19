@@ -48,3 +48,13 @@ export function mayWorkOnClass(access: Access, classTeacherId: string | null): b
 }
 
 export const isFamily = (access: Access): boolean => access.scopeOf("report_cards.view") === "OWN";
+
+/** The classes whose report cards a STAFF caller may see on the Desk: the class form of cardsViewWhere (same scopes, same rules). Null = the caller has no staff view of report cards. */
+export function deskClassesWhere(access: Access): Record<string, unknown> | null {
+    if (access.persona !== "STAFF") return null;
+    const scope = access.scopeOf("report_cards.view");
+    if (scope === "ALL") return {};
+    if (scope === "BRANCH") return { branchId: { in: branchIdsOf(access) } };
+    if (scope === "ASSIGNED" && access.personaEntityId) return classLedBy(access.personaEntityId);
+    return null;
+}

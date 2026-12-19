@@ -77,3 +77,24 @@ export type ReviewReturnDtoType = z.infer<typeof ReviewReturnDto>;
 export type ClarifyReviewDtoType = z.infer<typeof ClarifyReviewDto>;
 export type ReassignReviewDtoType = z.infer<typeof ReassignReviewDto>;
 export type ClassPdfQueryType  = z.infer<typeof ClassPdfQuery>;
+
+/** Desk (R2.3 piece 5). Reading only. Every id is validated against what the caller may see before any data is read. */
+export const DESK_STATUSES = ["expected", "draft", "submitted", "under_review", "returned", "approved", "ready_for_publication", "published"] as const;
+export const DESK_ATTENTION = ["returned_awaiting_correction", "submitted_awaiting_claim", "under_review", "stale_source", "incomplete_required_content", "approved_awaiting_release"] as const;
+const deskFilters = {
+    termId:     id.optional(),                    // default: the current term
+    branchId:   id.optional(),
+    classId:    id.optional(),
+    teacherId:  id.optional(),                    // the class teacher (staff id) of the class
+    reviewerId: id.optional(),                    // the effective reviewer (account id); review holders only
+};
+export const DeskOverviewQuery = z.object(deskFilters).strict();
+export const DeskQueueQuery = z.object({
+    ...deskFilters,
+    status:    z.enum(DESK_STATUSES).optional(),
+    attention: z.enum(DESK_ATTENTION).optional(),
+    page:      z.coerce.number().int().min(1).default(1),
+    limit:     z.coerce.number().int().min(1).max(100).default(25),
+}).strict();
+export type DeskOverviewQueryType = z.infer<typeof DeskOverviewQuery>;
+export type DeskQueueQueryType = z.infer<typeof DeskQueueQuery>;

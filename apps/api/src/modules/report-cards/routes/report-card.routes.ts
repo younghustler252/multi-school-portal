@@ -27,6 +27,8 @@ router.get("/", ...guard("report_cards.view"), (q, s, n) => ctrl().list(q, s, n)
 // the template picker and its sample preview (staff: report cards or school settings)
 router.get("/templates", authenticate, requireTenant, requireAnyPermission("report_cards.view", "school_settings.view"), (q, s, n) => ctrl().templates(q, s, n));
 router.get("/template-preview", authenticate, requireTenant, requireAnyPermission("report_cards.view", "school_settings.view"), (q, s, n) => ctrl().templatePreview(q, s, n));
+router.get("/desk/overview", ...guard("report_cards.view"), (q, s, n) => ctrl().deskOverview(q, s, n));
+router.get("/desk/queue", ...guard("report_cards.view"), (q, s, n) => ctrl().deskQueue(q, s, n));
 router.get("/overview", ...guard("report_cards.view"), (q, s, n) => ctrl().overview(q, s, n));
 // a whole class in one PDF (cached; a miss renders in the background, see .../class-pdf/status/:jobId); both must come before "/:id"
 router.get("/class-pdf", ...guard("report_cards.view"), requireFeature("report_cards.pdf"), (q, s, n) => ctrl().classPdf(q, s, n));
@@ -39,6 +41,7 @@ router.post("/:id/review/correct", authenticate, requireTenant, loadAccess, (q, 
 router.post("/:id/review/recall", authenticate, requireTenant, loadAccess, (q, s, n) => ctrl().recallReview(q, s, n));
 router.post("/:id/review/clarify", authenticate, requireTenant, requireAnyPermission("report_cards.review", "report_cards.generate"), (q, s, n) => ctrl().clarifyReview(q, s, n));
 router.get("/:id/review/clarifications", authenticate, requireTenant, requireAnyPermission("report_cards.review", "report_cards.generate"), (q, s, n) => ctrl().clarifications(q, s, n));
+router.get("/:id/review/workspace", ...guard("report_cards.view"), (q, s, n) => ctrl().reviewWorkspace(q, s, n));
 router.post("/:id/review/claim", ...guard("report_cards.review"), (q, s, n) => ctrl().claimReview(q, s, n));
 router.post("/:id/review/approve", ...guard("report_cards.review"), (q, s, n) => ctrl().approveReview(q, s, n));
 router.post("/:id/review/return", ...guard("report_cards.review"), (q, s, n) => ctrl().returnReview(q, s, n));

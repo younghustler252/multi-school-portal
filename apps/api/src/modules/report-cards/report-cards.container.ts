@@ -16,6 +16,8 @@ import { ReportCardRenderer } from "./services/report-card-renderer.service";
 import { PdfCacheService, SupabasePdfCacheStore } from "./services/pdf-cache.service";
 import { env } from "../../config/env";
 import { ClaimReviewUseCase, ApproveReviewUseCase, ReturnReviewUseCase, ReturnApprovedReviewUseCase, ReassignReviewUseCase, SubmitReviewUseCase, CorrectReviewUseCase, RecallReviewUseCase, ClarifyReviewUseCase, ListClarificationsUseCase } from "./usecases/review-actions.usecases";
+import { DeskRepository } from "./repositories/desk.repository";
+import { DeskOverviewUseCase, DeskQueueUseCase, ReviewWorkspaceUseCase } from "./usecases/desk.usecases";
 import { ReportCardController } from "./controllers/report-card.controller";
 
 /*
@@ -65,6 +67,10 @@ export const registerReportCards = (container: AwilixContainer): void => {
         recallReviewUseCase:          asClass(RecallReviewUseCase).scoped(),
         clarifyReviewUseCase:         asClass(ClarifyReviewUseCase).scoped(),
         listClarificationsUseCase:    asClass(ListClarificationsUseCase).scoped(),
+        deskRepository:               asClass(DeskRepository).scoped(),
+        deskOverviewUseCase:          asClass(DeskOverviewUseCase).scoped(),
+        deskQueueUseCase:             asClass(DeskQueueUseCase).scoped(),
+        reviewWorkspaceUseCase:       asClass(ReviewWorkspaceUseCase).scoped(),
         reportCardController:         asClass(ReportCardController).scoped(),
     });
 };
