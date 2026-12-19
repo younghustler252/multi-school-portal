@@ -6,6 +6,7 @@ import { AuditService, auditEventId } from "../../audit/services/audit.service";
 import { IInviteRepository } from "../repositories/invite.repository";
 import { ClaimHandle } from "./invite-claim.service";
 import { createFoundingStaffRecord } from "./founding-staff";
+import { issueTenantReceipt } from "./tenant-receipt";
 import { authErrors } from "../domain/auth.errors";
 import { AuthCodes } from "../domain/auth.enums";
 import { PersonaType } from "../types/auth.types";
@@ -96,7 +97,7 @@ export class InviteTenantAcceptanceService {
         this.audit   = auditService;
     }
 
-    async execute(input: TenantAcceptanceInput, hooks: TenantAcceptanceHooks = {}): Promise<TenantAcceptanceResult> {
+    async execute(input: TenantAcceptanceInput, hooks: TenantAcceptanceHooks = {}): Promise<Readonly<TenantAcceptanceResult>> {
         const { claim, invite, role } = input;
         const userId = claim.acceptedUserId;
 
@@ -114,7 +115,7 @@ export class InviteTenantAcceptanceService {
         if (!leaseEnd) throw authErrors.acceptInProgress();
 
         try {
-            return await withTenantTransaction(tx => this.run(tx, input, userId, user, hooks), TX);
+            return issueTenantReceipt(await withTenantTransaction(tx => this.run(tx, input, userId, user, hooks), TX));   // R4.1.2C: the receipt P4 requires
         } catch (err) {
             const code = err instanceof AppError ? err.code : undefined;
             if (code && TERMINAL_CODES.has(code)) await this.recordQuietly(claim, code);
