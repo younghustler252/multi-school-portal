@@ -57,14 +57,21 @@ Fix (register option B, because restricting component setup could break existing
 
 ## 4. Evidence
 
-**Before** (new files on the *unchanged* `src/`): Payroll 20 pass / **5 fail**; Transfers 23 pass / **5 fail** (28 tests then). The failures are the defects above: REM-042 ×2, approval race, payment race, malformed JSON (Payroll); REM-046, retry race, REM-047, REM-048, malformed-JSON-shaped validation (Transfers).
-Honest note: the 4-way concurrent **start** failed with `500` in my first baseline run but passed in the clean "before" run: before the fix it is timing-dependent. The retry race fails consistently. After the fix both are deterministic.
+**Before (baseline defects).** New files on the *unchanged* `src/` of the first version of this PR: Payroll 20 pass / **5 fail**; Transfers 23 pass / **5 fail**. The failures were the defects in section 3: REM-042 ×2, approval race, payment race, malformed JSON (Payroll); REM-046, retry race, REM-047, REM-048, malformed-JSON-shaped validation (Transfers). The 4-way concurrent **start** failed with `500` in one baseline run and passed in another: before the fix it is timing-dependent; the retry race fails consistently; after the fix both are deterministic. The later concurrency fixes were each shown the same way: removing the lock (or reverting the use case) fails the matching new tests.
 
-**After the final-review payment-lock fix:** payment race file 3/3 (fails 2 of 3 on the unfixed code), existing finance/staff/events 1149/1149, Payroll 37/37, Transfers 36/36, input races 8/8, R3.1 advisory locks 19/19; the full suite result is the CI run on the exact head recorded in the PR.
+**Final evidence (this head).**
 
-**After the REM-040 concurrency correction:** the new race file 8/8 (4/4 stable reruns), Payroll 27/27, Transfers 36/36, existing finance/staff/events 1149/1149, **full API suite 2462/2462**, 0 failed, 0 skipped.
+| Suite | Result |
+|---|---|
+| `payroll-r32.db.test.ts` (PostgreSQL + Express; includes the profile and calculation races) | 37/37 |
+| `salary-transfers-r32.db.test.ts` (PostgreSQL + Express, provider fixtures; includes manual payments) | 36/36 |
+| `payroll-inputs-race.db.test.ts` (loan / component / staff / reversal vs approval) | 8/8 |
+| `payroll-payment-race.db.test.ts` (whole-run vs per-payslip payment, both orders, and two manual payments of one payslip; two of the three fail on the unfixed code) | 3/3 |
+| `payroll-advisory-locks.db.test.ts` (R3.1, unchanged) | 19/19 |
+| existing finance, staff and events suites (in-memory and PostgreSQL) | 1149/1149 |
+| Full API suite and typecheck | the CI run on the PR head (recorded in the PR conversation) |
 
-**After (earlier, including decisions 1-3):** Payroll **25/25**, Transfers **36/36**. Stability: 12/12 green runs before the decisions and 6/6 after. Full API suite: **2451/2451**, 0 failed, 0 skipped (1549 + 902 in two runs; previous baseline 2390). Existing in-memory finance, staff and events suites (1148 tests) pass unchanged. The "before" figures above were taken before decisions 1-2 were implemented (REM-040 then only characterised).
+The full-suite count changed as tests were added (2390 baseline before this work, 2443, 2451, 2462, 2472 and then 2475 on the CI run for the payment-lock fix); only the final CI run on the head counts, and an intermittent timeout in an unrelated R0.6 worker-retry test was seen once in CI and passed on re-run of the same head.
 
 Commands (from `apps/api`; PostgreSQL 16.16, Redis 7.0.15, Node 22.23.5, `@prisma/client` and `@prisma/adapter-pg` 7.8.0, `pg` 8.22.0):
 ```
@@ -93,32 +100,36 @@ In CI a missing `TEST_DATABASE_URL` makes both files **fail**, not skip.
 ## 6. Product decisions (confirmed by the product owner) and how they are implemented
 
 ### Decision 1 — REM-040 stale inputs: implemented
-**Rule:** a run can only be approved while it still matches what it was calculated from. **No schema change** (the sandbox cannot regenerate the committed Prisma client, and `Payslip.snapshot` cannot hold a calculation record because the API treats any non-null snapshot as a frozen, approved payslip). The calculation itself is the snapshot: the stored payslips (amounts and lines).
-At approval (the first or only approval, before anything is recorded) the run is recomputed from today's pay profiles and compared, per staff member:
-* `NO_LONGER_PAID`: a paid person no longer has an effective, active profile;
-* `NOT_IN_RUN`: someone is now payable who has no payslip in the run;
-* `PAY_PROFILE_REPLACED`: the effective profile version was **created after** the run was calculated (this is how bank details change: a new profile version, never an edit);
-* `PAY_CHANGED`: gross, employer contribution or any non-loan line differs (component value, override, deactivated component).
-Any difference: `409 PAYROLL_STALE_INPUTS` with `details.changes = [{staffId, reason}]`, nothing approved, no accrual, no payslip number. Workflow: reject the run, calculate again, submit, approve. Loan repayments keep their own check (`PAYROLL_STALE_LOAN`); loan-only changes are deliberately left to it.
-**Atomicity (review correction):** validation runs inside the approval transaction, after a school-wide advisory lock `payinputs:<schoolId>`: exclusive for approval, shared for pay-profile changes (profile changes do not wait for each other, but wait for an approval in progress, and approval waits for them). The bank details frozen on the payslip come from the profile read that was validated; nothing is re-read. The run's status and version are re-checked after the lock. Loan balances need no extra lock: each repayment is a conditional update (`ACTIVE`, sufficient balance) that row-locks the loan. A **new** loan disbursed after calculation is still not treated as stale (unchanged behaviour: it is deducted only if the run is calculated again). Pay components and staff activation are read once, inside the validation; their writers do not take the lock, and a change committed after validation does not alter the stored amounts being approved.
-Race tests (`payroll-r32.db.test.ts`): each holds a table lock to stop one request at a known point and checks `pg_locks` for the other one queuing, so the interleaving does not depend on timing.
-Tests: replaced profile (bank only) blocked and nothing recorded; new person blocked; reject and recalculate; unchanged inputs approve and the frozen payslip carries the confirmed bank details. All other approval tests (unchanged inputs) pass unchanged.
+**Rule:** a run can only be approved while it still matches what it was calculated from. **No schema change** (the committed Prisma client cannot be regenerated offline, and `Payslip.snapshot` cannot hold a calculation record because the API treats any non-null snapshot as a frozen, approved payslip). The calculation itself is the snapshot: the stored payslips (amounts and lines).
 
-**Concurrency: approval is atomic against every input (review blocker, closed).** Validating the inputs is only half of REM-040: something can still change them between the check and the freeze. One school-wide transaction-scoped advisory lock, `payinputs:<schoolId>` (`src/modules/payroll/services/pay-inputs-lock.ts`, one definition, injected), now covers **every writer of an approval input**:
+**What approval checks.** At approval (the first or only approval, before anything is recorded) the run is recomputed from today's pay profiles, loans and staff eligibility and compared, per staff member. Any difference is `409 PAYROLL_STALE_INPUTS` with `details.changes = [{staffId, reason}]`: nothing is approved, no accrual is posted, no payslip number is taken. Workflow: reject the run, calculate again, submit, approve.
+
+| Reason | Meaning | Answer |
+|---|---|---|
+| `NO_LONGER_PAID` | a paid person no longer has an effective, active profile (deactivated, profile ended) | `PAYROLL_STALE_INPUTS` |
+| `NOT_IN_RUN` | someone is now payable who has no payslip in the run | `PAYROLL_STALE_INPUTS` |
+| `PAY_PROFILE_REPLACED` | the effective profile version was **created after** the run was calculated (this is how bank details change: a new version, never an edit) | `PAYROLL_STALE_INPUTS` |
+| `PAY_CHANGED` | gross, employer contribution or any non-loan line differs (component value, override, switched-off component) | `PAYROLL_STALE_INPUTS` |
+| `NEW_LOAN` | a loan became payable after the calculation | `PAYROLL_STALE_INPUTS` |
+| `LOAN_CHANGED` | a loan on the payslip is still due with a different instalment (for example a reversal gave balance back) | `PAYROLL_STALE_INPUTS` |
+| `LOAN_REMOVED` | a loan on the payslip is simply gone (cancelled or finished) | `PAYROLL_STALE_LOAN` (the established answer, kept) |
+
+**Concurrency: calculation and approval are atomic against every input.** Validating is only half of it: something could still change an input between the check and the freeze. One school-wide transaction-scoped advisory lock, `payinputs:<schoolId>` (`src/modules/payroll/services/pay-inputs-lock.ts`, one definition, injected), covers **the calculation, the approval and every writer of an approval input**:
 
 | Mode | Who | Why it is an input |
 |---|---|---|
 | **exclusive** | payroll **calculation** | reads every input and stamps `calculatedAt` in one transaction under the lock, so a change either is in the calculation or waits and is a change *after* it |
 | **exclusive** | payroll approval | validates and freezes under the lock; nothing below can change meanwhile |
-| shared | pay-profile change (existing fix) | salary, bank details, component assignment |
+| shared | pay-profile change | salary, bank details, component assignment |
 | shared | **loan** creation and cancellation | decide the repayment deducted from net pay |
 | shared | **run reversal** | restores loan repayments, which changes what another run deducts |
 | shared | **pay-component** update and activate/deactivate | value, bands, accounts, and whether it applies |
 | shared | **staff** deactivation and reactivation | decide who is paid (`isActive`) |
 
-Writers take the shared lock as the **first statement of their own transaction** (so it is held until their change commits) and do not wait for each other, only for an approval; an approval waits for any uncommitted writer. Approval validates loans too: loan differences are classified: a **newly payable loan** (`NEW_LOAN`) and a loan **still due with a different instalment** (`LOAN_CHANGED`, e.g. a reversal gave balance back) are `409 PAYROLL_STALE_INPUTS`; a loan on the payslip that is simply **gone** (cancelled or finished, `LOAN_REMOVED`) keeps its established answer `PAYROLL_STALE_LOAN`. The frozen payslips use the very reads that were validated, including staff identity (name, employee id, designation), not a second read.
-Tests (`payroll-inputs-race.db.test.ts`, 8, plus the writer-by-writer and calculation races in `payroll-r32.db.test.ts`, real PostgreSQL + Express, interleaving forced with a table lock and `pg_locks`, no sleeps): for loans, components (value and switch-off) and staff deactivation, **both directions**: (A) the change fired after approval validated must wait and the approved payslip is exactly the validated state; (B) an approval fired during an uncommitted change must wait, then refuse with `PAYROLL_STALE_INPUTS` naming who and why, leaving the run waiting with nothing numbered or frozen; plus a run reversal that waits for an approval in progress. **Mutation-checked:** removing the loan, component, staff or reversal lock, or the loan-added detection, each fails the matching tests. One in-memory test covers the new loan reason.
-Not covered by a dedicated race test: staff **reactivation** and loan **cancellation** (they mirror their counterparts above and share the same lock line), and pay-component **creation/deletion** (a new or unassigned component cannot affect a run; deleting an in-use one is already refused).
+Writers take the shared lock as the **first statement of their own transaction** (so it is held until their change commits) and do not wait for each other, only for a calculation or approval; an approval waits for any uncommitted writer. The frozen payslips use the very reads that were validated (bank details, and staff name, employee id and designation); nothing is re-read after validation. Each loan repayment is also a conditional update (`ACTIVE`, sufficient balance), kept as defence in depth.
+
+**Tests.** `payroll-inputs-race.db.test.ts` (8) plus the profile, calculation and writer races in `payroll-r32.db.test.ts`, on real PostgreSQL + Express, with the interleaving forced by a table lock and `pg_locks`, no sleeps. For loans, components (value and switch-off) and staff deactivation, **both directions**: (A) the change fired after approval validated must wait, and the approved payslip is exactly the validated state; (B) an approval fired during an uncommitted change must wait, then refuse with `PAYROLL_STALE_INPUTS` naming who and why, leaving the run waiting with nothing numbered or frozen. Also a run reversal that waits for an approval, and a profile change that waits for a calculation. **Mutation-checked:** removing the loan, component, staff, reversal or calculation lock, or the new-loan detection, each fails the matching tests. In-memory tests cover the reasons and the unchanged-inputs approval.
+**Not given a dedicated race test:** staff **reactivation** and loan **cancellation** (they share the lock line of their tested counterparts), and pay-component **creation/deletion** (a new or unassigned component cannot affect a run; deleting an in-use one is already refused).
 
 ### Decision 2 — manual payment for payslips that cannot be paid by transfer: implemented
 `POST /api/v1/payroll/transfers/runs/:runId/manual-payments` · permission **`payroll.runs.pay`** (the permission that already allows paying a run by hand) · plan feature `modules.payroll`.
