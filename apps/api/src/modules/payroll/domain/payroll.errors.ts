@@ -33,6 +33,11 @@ export const payrollErrors = {
     notCalculated:     () => new AppError("Calculate the run before sending it for approval", 409, true, "PAYROLL_NOT_CALCULATED"),
     secondApproverMustDiffer: () => new AppError("A second, different person must approve this payroll run", 403, true, "SECOND_APPROVER_MUST_DIFFER"),
     hasTransfersReverse: () => new AppError("This run has bank transfers that are pending, moving, unsettled or paid. Cancel the pending ones and settle the rest with the provider before reversing the run", 409, true, "RUN_HAS_TRANSFERS"),
+    /* R3.2 decision 1 (REM-040): what the run was calculated from has changed. Nothing is approved until it is calculated again. */
+    staleInputs:      (changes: { staffId: string; reason: string }[]) => new AppError(
+        `Pay inputs changed since this run was calculated (${changes.length} staff member${changes.length === 1 ? "" : "s"}). Reject the run and calculate it again before approving it`, 409, true, "PAYROLL_STALE_INPUTS", { changes }),
+    /* R3.2 decision 2: some payslips of the run are already paid (by hand), so the run cannot be undone as a whole. */
+    hasPayments:      () => new AppError("Some payslips of this run are already paid. A run with payments cannot be reversed", 409, true, "RUN_HAS_PAYMENTS"),
     hasTransfers:     () => new AppError("This run has bank transfers started. Finish or cancel them instead of recording a manual payment", 409, true, "RUN_HAS_TRANSFERS"),
     selfApproval:      () => new AppError("You cannot decide a payroll run you created", 403, true, "SELF_APPROVAL_NOT_ALLOWED"),
     reasonRequired:    () => new AppError("A reason is required", 400, true, "REASON_REQUIRED"),

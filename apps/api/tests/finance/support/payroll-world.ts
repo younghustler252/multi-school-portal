@@ -46,6 +46,7 @@ export function payrollWorld() {
     const payrollContextRepository: any = {
         async staffInfo(ids: string[]) { return ids.map(i => staff.get(i)).filter(Boolean).map(s => ({ ...s })); },
         async activeStaffIds() { return [...staff.values()].filter(s => s.isActive).map(s => s.id); },
+        async liabilityAccountIdsInUse() { return [...components.values()].filter(c => c.liabilityAccountId).map(c => c.liabilityAccountId as string); },
     };
 
     // components
@@ -70,6 +71,7 @@ export function payrollWorld() {
     const view = (p: any) => ({ ...p, components: p.components.map((c: any) => ({ ...c })) });
     const payProfileRepository: any = {
         async lockStaff(_staffId: string) { /* the real one takes a row lock for the transaction; nothing to lock in memory */ },
+        async lockPayInputs() { /* nothing to lock in memory */ },
         async findById(id: string) { const p = profiles.get(id); return p ? view(p) : null; },
         async effectiveOn(staffId: string, day: Date) { const d = dayString(day); const p = [...profiles.values()].find(x => x.staffId === staffId && dayString(x.effectiveFrom) <= d && (!x.effectiveTo || dayString(x.effectiveTo) >= d)); return p ? view(p) : null; },
         async history(staffId: string) { return [...profiles.values()].filter(p => p.staffId === staffId).sort((a, b) => +b.effectiveFrom - +a.effectiveFrom).map(view); },
@@ -88,7 +90,7 @@ export function payrollWorld() {
         async subjectsFor(day: Date) {
             const d = dayString(day);
             return [...profiles.values()].filter(p => dayString(p.effectiveFrom) <= d && (!p.effectiveTo || dayString(p.effectiveTo) >= d))
-                .map(p => ({ staffId: p.staffId, profileId: p.id, basicSalaryKobo: p.basicSalaryKobo,
+                .map(p => ({ staffId: p.staffId, profileId: p.id, basicSalaryKobo: p.basicSalaryKobo, bank: { bankName: p.bankName ?? null, accountName: p.accountName ?? null, last4: p.accountNumberLast4 ?? null },
                     assigned: p.components.filter((c: any) => components.get(c.componentId)?.isActive).map((c: any) => ({ component: { ...components.get(c.componentId) }, valueOverride: c.valueOverride })) }));
         },
         async list() { return { data: [...profiles.values()].filter(p => !p.effectiveTo).map(view), meta: {} }; },
@@ -196,6 +198,7 @@ export function payrollWorld() {
     let clock = NOW;
     const o = { now: () => clock, transaction: tx };
     const d: any = {
+        payInputsLock: { async lock() { /* nothing to lock in memory */ } },
         payComponentRepository, payProfileRepository, payrollRunRepository, loanRepository, remittanceRepository, payrollContextRepository, ledgerAccountRepository, ledgerReportRepository,
         paymentContextRepository, postingService: ew.d.postingService, numberSequenceService: books.deps.numberSequenceService, encryptionService, auditService,
         componentMapper, profileMapper, runMapper, loanMapper, remittanceMapper,
@@ -204,7 +207,7 @@ export function payrollWorld() {
     const world = {
         d, books, accounts, audit, staff, components, profiles, runs, loans, repayments, remittances,
         setNow(date: Date) { clock = date; },
-        createComponent: new CreateComponentUseCase(d), updateComponent: new UpdateComponentUseCase(d), setComponentActive: new SetComponentActiveUseCase(d), deleteComponent: new DeleteComponentUseCase(d),
+        createComponent: new CreateComponentUseCase(d), updateComponent: new UpdateComponentUseCase(d, o), setComponentActive: new SetComponentActiveUseCase(d, o), deleteComponent: new DeleteComponentUseCase(d),
         setProfile: new SetPayProfileUseCase(d, o), getProfile: new GetPayProfileUseCase(d, o),
         createRun: new CreateRunUseCase(d, o), calculate: new CalculateRunUseCase(d, o), submit: new SubmitRunUseCase(d, o), approve: new ApproveRunUseCase(d, o),
         reject: new RejectRunUseCase(d, o), cancel: new CancelRunUseCase(d, o), reverse: new ReverseRunUseCase(d, o), pay: new PayRunUseCase(d, o), getRun: new GetRunUseCase(d), listRuns: new ListRunsUseCase(d),

@@ -1,3 +1,5 @@
+import { IPayInputsLock } from "../services/pay-inputs-lock";
+import { PayrollOptions, defaultTransaction } from "./payroll-shared";
 import { IPayComponentRepository } from "../repositories/payroll.repositories";
 import { ILedgerAccountRepository } from "../../ledger/repositories/ledger-account.repository";
 import { ComponentMapper, bandsToJson } from "../mappers/payroll.mapper";
@@ -7,7 +9,7 @@ import { payrollErrors } from "../domain/payroll.errors";
 import { checkComponent } from "../domain/payroll.policy";
 import { CreateComponentDtoType, UpdateComponentDtoType, ListComponentsQueryType } from "../dtos/payroll.dto";
 
-interface Dependencies { payComponentRepository: IPayComponentRepository; ledgerAccountRepository: ILedgerAccountRepository; componentMapper: ComponentMapper; auditService: AuditService }
+interface Dependencies { payInputsLock: IPayInputsLock; payComponentRepository: IPayComponentRepository; ledgerAccountRepository: ILedgerAccountRepository; componentMapper: ComponentMapper; auditService: AuditService }
 
 async function load(repo: IPayComponentRepository, id: string): Promise<PayComponentEntity> {
     const c = await repo.findById(id);
@@ -60,7 +62,8 @@ export class CreateComponentUseCase {
 
 /* Changes apply to pay calculated from now on: a payslip already made keeps the amounts and accounts it was made with. */
 export class UpdateComponentUseCase {
-    constructor(private readonly d: Dependencies) {}
+    private readonly transaction: <T>(fn: () => Promise<T>) => Promise<T>;
+    constructor(private readonly d: Dependencies, options: PayrollOptions = {}) { this.transaction = options.transaction ?? defaultTransaction; }
     async execute(id: string, schoolId: string, actorUserId: string, dto: UpdateComponentDtoType) {
         const d = this.d;
         const before = await load(d.payComponentRepository, id);
@@ -72,10 +75,14 @@ export class UpdateComponentUseCase {
         checkComponent(next);
         await checkAccounts(d.ledgerAccountRepository, dto.expenseAccountId, dto.liabilityAccountId);
 
-        const updated = await d.payComponentRepository.update(id, {
-            ...(dto.name !== undefined && { name: dto.name }), defaultValue: next.defaultValue, bands: bandsToJson(next.bands),
-            ...(dto.isTaxable !== undefined && { isTaxable: dto.isTaxable }), ...(dto.isStatutory !== undefined && { isStatutory: dto.isStatutory }),
-            expenseAccountId: next.expenseAccountId, liabilityAccountId: next.liabilityAccountId,
+        // REM-040: a component's value, bands or accounts decide what a run calculates. The change waits for a payroll approval in progress (and an approval waits for it).
+        const updated = await this.transaction(async () => {
+            await d.payInputsLock.lock(schoolId, "change");
+            return d.payComponentRepository.update(id, {
+                ...(dto.name !== undefined && { name: dto.name }), defaultValue: next.defaultValue, bands: bandsToJson(next.bands),
+                ...(dto.isTaxable !== undefined && { isTaxable: dto.isTaxable }), ...(dto.isStatutory !== undefined && { isStatutory: dto.isStatutory }),
+                expenseAccountId: next.expenseAccountId, liabilityAccountId: next.liabilityAccountId,
+            });
         });
         await d.auditService.log({
             userId: actorUserId, schoolId, action: "payroll.component.updated", entity: "PayComponent", entityId: id,
@@ -86,11 +93,13 @@ export class UpdateComponentUseCase {
 }
 
 export class SetComponentActiveUseCase {
-    constructor(private readonly d: Dependencies) {}
+    private readonly transaction: <T>(fn: () => Promise<T>) => Promise<T>;
+    constructor(private readonly d: Dependencies, options: PayrollOptions = {}) { this.transaction = options.transaction ?? defaultTransaction; }
     async execute(id: string, schoolId: string, actorUserId: string, isActive: boolean) {
         const c = await load(this.d.payComponentRepository, id);
         if (c.isActive === isActive) return this.d.componentMapper.toResponse(c);
-        const updated = await this.d.payComponentRepository.update(id, { isActive });
+        // REM-040: switching a component on or off changes what every run that uses it calculates
+        const updated = await this.transaction(async () => { await this.d.payInputsLock.lock(schoolId, "change"); return this.d.payComponentRepository.update(id, { isActive }); });
         await this.d.auditService.log({ userId: actorUserId, schoolId, action: isActive ? "payroll.component.reactivated" : "payroll.component.deactivated", entity: "PayComponent", entityId: id });
         return this.d.componentMapper.toResponse(updated);
     }

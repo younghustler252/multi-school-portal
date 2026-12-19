@@ -1,3 +1,4 @@
+import { IPayInputsLock } from "../services/pay-inputs-lock";
 import { ILoanRepository, IPayrollContextRepository } from "../repositories/payroll.repositories";
 import { ILedgerAccountRepository } from "../../ledger/repositories/ledger-account.repository";
 import { PostingService } from "../../ledger/services/posting.service";
@@ -10,6 +11,7 @@ import { CreateLoanDtoType, CancelLoanDtoType, ListLoansQueryType } from "../dto
 import { PayrollOptions, defaultTransaction, idFor, namesOf, resolveMoneyAccount } from "./payroll-shared";
 
 interface Dependencies {
+    payInputsLock: IPayInputsLock;
     loanRepository: ILoanRepository; payrollContextRepository: IPayrollContextRepository; ledgerAccountRepository: ILedgerAccountRepository;
     postingService: PostingService; loanMapper: LoanMapper; auditService: AuditService;
 }
@@ -63,6 +65,7 @@ export class CreateLoanUseCase {
         if (existing) return d.loanMapper.toResponse(existing, new Map([[staff.id, staff.name]]));
 
         const created = await this.transaction(async () => {
+            await d.payInputsLock.lock(schoolId, "change");          // REM-040: a loan that becomes payable waits for an approval in progress, and an approval waits for it
             const posted = await d.postingService.post({
                 entryDate: on, description: `Staff loan: ${staff.name}`, sourceType: "PAYROLL_PAYMENT", sourceId: id, purpose: "LOAN",
                 lines: loanDisbursementLines(staff.id, account.id, principal), actorUserId,
@@ -96,6 +99,7 @@ export class CancelLoanUseCase {
         if (!reason) throw payrollErrors.reasonRequired();
 
         await this.transaction(async () => {
+            await d.payInputsLock.lock(schoolId, "change");
             await d.postingService.reverse(loan.disbursementJournalId, { reason, actorUserId });
             if (!(await d.loanRepository.cancel(id, loan.version, actorUserId, reason, this.now()))) throw payrollErrors.runChanged();
         });

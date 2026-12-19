@@ -22,6 +22,7 @@ function reverseWorld(transferStatuses: string[], opts: { appearsAfterEarlyCheck
             async markPayslipsVoid() { calls.push("voidPayslips"); },
         },
         postingService: { async reverse() { calls.push("reverseJournal"); } },
+        payInputsLock: { async lock() { /* not under test here */ } },
         loanRepository: { async reverseRepayments() { calls.push("restoreLoans"); } },
         auditService: { async log() { calls.push("audit"); } },
         runMapper: { toResponse: (r: any) => r }, payrollContextRepository: { async staffInfo() { return []; } },

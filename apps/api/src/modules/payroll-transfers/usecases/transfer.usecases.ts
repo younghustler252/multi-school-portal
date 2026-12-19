@@ -1,3 +1,4 @@
+import { koboOut } from "../../ledger/mappers/kobo";
 import { randomBytes, randomUUID } from "crypto";
 import { ISalaryTransferRepository } from "../repositories/salary-transfer.repository";
 import { IPayrollRunRepository } from "../../payroll/repositories/payroll.repositories";
@@ -11,9 +12,10 @@ import { TransferOutcomeService } from "./transfer-outcome.service";
 import { FinanceSettingsReader, settingsOf } from "../../finance-settings/domain/finance-settings";
 import { PayrollRunEntity } from "../../payroll/domain/payroll.entity";
 import { NewSalaryTransfer, SalaryTransferEntity } from "../domain/transfer.entity";
-import { NOT_FOUND_TRUST_MINUTES, PROCESSING_STALE_MINUTES, SENDING_STALE_MINUTES, buildReference, checkLimits } from "../domain/transfer.policy";
+import { NOT_FOUND_TRUST_MINUTES, PROCESSING_STALE_MINUTES, SENDING_STALE_MINUTES, buildReference, checkLimits, MAX_PROVIDER_KOBO } from "../domain/transfer.policy";
 import { transferErrors } from "../domain/transfer.errors";
 import { lastDayOfMonth } from "../../payroll/domain/payroll.policy";
+import { payrollErrors } from "../../payroll/domain/payroll.errors";
 import { resolveMoneyAccount } from "../../payroll/usecases/payroll-shared";
 import { ListTransfersQueryType, ReconcileTransfersDtoType, RetryTransferDtoType, StartTransfersDtoType } from "../dtos/transfer.dto";
 
@@ -37,7 +39,7 @@ async function assertEnabled(d: Dependencies) {
 
 async function loadRun(d: Dependencies, runId: string): Promise<PayrollRunEntity> {
     const run = await d.payrollRunRepository.findById(runId);
-    if (!run) throw transferErrors.notFound();
+    if (!run) throw payrollErrors.runNotFound();          // R3.2: it is the payroll RUN that is missing, not "Salary transfer"
     return run;
 }
 
@@ -80,6 +82,9 @@ export class StartTransfersUseCase {
         }
         if (rows.length === 0) throw transferErrors.nothingToSend(skipped);
 
+        const tooBig = rows.find(r => r.amountKobo > MAX_PROVIDER_KOBO);
+        if (tooBig) throw transferErrors.amountUnsupported(tooBig.staffId, tooBig.amountKobo);          // REM-048: before any row or provider recipient exists
+
         const settings = await settingsOf(d);
         const problem = checkLimits(rows, settings.transferMaxKobo, settings.transferBatchMaxKobo);
         if (problem) throw transferErrors.overLimit(problem.code, problem.message, problem.staffId);
@@ -89,6 +94,10 @@ export class StartTransfersUseCase {
             await d.salaryTransferRepository.lockRun(runId);
             const current = await loadRun(d, runId);
             if (current.status !== "APPROVED") throw transferErrors.runNotApproved(current.status);
+            // R3.2: `live` was read BEFORE we waited for the run lock. A concurrent start may have created these transfers meanwhile: look again, and answer cleanly.
+            const nowLive = await d.salaryTransferRepository.payslipsWithLiveTransfer(rows.map(r => r.payslipId));
+            if (nowLive.size === rows.length) throw transferErrors.nothingToSend(rows.map(r => ({ staffId: r.staffId, reason: "Already has a transfer" })));
+            if (nowLive.size > 0) throw transferErrors.alreadyLive();
             await d.salaryTransferRepository.insertMany(rows);
         });
         const total = rows.reduce((s, r) => s + r.amountKobo, 0n);
@@ -96,7 +105,7 @@ export class StartTransfersUseCase {
             userId: actorUserId, schoolId, action: "payroll.transfers.started", entity: "PayrollRun", entityId: runId,
             newValue: { runNumber: run.runNumber, transfers: rows.length, totalKobo: total.toString(), fromAccountId: from.id, skipped },
         });
-        return { started: rows.length, totalKobo: Number(total), skipped, transfers: (await d.salaryTransferRepository.listByRun(runId)).map(t => d.transferMapper.toResponse(t)) };
+        return { started: rows.length, totalKobo: koboOut(total), skipped, transfers: (await d.salaryTransferRepository.listByRun(runId)).map(t => d.transferMapper.toResponse(t)) };
     }
 }
 
@@ -150,7 +159,7 @@ export class SendTransfersUseCase {
         }
 
         try {
-            if (t.amountKobo > BigInt(Number.MAX_SAFE_INTEGER)) throw new PaymentProviderError("Amount too large", true);
+            if (t.amountKobo > MAX_PROVIDER_KOBO) throw new PaymentProviderError("Amount too large", true);
             const r = await d.transferProvider.initiateTransfer({ amountKobo: Number(t.amountKobo), recipientCode, reference: t.reference, reason: `Salary ${run.runNumber}` });
             if (r.state === "success") { await d.transferOutcomeService.apply(t.id, "success", info({ transferCode: r.transferCode })); return out("SUCCESS"); }
             if (r.state === "failed") { await d.transferOutcomeService.apply(t.id, "failed", info({ reason: r.failureReason ?? "The provider refused the transfer", transferCode: r.transferCode })); return out("FAILED", r.failureReason); }
@@ -247,6 +256,7 @@ export class RetryTransferUseCase {
             await d.salaryTransferRepository.lockRun(run.id);
             const current = await loadRun(d, run.id);
             if (current.status !== "APPROVED" && current.status !== "PAID") throw transferErrors.runNotApproved(current.status);
+            if ((await d.salaryTransferRepository.payslipsWithLiveTransfer([t.payslipId])).size > 0) throw transferErrors.alreadyLive();      // a concurrent retry got there first
             await d.salaryTransferRepository.insertMany([row]);
         });
         await d.auditService.log({

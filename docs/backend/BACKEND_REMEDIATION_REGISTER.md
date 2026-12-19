@@ -447,6 +447,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Payroll developer
 - **Acceptance criteria:** Two concurrent create requests for the same month result in exactly one live run; a cancelled run can be replaced without deleting historical audit records.
 - **Resolution (branch `fix/api/p1-remediation-batch4`, not yet merged):** migration `20261115090000_payroll_run_one_live_per_month` adds the partial unique index `PayrollRun_one_live_per_month` on `(periodYear, periodMonth) WHERE status <> 'CANCELLED'`. `CreateRunUseCase` keeps its `existsForMonth` check as a friendly early answer and turns the database's unique violation (`P2002`) into `409 PAYROLL_RUN_EXISTS`, so the losing request of a race gets the same answer. The migration does NOT auto-cancel existing duplicates (runs hold money): if any exist it stops with a message naming the months, and a person must cancel the extra run first. Verified on PostgreSQL 16 by `scripts/db/verify-payroll-run-unique.sh` (duplicate refused, cancelled run replaced with history kept, six concurrent inserts leave one, migration refuses existing duplicates) and by `tests/finance/payroll-run-uniqueness.test.ts` (mutation-checked). **Deploy note:** check production for duplicate live runs before migrating.
+- **R3.2 Part 1 (Issue #120):** **Verified** on PostgreSQL + HTTP (index, 6-way race, replacement, migration refuses existing duplicates). Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-038 — Payroll second-approval threshold double-counts gross pay
 
@@ -459,6 +460,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Payroll/product owner
 - **Acceptance criteria:** Approval count matches the agreed gross or total-employer-cost policy exactly.
 - **Resolution (branch `fix/api/p1-remediation-batch10`, not yet merged):** the second-approval check now compares the run's `employerCostKobo` (gross + employer contributions, its total cost to the school) once instead of gross + employer cost, matching the setting's description ("a payroll run at or above this amount"). Tests: boundary rule and source check in `atomicity-and-amounts.test.ts`. **Remaining:** the use case itself is not run end to end (the payroll world needs the real zod); runs already pending approval are re-evaluated with the new rule when approved.
+- **R3.2 Part 1 (Issue #120):** **Verified** (boundary and old double-count case through HTTP). Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-039 — Effective-dated pay profile replacement is not atomic
 
@@ -471,6 +473,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Payroll developer
 - **Acceptance criteria:** Failure leaves the previous profile unchanged; concurrent profile changes cannot create overlapping active profiles.
 - **Resolution (branch `fix/api/p1-remediation-batch10`, not yet merged):** setting a pay profile runs in one transaction: an advisory lock per staff member, a re-read of the latest profile, then close + create together. A failed insert leaves the previous profile open; two simultaneous changes can no longer leave two open or overlapping profiles. Tests in `atomicity-and-amounts.test.ts` (control + mutation-checked). **Remaining:** no database-level exclusion constraint on overlapping ranges; the advisory lock is not run against Postgres here.
+- **R3.2 Part 1 (Issue #120):** **Verified** (part-way failure rolls back; concurrent changes leave one open profile). Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-040 — Payroll calculation inputs can change before approval without stale-run detection
 
@@ -482,6 +485,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Persist the profile ID/version and relevant component snapshot at calculation; before approval, either verify the source inputs are unchanged or require recalculation. Use the same frozen profile snapshot for bank details.
 - **Owner/workstream:** Payroll developer
 - **Acceptance criteria:** Changes to pay profiles/components after calculation either block approval as stale or are deliberately excluded from the run; payslip amounts and bank details reference the same source profile.
+- **R3.2 Part 1 (Issue #120):** **Fixed (product decision approved)**: approval recomputes the run and blocks stale inputs with `409 PAYROLL_STALE_INPUTS`; reject, recalculate, approve. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-041 — Payroll remittance can overpay a liability under concurrency
 
@@ -494,6 +498,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Payroll/ledger developer
 - **Acceptance criteria:** Concurrent remittances cannot exceed the available liability balance unless an explicit overpayment policy is introduced.
 - **Resolution (branch `fix/api/p1-remediation-batch10`, not yet merged):** remittance creation takes an advisory lock per liability account and reads the owed balance AFTER it, inside the posting transaction, so two requests can no longer both pay the whole balance. Tests in `atomicity-and-amounts.test.ts` (control + mutation-checked). **Remaining:** manual journals that debit the liability outside this use case are not serialised by this lock; not run against Postgres here.
+- **R3.2 Part 1 (Issue #120):** **Verified** through HTTP (concurrent remittances, owed ends at 0). Adapter-level proof is R3.1. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-042 — Payroll remittance due list omits valid liability accounts accepted by components
 
@@ -505,6 +510,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Either restrict payroll component liability accounts to the PAYROLL_LIABILITY subtype or derive the due-account set from configured payroll components and include all their liability accounts.
 - **Owner/workstream:** Payroll developer
 - **Acceptance criteria:** Every liability account used by payroll deductions/employer contributions appears in the due list, or cannot be selected in component setup.
+- **R3.2 Part 1 (Issue #120):** **Fixed (Salaries payable exclusion accepted)**: due list now follows the accounts payroll accrues to; Salaries payable excluded. Tax payable and general liabilities were missing in the default chart. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-043 — Payroll lacks HTTP and real-Postgres concurrency tests
 
@@ -516,6 +522,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Add HTTP tests for staff OWN payslip access, ALL access, profiles, run approval/payment, loans and remittances. Add PostgreSQL tests for REM-037, REM-039 and REM-041 and migration tests for the payroll schema.
 - **Owner/workstream:** Payroll backend/QA
 - **Acceptance criteria:** Payroll routes and database concurrency invariants are exercised in CI against disposable tenant schemas.
+- **R3.2 Part 1 (Issue #120):** **Done**: PostgreSQL + real Express tests added. They also found a 500 on malformed JSON and raw race-loser errors, both fixed. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-044 — Payroll reversal can proceed while salary transfers are live
 
@@ -528,6 +535,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Payroll + Salary Transfers developers
 - **Acceptance criteria:** A run with any live transfer cannot be reversed; tests cover PENDING, PROCESSING, UNKNOWN and SUCCESS states and verify journal/payslip/run invariants.
 - **Resolution (branch `fix/api/p1-remediation-batch6`, not yet merged) **: `ReverseRunUseCase` refuses (409 `RUN_HAS_TRANSFERS`) while any transfer of the run is PENDING, SENDING, PROCESSING, UNKNOWN or SUCCESS; early check plus a re-check inside the transaction after claiming the run (the version compare-and-set locks its row) and before the accrual is reversed. `PayRunUseCase` re-checks after claiming too. Starting and retrying transfers take the run row lock and re-read the run status in the insert transaction, so a reversal or manual payment that got there first wins. Tests: `tests/finance/payroll-transfer-guards.test.ts` (every live and non-live state, the appears-after-the-early-check race, mutation-checked). **Remaining:** a run with a SUCCESS transfer cannot be reversed at all (no recovery workflow for money that has left; define one separately); the start/retry race is covered by source checks plus the row lock, not a two-connection test (needs the real Prisma client); the lock is a raw `FOR UPDATE` not run end to end here.
+- **R3.2 Part 1 (Issue #120):** **Verified** in every live state and in reverse/pay-vs-start races. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-045 — Transfer reconciliation is disabled together with new transfer sending
 
@@ -540,6 +548,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Salary Transfers developer
 - **Acceptance criteria:** Turning off either send switch prevents new sends but does not prevent provider verification/reconciliation of existing unsettled transfers.
 - **Resolution (branch `fix/api/p1-remediation-batch6`, not yet merged) **: `ReconcileTransfersUseCase` no longer calls `assertEnabled`, and `PaystackTransferProvider.verifyTransfer` is no longer behind the new-transfer guard (initiate and recipient creation still are). Start, send and retry keep both switches. Tests prove an existing UNKNOWN transfer is verified and settled with the platform switch off, the school switch off, and both off. **Remaining:** verification still needs the Paystack credentials to be configured; an automatic reconciliation job for transfers is a separate item.
+- **R3.2 Part 1 (Issue #120):** **Verified** (reconcile works with both switches off). Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-046 — Transfer completion attributes run payment to the initiator, not the confirming actor
 
@@ -551,6 +560,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Record a system/provider actor for webhook/reconcile-confirmed outcomes and preserve `initiatedById` as a separate transfer initiator field. Distinguish human send action from provider-confirmed settlement.
 - **Owner/workstream:** Salary Transfers/audit developer
 - **Acceptance criteria:** Journal actor, run paidBy and audit event accurately identify human initiation versus system/provider confirmation.
+- **R3.2 Part 1 (Issue #120):** **Fixed (decision accepted)**: run `paidById` and the payment journal name whoever triggered the confirmation (null for a provider webhook); the audit trail records the confirmation source. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-047 — Salary-transfer start response converts BigInt batch total to Number
 
@@ -562,6 +572,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Serialize with the shared `koboOut` helper or return a decimal string; keep BigInt for all calculations.
 - **Owner/workstream:** Salary Transfers developer
 - **Acceptance criteria:** A batch total above `Number.MAX_SAFE_INTEGER` kobo is returned exactly and matches the sum of transfer rows.
+- **R3.2 Part 1 (Issue #120):** **Fixed**: `totalKobo` uses `koboOut` (exact). Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-048 — Provider-safe transfer amount is checked only during send, after rows are created
 
@@ -573,6 +584,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Reject unsupported amount values in start preflight before inserting transfer rows or calling the provider. Also ensure configured single/batch limits never exceed provider-supported values.
 - **Owner/workstream:** Salary Transfers developer
 - **Acceptance criteria:** Unsupported amounts fail before transfer records/recipient setup; no impossible PENDING transfer is created.
+- **R3.2 Part 1 (Issue #120):** **Fixed**: amounts above MAX_SAFE_INTEGER refused at start (`TRANSFER_AMOUNT_UNSUPPORTED`). Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-049 — Reversed salary transfer leaves payroll run and payslip marked PAID
 
@@ -584,6 +596,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Define a returned/partially-paid run state or derive paid completion from current SUCCESS transfers. Recompute run/payslip payment status after a reversal and after retry success.
 - **Owner/workstream:** Payroll/Salary Transfers product + backend
 - **Acceptance criteria:** A returned transfer makes the run/payslip accurately reflect unpaid/returned state; a successful retry restores the correct paid state.
+- **R3.2 Part 1 (Issue #120):** **Verified** (return, reopen, retry, paid again). Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-050 — Salary transfers lack real-Postgres and HTTP/provider integration coverage
 
@@ -595,6 +608,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Add PostgreSQL tests for concurrent start/retry and one-live-transfer uniqueness; HTTP tests for permissions/feature switches/reconcile; provider sandbox tests for timeout, duplicate reference, webhook and reversal.
 - **Owner/workstream:** Salary Transfers backend/QA
 - **Acceptance criteria:** Real database, HTTP and provider integration tests cover the money-movement lifecycle before platform/school switches are enabled.
+- **R3.2 Part 1 (Issue #120):** **Fixed**: constraint existed; concurrent start/retry returned 500, now clean 409 with a re-check under the run lock. Details and evidence: `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`.
 
 ### REM-051 — Finance settings lacks HTTP and real-tenant isolation tests
 

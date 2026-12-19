@@ -1,4 +1,6 @@
 import { assertWithinPlanLimit } from "../../../infrastructure/middleware/feature-gate.middleware";
+import { withTenantTransaction } from "../../../infrastructure/database/prisma/prisma.client";
+import type { IPayInputsLock } from "../../payroll/services/pay-inputs-lock";
 import { AuditService } from "../../audit/services/audit.service";
 import type { AccessService } from "../../../foundation/access.service";
 import { IStaffRepository } from "../repositories/staff.repository";
@@ -14,6 +16,7 @@ import { DeactivateStaffDtoType } from "../dtos/staff.dto";
 
 import type { ITeachingAssignmentsReader } from "../../classes/services/teaching-assignments.reader";
 interface Dependencies {
+    payInputsLock: IPayInputsLock;          // payroll's pay-inputs lock (REM-040)
     staffRepository: IStaffRepository; staffMapper: StaffMapper; staffPortalService: StaffPortalService;
     membershipService: MembershipService; accessService: AccessService; refreshTokenRepository: IRefreshTokenRepository; auditService: AuditService;
     teachingAssignmentsReader: ITeachingAssignmentsReader;
@@ -46,8 +49,12 @@ export class DeactivateStaffUseCase {
         }
 
         const assignments = await activeAssignments(d.teachingAssignmentsReader, staff.id);
-        await d.staffRepository.update(id, {
-            isActive: false, exitDate: dto.exitDate ? new Date(dto.exitDate) : new Date(), exitReason: dto.exitReason ?? null, updatedById: actor.userId,
+        // REM-040: who is active decides who a payroll run pays. The change waits for a payroll approval in progress, and an approval waits for it.
+        await withTenantTransaction(async () => {
+            await d.payInputsLock.lock(schoolId, "change");
+            await d.staffRepository.update(id, {
+                isActive: false, exitDate: dto.exitDate ? new Date(dto.exitDate) : new Date(), exitReason: dto.exitReason ?? null, updatedById: actor.userId,
+            });
         });
 
         const membership = await d.membershipService.findByEntity("STAFF", id);
@@ -81,7 +88,10 @@ export class ReactivateStaffUseCase {
         if (staff.isActive) throw staffErrors.alreadyActive();
 
         await assertWithinPlanLimit(schoolId, "staff", 1);
-        await d.staffRepository.update(id, { isActive: true, exitDate: null, exitReason: null, updatedById: actor.userId });
+        await withTenantTransaction(async () => {          // REM-040: see DeactivateStaffUseCase
+            await d.payInputsLock.lock(schoolId, "change");
+            await d.staffRepository.update(id, { isActive: true, exitDate: null, exitReason: null, updatedById: actor.userId });
+        });
 
         const membership = await d.membershipService.findByEntity("STAFF", id);
         if (membership && membership.status === "suspended") {

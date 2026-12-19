@@ -5,10 +5,12 @@ import {
 import { sendSuccess, sendCreated } from "../../../shared/utils/api-response";
 import { UnauthorizedError } from "../../../shared/errors/domain.errors";
 import { ListTransfersQuery } from "../dtos/transfer.dto";
+import { ManualPayslipPaymentsUseCase } from "../usecases/manual-payment.usecases";
 
 interface Dependencies {
     startTransfersUseCase: StartTransfersUseCase; sendTransfersUseCase: SendTransfersUseCase; reconcileTransfersUseCase: ReconcileTransfersUseCase;
     retryTransferUseCase: RetryTransferUseCase; cancelTransferUseCase: CancelTransferUseCase; getRunTransfersUseCase: GetRunTransfersUseCase; listTransfersUseCase: ListTransfersUseCase;
+    manualPayslipPaymentsUseCase: ManualPayslipPaymentsUseCase;
 }
 const schoolIdOf = (req: Request): string => req.schoolId as string;
 const userIdOf = (req: Request): string => { if (!req.auth) throw new UnauthorizedError("No token provided", "TOKEN_MISSING"); return req.auth.userId; };
@@ -22,6 +24,9 @@ export class TransferController {
     };
     send = async (req: Request, res: Response, next: NextFunction) => {
         try { sendSuccess(res, await this.d.sendTransfersUseCase.execute(String(req.params.runId), schoolIdOf(req), userIdOf(req)), "Salary transfers sent"); } catch (e) { next(e); }
+    };
+    manualPayments = async (req: Request, res: Response, next: NextFunction) => {
+        try { sendSuccess(res, await this.d.manualPayslipPaymentsUseCase.execute(String(req.params.runId), schoolIdOf(req), userIdOf(req), req.body), "Payments recorded"); } catch (e) { next(e); }
     };
     runTransfers = async (req: Request, res: Response, next: NextFunction) => {
         try { sendSuccess(res, await this.d.getRunTransfersUseCase.execute(String(req.params.runId)), "Salary transfers retrieved successfully"); } catch (e) { next(e); }
