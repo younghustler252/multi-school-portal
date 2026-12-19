@@ -111,6 +111,9 @@ export class InvitePublicFinalizationService {
         // Receipt: P4 follows P3. A handle that has only been through P2 has no receipt; a lookalike object, or a receipt of another invite or user, is refused.
         if (!isIssuedTenantReceipt(receipt)) throw new Error("InvitePublicFinalizationService.execute requires the receipt returned by the immediately preceding P3 call");
         if (receipt.userId !== userId || receipt.membershipId !== inviteMembershipId(invite.id) || !receipt.personaEntityId) throw authErrors.acceptStateInconsistent();
+        // The invite facts the caller passes must be EXACTLY the ones P3 ran on, NULL included: a null persona record paired with an entity-bound receipt
+        // (or the reverse) is refused here, before any I/O.
+        if ((invite.personaEntityId ?? null) !== (receipt.invitePersonaEntityId ?? null)) throw authErrors.acceptStateInconsistent();
         // The task forbids an open tenant transaction here: P4 must start from a clean public boundary.
         if (TenantContext.getTransaction()) throw new Error("InvitePublicFinalizationService.execute must not run inside an open tenant transaction");
 
@@ -189,7 +192,11 @@ export class InvitePublicFinalizationService {
         const { claim, invite, receipt } = input;
         if (!row) throw authErrors.acceptStateInconsistent();
         if (row.schoolId !== invite.schoolId || row.persona !== invite.persona || (row.personaEntityId ?? null) !== (invite.personaEntityId ?? null)) throw new CallerMismatch();
-        if (row.personaEntityId && row.personaEntityId !== receipt.personaEntityId) throw new CallerMismatch();
+        // Exact equality with what P3 ran on, NULL included (an unconditional check: the persisted column is the authority, not the caller).
+        if ((row.personaEntityId ?? null) !== (receipt.invitePersonaEntityId ?? null)) throw new CallerMismatch();
+        // An entity-bound invite must also have produced a membership on that same record; only a founding STAFF invite may carry NULL.
+        if (row.personaEntityId !== null && row.personaEntityId !== receipt.personaEntityId) throw new CallerMismatch();
+        if (row.personaEntityId === null && row.persona !== "STAFF") throw authErrors.acceptStateInconsistent();
 
         if (row.phase === "COMPLETED") {
             // Completed by whichever owner got there first. The SAME recorded user is an idempotent success; any other user is an integrity conflict.

@@ -17,7 +17,7 @@ describe("provisional P4 constants", () => {
 });
 
 describe("P3 receipt registry", () => {
-    const sample = { membershipId: "m", personaEntityId: "e", userId: "u", alreadyCommitted: false };
+    const sample = { membershipId: "m", personaEntityId: "e", invitePersonaEntityId: "e" as string | null, userId: "u", alreadyCommitted: false };
     it("accepts only objects it stamped, and stamps frozen copies", () => {
         const r = issueTenantReceipt(sample);
         assert.equal(isIssuedTenantReceipt(r), true);

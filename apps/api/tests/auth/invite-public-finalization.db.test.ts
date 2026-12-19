@@ -37,14 +37,14 @@ describe("R4.1.2C P4 atomic public finalization (real PostgreSQL)", { skip: dbTe
     });
 
     /** A user, an invite for the real public school, a live USER_READY claim, and (lazily) the P3 receipt that makes P4 callable. */
-    async function scenario(o: { verified?: boolean; verifiedAt?: Date | null; persona?: "STAFF" | "GUARDIAN" | "STUDENT"; school?: string } = {}) {
+    async function scenario(o: { verified?: boolean; verifiedAt?: Date | null; persona?: "STAFF" | "GUARDIAN" | "STUDENT"; school?: string; founding?: boolean } = {}) {
         const label = `p4-${++n}`;
         const persona = o.persona ?? "STAFF";
         const user = await w.makeUser(label, { isEmailVerified: o.verified ?? false });
         if (o.verifiedAt !== undefined) await w.prisma.user.update({ where: { id: user.id }, data: { emailVerifiedAt: o.verifiedAt } });
-        const entity = persona === "STAFF" ? await w.makeStaff() : persona === "GUARDIAN" ? await w.makeGuardian() : await w.makeStudent();
+        const entity = o.founding ? null : persona === "STAFF" ? await w.makeStaff() : persona === "GUARDIAN" ? await w.makeGuardian() : await w.makeStudent();
         const row = await w.makeInvite(label, { email: user.email, persona });
-        const invite = await w.prisma.invite.update({ where: { id: row.id }, data: { schoolId: o.school ?? schoolId, personaEntityId: entity.id } });
+        const invite = await w.prisma.invite.update({ where: { id: row.id }, data: { schoolId: o.school ?? schoolId, personaEntityId: entity?.id ?? null } });
         const role = persona === "STAFF" ? w.seed.staffRole : persona === "GUARDIAN" ? w.seed.guardianRole : w.seed.studentRole;
         const claim = await w.readyClaim(invite.id, user.id);
         const s = {
@@ -391,6 +391,90 @@ describe("R4.1.2C P4 atomic public finalization (real PostgreSQL)", { skip: dbTe
             await assert.rejects(() => p4.execute({ ...base, invite: { ...base.invite, persona: "GUARDIAN" } }), code("ACCEPT_STATE_INCONSISTENT"));
             await assert.rejects(() => p4.execute({ ...base, invite: { ...base.invite, personaEntityId: randomUUID() } }), code("ACCEPT_STATE_INCONSISTENT"));
             assert.equal(await publicState(s), before);
+        });
+    });
+
+    describe("receipt to persisted-invite persona binding (PR #134 review): exact equality, NULL included", () => {
+        const unchanged = async (s: Awaited<ReturnType<typeof scenario>>, before: string) => {
+            assert.equal(await publicState(s), before, "User, UserSchool and Invite (including lastError) are exactly as before");
+            assert.equal((await links(s.user.id)).length, 0, "no UserSchool");
+            assert.equal((await userRow(s.user.id)).isEmailVerified, false, "no verification");
+            const i = await w.invite(s.invite.id); assert.equal(i.phase, "USER_READY"); assert.equal(i.accepted, false); assert.equal(i.completedAt, null);
+        };
+
+        it("REGRESSION: a genuine receipt for an entity-bound invite, then the persisted personaEntityId changed to NULL (caller facts matching NULL), is refused", async () => {
+            const s = await scenario(); const receipt = await s.p3();
+            assert.equal(receipt.invitePersonaEntityId, s.entity!.id);
+            await w.prisma.invite.update({ where: { id: s.invite.id }, data: { personaEntityId: null } });
+            const before = await publicState(s);
+            const input = s.input(receipt); input.invite.personaEntityId = null;                    // the caller supplies facts that match the (tampered) NULL row
+            await assert.rejects(() => p4.execute(input), code("ACCEPT_STATE_INCONSISTENT"));
+            await unchanged(s, before);
+        });
+
+        it("the same tampering with caller facts that still say the original entity is refused against the persisted NULL", async () => {
+            const s = await scenario(); const receipt = await s.p3();
+            await w.prisma.invite.update({ where: { id: s.invite.id }, data: { personaEntityId: null } });
+            const before = await publicState(s);
+            await assert.rejects(() => p4.execute(s.input(receipt)), code("ACCEPT_STATE_INCONSISTENT"));
+            await unchanged(s, before);
+        });
+
+        it("inverse: a genuine FOUNDING receipt (invite named no record), then the persisted invite points at some other entity, is refused", async () => {
+            const s = await scenario({ founding: true }); const receipt = await s.p3();
+            assert.equal(receipt.invitePersonaEntityId, null); assert.ok(receipt.personaEntityId);
+            const other = await w.makeStaff();
+            await w.prisma.invite.update({ where: { id: s.invite.id }, data: { personaEntityId: other.id } });
+            const before = await publicState(s);
+            const input = s.input(receipt); input.invite.personaEntityId = other.id;                // caller facts match the persisted row
+            await assert.rejects(() => p4.execute(input), code("ACCEPT_STATE_INCONSISTENT"));
+            await unchanged(s, before);
+        });
+
+        it("non-null mismatch: persisted entity changed to a different entity (caller facts matching) is refused", async () => {
+            const s = await scenario(); const receipt = await s.p3();
+            const other = await w.makeStaff();
+            await w.prisma.invite.update({ where: { id: s.invite.id }, data: { personaEntityId: other.id } });
+            const before = await publicState(s);
+            const input = s.input(receipt); input.invite.personaEntityId = other.id;
+            await assert.rejects(() => p4.execute(input), code("ACCEPT_STATE_INCONSISTENT"));
+            await unchanged(s, before);
+        });
+
+        it("input-level: a NULL invite persona paired with an entity-bound receipt (and the reverse) is refused before any I/O", async () => {
+            const a = await scenario(); const ra = await a.p3();
+            const inputA = a.input(ra); inputA.invite.personaEntityId = null;
+            await assert.rejects(() => p4.execute(inputA), code("ACCEPT_STATE_INCONSISTENT"));
+            const b = await scenario({ founding: true }); const rb = await b.p3();
+            const inputB = b.input(rb); inputB.invite.personaEntityId = rb.personaEntityId;
+            await assert.rejects(() => p4.execute(inputB), code("ACCEPT_STATE_INCONSISTENT"));
+            assert.equal((await w.invite(a.invite.id)).lastError, null, "a caller/receipt disagreement is not recorded on the invite");
+        });
+
+        it("a persisted NULL on a GUARDIAN or STUDENT invite is an integrity error (only founding STAFF may carry NULL)", async () => {
+            const s = await scenario({ persona: "GUARDIAN" }); const receipt = await s.p3();
+            const { issueTenantReceipt } = await import("../../src/modules/auth/services/tenant-receipt");
+            await w.prisma.invite.update({ where: { id: s.invite.id }, data: { personaEntityId: null } });
+            const input = s.input(issueTenantReceipt({ ...receipt, invitePersonaEntityId: null })); input.invite.personaEntityId = null;
+            await assert.rejects(() => p4.execute(input), code("ACCEPT_STATE_INCONSISTENT"));
+            assert.equal((await links(s.user.id)).length, 0);
+        });
+
+        it("NOT broken: a legitimate founding-admin acceptance (persisted NULL, receipt carries the created Staff id) still completes, one winner", async () => {
+            const s = await scenario({ founding: true });
+            const receipt = await s.p3();
+            assert.equal(receipt.invitePersonaEntityId, null);
+            const r = await p4.execute(s.input(receipt));
+            assert.equal(r.completedByThisCall, true); assert.equal(r.personaEntityId, receipt.personaEntityId);
+            assert.equal((await w.invite(s.invite.id)).phase, "COMPLETED");
+            assert.equal((await links(s.user.id)).length, 1);
+            const again = await p4.execute(s.input(receipt));
+            assert.deepEqual([again.completedByThisCall, again.alreadyCompleted], [false, true]);
+        });
+
+        it("an entity-bound acceptance still completes (the new equality does not reject the normal case)", async () => {
+            const s = await scenario(); const r = await s.finalize();
+            assert.equal(r.completedByThisCall, true);
         });
     });
 
