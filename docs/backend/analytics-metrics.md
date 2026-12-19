@@ -46,7 +46,7 @@ Money is returned as integer kobo strings (BigInt-safe), never floats. Part 3 Fi
 
 ## Stage 4 proposal only — Platform Analytics not implemented
 
-The following rows are a historical/proposed metric catalogue, **not implemented functionality**. Stage 4 has no `/platform/analytics/*` route and `platform.analytics.view` is not registered. Do not treat these rows as released or available to clients.
+The following rows are a historical/proposed metric catalogue, **not implemented functionality**. R5.2.1 / S1 added only `GET /platform/analytics/capabilities`, which returns availability metadata and **no metric**; no metric endpoint exists and every area it lists is `available: false`. `platform.analytics.view` is defined in code only (not synced, not granted; D3 gate). Do not treat these rows as released or available to clients. The accepted definitions are in `docs/audit/analytics-r5.2-platform-preparation.md`.
 
 Reporting timezone: `PlatformSettings.defaultTimezone` (currently `Africa/Lagos`), returned as `period.timezone`. Cross-school figures come from per-school queries and carry `coverage` and `partial` (audit section 21).
 

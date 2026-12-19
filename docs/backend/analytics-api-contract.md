@@ -1,6 +1,6 @@
 # Analytics API Contract
 
-> **Status:** Revision 8 (R5.1 Parts 1–3: school analytics). **Implemented:** `GET /analytics/capabilities` (Part 1); `GET /analytics/{overview,students,enrolments,staff,attendance}` (Part 2); and `GET /analytics/{academics,finance,exports/:key}` (Part 3). The school-level R5.1 implementation is complete in `analytics-module`, subject to the production/staging verification gates recorded in the Analytics audit and query-plan documents. **Stage 4 / Platform Analytics is not started:** `/platform/analytics/*` does not exist and `platform.analytics.view` remains unregistered. The overview `accounts` section remains unreleased (`not_released`). Envelopes verified against `shared/utils/api-response.ts`.
+> **Status:** Revision 8 (R5.1 Parts 1–3: school analytics). **Implemented:** `GET /analytics/capabilities` (Part 1); `GET /analytics/{overview,students,enrolments,staff,attendance}` (Part 2); and `GET /analytics/{academics,finance,exports/:key}` (Part 3). The school-level R5.1 implementation is complete in `analytics-module`, subject to the production/staging verification gates recorded in the Analytics audit and query-plan documents. **Platform analytics (R5.2.1 / S1) adds only `GET /platform/analytics/capabilities`** (availability metadata, no metric data); `platform.analytics.view` is defined in code (not synced to any database; no grants; D3 gate) and **no platform metric endpoint exists**. The overview `accounts` section remains unreleased (`not_released`). Envelopes verified against `shared/utils/api-response.ts`.
 
 ## Routes
 
@@ -18,7 +18,7 @@ School (host-resolved tenant; guards: `authenticate`, `requireTenant`, `requireP
 | `GET /analytics/admissions` | n/a | returns `available: false` until a source exists |
 | `GET /analytics/exports/:key` | `analytics.exports` | `analytics.export` + the report's own permission |
 
-Platform (admin host, **Stage 4, not implemented**): `GET /platform/analytics/{overview,users,schools,subscriptions}`. Its permission, `platform.analytics.view`, is **not registered** yet: it is an open owner decision (R-07) and is added together with Stage 4.
+Platform (admin host): **implemented in S1: `GET /platform/analytics/capabilities` only** (see "Platform analytics capabilities" below). **Not implemented:** `GET /platform/analytics/{overview,users,schools,subscriptions}`. Its permission, `platform.analytics.view`, is defined in the code registry (R5.2.1 / S1, sensitive, `ALL`, platform `STAFF` only) but is **not synced to any database and not granted to any role or role template**.
 
 ## Query parameters (school)
 
@@ -70,6 +70,49 @@ Error responses follow `{ success: false, message, code, details? }`; clients br
 
 Returns, for the current school and caller: which analytics areas are entitled, the numeric limits (`lookbackDays`, `maxDateRangeDays`, `maxExportRows`), which analytics permissions and scopes the caller holds, and the school's timezone. `/users/me/permissions` is **not changed**.
 
+## Platform analytics capabilities (R5.2.1 / S1; `GET /platform/analytics/capabilities`, admin host)
+
+**Metadata only.** S1 ships this one route. It returns what the platform analytics API will offer and why each area is not offered yet. It returns **no metric value, count, total, amount, school, tenant or person data**, reads no school database, and is not audit-logged (D8 covers tenant fan-out and revenue reads only). There is no `overview`, `schools`, `users` or `subscriptions` route yet; each answers 404.
+
+- **Guard:** `authenticate`, then `requirePermission("platform.analytics.view")`. The key is PLATFORM realm, scope `ALL`, platform `STAFF` only, **sensitive** (owner decision OD-1). Revenue figures, when they ship, will additionally require `platform.subscriptions.view` (D2). A school session can never hold the key: `Access.can()` is false for a `platform.` key in a school session (even a school admin with `grantsAll`). Refusals: no token 401; a platform member without the key 403 `PERMISSION_DENIED`; a school session on a school host 403 `PERMISSION_DENIED`; a school session on the admin host 403 `TENANT_MISMATCH`; a platform session on a school host 403 (`TENANT_MISMATCH` from the global tenant check, with `PLATFORM_SESSION_IN_SCHOOL` as defence in depth).
+- **Envelope:** the standard `sendSuccess` envelope, message "Platform analytics capabilities retrieved successfully".
+
+```json
+{ "success": true, "message": "Platform analytics capabilities retrieved successfully",
+  "data": {
+    "generatedAt": "2026-12-19T12:00:00.000Z",
+    "timezone": { "effective": "Africa/Lagos", "source": "platform_settings" },
+    "permissions": { "view": "ALL", "subscriptionsView": "ALL" },
+    "areas": {
+      "overview":        { "available": false, "reason": "not_released" },
+      "schools":         { "available": false, "reason": "not_released" },
+      "users":           { "available": false, "reason": "not_released" },
+      "subscriptions":   { "available": false, "reason": "not_released" },
+      "revenue":         { "available": false, "reason": "not_released" },
+      "tenant":          { "available": false, "reason": "not_released" },
+      "trials":          { "available": false, "reason": "no_source_data" },
+      "lifecycleTrends": { "available": false, "reason": "deferred" },
+      "mrrArrChurn":     { "available": false, "reason": "deferred" },
+      "engagement":      { "available": false, "reason": "deferred" },
+      "distinctPeople":  { "available": false, "reason": "deferred" }
+    } } }
+```
+
+- **`timezone` (D5):** `effective` is `PlatformSettings.defaultTimezone` when it is a valid IANA zone, otherwise `Africa/Lagos`. `source` is `"platform_settings"` or `"fallback"` (the settings row is missing or the stored value is not a valid zone). It is read with a read-only `findFirst` that selects only that column: nothing is created or written.
+- **`permissions`:** the caller's scope for each key, or `null`. `subscriptionsView` is `null` without `platform.subscriptions.view`.
+- **Platform reason vocabulary (closed; separate from the school one, which is unchanged):**
+
+| `reason` | Meaning |
+|---|---|
+| `not_released` | Planned; its endpoint is not built yet (every planned area in S1) |
+| `permission_missing` | The caller lacks a needed permission (`subscriptions` and `revenue` without `platform.subscriptions.view`) |
+| `deferred` | Deferred by the owner: no defensible definition yet (lifecycle trends, MRR/ARR/churn, engagement, distinct people) |
+| `no_source_data` | The data needed does not exist (trials: no trial is ever created) |
+
+`not_requested` is **not** a capabilities reason. It is reserved for a later request-specific metric response (for example a tenant section not asked for with `include=tenant`). No area is `available: true` in S1.
+
+- **Deployment gate (D3, owner decision OD-2):** no build containing this route or key may be deployed to an environment with platform roles until the first-deployment role/member inventory, active/inactive assignments, `grantsAll` exposure and D2 effective-access impact are reviewed and the owner approves the impact. Reason: `Access.can()` grants every key to a platform role with `grantsAll` without consulting the registry, so deploying the route exposes it to such roles even before any registry sync. Registry synchronization is a separate step behind the same gate. SchoolOS has never been deployed; this gate is outstanding.
+
 ## Open items
 
 - **D5:** ranges spanning a timezone change: recommend splitting by effective period and returning one series per zone; reject only if the caller asks for a single bucket.
@@ -83,7 +126,8 @@ Returns, for the current school and caller: which analytics areas are entitled, 
 | `GET /analytics/capabilities` | 1 | **implemented** (any analytics permission; not plan-gated) |
 | `GET /analytics/overview`, `/students`, `/enrolments`, `/staff`, `/attendance` | 2 | **implemented** (analytics permission + plan, then the module's own permission and scope; `overview.sections.accounts` is `not_released`) |
 | `GET /analytics/academics`, `/finance`, `/exports/:key` | 3 | **implemented** (Issue #122): analytics permission + plan, then the module's own permission and scope; exports add `analytics.export` and the plan's export entitlement |
-| `GET /platform/analytics/*` | 4 | not started; `platform.analytics.view` not registered |
+| `GET /platform/analytics/capabilities` | R5.2.1 / S1 | implemented (metadata only); `platform.analytics.view` defined in code, not synced, not granted (D3) |
+| `GET /platform/analytics/{overview,users,schools,subscriptions}` | later slices | not started; each answers 404 |
 
 **Capabilities and released areas:** `RELEASED_AREAS` is `overview, students, enrolments, staff, attendance, attendance_advanced, academics, finance, export` after Part 3. (Before Part 3, `academics`, `finance` and `export` read `{ available: false, reason: "not_released" }` until Part 3, so a client never links to a screen that returns 404.) Precedence: `permission_missing`, then `plan_not_included`, then `not_released`. Each later part releases its areas by adding them to `RELEASED_AREAS`.
 
@@ -137,4 +181,4 @@ All take the query `from`, `to` (school-local `YYYY-MM-DD`, `to` exclusive; omit
 
 **Finance rules:** `dateBasis: "journal_entry_date"` (see audit section 26). Received, reversed and refunded are each counted on the date of the journal that records them; `netReceivedKobo` = received - reversed - refunded. A payment is reversed by a NEW journal (`sourceType PAYMENT`, `purpose REVERSE`, no `reversalOfId`) posted by the payments module, and a ledger reversal of a payment's own journal (`sourceType REVERSAL`) is counted as well. `collectionRate` is collected over invoiced for invoices issued in the period, as of now; collected leaves out allocations of a payment whose confirmation journal was reversed in the ledger. It is null with `nothing_invoiced` when nothing was invoiced. A school with no finance data returns zeros, not an error. All sums are exact (BigInt in the database sums, strings in the response).
 
-**Out of scope here:** Stage 4 / Platform Analytics (`/platform/analytics/*`) is not started and no route for it exists.
+**Out of scope here:** platform metric endpoints (`/platform/analytics/{overview,users,schools,subscriptions}`) are not started and no route for them exists; only the S1 capabilities route does.
