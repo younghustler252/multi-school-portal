@@ -9,10 +9,15 @@ import { defineConfig } from "vitest/config";
 */
 export default defineConfig({
 	resolve: {
-		alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },
+		alias: {
+			"@": fileURLToPath(new URL("./src", import.meta.url)),
+			react: fileURLToPath(new URL("../../node_modules/react", import.meta.url)),
+			"react-dom": fileURLToPath(new URL("../../node_modules/react-dom", import.meta.url)),
+		},
 	},
 	test: {
 		environment: "node",
+		server: { deps: { inline: [/@testing-library/] } },
 		include: ["tests/**/*.test.{ts,tsx}"],
 		restoreMocks: true,
 		unstubEnvs: true,

@@ -87,3 +87,15 @@ Overview counts from fixture; queue filters and URL state; pagination including 
 ## 7. Verification of this note
 
 Source-read only. No UI code, no test, no build was run for Piece 6 yet. CI: not applicable to this branch until a PR exists.
+
+## 8. Slice 1 implementation status (read-only Desk)
+
+Built: additive contracts (`packages/contracts/src/report-desk.ts`, with API parity tests); `apps/web/src/features/report-desk` (service, pure model, grouped `use-report-desk.ts`, overview counts, filters, queue, states, screen, page wrapper); routes `/school/report-desk` and `/teaching/report-desk` (rule `report_cards.view`, ASSIGNED, School entry superseded by Teaching); dev-only DOM test dependencies. No backend change, no legacy report-card import, no `/publish` call, family routes untouched.
+
+Slice 1 has no lifecycle controls, workspace or reassignment. Those are slice 2, after review.
+
+Test setup note: `apps/web/vitest.config.mts` aliases `react` and `react-dom` to the repository-root copies (19.2.8) and inlines `@testing-library/*`, because the root holds a different React copy than `apps/web` (19.2.4) and Testing Library would otherwise load two Reacts. Test-only; the app's runtime React is unchanged.
+
+Known limitations (decisions on #136): the reviewer filter, and later the reassignment picker, list only reviewers currently holding work in the returned scope (`overview.filterOptions.reviewers`), not a directory of eligible reviewers; the server stays authoritative.
+
+Local verification: web `vitest` (37 files, 375 tests) passed, `tsc --noEmit` clean, `eslint` 0 errors. `next build` could not complete locally: the build fetches Google Fonts and the sandbox proxy refuses that host. It is unverified until CI. CI has not run (no PR).
