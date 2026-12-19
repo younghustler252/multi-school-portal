@@ -17,3 +17,14 @@ export const INVITE_P2_TX_MAX_WAIT_MS = 5_000;
 
 /** `Invite.lastError` holds a short machine code only. */
 export const INVITE_LAST_ERROR_PATTERN = /^[A-Z0-9_]{1,64}$/;
+
+/**
+ * P3 (tenant acceptance transaction). PROVISIONAL, same status as the constants above (design D6, section 6.4 rule 2).
+ * Safe-start rule (section 6.4 rule 8): P3 may begin only if the lease has at least TIMEOUT + SAFETY_MARGIN left on the DATABASE clock; otherwise
+ * the lease is renewed first. Max wait is the time allowed to obtain a tenant connection (5 per tenant pool), which is spent BEFORE the timeout starts.
+ */
+export const INVITE_P3_TX_TIMEOUT_MS  = 15_000;
+export const INVITE_P3_TX_MAX_WAIT_MS = 5_000;
+export const INVITE_P3_SAFETY_MARGIN_SECONDS = 5;
+/** Remaining lease P3 requires before it starts: tenant transaction timeout + pool wait + safety margin. */
+export const INVITE_P3_MIN_REMAINING_SECONDS = Math.ceil((INVITE_P3_TX_TIMEOUT_MS + INVITE_P3_TX_MAX_WAIT_MS) / 1000) + INVITE_P3_SAFETY_MARGIN_SECONDS;

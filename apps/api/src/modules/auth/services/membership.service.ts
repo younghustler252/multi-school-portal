@@ -6,7 +6,7 @@ import { isValidSchemaName } from "../../../shared/utils/schema-name";
 import { UrlService } from "../../../shared/services/url.service";
 import { PersonaType, SchoolRef } from "../types/auth.types";
 import { authErrors } from "../domain/auth.errors";
-import { EMPLOYEE_ID_SEQUENCE, formatEmployeeId } from "../../staff/domain/staff.policy";
+import { createFoundingStaffRecord } from "./founding-staff";
 
 export interface MembershipRecord {
     id:              string;
@@ -184,22 +184,7 @@ export class MembershipService {
 
             // No record yet (the founding administrator): make one from the account's own details, in the main branch
             const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { firstName: true, lastName: true, email: true, phone: true } });
-            const created = await db.$transaction(async tx => {
-                const seq = await tx.numberSequence.upsert({
-                    where: { key_period: { key: EMPLOYEE_ID_SEQUENCE, period: "" } }, update: { nextValue: { increment: 1 } },
-                    create: { key: EMPLOYEE_ID_SEQUENCE, period: "", nextValue: 2 }, select: { nextValue: true },
-                });
-                const s = await tx.staff.create({
-                    data: {
-                        userId, employeeId: formatEmployeeId(seq.nextValue - 1),
-                        firstName: user?.firstName ?? "Staff", lastName: user?.lastName ?? "Member", email: user?.email, phone: user?.phone,
-                        isActive: true, category: templateKey === "teacher" ? "teaching" : "non_teaching",
-                    },
-                });
-                const main = await tx.branch.findFirst({ where: { isMain: true, deletedAt: null }, select: { id: true } });
-                if (main) await tx.staffBranch.create({ data: { staffId: s.id, branchId: main.id, isPrimary: true } });
-                return s;
-            });
+            const created = await db.$transaction(tx => createFoundingStaffRecord(tx, userId, user, templateKey));
             return created.id;
         }
 

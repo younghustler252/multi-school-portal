@@ -114,6 +114,38 @@ export class InviteRepositoryImpl implements IInviteRepository {
         return rows.length === 1;
     }
 
+    // Phase-boundary renewal / safe-start check for P3. A single statement so check and extension cannot interleave.
+    async renewLeaseForTenantStep(id: string, claimToken: string, acceptedUserId: string, minRemainingSeconds: number, leaseSeconds: number): Promise<Date | null> {
+        if (!Number.isInteger(leaseSeconds) || leaseSeconds < 1 || leaseSeconds > 3600) throw new RangeError("leaseSeconds must be an integer from 1 to 3600");
+        if (!Number.isInteger(minRemainingSeconds) || minRemainingSeconds < 0 || minRemainingSeconds > leaseSeconds) {
+            throw new RangeError("minRemainingSeconds must be an integer from 0 up to leaseSeconds (a renewed lease must itself satisfy the safe-start rule)");
+        }
+        const rows = await this.prisma.$queryRaw<{ claimExpiresAt: Date }[]>`
+            UPDATE "Invite" SET
+                "claimExpiresAt" = CASE
+                    WHEN "claimExpiresAt" < timezone('UTC', now()) + make_interval(secs => ${minRemainingSeconds}::double precision)
+                    THEN timezone('UTC', now()) + make_interval(secs => ${leaseSeconds}::double precision)
+                    ELSE "claimExpiresAt" END
+            WHERE "id" = ${id}
+              AND "claimToken" = ${claimToken}
+              AND "phase" = 'USER_READY'::"InvitePhase"
+              AND "acceptedUserId" = ${acceptedUserId}
+              AND "accepted" = false
+              AND "revokedAt" IS NULL
+              AND "claimExpiresAt" > timezone('UTC', now())
+            RETURNING "claimExpiresAt"`;
+        return rows[0]?.claimExpiresAt ?? null;
+    }
+
+    async recordClaimError(id: string, claimToken: string, code: string): Promise<boolean> {
+        if (!INVITE_LAST_ERROR_PATTERN.test(code)) throw new RangeError("lastError must be a short machine code");
+        const res = await this.prisma.invite.updateMany({
+            where: { id, claimToken, phase: "USER_READY", accepted: false },
+            data:  { lastError: code },
+        });
+        return res.count === 1;
+    }
+
     // Conditional: a resend must not rotate the token of an invite that was accepted, revoked or is being accepted
     async replaceToken(id: string, tokenHash: string, expiresAt: Date): Promise<boolean> {
         const res = await this.prisma.invite.updateMany({

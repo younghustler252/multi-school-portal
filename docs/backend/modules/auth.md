@@ -359,6 +359,9 @@ Current Auth code catalogue includes:
 - `ACCEPT_ACCOUNT_CHANGED` (409; the account changed while accepting, retry and prove the password again)
 - `ACCOUNT_EXISTS_SIGN_IN_REQUIRED` (409; an account appeared for this email: use that account's existing password, or sign in or reset it first)
 - `ACCEPT_STATE_INCONSISTENT` (409; the recorded user is missing or different: fails closed, needs an administrator)
+- `PERSONA_LINKED_ELSEWHERE` (409; R4.1.2B P3, terminal: the staff/guardian/student record already belongs to a different login; needs an administrator)
+- `PERSONA_INACTIVE` (409; R4.1.2B P3, terminal, decision D13: the person was deactivated or removed before the tenant step committed; nothing was granted; needs an administrator)
+- `ACCEPT_MEMBERSHIP_CONFLICT` (409; R4.1.2B P3, terminal: the invite's deterministic Membership exists but does not match the invite's user, persona, record or role; integrity conflict, fails closed)
 - `ROLE_NOT_ALLOWED`
 - `PERSONA_NOT_AVAILABLE`
 - `IMPERSONATION_INVALID`
