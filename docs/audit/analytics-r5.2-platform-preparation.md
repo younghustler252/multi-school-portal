@@ -1,0 +1,530 @@
+# Analytics R5.2 (Platform Analytics): architecture and metric-definition preparation
+
+> **Status:** preparation report for owner review. **Documentation only.** No application code, route, permission, role template, registry, schema, migration or test is changed by this PR, and `platform.analytics.view` is **not** registered or granted.
+> **Issue:** #130. **Base:** `analytics-module` at `dc668a15cb5f7d96d973fb22f5d3830898284617`.
+> **R5.1 status:** R5.1 Parts 1–3 are implemented on `analytics-module` (PR #127 is merged per the GitHub REST API). Issue #130 states that PR #127's final CI verification is still pending, and the GitHub API returned **no check runs** for the `analytics-module` head, so CI state could not be observed. **R5.1 is not represented here as release-verified.**
+
+**Labels used in this report.** **[Verified]** = read directly in the repository at the SHAs in section 2, with path and symbol. **[Proposal]** = a design suggestion, not implemented. **[Assumption]** = believed but not confirmed in code. **[Unavailable]** = needs evidence this task could not gather (running systems, production data, measurements). Paths are relative to the repository root; `API/` abbreviates `apps/api/`. Line numbers are those of the inspected SHAs and can drift.
+
+---
+
+## 1. Executive recommendation and verified architecture
+
+### 1.1 Recommendation
+
+1. **Proceed with Platform Analytics, but split it by data source, not by endpoint.** Roughly half of the proposed Stage 4 metrics live entirely in the public (control-plane) database and need **no tenant fan-out**: school counts and status, verification snapshot, registration trend, user identities, subscription and plan distribution, invoice and cash totals. They can be built, tested and released first. The other half (active students and staff, memberships by persona, "schools holding data") require reading every school's own PostgreSQL schema and carry all of the scale and failure risk.
+2. **Do not ship synchronous, unbounded, in-request fan-out as the long-term design.** The only existing in-request cross-school pattern, `PlatformOverviewUseCase`, is a sequential loop with no concurrency bound, no per-school timeout, and a totals object that is not flagged partial when schools are unreadable. The repository has **no per-query timeout or cancellation at all** (section 4.4). A synchronous design is defensible only for a small, measured number of schools; the repository holds evidence for 40 sandbox schools and none for more.
+3. **Treat a materialised aggregate (read model) as the likely end state for tenant-derived metrics, and make the first tenant-derived release small, bounded and measured.** The decision is a measurement gate (section 8.4), not something this report can settle.
+4. **Many Stage 4 rows in `docs/backend/analytics-metrics.md` cannot be built as written.** The code never writes the subscription statuses `trialing`, `expired` or `suspended`; trials are never created; refunds, reversals and any journal or ledger for subscription revenue do not exist; school status has no history table; `PlatformSettings.defaultTimezone` is read by no code and is not in the settings API. Sections 3 and 6 mark each affected metric as **defer** or **redefine** rather than inventing a definition.
+5. **Authorization is clean to add but has one trap.** A platform role with `grantsAll` holds every platform-realm key, so registering `platform.analytics.view` will immediately extend to every such role in production, which this task could not inspect (section 5).
+6. **Resolve the integration baseline before any implementation.** The cross-school sweep framework (`API/src/infrastructure/jobs/sweep/*`) exists on `refactor/modules` and is absent from `analytics-module`. The R5.1 integration plan merges `analytics-module` into `refactor/modules` only after the whole roadmap, so R5.2 cannot assume the sweep code is available (section 4.6).
+
+### 1.2 Verified architecture (current state, not the proposal)
+
+```
+ Platform staff browser (admin host)
+        │  Host = ADMIN_SUBDOMAIN.BASE_DOMAIN  → tenant-resolver.middleware.ts → PUBLIC context
+        ▼
+ routes/index.ts  /platform/schools|plans|subscriptions|audit|settings|webhooks   (no /platform/analytics)
+        │  authenticate → requirePermission("platform.*")           [rbac.middleware.ts]
+        ▼
+ AccessService.load({realm:"platform"})  PlatformMember → PlatformMemberRole → PlatformRole(+grantsAll)
+        │
+        ├── Public database (one Prisma client, pool max 20)              ← control plane
+        │     School, User, UserSchool, Subscription, SubscriptionInvoice, PaymentAttempt,
+        │     CapturedPaymentException, PlatformSettings, AuditLog, PlatformMember/Role
+        │
+        └── Tenant databases (one PostgreSQL schema per school, own Prisma client + pool ≤5 conns)
+              resolved by School.schemaName; opened only inside TenantContext.run({tenantSchema, schoolId})
+              pool manager: ≤ maxTenantPools pools per process (API default 10), idle close 60 s
+              Student, Staff, Membership, fees/ledger, attendance, …   ← per-school data
+```
+
+Existing cross-school readers: `API/src/modules/school/usecases/platform/platform-overview.usecase.ts` (request path, sequential) and, on `refactor/modules` only, `API/src/infrastructure/jobs/sweep/school-sweep.ts` (background, bounded). Details in section 4.
+
+### 1.3 Proposed target (not implemented)
+
+```
+ /platform/analytics/*  ── requirePermission("platform.analytics.view") [+ platform.subscriptions.view for revenue]
+        │
+        ├── platform-owned queries (public DB only) ─────────────► exact, always complete
+        │
+        └── tenant-derived metrics ─► TenantAggregator (bounded gate, per-school timeout, read-only,
+                                      coverage accounting) ───────► partial:true unless coverage complete
+                                      └─(only if measurement fails)─► snapshot/read model refreshed by a sweep
+```
+
+---
+
+## 2. Exact repository SHAs inspected
+
+Heads were fetched on 2026-12-18 and **re-fetched on 2026-12-19 before drafting**; they were unchanged.
+
+| Ref | SHA | Use |
+|---|---|---|
+| `analytics-module` | `dc668a15cb5f7d96d973fb22f5d3830898284617` ("feat(analytics): complete R5.1 Part 3", 2026-12-18 17:08 +0100) | Base of this PR; R5.1 contract and metric catalogue |
+| `refactor/modules` | `6a315106f4167c5caebb10f649b4530789cd9805` (merge of PR #119) | Platform control-plane comparison; sweep framework |
+| `main` | `03d4d439293a0e33daca6a9240442cb57eab7fab` | Recorded only; not used as a source |
+
+**Branch comparison (directory diff of working trees; branch ancestry not determined because the clones are shallow, depth 1).**
+Identical on both branches: `API/src/infrastructure/database/**` (pool and tenant context), `API/src/modules/subscriptions/**`, `API/src/modules/auth/**`. Different:
+
+- `analytics-module` only: `API/prisma/public.prisma` model `SchoolTimezoneHistory` and its migration `20261121100000_school_timezone_history`.
+- `refactor/modules` only: `API/src/infrastructure/jobs/sweep/` and `API/src/infrastructure/jobs/lifecycle/`, `docs/backend/ALL_SCHOOL_JOBS_R0_6.md`, `docs/backend/evidence/r0.6-sweep-load-test.json`.
+- Both, with differing content: `API/src/foundation/{features,permissions,role-templates}.registry.ts` and `sync-registries.ts` (the R5.1 analytics keys, entitlements and `syncAnalyticsEntitlementDefaults` call, confirmed in the `sync-registries.ts` diff), `API/src/modules/school/{repositories/school.repository*.ts,usecases/update-school.usecase.ts}` (the `TimeZoneHistoryRecorder` hook, confirmed in the `update-school.usecase.ts` diff), `API/src/infrastructure/middleware/rate-limit.middleware.ts` (**not analysed**; see section 10).
+
+Conclusion: the platform control-plane code that Stage 4 reads is identical on both branches, so findings in section 3 hold for either. Only the sweep framework differs materially.
+
+---
+
+## 3. Source-of-truth inventory
+
+All models are in `API/prisma/public.prisma` unless marked `tenant.prisma`.
+
+### 3.1 Schools: lifecycle and history
+
+| Fact | Evidence |
+|---|---|
+| `School.status` enum `pending, active, suspended, deactivated` (line 53); `School.verificationStatus` enum `unverified, under_review, verified, rejected` (line 60). `School` model at line 254 holds `status`, `verificationStatus`, `verificationNote`, `verifiedAt`, `verifiedById`, `activatedAt`, `isActive`, `suspendedAt`, `suspensionReason`, `deletedAt`, `schemaName`, `schemaProvisionedAt`, `timezone`, `createdAt`. | **[Verified]** `public.prisma` 53–65, 254–329 |
+| **There is no school status history table.** Only the current `status` plus single overwritten timestamps exist. | **[Verified]** model index of `public.prisma` (no `SchoolStatusHistory`/`SchoolEvent` model) |
+| Registration: creates `School` with `status "pending"`, `verificationStatus "unverified"`, `isActive false`, and a **Free-plan `Subscription` with `status "active"`**, in one transaction. | **[Verified]** `API/src/modules/auth/usecases/register.usecase.ts` ~96–115 |
+| Platform-created school: `status "active"`, `activatedAt now`, **`verificationStatus "verified"`, `verifiedAt now`** at creation, Free subscription `active`. | **[Verified]** `API/src/modules/school/usecases/platform/create-school.usecase.ts` 52–62 |
+| Activation (pending → active) after email confirmation: audit action `school.workspace_activated`. The write that sets `activatedAt` for self-registered schools is in the workspace activation path. | **[Verified]** action name at `API/src/modules/school/services/workspace-activation.service.ts:42`; the status write itself was not traced to a line |
+| Verification: `VerifySchoolUseCase` sets `verifiedAt`, `verifiedById`; `RejectSchoolUseCase` sets `verificationStatus "rejected"` and **clears `verifiedAt` and `verifiedById`**. First document upload moves `unverified/rejected → under_review` (documented in `upload-document.usecase.ts:29`, status variable at :55). | **[Verified]** `…/platform/verify-school.usecase.ts:36–38`, `…/platform/reject-school.usecase.ts:26–28` |
+| Suspension: sets `status "suspended"`, `isActive false`, `suspendedAt`, `suspensionReason`; reactivation **clears** `suspendedAt` and `suspensionReason`. The lifecycle job suspends unverified schools with reason `verification_expired`. | **[Verified]** `…/platform/suspend-school.usecase.ts:22–24, 47–50`; `…/platform/run-school-lifecycle.usecase.ts:117–128` |
+| `status "deactivated"` is written in exactly one place found: `release()`, which also sets `deletedAt`, nulls `schemaName`, rewrites `subdomain`/`email`. So **a school with `deletedAt = null` and `status = deactivated` is unreachable by code found**. | **[Verified]** `…/run-school-lifecycle.usecase.ts:64–70`; grep for `"deactivated"` across `modules`/`infrastructure` found no other school writer |
+| Released schools keep their `Subscription`: `release()` updates `School`, deletes unconfirmed users, and does **not** touch subscriptions. | **[Verified]** `…/run-school-lifecycle.usecase.ts:55–77` |
+| **Audit-based history exists only partially.** `school.*` audit actions found: `created_by_platform`, `workspace_activated`, `verified`, `verification_rejected`, `suspended`, `reactivated`, `released`, `provisioning_retried`, `updated`, `updated_by_platform`, `logo_changed`. No registration action and no `under_review` transition action were found among `school.*` actions. | **[Verified]** grep of `action: "school.` in `API/src/modules` |
+| Audit durability: outside a school transaction `AuditService.log` **swallows** failures (console + Sentry) so a lost entry is possible; no retention or purge code was found under `modules/audit` or `infrastructure/jobs`. Whether production audit rows are complete and retained is **[Unavailable]**. | **[Verified]** `API/src/modules/audit/services/audit.service.ts:58–78` |
+
+**Resolved questions from the issue.**
+
+- *Does school status history exist?* **No.** Current status only. History would have to be reconstructed from `AuditLog`, which has gaps by design (swallowed failures), no registration or `under_review` event, and unverified retention.
+- *Are verification transitions timestamped?* **Partially and destructively.** `verifiedAt` exists but is cleared on rejection; `under_review` and `rejected` have no timestamps; `verificationNote` is overwritten. Conversion and time-to-verify cannot be computed reliably.
+
+### 3.2 Identities versus memberships
+
+| Fact | Evidence |
+|---|---|
+| `User` is a **global identity** (email unique, `createdAt`, `isEmailVerified`, `isActive`, `lastLoginAt`). `UserSchool(userId, schoolId, createdAt)` is a bare link in the public database (composite primary key). | **[Verified]** `public.prisma:371–416` |
+| `Membership(userId, persona, personaEntityId, status, createdAt)` lives **in each tenant schema**; unique on `(userId, persona)` and `(persona, personaEntityId)`; `MembershipStatus` governs it. Personas: `STAFF, STUDENT, GUARDIAN`. | **[Verified]** `API/prisma/tenant.prisma:1147–1162`; `public.prisma:12` |
+| So account creation and membership creation **are distinguishable**: `User.createdAt` (global), `UserSchool.createdAt` (link, public), `Membership.createdAt` (per school, tenant). | **[Verified]** as above |
+| Caveat: the founding admin's membership is written by provisioning and may carry a database-side time, and R5.1 deliberately left login accounts unreleased because no `users.view` permission exists. | **[Verified]** `docs/backend/analytics-metrics.md:29, 87` |
+| A student or staff record does not imply an account: `Student.userId` and `Staff.userId` are **optional** (`String? @unique`), and `Membership.personaEntityId` points back at the person record. "Students" (rows) and "student accounts" (memberships) are different counts and must not be mixed. | **[Verified]** `tenant.prisma` `Staff` (67, `userId String? @unique`), `Student` (111, `userId String? @unique`), `Membership` (1147) |
+| `User.lastLoginAt` is a single overwritten value (written at `API/src/modules/auth/repositories/user.repository.impl.ts:76`). `AuditService.logLogin` exists but **has no callers**, so login events are not recorded in `AuditLog`. | **[Verified]** grep for `logLogin` found only the definition |
+| Platform staff: `PlatformMember(userId, status)` plus `PlatformMemberRole`; `PlatformRole(grantsAll, isActive)`. | **[Verified]** `public.prisma:761–810` |
+| The unconfirmed-registration path deletes users who never verified email and belong to no other school. | **[Verified]** `…/run-school-lifecycle.usecase.ts:71–75` |
+
+### 3.3 Plans, subscriptions, trials, renewals, cancellation
+
+| Fact | Evidence |
+|---|---|
+| `SubscriptionStatus`: `trialing, active, past_due, suspended, cancelled, expired`. `LIVE_STATUSES = ["trialing","active","past_due"]`. | **[Verified]** `public.prisma:96–103`; `API/src/modules/subscriptions/domain/billing.policy.ts:21` |
+| **Statuses actually written by code:** `active` (creation in register/create-school; `applyInvoice` `billing-engine.service.ts:390–398`; `moveToFree` `billing-lifecycle.service.ts:231–239`) and `past_due` (`billing-lifecycle.service.ts:171`). **No write of `trialing`, `expired`, `suspended` or `cancelled` status was found.** Cancellation is represented as plan = Free, `status "active"`, `cancelledAt` set. | **[Verified]** grep for `status: "(trialing\|expired\|suspended\|cancelled)"` in `modules/subscriptions`, `school`, `auth`, `plans`, `platform-settings`, `infrastructure/jobs` returned no subscription writer |
+| Trials: `PlatformSettings.defaultTrialDays` (default 0) is stored and validated but **read by no code**; `trialEndsAt` is only ever set to `null`. | **[Verified]** grep `defaultTrialDays` → DTO, mapper, entity only; `trialEndsAt` writes at `billing-engine.service.ts:393`, `billing-lifecycle.service.ts:236` |
+| Renewal invoices are created 3 days before period end; past due when the invoice is overdue; lapse to Free after `subscriptionGracePeriodDays` (default 7); lapse writes open invoices to `uncollectible` and keeps `lapsedPlanId`. | **[Verified]** `billing.policy.ts:17–21`; `billing-lifecycle.service.ts:91–131, 158–186, 205–258` |
+| Plan changes: upgrades via invoice; scheduled downgrades; platform "complimentary" change creates a **zero-value paid invoice** and applies it without payment. | **[Verified]** `…/usecases/platform/platform-billing.usecases.ts:68–97`; `billing-engine.service.ts:320–330` |
+| **No plan-change or subscription-status history table.** Current row only (`lapsedPlanId`, `cancelledAt`, `scheduledDowngradePlanId`). `cancelledAt` is set on cancel and not cleared on later payment (`applyInvoice` data block has no `cancelledAt`). | **[Verified]** model `Subscription` `public.prisma:511–548`; `billing-engine.service.ts:390–398` |
+| Partial history: `SubscriptionInvoice` (`planId`, `periodStart/End`, `reason`) and audit actions `subscription.lapsed_to_free`, `subscription.moved_to_free`, `subscription.plan_changed_by_platform`, `billing.invoice_paid`. | **[Verified]** `billing-lifecycle.service.ts:252–256`; `platform-billing.usecases.ts:94`; `billing-engine.service.ts:425–428` |
+| Existing platform stats already expose `mrrKobo`/`arrKobo`, computed as list-price monthly equivalent of **live, non-trialing subscriptions**; it ignores coupons (`discountedPriceKobo`), complimentary changes and whether the school's `deletedAt` is set. `monthlyEquivalent` uses `plan` list price only. | **[Verified]** `platform-billing.usecases.ts:228–230`; `…/domain/billing.calendar.ts:30–31`; `subscription.repository.impl.ts:65–71` (no `school.deletedAt` filter) |
+
+### 3.4 Invoices, payments, exceptions, refunds, journal
+
+| Fact | Evidence |
+|---|---|
+| `BillingInvoiceStatus`: `open, paid, void, uncollectible`; `PaymentAttemptStatus`: `pending, success, failed, abandoned`; `PaymentAttemptMethod`: `checkout, saved_card, manual`. `SubscriptionInvoice` has `totalKobo`, `amountPaidKobo`, `issuedAt`, `dueDate`, `paidAt`, `voidedAt`, `periodStart/End`, `reason`, `planId`. | **[Verified]** `public.prisma:115–147, 577–618` |
+| **The single write path that pays an invoice** is `BillingEngine.applyInvoice`: sets `status "paid"`, `amountPaidKobo = totalKobo`, `paidAt = now()`. Gateway, saved-card, reconciliation and manual confirmation all converge there. So `paidAt` is the **confirmation time in our system**, and for manual bank transfers it is when staff confirmed, not when the transfer happened. | **[Verified]** `billing-engine.service.ts:400–403`; header comment 29–46; `markPaidManually` 333–348 |
+| Manual payments write a `PaymentAttempt` with `amountKobo = inv.totalKobo`, `method "manual"`, `reference "MANUAL-<ref>"`. | **[Verified]** `billing-engine.service.ts:341–343` |
+| Captured money that cannot be applied becomes a `CapturedPaymentException` (`paid_on_void, duplicate_payment, amount_mismatch, superseded, coupon_exhausted`), status `open → refunded / applied_manually / dismissed`. **Resolution is a free-text note by a person; "refunded" records that staff say they refunded at the provider. The system moves no money and stores no refund amount other than the original `amountKobo`.** | **[Verified]** `public.prisma:659–693`; `platform-billing.usecases.ts:170–208`; `billing-engine.service.ts:20, 250–256` |
+| **No refund, reversal or credit-note model exists for subscription invoices.** `status "paid"` is terminal. The finance module's `Refund`/`Payment.REVERSED` is tenant (school fee) money, unrelated. | **[Verified]** model index (no `SubscriptionRefund`); `billing-engine.service.ts` has no refund path; grep `refund` in `modules/subscriptions` finds only exception resolution |
+| **No journal/ledger for subscription revenue.** `grep -i journal\|ledger` over `modules/subscriptions` returned nothing; the only public ledger model is `LedgerAccountTemplate` (a chart-of-accounts template for tenant schemas). Subscription revenue therefore **cannot be reconciled to a journal in this repository**. | **[Verified]** `public.prisma:1155–1178`; grep result above |
+| The existing revenue trend field is named `mrrKobo` but is **cash collected per UTC calendar month** (sum of `amountPaidKobo` for `status "paid"` by `paidAt`). `collectedThisMonthKobo` is likewise a UTC month. | **[Verified]** `subscription.repository.impl.ts:73–92`; `platform-billing.usecases.ts:217, 223` |
+
+### 3.5 Platform settings and reporting timezone
+
+| Fact | Evidence |
+|---|---|
+| `PlatformSettings.defaultTimezone` (default `"Africa/Lagos"`) exists at `public.prisma:1099` and **appears nowhere else** in `API/src`, `API/scripts` or `API/tests`: not in the platform-settings DTO, mapper or entity (so it cannot be edited through the settings API) and no code reads it. Existing platform stats use UTC months. | **[Verified]** `grep -rn defaultTimezone` over those directories returns only the schema line; `platform-billing.usecases.ts:217` |
+| Per-school zone: `School.timezone` (current) and, on `analytics-module` only, `SchoolTimezoneHistory` (effective-dated). | **[Verified]** `public.prisma:254–342` |
+| The Stage 4 catalogue says "Reporting timezone: `PlatformSettings.defaultTimezone` (currently `Africa/Lagos`)". That is a **proposal**; today nothing implements or consumes it. | **[Verified]** `docs/backend/analytics-metrics.md:51` |
+
+---
+
+## 4. Tenant aggregation architecture and measured/known limits
+
+### 4.1 How a tenant database is reached
+
+- **Resolution.** `School.schemaName` (unique, nullable) is the schema; `School.schemaProvisionedAt` says it is built. A request tenant comes from the Host header (`API/src/infrastructure/middleware/tenant-resolver.middleware.ts`; platform hosts map to a `PUBLIC` context). Background and platform code reach a school with `TenantContext.run({ tenantSchema, schoolId }, fn)` (`API/src/infrastructure/database/prisma/tenant.context.ts`); `SchoolTenantRepository.within(school, fn)` wraps exactly that (`API/src/modules/school/repositories/school-tenant.repository.ts:15–17`). **[Verified]**
+- **Client lifecycle.** `getTenantClient()` is synchronous and returns a stable Prisma client; admission is enforced below it by a managed pg adapter. One pg pool per school schema, created with `-c search_path="<schema>",public`. **[Verified]** `docs/backend/DATABASE_CONNECTIONS.md` section 2; `API/src/infrastructure/database/prisma/pool/tenant-pool-manager.ts`.
+- **Bounds (defaults).** `maxTenantPools 10`, `tenantPoolMax 5`, `publicPoolMax 20`, `capacityWaitMs 5000`, `connectionTimeoutMs 10000`, `idleTtlMs 60000`, `closeGuardMs 10000`. The file calls them "STARTING VALUES … none of them is a measured optimum". **[Verified]** `…/pool/pool.settings.ts:42–55`.
+- **Admission.** A request needing a new pool when all slots are taken waits FIFO; a slot is freed by closing the least-recently-used **idle** pool; after `capacityWaitMs` it fails with `TenantPoolCapacityError` (retryable, HTTP 503 with `Retry-After`). Pools with running work are never evicted. **[Verified]** `DATABASE_CONNECTIONS.md` §2 rules 1–5; `tenant-pool-manager.ts:116`.
+- **Capacity waits happen at query time, not at `getTenantClient()`**, and an interactive transaction can surface Prisma's own `maxWait` (5 s) instead of the capacity error. **[Verified]** `DATABASE_CONNECTIONS.md` §6.
+- **Isolation is by routing, not privilege.** All schemas share one database role, so a fully qualified `"school_other".table` would succeed. Tenant isolation for analytics therefore depends on code discipline (always inside `TenantContext.run`, never qualifying schemas by hand), not on the database. **[Verified]** `DATABASE_CONNECTIONS.md` §6.
+
+### 4.2 Connection budget
+
+`API/config/db-connection-budget.json` declares `postgresMaxConnections: 500`, reserved 28, and per-process ceilings: **api** 2 replicas (+1 rolling surge) × (20 public + 10 tenant pools × 5) = `processBudget 70`; **worker** 1 replica (+1 surge), `maxTenantPools 16`, `processBudget 104`; maintenance script 28; migration job 2. `npm run check:db-budget` (CI) checks the arithmetic; `-- --live` is a deploy-time check against the real `max_connections`. **[Verified]** the file and `DATABASE_CONNECTIONS.md` §4. Whether the production database actually has `max_connections = 500` and how many replicas truly run is **[Unavailable]** (the guarantee rests on the declared manifest, §6 of the same document).
+
+**What this means for Stage 4 [Proposal, derived from the numbers above].** A fan-out request on an API process competes for the same 10 tenant pools as every school's normal traffic on that process. To touch N schools it must cycle pools: with N larger than the bound, each school beyond the first 10 requires closing an idle pool and opening a new one (connect + `search_path`). Schools that are busy with real traffic cannot be evicted, so a fan-out can both wait for slots and cause other requests to wait (`capacityWaiters`), and at worst return 503 to ordinary school users. This is why a fan-out must run behind its own concurrency gate that is **strictly smaller than the pool bound** and yields to pressure (section 4.5).
+
+### 4.3 Existing cross-tenant patterns
+
+| Pattern | Where | Behaviour | Gaps for analytics |
+|---|---|---|---|
+| **Request-path sequential loop** | `API/src/modules/school/usecases/platform/platform-overview.usecase.ts:33–37`, `StudentCounter` wired at `API/src/modules/school/school.container.ts:83` to `SchoolTenantRepository.activeCounts` | One school at a time; `try/catch` counts `unreadableSchools`; reads only provisioned schools (`schemaProvisionedAt != null`, `schemaName != null`, `deletedAt = null`). The file comment says one query per school is fine "for dozens or hundreds". | No concurrency, **no per-school timeout**, one slow school delays the response; `students.total` is returned as a plain number next to `unreadableSchools` with **no `partial` flag**, so a consumer can mistake an undercount for a total. |
+| **Background all-school sweep** | `API/src/infrastructure/jobs/sweep/{school-sweep,sweep-gate,sweep-pressure,sweep-settings,sweep-processors,worker-sweep}.ts` (**`refactor/modules` only**) | Keyset pages of schools (`findSweepPage`), each school in its own `TenantContext`; shared `SweepGate` limits schools in flight (default 4, hard ceiling `floor(maxTenantPools/2)`); backpressure (`poolPressure` reads `capacityWaiters`/`connections.waiting`) with one-at-a-time fallback; checkpoint `{after, pending[]}` so a failed school is never silently skipped; `MAX_PENDING_SCHOOLS = 100` circuit breaker; report with per-school p95/max, failures (first 20, no tenant data). | Designed for **write/maintenance jobs with retry**, not for returning a number to a browser. **No per-school timeout**: `runOne` awaits `runSchool` with no timer (a stuck school occupies a lane until it returns). Idempotency key exists per (sweep, occurrence, school). Not present on `analytics-module`. |
+| **Maintenance scripts** | `API/scripts/apply-migration-to-existing-schools.ts`, `report-*` | One school at a time with their own bounded script pool (`DB_SCRIPT_POOL_MAX 3`). | Offline tooling only. |
+| **School-level analytics** | `API/src/modules/analytics/**` | Single tenant, via `getTenantClient()`. | Not reusable for fan-out; its overview costs ~229 ms on a single-school fixture (`docs/backend/analytics-query-plans.md:23`), far too heavy per school. |
+
+### 4.4 Timeout, retry, cancellation, partial failure (what exists)
+
+- **Timeouts that exist:** pool admission (`capacityWaitMs` 5 s), connection acquisition (`connectionTimeoutMs` 10 s), pool close guard, Prisma transaction `maxWait`. **[Verified]**
+- **No per-query / per-statement timeout and no cancellation.** A grep for `statement_timeout`, `query_timeout`, `statementTimeout`, `queryTimeout` and `pg_cancel` over `API/src` on both branches found none (the only `$transaction` timeout is `grades-sheets.repository.ts:60`; `AbortSignal` appears only in scheduler/lifecycle code). A slow tenant query cannot currently be bounded by the pool layer. **[Verified]**
+- **Retry:** `TenantPoolCapacityError` is marked retryable (`managed-pg-adapter.ts:35`); BullMQ retries sweeps from a checkpoint. There is **no retry in any request path**, and the R5.1 policy says "no retry within a request" (`docs/backend/analytics-architecture-audit.md:274`). **[Verified]**
+- **Partial failure today:** only the `unreadableSchools` counter above (request path) and the sweep checkpoint (background). **[Verified]**
+
+### 4.5 Feasibility of read-only aggregation at the "proposed school counts"
+
+- **Proposed school counts.** The repository states no target. The only statement is the comment "dozens or hundreds of schools" in `platform-overview.usecase.ts:9`. Actual and projected school counts are **[Unavailable]**; this report does not assume one.
+- **Measured evidence available:** `docs/backend/evidence/r0.6-sweep-load-test.json` (`refactor/modules`, generated 2026-12-13): 40 sandbox schools, 2 vCPU / 7.8 GB, PostgreSQL 16.15, **tenant concurrency 4**, `maxTenantPools 10`, page size 50, work = the real ledger-integrity check. Light profile: bounded median **658 ms** (558–663) versus sequential **953 ms** (893–1048); `peakConcurrentSchools 4`; `peakPgTenantConnections 11`; `peakRssMb ≈ 807`; heavy profile (+100 ms per school) sequential 4 882 ms; one stuck school (6 s) occupies a lane. The file's own note: *"Sandbox profile of the R0.6 design. NOT production capacity."* **[Verified]**
+- **What that does and does not show.** It shows the gate keeps connections bounded and that a probe job stays healthy while 40 schools are swept. It does **not** measure: more than 40 schools, platform-analytics query shapes, API-process contention with live school traffic, cold caches, large tenants, or schools on different migration levels. Any "N schools in T seconds" figure would be extrapolation and is **not claimed**. As arithmetic only (not capacity): the light profile averaged about 17–24 ms per school, which would be dominated by pool open/close once schools exceed 10.
+- **Query shape.** Platform counts should be single aggregate statements per school (counts and `GROUP BY` on indexed columns), run in a read-only transaction. Existing indexes: `Student` (`graduatedAt`), `Staff` (`isActive`, `deletedAt`), `Membership` (`status`). The school analytics plans in `docs/backend/analytics-query-plans.md` were measured for single-school reports on a local fixture, with the explicit note "Not measured: concurrent load, cold caches, skewed data, very large schools" (line 43). Plans for the proposed platform count queries are **[Unavailable]**; no `EXPLAIN` was run.
+- **Schema skew risk [Verified mechanism, impact unmeasured].** Tenant schema migrations are applied by `API/scripts/apply-migration-to-existing-schools.ts` and tracked per schema in `_tenant_migrations_applied`; there is no startup guarantee that every school is at the latest level. A platform query that references a column added recently would fail for lagging schools. Platform queries should use only long-stable columns and classify such a failure distinctly (section 7.3).
+
+### 4.6 Integration baseline: a decision the owner must make first
+
+The R5.1 plan (PR #109 description) merges `analytics-module` into `refactor/modules` only after the whole roadmap is complete. The sweep framework is on `refactor/modules` only (section 2). R5.2 on `analytics-module` therefore has three options: **(a)** build a small purpose-built `TenantAggregator` with its own gate in the analytics module (recommended, self-contained, but duplicates gate/pressure logic); **(b)** first bring `jobs/sweep` (and its settings and env) onto `analytics-module` by an owner-approved merge or cherry-pick (shared code, but widens the analytics branch and its review surface); **(c)** wait for the roadmap merge (blocks Stage 4). **[Proposal; owner decision D9]**
+
+---
+
+## 5. Platform-admin authorization proposal and owner decisions
+
+### 5.1 How platform authentication and authorization work today **[Verified]**
+
+- **Realm is decided by the token, then cross-checked against the host.** In `ensureAccess` (`API/src/infrastructure/middleware/rbac.middleware.ts:26–53`): a token with `schoolId` must match the resolved host school (`TenantMismatchError`); a token **without** `schoolId` is a platform session and, if the host resolves to a school, is refused with `PLATFORM_SESSION_IN_SCHOOL` ("Platform sessions cannot act inside a school. Use impersonation."). Access is loaded with `realm: auth.schoolId ? "school" : "platform"`.
+- **Platform access** = `PlatformMember` (must be `active`, else `MEMBERSHIP_INACTIVE`) → `PlatformMemberRole` → `PlatformRole` (+ `PlatformRolePermission`). `AccessService.loadPlatform` is `API/src/foundation/access.service.ts:221–240`.
+- **Realm separation of keys is enforced twice.** At runtime `Access.applies(key)` is `key.startsWith("platform.") === (realm === "platform")` (`access.service.ts:67`), so `can("platform.x")` is always false for a school session, **including `grantsAll` school roles** (`can` is `applies(key) && (grantsAll || permissions.has(key))`, line 71). At registration, `permissions.registry.ts:135` rejects a `PLATFORM` key without the `platform.` prefix and `:139` rejects platform keys with non-`STAFF` personas.
+- **`grantsAll` platform roles hold every platform key** (`access.service.ts:77, 101, 108`). Platform roles are **not defined in code**: `role-templates.registry.ts` has school templates only (`school_admin` … `guardian`); the only code that creates a `grantsAll` platform role is the **test seed** `API/scripts/seed-test-data.ts:132–134`. Production platform roles and members are **[Unavailable]**.
+- **Route pattern.** `authenticate → requirePermission("platform.…")`, mounted under `/platform/*` in `API/src/routes/index.ts:98–104`; example `API/src/modules/subscriptions/routes/billing.platform.routes.ts:13–26`. There is no `/platform/analytics` mount.
+- **Existing platform keys** for neighbours: `platform.subscriptions.view`/`manage` (`API/src/modules/subscriptions/subscriptions.permissions.ts`), `platform.overview.view` (`school.platform.routes.ts:24`).
+
+### 5.2 Proposed boundary for `platform.analytics.view` **[Proposal; nothing registered in this PR]**
+
+| Item | Proposal |
+|---|---|
+| Key | `platform.analytics.view`, `realm: "PLATFORM"`, `module: "analytics"`, `scopes: ["ALL"]`, `personas: ["STAFF"]`, label "View platform analytics". Aggregate-only. |
+| Registry | Add to `ANALYTICS_PERMISSIONS` in `API/src/modules/analytics/analytics.permissions.ts` (the file's comment at lines 20–21 already reserves it for Stage 4), picked up by `foundation/permissions.registry.ts` through `ANALYTICS_PERMISSIONS`; validated by the existing registry rules (prefix, STAFF-only). Run `sync:registries` (creates the `PermissionDefinition` row). |
+| Sensitivity | The key itself covers school/user/adoption aggregates. **Revenue and billing figures additionally require `platform.subscriptions.view`**, mirroring R5.1's finance rule (`analytics.finance.view` **and** `fees.reports.view`). Mark the key `isSensitive` only if the owner wants it hidden from default role editors (decision D1). |
+| Guard | A new router `API/src/modules/analytics/routes/analytics.platform.routes.ts` mounted at `/platform/analytics` beside the other platform mounts in `routes/index.ts`, each route `authenticate, requirePermission("platform.analytics.view")`; subscription route also `requirePermission("platform.subscriptions.view")`. No `resolveTenant` school context (admin host is `PUBLIC`). |
+| Entitlements/plan gates | None: the platform is not a plan holder. Do not reuse school `analytics.*` features. |
+| Granting | **No role template, no school role, no automatic grant.** Platform roles are assigned by platform staff. |
+| School roles | **Confirmed by code that no school role can hold it**: `applies()` makes `can("platform.analytics.view")` false in every school session regardless of role or `grantsAll`; registry validation forbids platform keys on non-STAFF personas. Add explicit tests anyway (5.4). |
+
+### 5.3 The `grantsAll` trap **[Verified mechanism; production impact Unavailable]**
+
+Registering the key and syncing registries immediately gives it to **every active `grantsAll` platform role**, because `grantsAll` is evaluated against the live registry (`access.service.ts:108`). If production has a broad `grantsAll` role (the seed script creates one for local use), analytics (including revenue, gated additionally by `platform.subscriptions.view`, which the same role also holds) would be visible to all its members on registration day. Before R5.2.1 is released the owner should list production platform roles and members and decide whether that is acceptable (decision D3). This is a deployment check, not a code change.
+
+### 5.4 Where tests belong **[Proposal]**
+
+- `API/tests/foundation/permission-registry.test.ts`: key present, realm PLATFORM, STAFF only, scopes `["ALL"]`.
+- `API/tests/analytics/permissions.test.ts:33–36` currently asserts that **no school role template grants `platform.analytics.view`**; keep it and extend: no school template, no `grantsAll` school role, a school session gets 403 (`PERMISSION_DENIED`) and a platform session on a school host gets `PLATFORM_SESSION_IN_SCHOOL`.
+- **Existing tests that assert the key is absent and must be deliberately changed in R5.2.1** (they are guards, not bugs): `API/tests/analytics/timezone-and-defaults.test.ts:105` (`permissionByKey("platform.analytics.view")` is undefined) and `API/tests/analytics/capabilities.http.test.ts:190` ("platform analytics (Stage 4) does not exist: no route answers for it").
+- A platform HTTP test per route: no token → 401, school token → 403/tenant mismatch, platform member without the key → 403, with the key → 200, with the key but without `platform.subscriptions.view` on `/subscriptions` → 403, inactive `PlatformMember` → `MEMBERSHIP_INACTIVE`.
+
+### 5.5 Unresolved owner decisions (authorization)
+
+- **D1** Key name, `ALL`-only scope and whether it is `isSensitive` (R-07 in the R5.1 documents; also the open question in PR #109).
+- **D2** Revenue/billing figures require `platform.subscriptions.view` in addition (recommended) or a separate `platform.analytics.revenue.view` key.
+- **D3** Audit of production `grantsAll` platform roles before registering (5.3).
+- **D8** Whether platform analytics reads are audit-logged (8.5).
+
+---
+
+## 6. Metric dictionary
+
+Everything in this section is a **[Proposal]** for definitions, built only from the source facts in section 3. Metrics are classified **P-** (platform-owned: public database only, always complete) or **T-** (tenant-derived: needs per-school reads, can be partial). A metric with no defensible definition is marked **Deferred** or **Not available** and must not be exposed.
+
+### 6.0 Conventions
+
+- **Soft-deleted schools.** Snapshot counts of "schools" and anything about their people exclude `School.deletedAt IS NOT NULL` (the same rule as `PlatformOverviewUseCase`). Money already collected is **not** excluded by school deletion.
+- **Reporting timezone.** Period metrics use the platform zone, intended to be `PlatformSettings.defaultTimezone`. Because no code reads that field today and the settings API does not expose it (section 3.5), R5.2 must first decide how the zone is obtained (read the row directly with a fixed `Africa/Lagos` fallback when it is absent, and/or expose it in the platform-settings module, a code change in another module) and must record the zone in every response. Existing platform stats use UTC months; the new definitions will therefore **not** equal them (see P-9). Periods are half-open `[from, to)` of platform-local dates, `granularity` `day|week|month`, `weekStart` `monday`, as in the R5.1 contract (`docs/backend/analytics-api-contract.md`). Month/week buckets are computed in the database in that zone. *(Decision D5.)*
+- **Snapshot versus flow.** A **snapshot** is "now" (`generatedAt`) and is **not changed by the period**; a **flow** counts events in `[from, to)`. Every metric below states which. No historical snapshot is ever reconstructed (no source supports it).
+- **Money** is integer kobo returned as strings (R5.1 convention); single currency `NGN` (`billing.policy.ts` `CURRENCY`). Columns are 32-bit `Int` per row; sums must be aggregated in the database as `bigint`.
+- **Unit counted.** Schools are counted as distinct `School.id`; people as rows of the stated model; **memberships and identities are never added together** (section 3.2).
+- **Confidence.** **High** = source and write path fully traced; **Medium** = source traced but interpretation or completeness caveats apply; **Low** = would rely on unverified history or retention.
+
+### 6.1 Platform-owned metrics (public database only)
+
+**P-1 Registered schools (snapshot).** *Source:* `School`. *Predicate:* `deletedAt IS NULL`. *Date:* now. *Scope:* platform. *Sensitivity:* low (aggregate). *Coverage:* always complete. *Limitations:* includes `pending` (unconfirmed, up to 72 h) schools; platform-created and self-registered schools are not distinguishable without the audit log. *Acceptance:* schools A (active), B (pending), C (released: `deletedAt` set) → `total = 2`. *Confidence:* High.
+
+**P-2 Schools by status (snapshot).** *Source:* `School.status` (`pending, active, suspended, deactivated`) grouped with `deletedAt IS NULL`; plus `notProvisioned = schemaProvisionedAt IS NULL`. *Limitations:* `deactivated` is written only together with `deletedAt` (section 3.1), so it is **expected to be 0** under this predicate; show it for completeness but do not present it as a pipeline stage. "Expired" is **not** a school status (matches the existing note in `analytics-metrics.md`). *Acceptance:* A active, B pending, C suspended, D released → `{pending 1, active 1, suspended 1, deactivated 0}`, `total 3`. *Confidence:* High.
+
+**P-3 Registrations (flow + trend).** *Source:* `School.createdAt`. *Predicate:* all `School` rows with `createdAt` in `[from, to)`, reported as `created` (all rows) and `stillPresent` (`deletedAt IS NULL`). *Date/zone:* `createdAt` in platform zone. *Dedup:* none needed (one row per school). *Limitations:* `created` includes registrations later released as never-confirmed; platform-created schools are included (their `status` starts `active`). *Acceptance:* two schools created 2026-11-30 23:30 UTC and 2026-12-01 00:30 UTC in zone `Africa/Lagos` (UTC+1) both fall in **December** local time. *Confidence:* High for counts, Medium for interpretation.
+
+**P-4 Verification pipeline (snapshot only).** *Source:* `School.verificationStatus` (`unverified, under_review, verified, rejected`), `deletedAt IS NULL`. *Limitations:* **no transition history**: `verifiedAt` is cleared on rejection, and `under_review`/`rejected` carry no timestamp (section 3.1), and platform-created schools are `verified` at birth. **Conversion rate and time-to-verify are Deferred** until an event source exists (a dedicated status-history table would be a schema change and is out of scope here). *Acceptance:* snapshot counts sum to P-1. *Confidence:* High (snapshot); conversion: not available.
+
+**P-5 User identities (snapshot + flow).** *Source:* `User`. *Snapshot:* `total`, split by `isEmailVerified` and `isActive`; `platformMembers = PlatformMember.status = active` (reported separately, not subtracted: overlap with school users is not defined); `linkedToSchool` = distinct `UserSchool.userId` whose school has `deletedAt IS NULL`. *Flow:* `User.createdAt` in `[from, to)` ("new identities"). *Limitations:* identities are global, so a person in three schools is **one** identity; unverified self-registrations exist for up to `unconfirmedRegistrationHours` (72) before deletion, so recent counts can fall; **this metric says nothing about students, staff or guardians** (see T-3). *Acceptance:* one user linked to two schools counts once in `total` and once in `linkedToSchool`. *Confidence:* High.
+
+**P-6 Plan and subscription distribution (snapshot).** *Source:* `Subscription` joined to `School` and `Plan`. *Predicate:* `status IN (trialing, active, past_due)` **and** `School.deletedAt IS NULL`, **one row per school** (the latest live row: `ORDER BY createdAt DESC LIMIT 1` per school, as `findActiveBySchoolId` does). *Output:* count of schools by `planId`/plan name (Free included) and by `status`. *Limitations:* the schema has **no unique constraint for one live subscription per school** (only `@@index([schoolId, status])`), so counting rows could double count; the existing `getPlanDistribution` and `getBillingStats` count rows and do not join `School.deletedAt`, so they **include released schools** (section 3.1: release leaves the subscription). Statuses `trialing`, `suspended`, `expired`, `cancelled` are never written (3.3), so only `active` and `past_due` will be populated. *Acceptance:* a released school with a live Free subscription is excluded; a school with two live rows counts once. *Confidence:* High after the join and dedup.
+
+**P-7 Trials: Not available.** `trialing` is never written and `defaultTrialDays` is never read (3.3). Return `{ available: false, reason: "not_supported" }`; do not show a zero as if trials were measured.
+
+**P-8 Subscription lifecycle trend, lapses, cancellations: Deferred.** Only the current subscription row exists (3.3). `cancelledAt` is never cleared on re-subscription and `lapsedPlanId` is current-state. Audit actions (`subscription.lapsed_to_free`, `subscription.moved_to_free`) could feed a flow but audit completeness and retention are **[Unavailable]** (3.1). Snapshot-only items that are defensible: **`pastDue` school count** (P-6 by status). *Confidence for trends:* Low.
+
+**P-9 Subscription cash collected (flow).** *Name:* `cashCollectedKobo` (do **not** call it revenue or MRR). *Source:* `SubscriptionInvoice` (`status = paid`, `totalKobo > 0`, `paidAt`, `amountPaidKobo`) with the `PaymentAttempt` that applied it for the method split: `status = success` **and no `CapturedPaymentException` row for that attempt** (a duplicate payment also ends `success`, but `applyPaid` records it as an exception, `billing-engine.service.ts:281–285`; `CapturedPaymentException.attemptId` is unique). *Date basis:* `paidAt` (confirmation time in our system, written only by `applyInvoice`), bucketed in the platform zone. *Basis:* **cash, gross; refunds and reversals are not modelled** (3.4), so the label must say "gross of any provider refunds, which are not recorded". *Aggregation:* sum `amountPaidKobo` once per invoice (pick the earliest qualifying attempt by `completedAt` so a joined row never multiplies the sum); split `checkout`, `saved_card`, `manual`, with `unattributedKobo` for any paid invoice without a qualifying attempt. Zero-value complimentary invoices are excluded by `totalKobo > 0`. *Release/deletion:* included (cash was received). *Limitations:* manual payments are dated by staff confirmation, not by the bank transfer; gateway fees and settlement timing are not in the data; the existing `revenueTrend[].mrrKobo` and `collectedThisMonthKobo` use **UTC** months and a misleading field name, so figures differ near month boundaries. *Acceptance:* invoice paid 2026-11-30 23:30 UTC with zone `Africa/Lagos` counts in December; a manual and a gateway payment of the same amount are two invoices and both count, with method split correct. *Confidence:* Medium-High (cash only), **cannot be reconciled to a journal** (below).
+
+**P-10 Billed value (flow).** *Name:* `billedKobo`. *Source:* `SubscriptionInvoice` with `issuedAt` in the period, `status IN (paid, open, uncollectible)`, `totalKobo > 0`; reported with `voidedKobo` (status `void`) and `uncollectibleKobo` separately. This is **invoice value, not revenue**. *Limitations:* invoices are re-issued when periods are extended (open renewal invoices are voided and recreated, `ExtendPeriodUseCase`), so billed and voided totals include churn of the invoice document itself. *Confidence:* Medium.
+
+**P-11 Captured-payment exceptions.** *Source:* `CapturedPaymentException`. *Snapshot:* open count and open `amountKobo` (as the existing `summary`), by `kind`. *Flows:* `createdAt` in period by kind; `resolvedAt` in period by `resolution`. *Rules:* exception amounts are money captured but **not applied** to any invoice, so they are **never added to P-9 or P-10**; `refunded` is a staff attestation, not a ledger event, and no refund amount differs from `amountKobo`. *Acceptance:* a `paid_on_void` capture raises open count by 1 and leaves P-9 unchanged. *Confidence:* High (as recorded).
+
+**P-12 MRR, ARR, churn, net revenue retention: Deferred.** The task forbids unverified definitions and the data cannot support them: plan history is current-state only, complimentary changes sit on paid plans at zero cost, coupons are ignored by `monthlyEquivalent`, no trial/expiry states exist, and there are no refunds. **The existing `GET /platform/subscriptions/stats` already returns `mrrKobo` and `arrKobo` (list-price based, includes released schools and complimentary subscriptions); R5.2 must not copy or relabel them.** Reconciling the two is a separate remediation (D13).
+
+**Reconciliation to a journal or ledger: not possible.** No journal exists for subscription revenue (3.4). The only available controls are internal (sum of paid invoices equals sum of success attempts plus manual attempts; exceptions excluded) and external (provider settlement reports, **[Unavailable]**).
+
+### 6.2 Tenant-derived metrics (per-school reads)
+
+All T- metrics: run per school inside `TenantContext.run`, read-only; the response carries the coverage contract of section 7.3 and **a figure is a total only when coverage is complete** (otherwise `total` is `null` and an `observed` sub-total is shown). Eligible schools are those with `deletedAt IS NULL`, `schemaProvisionedAt IS NOT NULL` and `schemaName IS NOT NULL`; `status` (active versus suspended) is a decision (D6, recommended: include `active` and `suspended`, exclude `pending`).
+
+**T-1 Active students (snapshot).** *Source:* tenant `Student` with `ACTIVE_STUDENT_WHERE = { isActive: true, graduatedAt: null }` (`API/src/modules/students/domain/student-eligibility.ts`), the same rule as the plan limit and the school dashboard (a test pins that nothing else counts students). *Existing reader:* `SchoolTenantRepository.activeCounts` (`school-tenant.repository.ts:19–24`). *Aggregation:* sum of per-school counts. *Limitations:* a graduate stays `isActive` by design and is excluded; a student row is not a student account. *Acceptance:* per-school count equals the school's own `students.active` (R5.1) for the same instant. *Confidence:* High per school; platform total depends on coverage.
+
+**T-2 Active staff (snapshot).** *Source:* tenant `Staff`. *Predicate to use:* `isActive = true AND deletedAt IS NULL`, the R5.1 rule (`API/src/modules/analytics/repositories/analytics-read.repository.impl.ts:71`). **Do not reuse `SchoolTenantRepository.activeCounts` staff count as is**: it filters `isActive` only (`school-tenant.repository.ts:21`). No writer of `Staff.deletedAt` was found in `modules/staff` (exit sets `isActive false`, `staff-status.usecases.ts:50`), so the two currently agree, but they are not the same rule. *Limitations:* every school has a founding admin staff row, so `staff` totals include at least one per provisioned school; the existing "school holds data" rule treats `staff > 1` as real data (`hasData`, `school-tenant.repository.ts:31–36`). *Confidence:* High per school.
+
+**T-3 Memberships by persona (snapshot).** *Source:* tenant `Membership` (`status = active`, grouped by `persona`). *Aggregation:* sum across schools = **memberships, not people** (one person can hold memberships in several schools; `UserSchool` composite key shows this is expected). *Limitations:* founding-admin membership timestamps are database-side (3.2) so **membership creation flow is Deferred**; unreleased in R5.1 for the missing `users.view` decision. *Confidence:* Medium. *Deferred:* distinct people across schools (needs cross-tenant identity de-duplication, which moves personal identifiers into the platform process: not recommended in the initial release).
+
+**T-4 Schools holding data (snapshot).** *Source:* the canonical predicate `hasData` (`students > 0 OR staff > 1 OR payments > 0`, `school-tenant.repository.ts:31–36`, already used to decide whether a school may be released). *Output:* count of eligible schools where true, over eligible schools. *Why this and not "engagement":* it is the only adoption signal already defined and trusted in code. *Limitations:* a snapshot of existence, not activity; no time dimension. *Confidence:* High as defined.
+
+**T-5 Adoption/activity/engagement: Deferred.** Candidate sources are insufficient: `User.lastLoginAt` is one overwritten value, `AuditService.logLogin` has no callers, `AuditLog` retention and completeness are unverified (3.1–3.2), and school-local activity (attendance, payments) would need per-school time zones and per-school queries not yet planned or measured. No score, index or "active school" definition is proposed.
+
+### 6.3 Cohort privacy
+
+The cohort unit is a **school**, not a person; metrics are counts and sums with no personal fields. Platform staff can already list individual schools through `/platform/schools`, so suppression does **not** add protection against them, but it matters if the response is later shared more widely. **Proposal:** initial release returns **no per-school rows**, only platform-wide totals and one-dimensional breakdowns (status, plan, persona, method); any combination of two dimensions that could isolate fewer than **5** schools should be suppressed or merged ("other"). The threshold is an owner decision (D11).
+
+---
+
+## 7. API and response proposal
+
+All of this is a **[Proposal]**. Nothing is implemented; `/platform/analytics/*` does not exist (`docs/backend/analytics-api-contract.md:86`).
+
+### 7.1 Route grouping
+
+The four Stage 4 routes are kept, regrouped so that **platform-owned (always complete) data and tenant-derived (possibly partial) data never share a section**, and so that the default call never fans out.
+
+| Route | Contents | Source type | Permission |
+|---|---|---|---|
+| `GET /platform/analytics/overview` | P-1, P-2, P-5 headline, P-6 headline counts. No money. | platform-owned only; **never fans out** | `platform.analytics.view` |
+| `GET /platform/analytics/schools` | P-2, P-3 (trend), P-4; **optional** `tenant` section: T-4 (and T-1/T-2 totals) | platform-owned + optional tenant-derived | `platform.analytics.view` |
+| `GET /platform/analytics/users` | P-5 (identities); **optional** `tenant` section: T-1, T-2, T-3 | platform-owned + optional tenant-derived | `platform.analytics.view` |
+| `GET /platform/analytics/subscriptions` | P-6, P-9, P-10, P-11; P-7/P-8/P-12 as explicit `available:false` | platform-owned only | `platform.analytics.view` **and** `platform.subscriptions.view` |
+
+Tenant sections are returned **only when requested** with `include=tenant`; without it the field is `{ "available": false, "reason": "not_requested" }`. This keeps the cheap, complete path as the default and puts the cost behind an explicit choice (and, if desired, a separate rate limit).
+
+### 7.2 Query parameters
+
+`from`, `to` (platform-local `YYYY-MM-DD`, half-open), `granularity` (`day|week|month`, default `month`), `weekStart`, `include` (`tenant`). Snapshots ignore the period and say so. **Not accepted:** `schoolId`, any school filter, free text, pagination (aggregate-only), or any parameter that selects individual schools. Validate with the same zod style as `AnalyticsRangeQuery`; reject unknown keys.
+
+### 7.3 Envelope, metadata and the partial-coverage contract
+
+Uses the existing `sendSuccess` envelope (`API/src/shared/utils/api-response.ts`: `{ success, message, data }`), and mirrors the R5.1 metadata habit (`generatedAt` in the body plus `X-Analytics-Generated-At`, `X-Analytics-Time-Zone` headers, as in `analytics.controller.ts` export headers).
+
+```jsonc
+{
+  "success": true,
+  "message": "Platform analytics",
+  "data": {
+    "generatedAt": "2026-12-19T09:00:00.000Z",
+    "period":   { "from": "2026-12-01", "to": "2027-01-01", "granularity": "month",
+                  "timezone": "Africa/Lagos", "snapshotsIgnorePeriod": true },
+    "platform": { /* platform-owned metrics: always complete */ },
+    "tenant": {
+      "available": true,
+      "complete": false,                       // the only thing a consumer needs to check
+      "coverage": {
+        "eligibleSchools": 120, "readSchools": 117,
+        "unreadableSchools": 3, "notProvisionedSchools": 4,
+        "unreadableByReason": { "timeout": 2, "pool_capacity": 1 }
+      },
+      "activeStudents": { "total": null, "observed": 41230, "complete": false },
+      "activeStaff":    { "total": null, "observed": 5120,  "complete": false }
+    }
+  }
+}
+```
+
+Rules of the contract:
+
+1. **A tenant-derived `total` is non-null only when `complete` is true.** When incomplete, `total` is `null` and the partial sum is under `observed`, so a client cannot read an undercount as a total without ignoring an explicit `null`.
+2. `complete` is true only if `unreadableSchools = 0`. **`notProvisionedSchools` are not failures**; they are reported so the denominator is honest, and they contribute nothing to counts by definition.
+3. **No failed-school identifiers in the response** (the issue asks for this default). Identifiers go only to server logs and the error reporter, as the sweep reports already do ("first 20, message truncated; no tenant data"). The R5.1 audit proposed `failedSchoolIds?` for platform admins (`analytics-architecture-audit.md:274`); exposing them needs the privacy review the issue asks for (D10).
+4. `unreadableByReason` uses a closed vocabulary: `timeout`, `pool_capacity` (`TenantPoolCapacityError`), `schema_error` (missing relation/column: lagging migration), `connection_error`, `unknown`. Reasons are counts only.
+5. If **every** eligible school fails and at least one was eligible, return HTTP **503** `TENANT_AGGREGATION_UNAVAILABLE` with `Retry-After` instead of a 200 full of nulls. Otherwise always 200 with the contract above. Never a silent zero.
+6. Platform-owned sections never carry `complete`; they are complete by construction (single public-database read). If the public database fails the request fails normally.
+7. Money fields are kobo strings; every money metric states its basis in the field name (`cashCollectedKobo`, `billedKobo`), and the response includes `basis: { cashCollected: "cash_gross_refunds_not_modelled", billed: "invoice_value" }` so the label cannot be dropped by a UI.
+8. `Cache-Control: no-store` for the first release (no server cache is proposed; see 8.4).
+
+### 7.4 Platform-owned versus tenant-derived, in one table
+
+| Metric | Class | Can be partial? | Needs fan-out? |
+|---|---|---|---|
+| P-1 … P-6, P-9 … P-11 | platform-owned | no | no |
+| P-7, P-8, P-12 | not available / deferred | n/a | n/a |
+| T-1 … T-4 | tenant-derived | **yes** | yes |
+| T-5, distinct people | deferred | n/a | n/a |
+
+---
+
+## 8. Security, privacy, performance and operational design
+
+### 8.1 Tenant isolation and leakage prevention **[Proposal on verified mechanisms]**
+
+- Tenant reads only through `TenantContext.run` with a `{ id, schemaName }` read from `School` rows, never from request input; the route accepts no school identifier (7.2). Reuse the `SchoolTenantRepository.within` pattern (`school-tenant.repository.ts:15–17`).
+- **Because all schemas share one database role** (`DATABASE_CONNECTIONS.md` §6), isolation is by `search_path` only. Rules: no hand-written schema-qualified SQL, no raw SQL that interpolates a schema name, results reduced to numbers **inside** the per-school callback so no row or identifier outlives it, and the aggregator output type contains only numbers and enums (a compile-time guard against returning rows).
+- Run each per-school read in a **read-only transaction** (`SET TRANSACTION READ ONLY`) **[Proposal; needs verification that the managed adapter's transaction path supports it]**, so analytics cannot write even by mistake.
+- Schema names validated with the existing `^[a-z][a-z0-9_]*$` rule before use (the pattern in `run-school-lifecycle.usecase.ts:23`).
+- Cross-tenant dedup of people is **not** performed (T-6 deferred) so no personal identifiers cross tenant boundaries.
+- Tests: a two-school fixture proves counts are per-school and sum correctly; a school whose callback throws never leaks another school's number into its slot; the response contains no school id, name, email or person field (a JSON-key allow-list assertion).
+
+### 8.2 Bounded concurrency and per-school timeout **[Proposal]**
+
+- Concurrency gate **K ≤ floor(maxTenantPools / 2)** and strictly below the pool bound (the sweep uses the same rule, `sweep-settings.ts`: default 4, ceiling `floor(maxTenantPools/2)`). On the API process (`maxTenantPools 10`) that is at most 5, and the first release should start lower (e.g. 2–3) because the same pools serve live school traffic. These are **starting values, not measured optima**.
+- **Backpressure:** before starting a school, read `getDatabasePoolMetrics().tenant` (`capacityWaiters`, `connections.waiting`); if squeezed, wait briefly, then reduce to one at a time (the logic in `sweep-pressure.ts`/`school-sweep.ts` `beforeDispatch`). If the aggregator is built from scratch (option 4.6a), copy these rules with tests; if the sweep code is brought over (4.6b), reuse it.
+- **Per-school timeout (new capability).** None exists (4.4). Two layers: a request **deadline** (e.g. a fixed budget for the whole fan-out after which remaining schools are marked `timeout` and not started) and a **database-side statement timeout** for each school's reads (`SET LOCAL statement_timeout` inside the per-school transaction) so a slow query is actually cancelled, not merely abandoned. The second needs verification against the managed adapter before it is relied on **[Assumption]**. Without it, a "timeout" implemented by `Promise.race` would leave the query running and holding a connection, which is worse than waiting.
+- **No retry within a request.** A failed school is counted and the response says so (consistent with the R5.1 policy).
+- Order of schools: stable (by `School.id`), so repeated calls under identical conditions give comparable coverage.
+- A global `AbortSignal` is not available in the pool layer; the deadline therefore stops **starting** schools, it cannot stop a running one (hence the statement timeout).
+
+### 8.3 Failure policy
+
+| Condition | Treatment |
+|---|---|
+| School not provisioned (`schemaProvisionedAt` null) | Not a failure; `notProvisionedSchools`; excluded from eligible reads |
+| `TenantPoolCapacityError` / acquisition timeout | `unreadable`, reason `pool_capacity` |
+| Statement timeout or deadline reached | `unreadable`, reason `timeout` |
+| Missing relation/column (lagging tenant migration) | `unreadable`, reason `schema_error` |
+| School suspended | Included per D6 (data exists); status reported in P-2 |
+| School released mid-request (`schemaName` null) | Excluded at eligibility; not a failure |
+| All eligible schools failed | HTTP 503, no partial body |
+
+### 8.4 Synchronous fan-out versus a read model **[Proposal; the decision needs measurement]**
+
+- **Viable now with caveats:** platform-owned metrics (no fan-out). They need no design risk beyond indexes on `School.createdAt` (none exists today: indexes are `status`, `(status, activatedAt)`, `deletedAt`) and on `SubscriptionInvoice.paidAt`/`issuedAt` (existing invoice indexes are `(schoolId, createdAt)`, `(subscriptionId, status)`, `(status, dueDate)`, `(status, nextAttemptAt)`). Whether sequential scans are acceptable at current row counts is **[Unavailable]**: no row counts or `EXPLAIN` exist for these queries. **Adding indexes is a schema change and out of scope here**; it is a recorded dependency (S3 below).
+- **Synchronous tenant fan-out is acceptable only if measurement says so.** Evidence today: 40 sandbox schools, sweep-style work, no API contention (4.5). The gate to pass before enabling `include=tenant` in production: measure, in a production-like environment with representative schema count and concurrent school traffic, **p95 and max end-to-end latency**, **peak `capacityWaiters`**, **peak `connections.active` against `worstCase`**, **school-user error rate during the fan-out**, and **behaviour with one stuck school**. Pass criteria are an owner decision (D15).
+- **If it fails the gate:** a refreshed aggregate. Options for the owner: (1) a sweep (the `refactor/modules` framework suits this: checkpointed, bounded, retry-safe) writes per-school counts into a new platform-owned table, and the endpoint reads it with `asOf` and an explicit staleness field; (2) a pre-computed snapshot per period. Both need a **schema change and a new job**, so they are separate, separately approved work and not part of this task. The response contract (7.3) already has room for `asOf` per metric.
+- **Cache/freshness:** no cache is proposed for the first release. A cache is only justified by measured load and a stated tolerance for staleness; neither exists.
+
+### 8.5 Observability, audit and abuse controls
+
+- **Metrics/logging [Proposal]:** log per request `generatedAt`, duration, eligible/read/unreadable counts and reasons, peak concurrency, pressure waits, and the failing school ids **to the server log/Sentry only**. Counters from `getDatabasePoolMetrics()` are already exposed on the health endpoint (aggregate).
+- **Audit [Proposal, D8]:** reads are not audited by default today. Because these endpoints expose business-sensitive aggregates (especially revenue), recommended: one audit event per **tenant fan-out** or **revenue** request (`platform.analytics_viewed`, with route, period, `include`, outcome, no data), not per page view. The audit service swallows failures outside transactions (3.1), so this event is best-effort by construction.
+- **Abuse control:** the fan-out route should be rate limited more tightly than ordinary platform routes and single-flighted per process (a second concurrent identical request waits for or shares the first) so repeated clicks cannot multiply load. `rate-limit.middleware.ts` differs between branches and was **not analysed** here.
+- **Exports, scheduled reports, alerting and notifications are out of scope** and none is proposed.
+
+### 8.6 Risk register
+
+| ID | Risk | Evidence | Severity | Mitigation / decision |
+|---|---|---|---|---|
+| RK-01 | Fan-out starves school traffic (shared pool bound) | 4.1–4.2 | High | Gate < pool bound, backpressure, low initial K; measurement gate (8.4) |
+| RK-02 | A slow query cannot be cancelled | 4.4 (no statement timeout) | High | DB-side statement timeout, verified before use (8.2); D14 |
+| RK-03 | Partial total mistaken for complete | `platform-overview.usecase.ts:39–44` has no flag | High | Contract 7.3 (`total: null` when incomplete) + tests |
+| RK-04 | Cross-tenant read by mis-qualified SQL | `DATABASE_CONNECTIONS.md` §6 | High | 8.1 rules, numbers-only return type, tests |
+| RK-05 | `grantsAll` platform roles auto-receive the key | 5.3 | High | Inventory production roles first (D3) |
+| RK-06 | Stage 4 rows rely on states never written (`trialing`, `expired`, `suspended`) | 3.3 | High (wrong metrics) | P-7/P-8 marked not available |
+| RK-07 | "Revenue" figures misread (cash vs billed; no refunds; no ledger) | 3.4 | High | Names and `basis` field (7.3); D4 |
+| RK-08 | Existing plan/MRR stats include released schools and list prices | 3.3, P-6, P-12 | Medium | Join `deletedAt`; do not reuse; D13 |
+| RK-09 | Reporting timezone stored but unused and not in the settings API; existing stats use UTC | 3.5 | Medium | Read, fall back, echo `timezone`; D5 |
+| RK-10 | School/verification history absent or incomplete | 3.1 | Medium | Snapshots only; history deferred |
+| RK-11 | Tenant schema skew breaks a count | 4.5 | Medium | Stable columns, `schema_error` reason |
+| RK-12 | Integration baseline: sweep code only on `refactor/modules` | 2, 4.6 | Medium | D9 |
+| RK-13 | Founding-membership timestamp and unreleased accounts decision | 3.2, `analytics-metrics.md:87` | Medium | Membership creation flow deferred; D12 |
+| RK-14 | Platform-created schools skew verification and registration | 3.1 | Low | Snapshot only; flag in docs; D16 |
+| RK-15 | Missing indexes for platform-owned queries | 8.4 | Medium | Measure; schema change is a separate approved slice |
+| RK-16 | Latency grows with school count; unknown production count | 4.5 | Medium | Default-off tenant section; measurement gate |
+| RK-17 | Audit noise / missed audit | 8.5 | Low | Per-fan-out/revenue event only; D8 |
+| RK-18 | Existing `0`-looking values for unsupported metrics mislead | P-7 | Medium | `available:false` with reason, never zero |
+| RK-19 | R5.1 verification still pending (PR #127) | header | Medium | Do not cite R5.1 as release-verified; R5.2 reuses its conventions only |
+
+---
+
+## 9. Implementation slices
+
+All **[Proposal]**. Nothing here is started, no implementation issue is created by this report, and R5.2.1 must not begin until the owner has reviewed and approved this document. Each slice is one PR into `analytics-module` from a short-lived branch based on the then-current `analytics-module` HEAD, reviewed and merged before the next that depends on it, following the R5.1 integration plan (PR #109).
+
+### 9.1 Dependency order
+
+```
+S0 owner decisions & baseline ──┬─► S1 authorization foundation ──┬─► S3 platform-owned school/user metrics
+                                │                                 ├─► S4 subscription & revenue
+                                └─► S2 tenant aggregation foundation ─► S5 tenant-derived metrics ◄─ S3 (response sections)
+                                                                         ▲
+                                              measurement gate (8.4) ────┘            S6 read model (only if the gate fails)
+```
+
+### 9.2 Slices
+
+**S0 — Decisions and evidence (no code).** Resolve D1–D16 (9.3); take the integration-baseline decision (4.6); inventory production platform roles/members (5.3); record school count and row counts for `School`, `SubscriptionInvoice`, `AuditLog`. *Done when:* the owner has answered the decisions in writing on Issue #130 or the review.
+
+**S1 — Platform authorization foundation (R5.2.1).** Register `platform.analytics.view` (5.2); mount `/platform/analytics`; ship **only** `GET /platform/analytics/capabilities` (timezone read from `PlatformSettings.defaultTimezone` with fallback (D5; the settings API does not expose it); availability map with reasons such as `not_supported`, `deferred`, `not_requested`); update docs (`analytics-api-contract.md`, `analytics-entitlements.md`, `analytics-metrics.md`) and the two absence-guard tests (5.4). *Depends on:* S0 (D1–D3). *Acceptance:* every test in 5.4 passes; `sync:registries` dry-run lists exactly one new `PermissionDefinition` and no role-template change; a school-realm session receives 403 for the new route; **no metric data is returned**. *Excluded:* any metric, any grant, any role template.
+
+**S2 — Tenant aggregation foundation (R5.2.2).** `TenantAggregator` per 8.1–8.3: gate, backpressure, deadline, statement timeout (if verified), read-only transaction, coverage accounting with the closed reason vocabulary, numbers-only result type, structured logging. Plus an **evidence harness** (a script, not an endpoint) that runs the aggregator against N generated schemas. *Depends on:* S0 (D9, D14). *Acceptance (tests):* unit tests with fake tenant sources (all succeed; some fail; one stuck; all fail); DB tests with at least three schemas including one with a missing table and one slow (`pg_sleep`) school; `peakConcurrent ≤ K`; pool pressure triggers the one-at-a-time fallback; the result type cannot carry a row; the same school set always iterates in id order; no school id in any returned object. *Output:* the first real measurements (not capacity claims) to feed the gate.
+
+**S3 — Platform-owned school and user metrics (R5.2.3).** P-1…P-5 on `/overview`, `/schools` (platform section) and `/users` (identities section); the period/timezone machinery. *Depends on:* S1. *Acceptance:* the examples in 6.1 as DB tests (including the UTC/Lagos boundary case and the released-school exclusion); responses contain no `tenant` data; every figure equals an independent SQL count in the test; if indexes prove necessary, they are a **separate, separately approved schema PR**.
+
+**S4 — Subscription and revenue metrics (R5.2.4).** P-6, P-9, P-10, P-11, with P-7/P-8/P-12 returned as `available:false`; requires both permissions. *Depends on:* S1, and decisions D4, D5, D13. *Acceptance:* fixtures covering a paid gateway invoice, a manual payment, a zero-value complimentary invoice, a void invoice, a duplicate payment (exception, not revenue), a released school with a live Free subscription (excluded from P-6), a school with two live rows (counted once); invariants: `cashCollected` excludes exception amounts; `cashCollected = sum of qualifying attempts`; field names carry the basis; a UI-facing `basis` object is present; no `mrr`, `arr`, `churn` key exists anywhere in the response (a key-deny test).
+
+**S5 — Tenant-derived metrics (R5.2.5).** T-1…T-4 behind `include=tenant` on `/schools` and `/users`. *Depends on:* S2, S3, and a **passed measurement gate** (8.4). *Acceptance:* per-school values equal the corresponding R5.1 school analytics values for the same school and instant (students active, staff active with the R5.1 predicate); `total` is `null` whenever any school is unreadable; HTTP 503 when none are readable; no per-school rows; contention test shows school-side requests are not failing under the aggregator's configured K.
+
+**S6 — Aggregate/read model (only if the gate fails).** New platform-owned table and a refresh job (the `refactor/modules` sweep framework is the natural executor, subject to D9); response adds `asOf`. Requires its own design review, schema change and approval. **Not designed here.**
+
+**Deferred (no slice):** P-4 conversion and time-to-verify, P-8 lifecycle trends and churn, P-12 MRR/ARR/NRR, T-5 engagement, T-6 distinct people across schools, membership creation flow, any export or scheduled report.
+
+### 9.3 Consolidated owner decisions
+
+| ID | Decision | Recommendation |
+|---|---|---|
+| D1 | Key name, scope, sensitivity of `platform.analytics.view` | `ALL`, STAFF only; sensitivity per owner |
+| D2 | How revenue is gated | additionally require `platform.subscriptions.view` |
+| D3 | Production `grantsAll` platform roles before registration | inventory first |
+| D4 | Revenue basis and refunds | cash, gross, named `cashCollectedKobo`; accrual and refund adjustments not defined |
+| D5 | Reporting timezone and how it is sourced | platform zone from `PlatformSettings.defaultTimezone`, read directly with an `Africa/Lagos` fallback (not in the settings API today); echoed in every response |
+| D6 | Schools eligible for tenant metrics | provisioned, not deleted; `active` and `suspended` |
+| D7 | Trials | hide (`available:false`) until trial creation exists |
+| D8 | Audit of platform analytics reads | one event per tenant fan-out or revenue request |
+| D9 | Integration baseline for sweep infrastructure | option (a) purpose-built aggregator (4.6) |
+| D10 | Expose failed school ids | no (logs only) |
+| D11 | Small-cohort suppression threshold | merge/suppress cells under 5 schools; no per-school rows |
+| D12 | Login-accounts permission and founding-membership timestamp | keep membership-creation flow deferred |
+| D13 | Remediate existing `/platform/subscriptions/stats` (released schools included, list-price MRR, `mrrKobo` naming on cash trend) | separate issue; do not copy |
+| D14 | Statement-timeout mechanism | database-side, verified against the adapter before use |
+| D15 | Pass criteria for synchronous fan-out | owner to set latency, `capacityWaiters`, error-rate thresholds |
+| D16 | Platform-created schools in verification/registration figures | label limitation; snapshot only |
+
+---
+
+## 10. Evidence matrix
+
+### 10.1 Verified facts (read in code; see the cited sections)
+
+School and verification model, writers and lack of history (3.1); identities versus memberships (3.2); subscription statuses written and not written, trials never created, no history table (3.3); the single invoice-paying write path, exceptions, no refunds, no ledger (3.4); `defaultTimezone` unused (3.5); pool design, defaults, connection manifest (4.1–4.2); the request-path loop and the sweep framework including the absence of any per-school or per-query timeout (4.3–4.4); realm separation, `grantsAll` behaviour, absence of platform role templates in code (5.1); branch differences (2); R5.1 predicates for active staff and students (6.2); PR #127 is merged per the REST API.
+
+### 10.2 Assumptions (labelled where used)
+
+- A database-side `statement_timeout` can be set per school transaction through the managed adapter (8.2).
+- `SET TRANSACTION READ ONLY` is supported by the adapter's transaction path (8.1).
+- Ordering by earliest qualifying success attempt identifies the applying attempt in all cases (6.1 P-9); a prior duplicate-payment case should be proven in the S4 tests.
+- The activation write for self-registered schools (pending to active) behaves as the audit action name `school.workspace_activated` suggests (3.1); not traced to a line.
+- Sandbox load figures may be extrapolated qualitatively only (4.5); no capacity claim is made.
+
+### 10.3 Unavailable evidence (not obtainable from the repository)
+
+Production or staging data and row counts; the number of schools now and projected; production platform roles and members (5.3); real `max_connections` and actual replica counts (4.2); audit completeness and retention; whether any environment applied the timezone-history migration; CI check results for the `analytics-module` head (the API returned no check runs); provider settlement data for revenue reconciliation; query plans for any platform query; behaviour of the pool under concurrent school traffic; the effect of `rate-limit.middleware.ts` differences between branches.
+
+### 10.4 Commands and tests **not** run
+
+Not run: `npm install`/`ci`, `tsc`, the unit and database-backed test suites (including `tenant-pool-manager.db.test.ts`), `prisma validate`/`generate`/`migrate`, `npm run check:db-budget` (neither default nor `-- --live`), `npm run load:sweep`, `EXPLAIN (ANALYZE)` on any query, HTTP-level verification, and any query against a real database. No runtime behaviour is claimed; all findings are from reading source and documentation at the SHAs in section 2.
+
+### 10.5 What was run
+
+`git fetch`/`git ls-remote` (SHA recording, twice), `git worktree add`, `grep`/`rg`-style searches, `diff -rq` between the two branch trees, file reads with line numbers, a small read-only script summarising `docs/backend/evidence/r0.6-sweep-load-test.json`, and read-only GitHub REST calls for Issue #130, PRs #109 and #127 (GitHub GraphQL is not reachable from this environment, so `gh pr list` was not used).
+
+### 10.6 Scope check
+
+This PR adds one file, `docs/audit/analytics-r5.2-platform-preparation.md`. It changes no code, route, permission, role template, registry, entitlement, schema, migration, generated client, seed or test, does not register or grant `platform.analytics.view`, and does not touch R5.1 or PR #127.
