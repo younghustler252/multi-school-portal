@@ -1,0 +1,89 @@
+# Report Cards R2.3 Piece 6: minimal staff Report Desk UI (discovery and contract note)
+
+Issue #136. Branch `feature/report-cards-r2.3-desk-ui`, created from `feature/report-cards` `c6c9282` (Piece 5 merged via PR #135). Status: **discovery only, no UI code yet.** Source-backed; every route and shape below was read from the API source on this base.
+
+## 1. Web conventions found (apps/web)
+
+| Area | Finding |
+|---|---|
+| Stack | Next 16 App Router, React 19, TanStack Query 5, axios, zod 4, Tailwind 4, shadcn-style `components/ui` (dialog, sheet, table, select, badge, textarea, skeleton, mobile-card, stat-card, alert-dialog, tabs, loading-button), `sonner` toasts. |
+| Routes | `src/lib/routes.ts` (`ROUTES`) is the only place paths live. Pages sit in `src/app/(dashboard)/<area>/...`. Staff work pages exist under `/school/*` with a `/teaching/*` twin for ASSIGNED users. |
+| Access | `src/lib/route-access.ts`: one rule table (`staffPage(path, label, icon, anyOf, minScope, extra)`) feeds the route guard, the sidebar and `/home`. UX only; "the API still enforces every request". `useAccess()` wraps `accessOf(permissions)` from `@schoolos/contracts` (`can`, `canAtLeast`, `scopeOf`, `branchChoices`). |
+| API client | `src/lib/api/api-client.ts`: `apiCall<T>(config)` returns `data` and throws `ApiError` (`status`, `code`, `fieldErrors`); `API.get/post` is the older never-throws envelope. 401/refresh, tenant mismatch, maintenance are handled centrally. |
+| Errors | `normalizeApiError` gives one `ApiError`; UI switches on `code`/`status`. |
+| Data | `queryClient` (staleTime 60 s, retry 1). `auth.store` calls `queryClient.clear()` when the session or school changes, so cached Desk data cannot cross a school switch. |
+| Shared contracts | `packages/contracts/src/report-cards.ts` holds the web/API shapes. It is **pre-R2.2**: statuses `draft/published/sent`, no revision, review, Desk or workspace types. |
+| Tests | Vitest, default `node` environment, tests in `apps/web/tests/<area>/*.test.ts`, hook helper `tests/helpers/render-hook.ts` (real React, no DOM). **No jsdom and no Testing Library are installed.** `vitest.config.mts` says to add jsdom when the first DOM test is written. |
+| Existing Report Cards web code | `features/report-cards/*` and the pages `/school/report-cards`, `/teaching/report-cards`, `/family/report-cards`, `/learning/report-cards`. |
+
+## 2. Finding: the existing Report Cards web code is legacy and out of scope
+
+`features/report-cards/services/report-card.api.ts` calls endpoints that the API does not have or has changed: `POST /report-cards` (server: `/generate`), `/bulk`, `/bulk-status/:id`, `PUT /:id` (server: `/:id/remarks`), `/send`, `/me`, `/my-children`, and `POST /publish` with `{ termId }` (server: `{ ids, allowMissing }`, approved cards only). This is the "general frontend/API reconciliation" the issue excludes. **The Desk will not import or call any of it**; it gets its own feature folder. The legacy pages stay untouched and are listed as an out-of-scope finding. No Desk path calls `/unpublish`, `/publish`, `/generate` or any legacy route.
+
+## 3. Real API contracts the Desk will use (all under `/report-cards`, tenant from the session host)
+
+Read (Piece 5, staff only: ALL/BRANCH/ASSIGNED view; OWN and non-staff get 403):
+| Call | Key shapes |
+|---|---|
+| `GET /desk/overview?termId&branchId&classId&teacherId&reviewerId` | `{ term{id,name,session}, scope, counts{total, byStage{expected,draft,submitted,under_review,returned,approved,published}, readyForPublication, attention{returned_awaiting_correction, submitted_awaiting_claim, under_review, stale_source, incomplete_required_content, approved_awaiting_release}}, filterOptions{branches[], classes[{id,name,branchId}], teachers[], reviewers?[{userId,name,count}]}, can{review, reassign, publish} }` |
+| `GET /desk/queue?...same filters, status, attention, page, limit` | `{ data: Row[], meta{total,page,limit,totalPages,hasNext,hasPrev} }`. `Row`: `key, cardId\|null, stage, readyForPublication, hasReleased, student{id,name,admissionNumber}, class{id,name,branchId}\|null, revision{number,submittedAt}\|null, missingSubjects, attention[], reviewer?{userId,name}\|null (review holders only)`. `status` also accepts `ready_for_publication`. limit max 100, default 25. Out-of-range page: `data: []` with the real `meta.total` (PR #135 fix). Unknown keys, bad enums: 400. |
+| `GET /:id/review/workspace` | `{ card{id,student,class,term}, current{revisionId,number,status,origin,basedOnNumber,content{snapshot,teacherRemark,principalRemark,totalScore,averageScore,position,outOf,missingSubjects[],incompleteOverride,contentHash},submittedAt,submittedBy,amendmentReason}\|null, readiness{stale,staleReason,missingSubjects,blockers[{code,message}],readyForPublication}, workflow{status,attention,reviewer,assignments[{actionId,reviewer,via}],approvalEffective,approvals[{actionId,by,at}]}, actions[{id,revisionNumber,action,step,actor,reason,fromStatus,toStatus,refersToActionId,at}], released{current{number,releasedAt}\|null, history[{number,status,origin,releasedAt,supersededAt,amendmentReason}]}, can{review,reassign,release} }`. 404 if the card is out of view scope; 403 without the explicit ALL review grant. |
+
+Lifecycle writes (Piece 3; bodies strict, actor always from the session):
+| Action | Call | Body | Success data | Server gate |
+|---|---|---|---|---|
+| Submit draft | `POST /:id/review/submit` | `{}` | `{cardId, revisionId, revisionNumber, contentHash}` | 404 view, 403 generate + class, 409 state |
+| Open correction | `POST /:id/review/correct` | `{}` | `{cardId, revisionId, revisionNumber, basedOnRevisionId}` | same; 409 `REPORT_CARD_NOT_RETURNED` |
+| Recall | `POST /:id/review/recall` | `{}` | `{cardId, revisionId}` | submitter only, while unclaimed; 409 `REPORT_CARD_ALREADY_CLAIMED` |
+| Claim | `POST /:id/review/claim` | `{}` | `{cardId, revisionId}` | explicit ALL review; strict separation 403 |
+| Approve | `POST /:id/review/approve` | `{}` | `{cardId, revisionId, selfApproval}` | effective reviewer only; `selfApproval: true` drives the audit warning |
+| Return | `POST /:id/review/return` | `{reason}` (1 to 500) | `{cardId, revisionId, ...}` | submitted or under_review |
+| Return approved (stale) | `POST /:id/review/return-approved` | `{reason}` | `{..., invalidated}` | approved only |
+| Reassign | `POST /:id/review/reassign` | `{reviewerUserId (uuid), reason}` | `{cardId, revisionId, from, to}` | `review_manage` explicit ALL; under_review only; 422 `REPORT_CARD_REVIEWER_INELIGIBLE`; 409 `REPORT_CARD_SAME_REVIEWER` |
+| Clarify | `POST /:id/review/clarify` | `{message}` (1 to 2000) | `{cardId, revisionId, actionId}` | review (ALL) or a submitter of this card |
+| Clarifications | `GET /:id/review/clarifications` | | `{cardId, clarifications[{id,revisionId,revisionNumber,authorId,message,createdAt}]}` | same |
+
+Error contract the UI maps: 400 (`REPORT_CARD_REASON_REQUIRED`, `REPORT_CARD_MESSAGE_TOO_LONG`, validation), 401/session (central), 403 (`FORBIDDEN`, separation of duties, not claimer, not submitter, not your class), 404 (`NOT_FOUND`, same for hidden and missing), 409 (`REPORT_CARD_WRONG_STATE`, `_NOT_RETURNED`, `_NOTHING_TO_REVIEW`, `_ALREADY_CLAIMED`, `_EMPTY`, `_ILLEGAL_TRANSITION`, `_SAME_REVIEWER`), 422 (`_REVIEWER_INELIGIBLE`). Messages from the API are plain language and are shown as sent.
+
+## 4. Decisions and gaps found (need owner direction where marked)
+
+1. **Contracts are missing (additive change).** The Desk types do not exist in `packages/contracts`. Proposal: a new `packages/contracts/src/report-desk.ts` (exported from `index.ts`) with the interfaces above plus zod request schemas for return, reassign and clarify. No API code changes. This is the "contract alignment" point and gets a contract test.
+2. **Authorization comes from the server, not from permission keys.** `holdsEverything` (School Admin) lists every key, including `report_cards.review`, but the API (PD-1, explicit grant) refuses School Admin's blanket access. So action buttons are gated on the server fields `overview.can.review`, `overview.can.reassign`, `workspace.can` and on the row stage, never on `useAccess()` alone. A 403 from the API still renders a clear "not allowed" message.
+3. **GAP: no endpoint lists eligible reviewers.** Reassignment needs a target `reviewerUserId`. The only server-provided reviewer list is `overview.filterOptions.reviewers`, which contains **reviewers who currently hold a revision in scope**, not every eligible reviewer. A reviewer with no current work cannot be picked from it. Options: (A) ship the picker from that list and document the limitation (recommended for now, no backend change); (B) add a small read-only endpoint listing eligible reviewers (backend change, needs your approval); (C) defer the reassignment control. **Please choose.**
+4. **Teachers (preparers) have no workspace.** The workspace needs the explicit ALL review grant, so teachers act from the queue only: submit (stage draft), open correction (stage returned), recall (stage submitted, only if they are the submitter; the server decides), and clarification (the clarify and read routes allow a submitter). The queue row has no `can` flags, so those buttons follow the row stage plus `report_cards.generate`, and the API stays the authority.
+5. **Elapsed time** is shown only as informational text from `revision.submittedAt` ("submitted 3 days ago"), no colours, thresholds or wording like overdue (G4).
+6. **Self-approval**: `approve` returns `selfApproval`; the UI shows the audit warning. Strict separation refusals (403) show the API message.
+7. **Tests need a DOM.** No jsdom or Testing Library exist. Proposal: add dev dependencies `jsdom`, `@testing-library/react`, `@testing-library/user-event`, `@testing-library/jest-dom` to `apps/web` (lockfile change, no runtime effect), enabled per file with `// @vitest-environment jsdom` as the config comment anticipates. Fallback if you prefer no new dependency: pure-logic tests plus `renderToString` and the existing `renderHook` helper, with no click-through tests. **Please approve one.**
+8. **Family privacy**: the Desk touches no family route or DTO. Desk routes are staff-only (route rule `personas: STAFF`), and the tests assert that family pages and DTOs in the contracts carry no workflow fields.
+
+## 5. Proposed screens and component breakdown
+
+Routes: `ROUTES.school.reportDesk = /school/report-desk` and a `ROUTES.teaching.reportDesk` twin (same page component, `supersededBy` like Report cards), one `staffPage` rule (`report_cards.view`, ASSIGNED) so sidebar, guard and `/home` agree. Selected card: `?card=<id>` opens the workspace in a side sheet, so the queue state and the URL filters stay put (filters, page and card live in the query string).
+
+```
+apps/web/src/features/report-desk/
+  services/report-desk.api.ts      apiCall wrappers for the contracts in section 3 only
+  hooks/use-report-desk.ts         grouped: useDeskOverview, useDeskQueue, useReviewWorkspace, useClarifications, one useLifecycleAction mutation factory (invalidates the desk keys)
+  lib/desk-model.ts                pure: stage and indicator labels, row action eligibility, error to message, URL <-> filter state, page clamp
+  components/desk-overview.tsx     counts cards (stage counts, ready for publication, attention indicators) from the server counts
+  components/desk-filters.tsx      term, branch, class, teacher, reviewer (only if the server sent reviewers), status, attention
+  components/desk-queue.tsx        table (desktop) and mobile cards, server total, empty and out-of-range page states, pagination
+  components/desk-row-actions.tsx  submit, open correction, recall (stage based, API decides)
+  components/review-workspace.tsx  header, readiness and blockers, frozen content, remarks, workflow and reviewer and approval, action history, released history, clarifications
+  components/review-action-bar.tsx claim, approve (self-approval warning), return, return approved, reassign; shown from server `can` and workflow status
+  components/reason-dialog.tsx     mandatory reason (return, return approved, reassign) with the 500 limit
+  components/clarification-panel.tsx list and send (2000 limit)
+  components/desk-states.tsx       loading, empty, error, forbidden, conflict
+apps/web/src/app/(dashboard)/school/report-desk/page.tsx  (+ teaching twin re-exporting it)
+packages/contracts/src/report-desk.ts                     additive contract types and request schemas
+```
+
+Conflict and stale handling: after any action the desk and workspace queries are invalidated; a 409 shows the server message and refetches so the user sees the current state.
+
+## 6. Test plan (once decision 7 is made)
+
+Overview counts from fixture; queue filters and URL state; pagination including out-of-range page keeping the server total; workspace rendering of each section and the current-versus-released separation; each action path (submit, correct, recall, claim, approve with and without `selfApproval`, return and return-approved with mandatory reason, reassign with reason, clarify); control visibility from server `can`, stage and 403; school or session change clears cached Desk data; 403, 404 and 409 handling; no call to any non-contract URL (asserted against the service's URL list); family DTO privacy; contract test for the new `report-desk` types. Then `npm run test`, `typecheck`, `lint` and `build` in `apps/web`, reported separately from CI.
+
+## 7. Verification of this note
+
+Source-read only. No UI code, no test, no build was run for Piece 6 yet. CI: not applicable to this branch until a PR exists.
