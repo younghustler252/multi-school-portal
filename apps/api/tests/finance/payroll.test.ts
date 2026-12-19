@@ -528,7 +528,7 @@ describe("payroll: staff loans", () => {
         const r = await w.pending();
         await w.lend("s1", 60_000, 40_000);                                       // disbursed after the calculation: the payslip has no repayment for it
         const before = w.books.journals.length;
-        await assert.rejects(w.approveAs(r.id), (e: any) => e.code === "PAYROLL_STALE_INPUTS" && e.details.changes.some((c: any) => c.staffId === "s1" && c.reason === "LOAN_ADDED"));
+        await assert.rejects(w.approveAs(r.id), (e: any) => e.code === "PAYROLL_STALE_INPUTS" && e.details.changes.some((c: any) => c.staffId === "s1" && c.reason === "NEW_LOAN"));
         assert.equal(w.books.journals.length, before, "nothing was posted");
         assert.equal((await w.getRun.execute(r.id)).status, "PENDING_APPROVAL");
     });

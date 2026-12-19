@@ -66,18 +66,19 @@ class Base {
             if (!p) { changes.push({ staffId: sid, reason: "NOT_IN_RUN" }); continue; }
             if (run.calculatedAt && s.profileCreatedAt && s.profileCreatedAt > run.calculatedAt) { changes.push({ staffId: sid, reason: "PAY_PROFILE_REPLACED" }); continue; }
             const c = calculatePay(s.basicSalaryKobo, s.assigned, loansByStaff.get(sid) ?? []);
-            // Loans are compared line by line. A loan that is NEW and now due (created or started after the calculation) is a stale input; a loan on the payslip that has
-            // changed or gone (cancelled, a different balance) keeps its established answer, PAYROLL_STALE_LOAN (see the end of this method).
+            // Loans are compared line by line. A loan that is NEW and now due (created or started after the calculation) is a stale input; a loan on the payslip that is
+            // gone (cancelled or finished) keeps its established answer, PAYROLL_STALE_LOAN; one still due with a different instalment is LOAN_CHANGED (see the end of this method).
             const noLoans = <L extends { kind: string }>(ls: L[]) => ls.filter(l => l.kind !== "LOAN");
             const loanMap = (ls: { kind: string; loanId: string | null; amountKobo: bigint }[]) => new Map(ls.filter(l => l.kind === "LOAN").map(l => [l.loanId!, l.amountKobo]));
             const same = c.grossKobo === p.grossKobo && c.employerContributionKobo === p.employerContributionKobo && sig(noLoans(c.lines)) === sig(noLoans(p.lines));
             if (!same) changes.push({ staffId: sid, reason: "PAY_CHANGED" });
             const now = loanMap(c.lines), then = loanMap(p.lines);
-            if ([...now.keys()].some(id => !then.has(id))) changes.push({ staffId: sid, reason: "LOAN_ADDED" });
-            if ([...then].some(([id, amount]) => now.get(id) !== amount)) changes.push({ staffId: sid, reason: "LOAN_CHANGED" });
+            if ([...now.keys()].some(id => !then.has(id))) changes.push({ staffId: sid, reason: "NEW_LOAN" });                              // newly payable
+            if ([...then.keys()].some(id => !now.has(id))) changes.push({ staffId: sid, reason: "LOAN_REMOVED" });                          // cancelled or finished
+            if ([...then].some(([id, amount]) => now.has(id) && now.get(id) !== amount)) changes.push({ staffId: sid, reason: "LOAN_CHANGED" });   // still due, different instalment
         }
         if (changes.length > 0) {
-            if (changes.every(c => c.reason === "LOAN_CHANGED")) throw payrollErrors.staleLoan();           // the established answer when only an existing loan changed
+            if (changes.every(c => c.reason === "LOAN_REMOVED")) throw payrollErrors.staleLoan();           // the established answer when a loan on the payslip is simply gone (cancelled / finished)
             throw payrollErrors.staleInputs(changes);
         }
         // the very reads that were validated: approval freezes the payslips from these and re-reads nothing
@@ -146,38 +147,42 @@ export class CalculateRunUseCase extends Base {
         const run = await loadRun(d, id);
         if (run.status !== "DRAFT" && run.status !== "CALCULATED") throw payrollErrors.runState(run.status, "calculated");
 
-        const lastDay = lastDayOfMonth(run.periodYear, run.periodMonth);
-        const subjects = await d.payProfileRepository.subjectsFor(parseDay(lastDay));
-        const info = await d.payrollContextRepository.staffInfo(subjects.map(s => s.staffId));
-        const activeIds = new Set(info.filter(s => s.isActive).map(s => s.id));
-        const paid = subjects.filter(s => activeIds.has(s.staffId));
-        if (paid.length === 0) throw payrollErrors.noStaff();
+        // REM-040: a calculation is atomic against every input change. It takes the exclusive pay-inputs lock FIRST, then reads the inputs and stamps calculatedAt inside the
+        // same transaction: a pay change either committed before (and is in this calculation) or waits until it is committed (and is a change AFTER it, which approval refuses).
+        const { payslips, subjects, totals } = await this.transaction(async () => {
+            await d.payInputsLock.lock(schoolId, "approve");
+            const lastDay = lastDayOfMonth(run.periodYear, run.periodMonth);
+            const subjects = await d.payProfileRepository.subjectsFor(parseDay(lastDay));
+            const info = await d.payrollContextRepository.staffInfo(subjects.map(s => s.staffId));
+            const activeIds = new Set(info.filter(s => s.isActive).map(s => s.id));
+            const paid = subjects.filter(s => activeIds.has(s.staffId));
+            if (paid.length === 0) throw payrollErrors.noStaff();
 
-        const loansByStaff = new Map<string, LoanDue[]>();
-        for (const l of await d.loanRepository.dueFor(paid.map(s => s.staffId), run.periodYear, run.periodMonth)) loansByStaff.set(l.staffId, [...(loansByStaff.get(l.staffId) ?? []), l]);
+            const loansByStaff = new Map<string, LoanDue[]>();
+            for (const l of await d.loanRepository.dueFor(paid.map(s => s.staffId), run.periodYear, run.periodMonth)) loansByStaff.set(l.staffId, [...(loansByStaff.get(l.staffId) ?? []), l]);
 
-        const payslips: NewPayslip[] = [], problems: { staffId: string; reason: string; shortfallKobo: string }[] = [];
-        for (const s of paid) {
-            const calc = calculatePay(s.basicSalaryKobo, s.assigned, loansByStaff.get(s.staffId) ?? []);
-            if (calc.netKobo < 0n) { problems.push({ staffId: s.staffId, reason: "NEGATIVE_NET", shortfallKobo: (-calc.netKobo).toString() }); continue; }
-            payslips.push({
-                staffId: s.staffId, grossKobo: calc.grossKobo, totalDeductionsKobo: calc.totalDeductionsKobo, netKobo: calc.netKobo, employerContributionKobo: calc.employerContributionKobo,
-                lines: calc.lines.map(l => ({ kind: l.kind, componentId: l.componentId, loanId: l.loanId, label: l.label, type: l.type, amountKobo: l.amountKobo, expenseAccountId: l.expenseAccountId, liabilityAccountId: l.liabilityAccountId, sortOrder: l.sortOrder })),
-            });
-        }
-        if (problems.length > 0) throw payrollErrors.calcProblems(problems);
+            const payslips: NewPayslip[] = [], problems: { staffId: string; reason: string; shortfallKobo: string }[] = [];
+            for (const s of paid) {
+                const calc = calculatePay(s.basicSalaryKobo, s.assigned, loansByStaff.get(s.staffId) ?? []);
+                if (calc.netKobo < 0n) { problems.push({ staffId: s.staffId, reason: "NEGATIVE_NET", shortfallKobo: (-calc.netKobo).toString() }); continue; }
+                payslips.push({
+                    staffId: s.staffId, grossKobo: calc.grossKobo, totalDeductionsKobo: calc.totalDeductionsKobo, netKobo: calc.netKobo, employerContributionKobo: calc.employerContributionKobo,
+                    lines: calc.lines.map(l => ({ kind: l.kind, componentId: l.componentId, loanId: l.loanId, label: l.label, type: l.type, amountKobo: l.amountKobo, expenseAccountId: l.expenseAccountId, liabilityAccountId: l.liabilityAccountId, sortOrder: l.sortOrder })),
+                });
+            }
+            if (problems.length > 0) throw payrollErrors.calcProblems(problems);
 
-        const totals = payslips.reduce((t, p) => ({
-            gross: t.gross + p.grossKobo, deductions: t.deductions + p.totalDeductionsKobo, employer: t.employer + p.employerContributionKobo, net: t.net + p.netKobo,
-        }), { gross: 0n, deductions: 0n, employer: 0n, net: 0n });
+            const totals = payslips.reduce((t, p) => ({
+                gross: t.gross + p.grossKobo, deductions: t.deductions + p.totalDeductionsKobo, employer: t.employer + p.employerContributionKobo, net: t.net + p.netKobo,
+            }), { gross: 0n, deductions: 0n, employer: 0n, net: 0n });
 
-        await this.transaction(async () => {
             await d.payrollRunRepository.replacePayslips(id, payslips);
             const ok = await d.payrollRunRepository.transition(id, ["DRAFT", "CALCULATED"], run.version, {
                 status: "CALCULATED", calculatedAt: this.now(), grossKobo: totals.gross, deductionsKobo: totals.deductions, employerCostKobo: totals.gross + totals.employer,
                 netKobo: totals.net, staffCount: payslips.length, rejectionReason: null, rejectedById: null, rejectedAt: null,
             });
             if (!ok) throw payrollErrors.runChanged();
+            return { payslips, subjects, totals };
         });
 
         const withoutProfile = (await d.payrollContextRepository.activeStaffIds()).filter(sid => !subjects.some(s => s.staffId === sid));

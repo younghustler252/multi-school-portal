@@ -90,12 +90,12 @@ describe("REM-040: approval cannot interleave with a loan, a pay component or st
             assert.equal(await q(`SELECT count(*)::int AS n FROM "PayslipLine" WHERE "payslipId" = $1 AND kind = 'LOAN'`, after.id).then(x => x[0].n), 0, "no repayment line for a loan that did not exist when it was validated");
             const loan = (await q(`SELECT "balanceKobo"::text AS b FROM "StaffLoan" WHERE "staffId" = $1`, s.staffId))[0]; assert.equal(loan.b, "50000", "the loan was not repaid by this run");
         });
-        it("B: an approval fired while a loan creation is uncommitted waits for it, then refuses with 409 PAYROLL_STALE_INPUTS (LOAN_ADDED) and records nothing", async () => {
+        it("B: an approval fired while a loan creation is uncommitted waits for it, then refuses with 409 PAYROLL_STALE_INPUTS (NEW_LOAN) and records nothing", async () => {
             const s = await w.addPaidStaff({ first: "LoanB", basicKobo: 70_000n }); const month = 2, run = await submittedRun(month);
             const r = await race({ blockTable: "StaffLoan", firstIsApproval: false, first: () => newLoan(s.staffId, month), other: () => approve(run) });
             ok(r.first, 201);
             assert.equal(r.other.status, 409, r.other.raw.slice(0, 300)); assert.equal(code(r.other), "PAYROLL_STALE_INPUTS");
-            assert.ok(r.other.body.details.changes.some((c: any) => c.staffId === s.staffId && c.reason === "LOAN_ADDED"), JSON.stringify(r.other.body.details));
+            assert.ok(r.other.body.details.changes.some((c: any) => c.staffId === s.staffId && c.reason === "NEW_LOAN"), JSON.stringify(r.other.body.details));
             assert.equal(await status(run), "PENDING_APPROVAL"); assert.equal(await untouched(run), 0, "nothing was numbered or frozen");
         });
     });
