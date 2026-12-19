@@ -283,7 +283,23 @@ Everything in this section is a **[Proposal]** for definitions, built only from 
 
 ### 6.2 Tenant-derived metrics (per-school reads)
 
-All T- metrics: run per school inside `TenantContext.run`, read-only; the response carries the coverage contract of section 7.3 and **a figure is a total only when coverage is complete** (otherwise `total` is `null` and an `observed` sub-total is shown). Eligible schools are those with `deletedAt IS NULL`, `schemaProvisionedAt IS NOT NULL` and `schemaName IS NOT NULL`; `status` (active versus suspended) is a decision (D6, recommended: include `active` and `suspended`, exclude `pending`).
+All T- metrics: run per school inside `TenantContext.run`, read-only; the response carries the coverage contract of section 7.3 and **a figure is a total only when coverage is complete** (otherwise `total` is `null` and an `observed` sub-total is shown).
+
+**Population and coverage definitions (apply to T-1…T-4; echoed in every response).** The population is fixed once, from the public database, at the start of the request:
+
+| Term | Definition |
+|---|---|
+| `candidateSchools` | `School` rows with `deletedAt IS NULL` **and** `status IN populationStatuses`. Default `populationStatuses = [active, suspended]` (D6). This is the **denominator**: every school the metric is meant to describe. |
+| `excludedByPopulation` | Counts of non-deleted schools **outside** the population by definition, by reason (default: `pending`). Reported so the exclusion is visible; they never affect `complete`. |
+| `eligibleSchools` | Candidates that can be queried: `schemaProvisionedAt IS NOT NULL` **and** `schemaName IS NOT NULL`. |
+| `notProvisionedSchools` | `candidateSchools − eligibleSchools`. **In the population but unknowable**: their tenant figures are *unknown, not zero* (provisioning may be pending or failed). |
+| `readSchools`, `unreadableSchools` | A partition of `eligibleSchools` after the run. |
+| **Invariant** | `candidateSchools = readSchools + unreadableSchools + notProvisionedSchools`. |
+| **`complete`** | **True only when `readSchools = candidateSchools`**, i.e. `unreadableSchools = 0` **and** `notProvisionedSchools = 0`. Never computed from `eligibleSchools`. |
+
+*Alternative population (owner option, D6b): "provisioned schools only".* If the owner decides unprovisioned schools are intentionally outside the metric, the population is declared as such: `candidateSchools` then counts only provisioned schools, the unprovisioned ones move to `excludedByPopulation.notProvisioned`, and every response carries `population.scope = "provisioned_schools_only"` with the excluded count. `complete` then means "every provisioned school was read" and totals **must be presented as provisioned-school totals, never as all-school totals**. **Recommended default: the first definition** (unprovisioned candidates make `complete` false), because an in-scope school with unknown counts is exactly what `complete` must not hide. Acceptance examples for both are in 7.3.1.
+
+A school that is released, suspended or deprovisioned **after** the population is fixed stays in `candidateSchools` and is counted as unreadable (reason `changed_during_request`), so the invariant always holds.
 
 **T-1 Active students (snapshot).** *Source:* tenant `Student` with `ACTIVE_STUDENT_WHERE = { isActive: true, graduatedAt: null }` (`API/src/modules/students/domain/student-eligibility.ts`), the same rule as the plan limit and the school dashboard (a test pins that nothing else counts students). *Existing reader:* `SchoolTenantRepository.activeCounts` (`school-tenant.repository.ts:19–24`). *Aggregation:* sum of per-school counts. *Limitations:* a graduate stays `isActive` by design and is excluded; a student row is not a student account. *Acceptance:* per-school count equals the school's own `students.active` (R5.1) for the same instant. *Confidence:* High per school; platform total depends on coverage.
 
@@ -291,7 +307,7 @@ All T- metrics: run per school inside `TenantContext.run`, read-only; the respon
 
 **T-3 Memberships by persona (snapshot).** *Source:* tenant `Membership` (`status = active`, grouped by `persona`). *Aggregation:* sum across schools = **memberships, not people** (one person can hold memberships in several schools; `UserSchool` composite key shows this is expected). *Limitations:* founding-admin membership timestamps are database-side (3.2) so **membership creation flow is Deferred**; unreleased in R5.1 for the missing `users.view` decision. *Confidence:* Medium. *Deferred:* distinct people across schools (needs cross-tenant identity de-duplication, which moves personal identifiers into the platform process: not recommended in the initial release).
 
-**T-4 Schools holding data (snapshot).** *Source:* the canonical predicate `hasData` (`students > 0 OR staff > 1 OR payments > 0`, `school-tenant.repository.ts:31–36`, already used to decide whether a school may be released). *Output:* count of eligible schools where true, over eligible schools. *Why this and not "engagement":* it is the only adoption signal already defined and trusted in code. *Limitations:* a snapshot of existence, not activity; no time dimension. *Confidence:* High as defined.
+**T-4 Schools holding data (snapshot).** *Source:* the canonical predicate `hasData` (`students > 0 OR staff > 1 OR payments > 0`, `school-tenant.repository.ts:31–36`, already used to decide whether a school may be released). *Output:* among **read** schools, the count where the predicate is true (`observed`). The `total` (and any share of schools holding data) is returned **only when `complete` is true**, and its denominator is `candidateSchools`, never `eligibleSchools` or `readSchools`. An unprovisioned candidate is not counted as "holding no data": its value is unknown. *Why this and not "engagement":* it is the only adoption signal already defined and trusted in code. *Limitations:* a snapshot of existence, not activity; no time dimension. *Confidence:* High as defined.
 
 **T-5 Adoption/activity/engagement: Deferred.** Candidate sources are insufficient: `User.lastLoginAt` is one overwritten value, `AuditService.logLogin` has no callers, `AuditLog` retention and completeness are unverified (3.1–3.2), and school-local activity (attendance, payments) would need per-school time zones and per-school queries not yet planned or measured. No score, index or "active school" definition is proposed.
 
@@ -337,10 +353,15 @@ Uses the existing `sendSuccess` envelope (`API/src/shared/utils/api-response.ts`
     "platform": { /* platform-owned metrics: always complete */ },
     "tenant": {
       "available": true,
-      "complete": false,                       // the only thing a consumer needs to check
+      "complete": false,                       // true only if readSchools == candidateSchools
+      "population": { "statuses": ["active", "suspended"], "scope": "all_candidate_schools",
+                      "excludedByPopulation": { "pending": 6 } },
       "coverage": {
-        "eligibleSchools": 120, "readSchools": 117,
-        "unreadableSchools": 3, "notProvisionedSchools": 4,
+        "candidateSchools": 124,               // denominator = read + unreadable + notProvisioned
+        "eligibleSchools": 120,                // provisioned and queryable
+        "readSchools": 117,
+        "unreadableSchools": 3,
+        "notProvisionedSchools": 4,            // in the population, tenant figures unknown (not zero)
         "unreadableByReason": { "timeout": 2, "pool_capacity": 1 }
       },
       "activeStudents": { "total": null, "observed": 41230, "complete": false },
@@ -353,13 +374,34 @@ Uses the existing `sendSuccess` envelope (`API/src/shared/utils/api-response.ts`
 Rules of the contract:
 
 1. **A tenant-derived `total` is non-null only when `complete` is true.** When incomplete, `total` is `null` and the partial sum is under `observed`, so a client cannot read an undercount as a total without ignoring an explicit `null`.
-2. `complete` is true only if `unreadableSchools = 0`. **`notProvisionedSchools` are not failures**; they are reported so the denominator is honest, and they contribute nothing to counts by definition.
+2. **`complete` is true only if `readSchools = candidateSchools`**, which requires `unreadableSchools = 0` **and** `notProvisionedSchools = 0` (definitions in 6.2). An unprovisioned school that is in the population makes the result incomplete: its counts are unknown, not zero, and it must never be silently dropped from the denominator. `notProvisionedSchools` are not *runtime failures* (nothing was attempted, so they have no `unreadableByReason`), but they do block completeness. Schools intentionally outside the population appear only under `population.excludedByPopulation` and never affect `complete`. The invariant `candidateSchools = readSchools + unreadableSchools + notProvisionedSchools` must hold in every response (tested).
 3. **No failed-school identifiers in the response** (the issue asks for this default). Identifiers go only to server logs and the error reporter, as the sweep reports already do ("first 20, message truncated; no tenant data"). The R5.1 audit proposed `failedSchoolIds?` for platform admins (`analytics-architecture-audit.md:274`); exposing them needs the privacy review the issue asks for (D10).
-4. `unreadableByReason` uses a closed vocabulary: `timeout`, `pool_capacity` (`TenantPoolCapacityError`), `schema_error` (missing relation/column: lagging migration), `connection_error`, `unknown`. Reasons are counts only.
-5. If **every** eligible school fails and at least one was eligible, return HTTP **503** `TENANT_AGGREGATION_UNAVAILABLE` with `Retry-After` instead of a 200 full of nulls. Otherwise always 200 with the contract above. Never a silent zero.
+4. `unreadableByReason` uses a closed vocabulary: `timeout`, `pool_capacity` (`TenantPoolCapacityError`), `schema_error` (missing relation/column: lagging migration), `connection_error`, `changed_during_request` (released/deprovisioned after the population was fixed), `unknown`. Reasons are counts only.
+5. If at least one school was **eligible** and **every** eligible school was unreadable (`readSchools = 0`), return HTTP **503** `TENANT_AGGREGATION_UNAVAILABLE` with `Retry-After` instead of a 200 full of nulls. If candidates exist but **none is eligible** (all unprovisioned), nothing failed: return 200 with `complete: false`, `total: null`, `observed: 0`. If `candidateSchools = 0`, return 200 with `complete: true` and zero totals (an empty population). Otherwise always 200 with the contract above. Never a silent zero.
 6. Platform-owned sections never carry `complete`; they are complete by construction (single public-database read). If the public database fails the request fails normally.
-7. Money fields are kobo strings; every money metric states its basis in the field name (`cashCollectedKobo`, `billedKobo`), and the response includes `basis: { cashCollected: "cash_gross_refunds_not_modelled", billed: "invoice_value" }` so the label cannot be dropped by a UI.
-8. `Cache-Control: no-store` for the first release (no server cache is proposed; see 8.4).
+7. The `population` block (statuses, scope, `excludedByPopulation`) and the full `coverage` block are returned with **every** tenant-derived section, so a total can never be read without its denominator.
+8. Money fields are kobo strings; every money metric states its basis in the field name (`cashCollectedKobo`, `billedKobo`), and the response includes `basis: { cashCollected: "cash_gross_refunds_not_modelled", billed: "invoice_value" }` so the label cannot be dropped by a UI.
+9. `Cache-Control: no-store` for the first release (no server cache is proposed; see 8.4).
+
+### 7.3.1 Acceptance examples: tenant coverage and completeness
+
+Population A (default) unless stated. `cand` = `candidateSchools`, `elig` = eligible, `read`, `unr` = unreadable, `notprov` = not provisioned. Examples 1–11 become tests in S2/S5.
+
+| # | Fixture | cand / elig / read / unr / notprov | `complete` | `total` | HTTP |
+|---|---|---|---|---|---|
+| 1 | 120 active schools, all provisioned, all read; active students sum to 41 230 | 120 / 120 / 120 / 0 / 0 | **true** | 41 230 | 200 |
+| 2 | **Review finding:** 120 provisioned schools read successfully **plus 4 active schools not provisioned** | 124 / 120 / 120 / 0 / **4** | **false** | `null`; `observed` 41 230 | 200 |
+| 3 | Same data as 2 under **Population B** (owner declared "provisioned schools only") | 120 / 120 / 120 / 0 / 0, `excludedByPopulation.notProvisioned = 4`, `population.scope = "provisioned_schools_only"` | true (for that scope) | 41 230, labelled provisioned-only | 200 |
+| 4 | 120 provisioned, 3 time out | 120 / 120 / 117 / 3 / 0 | false | `null`; `observed` | 200 |
+| 5 | 120 active + 6 `pending` schools; all active read | 120 / 120 / 120 / 0 / 0, `excludedByPopulation.pending = 6` | true | sum | 200 |
+| 6 | No school in the population (empty platform, or all `pending`) | 0 / 0 / 0 / 0 / 0 | true (empty population) | 0 | 200 |
+| 7 | 4 active schools, none provisioned | 4 / 0 / 0 / 0 / 4 | false | `null`; `observed` 0 | **200** (nothing failed) |
+| 8 | 120 provisioned, every one unreadable | 120 / 120 / 0 / 120 / 0 | false | none (no body figures) | **503** `TENANT_AGGREGATION_UNAVAILABLE` |
+| 9 | School released after the population was fixed | stays in `cand`; counted in `unr` (reason `changed_during_request`) | false | `null` | 200 |
+| 10 | T-4 on the fixture of example 2: 90 of the 120 read schools hold data | 124 / 120 / 120 / 0 / 4 | false | `null`; `observed` 90; **no share/percentage** is returned | 200 |
+| 11 | Property test over generated mixes | `cand = read + unr + notprov` always; `complete == (read == cand)` always | n/a | n/a | n/a |
+
+Cross-check (no fan-out needed): `candidateSchools` must equal `P-2.active + P-2.suspended` for the same instant under the default population; a mismatch is a test failure.
 
 ### 7.4 Platform-owned versus tenant-derived, in one table
 
@@ -396,13 +438,15 @@ Rules of the contract:
 
 | Condition | Treatment |
 |---|---|
-| School not provisioned (`schemaProvisionedAt` null) | Not a failure; `notProvisionedSchools`; excluded from eligible reads |
+| In-population school not provisioned (`schemaProvisionedAt` or `schemaName` null) | Not queried and not a runtime failure, but counted in `notProvisionedSchools`; **makes `complete` false** (population A) |
+| School outside the declared population (e.g. `pending`) | `excludedByPopulation`; never affects `complete` |
 | `TenantPoolCapacityError` / acquisition timeout | `unreadable`, reason `pool_capacity` |
 | Statement timeout or deadline reached | `unreadable`, reason `timeout` |
 | Missing relation/column (lagging tenant migration) | `unreadable`, reason `schema_error` |
-| School suspended | Included per D6 (data exists); status reported in P-2 |
-| School released mid-request (`schemaName` null) | Excluded at eligibility; not a failure |
-| All eligible schools failed | HTTP 503, no partial body |
+| School suspended | In the default population (D6); status reported in P-2 |
+| School released/deprovisioned after the population was fixed | Stays a candidate; `unreadable`, reason `changed_during_request` |
+| Eligible schools exist and all failed | HTTP 503, no partial body |
+| Candidates exist but none eligible | 200, `complete: false`, `total: null` |
 
 ### 8.4 Synchronous fan-out versus a read model **[Proposal; the decision needs measurement]**
 
@@ -413,7 +457,7 @@ Rules of the contract:
 
 ### 8.5 Observability, audit and abuse controls
 
-- **Metrics/logging [Proposal]:** log per request `generatedAt`, duration, eligible/read/unreadable counts and reasons, peak concurrency, pressure waits, and the failing school ids **to the server log/Sentry only**. Counters from `getDatabasePoolMetrics()` are already exposed on the health endpoint (aggregate).
+- **Metrics/logging [Proposal]:** log per request `generatedAt`, duration, candidate/eligible/read/unreadable/not-provisioned counts and reasons, peak concurrency, pressure waits, and the failing school ids **to the server log/Sentry only**. Counters from `getDatabasePoolMetrics()` are already exposed on the health endpoint (aggregate).
 - **Audit [Proposal, D8]:** reads are not audited by default today. Because these endpoints expose business-sensitive aggregates (especially revenue), recommended: one audit event per **tenant fan-out** or **revenue** request (`platform.analytics_viewed`, with route, period, `include`, outcome, no data), not per page view. The audit service swallows failures outside transactions (3.1), so this event is best-effort by construction.
 - **Abuse control:** the fan-out route should be rate limited more tightly than ordinary platform routes and single-flighted per process (a second concurrent identical request waits for or shares the first) so repeated clicks cannot multiply load. `rate-limit.middleware.ts` differs between branches and was **not analysed** here.
 - **Exports, scheduled reports, alerting and notifications are out of scope** and none is proposed.
@@ -464,13 +508,13 @@ S0 owner decisions & baseline ──┬─► S1 authorization foundation ──
 
 **S1 — Platform authorization foundation (R5.2.1).** Register `platform.analytics.view` (5.2); mount `/platform/analytics`; ship **only** `GET /platform/analytics/capabilities` (timezone read from `PlatformSettings.defaultTimezone` with fallback (D5; the settings API does not expose it); availability map with reasons such as `not_supported`, `deferred`, `not_requested`); update docs (`analytics-api-contract.md`, `analytics-entitlements.md`, `analytics-metrics.md`) and the two absence-guard tests (5.4). *Depends on:* S0 (D1–D3). *Acceptance:* every test in 5.4 passes; `sync:registries` dry-run lists exactly one new `PermissionDefinition` and no role-template change; a school-realm session receives 403 for the new route; **no metric data is returned**. *Excluded:* any metric, any grant, any role template.
 
-**S2 — Tenant aggregation foundation (R5.2.2).** `TenantAggregator` per 8.1–8.3: gate, backpressure, deadline, statement timeout (if verified), read-only transaction, coverage accounting with the closed reason vocabulary, numbers-only result type, structured logging. Plus an **evidence harness** (a script, not an endpoint) that runs the aggregator against N generated schemas. *Depends on:* S0 (D9, D14). *Acceptance (tests):* unit tests with fake tenant sources (all succeed; some fail; one stuck; all fail); DB tests with at least three schemas including one with a missing table and one slow (`pg_sleep`) school; `peakConcurrent ≤ K`; pool pressure triggers the one-at-a-time fallback; the result type cannot carry a row; the same school set always iterates in id order; no school id in any returned object. *Output:* the first real measurements (not capacity claims) to feed the gate.
+**S2 — Tenant aggregation foundation (R5.2.2).** `TenantAggregator` per 8.1–8.3: gate, backpressure, deadline, statement timeout (if verified), read-only transaction, coverage accounting with the closed reason vocabulary, numbers-only result type, structured logging. Plus an **evidence harness** (a script, not an endpoint) that runs the aggregator against N generated schemas. *Depends on:* S0 (D9, D14). *Acceptance (tests):* unit tests with fake tenant sources (all succeed; some fail; one stuck; all fail); DB tests with at least three schemas including one with a missing table and one slow (`pg_sleep`) school; `peakConcurrent ≤ K`; the coverage invariant and `complete` rule of 6.2 hold for every example in 7.3.1 (including examples 2, 3, 7 and 11); pool pressure triggers the one-at-a-time fallback; the result type cannot carry a row; the same school set always iterates in id order; no school id in any returned object. *Output:* the first real measurements (not capacity claims) to feed the gate.
 
 **S3 — Platform-owned school and user metrics (R5.2.3).** P-1…P-5 on `/overview`, `/schools` (platform section) and `/users` (identities section); the period/timezone machinery. *Depends on:* S1. *Acceptance:* the examples in 6.1 as DB tests (including the UTC/Lagos boundary case and the released-school exclusion); responses contain no `tenant` data; every figure equals an independent SQL count in the test; if indexes prove necessary, they are a **separate, separately approved schema PR**.
 
 **S4 — Subscription and revenue metrics (R5.2.4).** P-6, P-9, P-10, P-11, with P-7/P-8/P-12 returned as `available:false`; requires both permissions. *Depends on:* S1, and decisions D4, D5, D13. *Acceptance:* fixtures covering a paid gateway invoice, a manual payment, a zero-value complimentary invoice, a void invoice, a duplicate payment (exception, not revenue), a released school with a live Free subscription (excluded from P-6), a school with two live rows (counted once); invariants: `cashCollected` excludes exception amounts; `cashCollected = sum of qualifying attempts`; field names carry the basis; a UI-facing `basis` object is present; no `mrr`, `arr`, `churn` key exists anywhere in the response (a key-deny test).
 
-**S5 — Tenant-derived metrics (R5.2.5).** T-1…T-4 behind `include=tenant` on `/schools` and `/users`. *Depends on:* S2, S3, and a **passed measurement gate** (8.4). *Acceptance:* per-school values equal the corresponding R5.1 school analytics values for the same school and instant (students active, staff active with the R5.1 predicate); `total` is `null` whenever any school is unreadable; HTTP 503 when none are readable; no per-school rows; contention test shows school-side requests are not failing under the aggregator's configured K.
+**S5 — Tenant-derived metrics (R5.2.5).** T-1…T-4 behind `include=tenant` on `/schools` and `/users`. *Depends on:* S2, S3, and a **passed measurement gate** (8.4). *Acceptance:* per-school values equal the corresponding R5.1 school analytics values for the same school and instant (students active, staff active with the R5.1 predicate); `total` is `null` whenever any candidate school is unreadable **or not provisioned** (7.3.1 examples 2 and 10); `candidateSchools` equals `P-2.active + P-2.suspended`; HTTP 503 when none are readable; no per-school rows; contention test shows school-side requests are not failing under the aggregator's configured K.
 
 **S6 — Aggregate/read model (only if the gate fails).** New platform-owned table and a refresh job (the `refactor/modules` sweep framework is the natural executor, subject to D9); response adds `asOf`. Requires its own design review, schema change and approval. **Not designed here.**
 
@@ -485,7 +529,7 @@ S0 owner decisions & baseline ──┬─► S1 authorization foundation ──
 | D3 | Production `grantsAll` platform roles before registration | inventory first |
 | D4 | Revenue basis and refunds | cash, gross, named `cashCollectedKobo`; accrual and refund adjustments not defined |
 | D5 | Reporting timezone and how it is sourced | platform zone from `PlatformSettings.defaultTimezone`, read directly with an `Africa/Lagos` fallback (not in the settings API today); echoed in every response |
-| D6 | Schools eligible for tenant metrics | provisioned, not deleted; `active` and `suspended` |
+| D6 | Tenant-metric population and treatment of unprovisioned schools | population = non-deleted `active` and `suspended` schools; unprovisioned members of the population make `complete` false (6.2). **D6b:** only if the owner explicitly wants a provisioned-only metric, declare it with `population.scope = "provisioned_schools_only"` and the excluded count (7.3.1 example 3) |
 | D7 | Trials | hide (`available:false`) until trial creation exists |
 | D8 | Audit of platform analytics reads | one event per tenant fan-out or revenue request |
 | D9 | Integration baseline for sweep infrastructure | option (a) purpose-built aggregator (4.6) |
