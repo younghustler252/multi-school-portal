@@ -654,9 +654,10 @@ Checked on 2026-12-19 at about 09:39 UTC.
 
 - Models (`API/prisma/public.prisma`): `PlatformRole` (`name` unique, `systemKey?`, `kind` enum `PlatformRoleKind { LOCKED, CUSTOM }`, `grantsAll`, `isActive`), `PlatformMember` (`userId` unique, `status` enum `MemberStatus { active, suspended, removed }`), `PlatformMemberRole` (`memberId`, `roleId`; composite key), `PlatformRolePermission` (`roleId`, `permissionKey`).
 - Effect of `grantsAll`: `Access.can(key)` in `API/src/foundation/access.service.ts` returns true when the realm matches and the actor's role set is `grantsAll` or holds the key (the expression `this.grantsAll || this.permissions.has(key)`), evaluated against the live registry (section 5.3). A newly registered key is therefore held by every member of a `grantsAll` role that is applied, with no grant step.
+- Platform effective access is resolved in `Access`'s `loadPlatform` (`API/src/foundation/access.service.ts`, about lines 220–240): the member must be `status = active`; roles with `isActive = false` are skipped; `grantsAll` is true if **any** applied role has it; explicit permissions are the union over applied roles; each platform permission is `ALL` scope. `PlatformRolePermission.permissionKey` references `PermissionDefinition.key`, so while `platform.analytics.view` is unregistered no role can explicitly hold it. Not verified at runtime, and the code path does not show any other gate (for example the state of the linked `User`) that could further restrict a session.
 - Repository role templates do not represent production assignments (section 5.1; D3). The only `grantsAll: true` platform role created in code is the local test seed `API/scripts/seed-test-data.ts` (`ROLE_NAME = "Local Test Platform Admin"`, `grantsAll: true`, lines about 35 and 133–134). There is no evidence in the repository whether that seed, or any equivalent production role, exists in production.
 
-**Implication for rollout and permission impact.** Because the inventory is missing, the number of production staff who would gain `platform.analytics.view` on registration day, and, for roles that also hold `platform.subscriptions.view` or are `grantsAll`, revenue access under D2, **is unknown**. This report makes no claim that the impact is small, nil or acceptable. D3 therefore remains a closed gate: the key must not be registered, synced or released, and no grant may be made, until the operator evidence in 11.5 is supplied and the owner records a separate decision on any grants. This is consistent with the S0 authorization boundary on Issue #130 and with RK-05 and RK-20.
+**Implication for rollout and permission impact.** Because the inventory is missing, the number of production staff who would gain `platform.analytics.view` on registration day, and how many of them would also gain revenue access under D2 (which needs both `platform.analytics.view` and `platform.subscriptions.view`), **is unknown**. This report makes no claim that the impact is small, nil or acceptable. D3 therefore remains a closed gate: the key must not be registered, synced or released, and no grant may be made, until the operator evidence in 11.5 is supplied and the owner records a separate decision on any grants. This is consistent with the S0 authorization boundary on Issue #130 and with RK-05 and RK-20.
 
 ### 11.4 Data-volume baseline
 
@@ -691,15 +692,20 @@ LEFT JOIN "PlatformMember" m      ON m."id" = mr."memberId"
 GROUP BY r."id"
 ORDER BY r."grantsAll" DESC, r."name";
 
--- B. D3: distinct active members who would receive a new key through an active grantsAll role
-SELECT COUNT(DISTINCT m."id") AS active_members_via_active_grantsall_role
+-- B. D3, POTENTIAL grantsAll exposure count: distinct active members assigned to an active grantsAll role.
+--    These members would hold ANY newly registered platform key at registration. This is a potential-exposure
+--    count, not a confirmed count of people with effective revenue access.
+SELECT COUNT(DISTINCT m."id") AS potential_exposure_active_members_via_active_grantsall_role
 FROM "PlatformRole" r
 JOIN "PlatformMemberRole" mr ON mr."roleId" = r."id"
 JOIN "PlatformMember" m      ON m."id" = mr."memberId"
 WHERE r."grantsAll" AND r."isActive" AND m."status" = 'active';
 
--- C. D2: distinct active members who already hold platform.subscriptions.view through a role's explicit permissions
-SELECT COUNT(DISTINCT m."id") AS active_members_with_explicit_subscriptions_view
+-- C. D2, EXISTING explicit subscription-permission inventory only: distinct active members who already hold
+--    platform.subscriptions.view through an active role's explicit permission rows. This is NOT a count of
+--    actual or new revenue-access holders: D2 also requires platform.analytics.view, which is not registered,
+--    so nobody holds it explicitly today and this query does not test the combined condition.
+SELECT COUNT(DISTINCT m."id") AS existing_explicit_subscriptions_view_holders_not_revenue_access
 FROM "PlatformRolePermission" p
 JOIN "PlatformRole" r        ON r."id" = p."roleId" AND r."isActive"
 JOIN "PlatformMemberRole" mr ON mr."roleId" = r."id"
@@ -724,6 +730,12 @@ SELECT reltuples::bigint AS estimated_audit_rows FROM pg_class WHERE oid = to_re
 COMMIT;
 ```
 
+**What queries B and C do and do not establish (D2).**
+
+- **B** is the *potential `grantsAll` exposure count*. Its filters (active member, active role, `grantsAll`) mirror `loadPlatform`, so, if the code path in 11.3 is accurate, every member it counts would hold every newly registered platform key, including `platform.analytics.view` and the existing `platform.subscriptions.view`, on registration day with no grant.
+- **C** is only the *existing explicit subscription-permission inventory*. It says who can already see subscription data by explicit role permission. It is **not** a count of actual or new revenue-access holders, because D2 requires both keys and the analytics key is unregistered (no member can hold it explicitly).
+- **Combined D2 effective-access count: unavailable.** It was not obtained and no query here claims to produce a confirmed figure. Under the repository facts in 11.3, and only before any grant of the analytics key, the set that would hold both keys is the set B counts (a member reaches both keys only through `grantsAll`, because the analytics key cannot be held explicitly). That is a code-derived expectation, not a measured result. It would stop being true after any grant of `platform.analytics.view`, and it does not account for restrictions outside the role/member tables (for example the state of the linked `User`, which `loadPlatform` does not examine). The confirmed combined figure therefore needs production data plus owner/operator review of B's result and of those other gates.
+
 Please also record with the results: the environment (production, staging, copy of production) and, for a copy, the date it was taken; the capture time and timezone; the database role used and that it is read-only; whether each count is exact (A–E, F1) or an estimate (F2); and the schema-version or migration head of the database. If the environment is a copy, the figures describe that copy, not production, and should be labelled that way in the evidence matrix.
 
 ### 11.6 Evidence matrix additions
@@ -734,13 +746,13 @@ Please also record with the results: the environment (production, staging, copy 
 | Staging observations | **None.** |
 | Repository facts [Verified] | Platform role/member models and enums, the `grantsAll` evaluation, the local-only `grantsAll` seed role, `School`/`SubscriptionInvoice`/`AuditLog` models and their soft-delete fields (11.3, 11.4); no approved read-only environment is named anywhere in the repository (11.2); `GO_LIVE_CHECKLIST.md` expects a staging copy of production data (11.2). |
 | Unavailable evidence | Production platform roles, `grantsAll` assignments and member counts (D3); current `School`, `SubscriptionInvoice` and `AuditLog` row counts and date ranges; any staging data; whether a staging copy exists. |
-| Proposals | The read-only queries and metadata list in 11.5, not executed. |
+| Proposals | The read-only queries and metadata list in 11.5, not executed. B is a potential-exposure count and C an existing-permission inventory; neither is a confirmed D2 effective-access count, which is unavailable. |
 | Commands and tests not run | Every query in 11.5; any connection to any database; `npm` install/test/typecheck, `prisma` commands, `npm run check:db-budget`, and `npm run load:sweep` (as in 10.4). No load test or tenant fan-out was run against any environment. |
 | What was run | `git fetch`, `git show`, `git grep` and file reads on the repository; read-only GitHub REST calls for Issue #130 and its comments and for the pull-request and branch lists; an inspection of environment-variable **names** (not values) and of installed client binaries. |
 
 ### 11.7 Risk and rollout implications
 
 1. **Permission impact is unknown, not low.** RK-05 stays High and is now paired with RK-20. Registration of `platform.analytics.view`, any `sync:registries` run that adds it, and any grant stay blocked on 11.5 plus a separate owner decision (D3; Issue #130 authorization boundary).
-2. **Revenue exposure follows the same unknown.** D2 requires both `platform.analytics.view` and `platform.subscriptions.view`. Queries B and C in 11.5 let the owner see how many people would gain revenue access through `grantsAll` versus explicit grants.
+2. **Revenue exposure follows the same unknown, and 11.5 does not measure it directly.** D2 requires both `platform.analytics.view` and `platform.subscriptions.view`. Query B gives the potential `grantsAll` exposure count (members who would hold both keys on registration through `grantsAll`, per the code reading in 11.3). Query C is only the existing explicit subscription-permission inventory and is not a count of revenue-access holders. The confirmed combined D2 effective-access count remains unavailable and needs owner/operator review.
 3. **Capacity and index questions are unanswered.** RK-15, RK-16 and RK-21 stand. The D15 thresholds are validated later by the S2 harness; nothing here changes them.
 4. **No change to the design.** None of the section 1–10 conclusions depend on the missing figures. They change what may be released and when, not what is proposed.
