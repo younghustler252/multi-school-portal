@@ -2,10 +2,10 @@
 
 > **Status:** preparation report for owner review. **Documentation only.** No application code, route, permission, role template, registry, schema, migration or test is changed by this PR, and `platform.analytics.view` is **not** registered or granted.
 > **Issue:** #130. **Base:** `analytics-module` at `dc668a15cb5f7d96d973fb22f5d3830898284617`.
-> **S0 evidence follow-up (2026-12-19):** section 11 records the production platform role/member inventory (D3) and the `School` / `SubscriptionInvoice` / `AuditLog` volume baseline. **Both are unavailable: no approved read-only environment was accessible, so no counts or role assignments are reported and the rollout impact of registering `platform.analytics.view` remains unknown.**
+> **Pre-production clarification (Issue #130, comment 7865715321):** SchoolOS has **never been deployed**. There is no production environment, so a production role/member inventory and production row counts are **not applicable**, not merely inaccessible, and no production query was run or is required. Section 11 separates evidence by environment (repository, development/test, staging, production), reframes D3 as a **pre-deployment authorization gate** and the volume baseline as a **pre-launch capacity baseline**, and reports no counts or role assignments.
 > **R5.1 status:** R5.1 Parts 1–3 are implemented on `analytics-module` (PR #127 is merged per the GitHub REST API). Issue #130 states that PR #127's final CI verification is still pending, and the GitHub API returned **no check runs** for the `analytics-module` head, so CI state could not be observed. **R5.1 is not represented here as release-verified.**
 
-**Labels used in this report.** **[Verified]** = read directly in the repository at the SHAs in section 2, with path and symbol. **[Proposal]** = a design suggestion, not implemented. **[Assumption]** = believed but not confirmed in code. **[Unavailable]** = needs evidence this task could not gather (running systems, production data, measurements). Paths are relative to the repository root; `API/` abbreviates `apps/api/`. Line numbers are those of the inspected SHAs and can drift.
+**Labels used in this report.** **[Verified]** = read directly in the repository at the SHAs in section 2, with path and symbol. **[Proposal]** = a design suggestion, not implemented. **[Assumption]** = believed but not confirmed in code. **[Unavailable]** = needs evidence this task could not gather (running systems, data from a deployed or test environment, measurements). Paths are relative to the repository root; `API/` abbreviates `apps/api/`. Line numbers are those of the inspected SHAs and can drift.
 
 ---
 
@@ -17,7 +17,7 @@
 2. **Do not ship synchronous, unbounded, in-request fan-out as the long-term design.** The only existing in-request cross-school pattern, `PlatformOverviewUseCase`, is a sequential loop with no concurrency bound, no per-school timeout, and a totals object that is not flagged partial when schools are unreadable. The repository has **no per-query timeout or cancellation at all** (section 4.4). A synchronous design is defensible only for a small, measured number of schools; the repository holds evidence for 40 sandbox schools and none for more.
 3. **Treat a materialised aggregate (read model) as the likely end state for tenant-derived metrics, and make the first tenant-derived release small, bounded and measured.** The decision is a measurement gate (section 8.4), not something this report can settle.
 4. **Many Stage 4 rows in `docs/backend/analytics-metrics.md` cannot be built as written.** The code never writes the subscription statuses `trialing`, `expired` or `suspended`; trials are never created; refunds, reversals and any journal or ledger for subscription revenue do not exist; school status has no history table; `PlatformSettings.defaultTimezone` is read by no code and is not in the settings API. Sections 3 and 6 mark each affected metric as **defer** or **redefine** rather than inventing a definition.
-5. **Authorization is clean to add but has one trap.** A platform role with `grantsAll` holds every platform-realm key, so registering `platform.analytics.view` will immediately extend to every such role in production, which this task could not inspect (section 5).
+5. **Authorization is clean to add but has one trap.** A platform role with `grantsAll` holds every platform-realm key, so registering `platform.analytics.view` will immediately extend to every such role in the environment intended for first deployment, which has not been inventoried; this is a pre-deployment gate (D3; sections 5.3 and 11.3).
 6. **Resolve the integration baseline before any implementation.** The cross-school sweep framework (`API/src/infrastructure/jobs/sweep/*`) exists on `refactor/modules` and is absent from `analytics-module`. The R5.1 integration plan merges `analytics-module` into `refactor/modules` only after the whole roadmap, so R5.2 cannot assume the sweep code is available (section 4.6).
 
 ### 1.2 Verified architecture (current state, not the proposal)
@@ -96,7 +96,7 @@ All models are in `API/prisma/public.prisma` unless marked `tenant.prisma`.
 | `status "deactivated"` is written in exactly one place found: `release()`, which also sets `deletedAt`, nulls `schemaName`, rewrites `subdomain`/`email`. So **a school with `deletedAt = null` and `status = deactivated` is unreachable by code found**. | **[Verified]** `…/run-school-lifecycle.usecase.ts:64–70`; grep for `"deactivated"` across `modules`/`infrastructure` found no other school writer |
 | Released schools keep their `Subscription`: `release()` updates `School`, deletes unconfirmed users, and does **not** touch subscriptions. | **[Verified]** `…/run-school-lifecycle.usecase.ts:55–77` |
 | **Audit-based history exists only partially.** `school.*` audit actions found: `created_by_platform`, `workspace_activated`, `verified`, `verification_rejected`, `suspended`, `reactivated`, `released`, `provisioning_retried`, `updated`, `updated_by_platform`, `logo_changed`. No registration action and no `under_review` transition action were found among `school.*` actions. | **[Verified]** grep of `action: "school.` in `API/src/modules` |
-| Audit durability: outside a school transaction `AuditService.log` **swallows** failures (console + Sentry) so a lost entry is possible; no retention or purge code was found under `modules/audit` or `infrastructure/jobs`. Whether production audit rows are complete and retained is **[Unavailable]**. | **[Verified]** `API/src/modules/audit/services/audit.service.ts:58–78` |
+| Audit durability: outside a school transaction `AuditService.log` **swallows** failures (console + Sentry) so a lost entry is possible; no retention or purge code was found under `modules/audit` or `infrastructure/jobs`. Audit completeness and retention in a deployed environment is **[Unavailable]** (no deployed environment exists yet). | **[Verified]** `API/src/modules/audit/services/audit.service.ts:58–78` |
 
 **Resolved questions from the issue.**
 
@@ -166,7 +166,7 @@ All models are in `API/prisma/public.prisma` unless marked `tenant.prisma`.
 
 ### 4.2 Connection budget
 
-`API/config/db-connection-budget.json` declares `postgresMaxConnections: 500`, reserved 28, and per-process ceilings: **api** 2 replicas (+1 rolling surge) × (20 public + 10 tenant pools × 5) = `processBudget 70`; **worker** 1 replica (+1 surge), `maxTenantPools 16`, `processBudget 104`; maintenance script 28; migration job 2. `npm run check:db-budget` (CI) checks the arithmetic; `-- --live` is a deploy-time check against the real `max_connections`. **[Verified]** the file and `DATABASE_CONNECTIONS.md` §4. Whether the production database actually has `max_connections = 500` and how many replicas truly run is **[Unavailable]** (the guarantee rests on the declared manifest, §6 of the same document).
+`API/config/db-connection-budget.json` declares `postgresMaxConnections: 500`, reserved 28, and per-process ceilings: **api** 2 replicas (+1 rolling surge) × (20 public + 10 tenant pools × 5) = `processBudget 70`; **worker** 1 replica (+1 surge), `maxTenantPools 16`, `processBudget 104`; maintenance script 28; migration job 2. `npm run check:db-budget` (CI) checks the arithmetic; `-- --live` is a deploy-time check against the real `max_connections`. **[Verified]** the file and `DATABASE_CONNECTIONS.md` §4. Whether the database provisioned for first deployment actually has `max_connections = 500` and how many replicas will run is **[Unavailable]** (nothing is deployed yet) (the guarantee rests on the declared manifest, §6 of the same document).
 
 **What this means for Stage 4 [Proposal, derived from the numbers above].** A fan-out request on an API process competes for the same 10 tenant pools as every school's normal traffic on that process. To touch N schools it must cycle pools: with N larger than the bound, each school beyond the first 10 requires closing an idle pool and opening a new one (connect + `search_path`). Schools that are busy with real traffic cannot be evicted, so a fan-out can both wait for slots and cause other requests to wait (`capacityWaiters`), and at worst return 503 to ordinary school users. This is why a fan-out must run behind its own concurrency gate that is **strictly smaller than the pool bound** and yields to pressure (section 4.5).
 
@@ -207,7 +207,7 @@ The R5.1 plan (PR #109 description) merges `analytics-module` into `refactor/mod
 - **Realm is decided by the token, then cross-checked against the host.** In `ensureAccess` (`API/src/infrastructure/middleware/rbac.middleware.ts:26–53`): a token with `schoolId` must match the resolved host school (`TenantMismatchError`); a token **without** `schoolId` is a platform session and, if the host resolves to a school, is refused with `PLATFORM_SESSION_IN_SCHOOL` ("Platform sessions cannot act inside a school. Use impersonation."). Access is loaded with `realm: auth.schoolId ? "school" : "platform"`.
 - **Platform access** = `PlatformMember` (must be `active`, else `MEMBERSHIP_INACTIVE`) → `PlatformMemberRole` → `PlatformRole` (+ `PlatformRolePermission`). `AccessService.loadPlatform` is `API/src/foundation/access.service.ts:221–240`.
 - **Realm separation of keys is enforced twice.** At runtime `Access.applies(key)` is `key.startsWith("platform.") === (realm === "platform")` (`access.service.ts:67`), so `can("platform.x")` is always false for a school session, **including `grantsAll` school roles** (`can` is `applies(key) && (grantsAll || permissions.has(key))`, line 71). At registration, `permissions.registry.ts:135` rejects a `PLATFORM` key without the `platform.` prefix and `:139` rejects platform keys with non-`STAFF` personas.
-- **`grantsAll` platform roles hold every platform key** (`access.service.ts:77, 101, 108`). Platform roles are **not defined in code**: `role-templates.registry.ts` has school templates only (`school_admin` … `guardian`); the only code that creates a `grantsAll` platform role is the **test seed** `API/scripts/seed-test-data.ts:132–134`. Production platform roles and members are **[Unavailable]**.
+- **`grantsAll` platform roles hold every platform key** (`access.service.ts:77, 101, 108`). Platform roles are **not defined in code**: `role-templates.registry.ts` has school templates only (`school_admin` … `guardian`); the only code that creates a `grantsAll` platform role is the **test seed** `API/scripts/seed-test-data.ts:132–134`. Platform roles and members of the first-deployment environment have not been inventoried (pending pre-deployment gate, D3; 11.3); SchoolOS has never been deployed.
 - **Route pattern.** `authenticate → requirePermission("platform.…")`, mounted under `/platform/*` in `API/src/routes/index.ts:98–104`; example `API/src/modules/subscriptions/routes/billing.platform.routes.ts:13–26`. There is no `/platform/analytics` mount.
 - **Existing platform keys** for neighbours: `platform.subscriptions.view`/`manage` (`API/src/modules/subscriptions/subscriptions.permissions.ts`), `platform.overview.view` (`school.platform.routes.ts:24`).
 
@@ -223,9 +223,9 @@ The R5.1 plan (PR #109 description) merges `analytics-module` into `refactor/mod
 | Granting | **No role template, no school role, no automatic grant.** Platform roles are assigned by platform staff. |
 | School roles | **Confirmed by code that no school role can hold it**: `applies()` makes `can("platform.analytics.view")` false in every school session regardless of role or `grantsAll`; registry validation forbids platform keys on non-STAFF personas. Add explicit tests anyway (5.4). |
 
-### 5.3 The `grantsAll` trap **[Verified mechanism; production impact Unavailable]**
+### 5.3 The `grantsAll` trap **[Verified mechanism; first-deployment impact not yet assessed]**
 
-Registering the key and syncing registries immediately gives it to **every active `grantsAll` platform role**, because `grantsAll` is evaluated against the live registry (`access.service.ts:108`). If production has a broad `grantsAll` role (the seed script creates one for local use), analytics (including revenue, gated additionally by `platform.subscriptions.view`, which the same role also holds) would be visible to all its members on registration day. Before R5.2.1 is released the owner should list production platform roles and members and decide whether that is acceptable (decision D3). This is a deployment check, not a code change. **S0 follow-up status: the inventory could not be taken (no approved read-only access); see 11.3. The D3 gate is still open.**
+Registering the key and syncing registries immediately gives it to **every active `grantsAll` platform role**, because `grantsAll` is evaluated against the live registry (`access.service.ts:108`). If the environment intended for first deployment has a broad `grantsAll` role (the local test seed script creates one; it is not evidence of what the deployment will contain), analytics (including revenue, gated additionally by `platform.subscriptions.view`, which the same role also holds) would be visible to all its members on registration day. Before the key is registered or synced in that environment, the owner should have its platform roles and members inventoried and decide whether the access impact is acceptable (decision D3). SchoolOS is pre-production, so there are no live users affected today; this is a **pre-deployment authorization gate**, not a code change and not a production inspection (11.3).
 
 ### 5.4 Where tests belong **[Proposal]**
 
@@ -244,7 +244,7 @@ Status as of the owner decisions D1–D16 recorded on Issue #130 (comment 786464
 | **D1** registry `isSensitive` flag (R-07 in the R5.1 documents; also the open question in PR #109) | **Open** | The decision text does not state whether the registered `PermissionDefinition` is flagged `isSensitive`. It is to be answered by the owner before S1 registers the key. |
 | **D2** revenue gating | **Settled** | Revenue metrics additionally require `platform.subscriptions.view`; both permissions must be present; the analytics permission alone must not disclose revenue. A separate `platform.analytics.revenue.view` key is not adopted. |
 | **D8** audit of analytics reads | **Settled** | One audit event per tenant fan-out request and one revenue-sensitive read event per revenue request, with actor, request/correlation id, metric family, effective period/timezone, coverage outcome and timestamp; no tenant-level personal data or returned row data in the event (8.5). |
-| **D3** production `grantsAll` inventory (5.3) | **Open: evidence and rollout gate, not a design choice** | The owner settled the approach: inventory actual production `grantsAll` platform roles and members before registration or rollout, no automatic grants, an explicit impact report, and a separate owner decision on any grants. The inventory itself is **unavailable** (no approved read-only environment was accessible; 11.3). Registration, sync and release stay blocked until the operator evidence in 11.5 is supplied and the owner records a separate grant decision. |
+| **D3** `grantsAll` inventory (5.3) | **Open: pre-deployment authorization gate, not a design choice** | The owner settled the approach: before registering or syncing the key in the environment intended for first deployment, inventory its actual platform roles, active/inactive assignments, `grantsAll` flags and affected member counts; review the effective access impact including D2; no automatic grants, registration, registry sync or rollout until the owner reviews the inventory and explicitly approves the access impact. SchoolOS has never been deployed, so there is no production inventory to obtain (11.1); repository templates and local seeds are not proof of the deployment contents (11.3). |
 
 ---
 
@@ -302,7 +302,7 @@ The response carries `byMethod { checkout, savedCard, manual }` and `unattribute
 - **R2.** `checkoutKobo + savedCardKobo + manualKobo + unattributedKobo = cashCollectedKobo`, exactly, and the same for invoice counts. This holds by construction, because every counted invoice is in exactly one bucket.
 - **R3.** `unattributed.byReason` sums to `unattributed.amountKobo`, and its invoice counts to `unattributed.invoiceCount`.
 - **R4.** No exception amount is included: whether an invoice counts depends only on its `status`, `totalKobo`, `paidAt` and `amountPaidKobo`. Fixtures F3, F4 and F8 assert it.
-- **R5.** On fixtures created only through `BillingEngine` paths (F1–F4 and F8–F10; the synthetic F5–F7 are excluded), `unattributedKobo = 0`. This is **not** asserted on production data: a non-zero `unattributedKobo` there is reported, not an error.
+- **R5.** On fixtures created only through `BillingEngine` paths (F1–F4 and F8–F10; the synthetic F5–F7 are excluded), `unattributedKobo = 0`. This is **not** asserted on data from any real environment: a non-zero `unattributedKobo` there is reported, not an error.
 
 **Not asserted anywhere:** `cashCollectedKobo` equal to the sum of attempt amounts under any filter; `cashCollectedKobo` plus exception amounts equal to provider receipts; any link between an `applied_manually` exception and an invoice.
 
@@ -506,7 +506,7 @@ Cross-check (no fan-out needed): `candidateSchools` must equal `P-2.active + P-2
     5. **Coverage and timeout semantics remain correct under saturation** (7.3 and 8.3: partial results, `total: null` when incomplete, no mislabelled completeness).
   - **Required reporting with the result:** the tested school count, tenant database row sizes, concurrency, pool settings, hardware/runtime, and confidence limits.
   - **If the test cannot meet the thresholds:** do not ship synchronous tenant metrics; propose the S6 aggregate/read-model design for a separate review (next bullet).
-  - **Still not set by this report:** the "agreed target population" (the school count to test at) has no production anchor because the volume baseline is unavailable (11.4, RK-21); it must be agreed with the owner before the S2 harness is run. The thresholds are validated by the S2 measurement harness before S5 is eligible; nothing in this report has been measured against them.
+  - **Still not set by this report:** the "agreed target population" (the school count to test at) has no measured anchor because SchoolOS is pre-production and no representative dataset exists (11.4, RK-21); it is an owner-chosen planning figure that must be agreed with the owner before the S2 harness is run, and test data must be labelled synthetic. The thresholds are validated by the S2 measurement harness before S5 is eligible; nothing in this report has been measured against them.
 - **If it fails the gate:** a refreshed aggregate. Options for the owner: (1) a sweep (the `refactor/modules` framework suits this: checkpointed, bounded, retry-safe) writes per-school counts into a new platform-owned table, and the endpoint reads it with `asOf` and an explicit staleness field; (2) a pre-computed snapshot per period. Both need a **schema change and a new job**, so they are separate, separately approved work and not part of this task. The response contract (7.3) already has room for `asOf` per metric.
 - **Cache/freshness:** no cache is proposed for the first release. A cache is only justified by measured load and a stated tolerance for staleness; neither exists.
 
@@ -525,7 +525,7 @@ Cross-check (no fan-out needed): `candidateSchools` must equal `P-2.active + P-2
 | RK-02 | A slow query cannot be cancelled | 4.4 (no statement timeout) | High | DB-side statement timeout, verified before use (8.2); D14 |
 | RK-03 | Partial total mistaken for complete | `platform-overview.usecase.ts:39–44` has no flag | High | Contract 7.3 (`total: null` when incomplete) + tests |
 | RK-04 | Cross-tenant read by mis-qualified SQL | `DATABASE_CONNECTIONS.md` §6 | High | 8.1 rules, numbers-only return type, tests |
-| RK-05 | `grantsAll` platform roles auto-receive the key | 5.3; 11.3 (inventory **unavailable**, impact unknown) | High | Inventory production roles first (D3); registration and rollout are blocked until the operator evidence in 11.5 is supplied and the owner decides separately on any grants |
+| RK-05 | `grantsAll` platform roles auto-receive the key | 5.3; 11.3 (pre-deployment gate; first-deployment inventory not yet taken) | High | Pre-deployment gate (D3): inventory the platform roles/members of the first-deployment environment before registering or syncing; no automatic grants; owner approves the access impact first |
 | RK-06 | Stage 4 rows rely on states never written (`trialing`, `expired`, `suspended`) | 3.3 | High (wrong metrics) | P-7/P-8 marked not available |
 | RK-07 | "Revenue" figures misread (cash vs billed; no refunds; no ledger) | 3.4 | High | Names and `basis` field (7.3); D4 |
 | RK-08 | Existing plan/MRR stats include released schools and list prices | 3.3, P-6, P-12 | Medium | Join `deletedAt`; do not reuse; D13 |
@@ -536,12 +536,12 @@ Cross-check (no fan-out needed): `candidateSchools` must equal `P-2.active + P-2
 | RK-13 | Founding-membership timestamp and unreleased accounts decision | 3.2, `analytics-metrics.md:87` | Medium | Membership creation flow deferred; D12 |
 | RK-14 | Platform-created schools skew verification and registration | 3.1 | Low | Snapshot only; flag in docs; D16 |
 | RK-15 | Missing indexes for platform-owned queries | 8.4 | Medium | Measure; schema change is a separate approved slice |
-| RK-16 | Latency grows with school count; unknown production count | 4.5; 11.4 (baseline **unavailable**) | Medium | Default-off tenant section; measurement gate; the D15 target population has no production anchor until 11.5 is supplied |
+| RK-16 | Latency grows with school count; no representative school population exists yet (pre-production) | 4.5; 11.4 (baseline pending) | Medium | Default-off tenant section; measurement gate; the pre-launch capacity baseline and D15 load test on labelled representative data are pre-launch readiness steps |
 | RK-17 | Audit noise / missed audit | 8.5 | Low | Per-fan-out/revenue event only; D8 |
 | RK-18 | Existing `0`-looking values for unsupported metrics mislead | P-7 | Medium | `available:false` with reason, never zero |
 | RK-19 | R5.1 verification still pending (PR #127) | header | Medium | Do not cite R5.1 as release-verified; R5.2 reuses its conventions only |
-| RK-20 | Rollout permission impact unknown: nobody has seen which production platform members hold an active `grantsAll` role | 5.3; 11.3 | High | Operator runs the read-only role/member query (11.5) and the owner records a separate grant decision before registration |
-| RK-21 | Data volumes unknown: no school, invoice or audit-log counts for any real environment; platform-query cost (RK-15) and the D15 test population cannot be sized | 11.4 | Medium | Operator runs the read-only count queries (11.5); until then no capacity, index or latency statement is made |
+| RK-20 | Rollout permission impact unassessed: platform roles/members of the first-deployment environment have not been inventoried (no live users exist yet) | 5.3; 11.3 | High | Pre-deployment inventory (11.5) and explicit owner approval of the effective access impact before any registration, sync, grant or rollout |
+| RK-21 | No representative dataset: SchoolOS has never been deployed, so there are no production volumes, and no representative non-production dataset was inspected; platform-query cost (RK-15) and the D15 test population cannot be sized | 11.4 | Medium | Pre-launch capacity baseline on approved representative data, synthetic data labelled as such; no estimates; until then no capacity, index or latency statement is made |
 
 ---
 
@@ -561,7 +561,7 @@ S0 owner decisions & baseline ──┬─► S1 authorization foundation ──
 
 ### 9.2 Slices
 
-**S0 — Decisions and evidence (no code).** Resolve D1–D16 (9.3); take the integration-baseline decision (4.6); inventory production platform roles/members (5.3); record school count and row counts for `School`, `SubscriptionInvoice`, `AuditLog`. *Done when:* the owner has answered the decisions in writing on Issue #130 or the review. **Status (2026-12-19):** the owner recorded D1–D16 on Issue #130 (comment 7864641105). The two evidence tasks (production role/member inventory and row-count baseline) are **not complete**: no approved read-only environment was accessible (section 11). They remain open and need the operator evidence listed in 11.5 before S1 can be released.
+**S0 — Decisions and evidence (no code).** Resolve D1–D16 (9.3); take the integration-baseline decision (4.6); complete the D3 pre-deployment inventory gate (5.3, 11.3) and the pre-launch capacity baseline for `School`, `SubscriptionInvoice`, `AuditLog` (11.4), both now reframed as pre-deployment/pre-launch steps because SchoolOS has never been deployed. *Done when:* the owner has answered the decisions in writing on Issue #130 or the review. **Status (2026-12-19):** the owner recorded D1–D16 on Issue #130 (comment 7864641105) and clarified that SchoolOS is pre-production (comment 7865715321). The production role/member inventory and production row counts are **not applicable** (nothing has been deployed). D3 is a **pre-deployment authorization gate** and the data-volume baseline is a **pending pre-launch capacity baseline** (section 11). S1 may not register or sync the key in the first-deployment environment until the D3 gate is passed. This record authorizes no implementation.
 
 **S1 — Platform authorization foundation (R5.2.1).** Register `platform.analytics.view` (5.2); mount `/platform/analytics`; ship **only** `GET /platform/analytics/capabilities` (timezone read from `PlatformSettings.defaultTimezone` with fallback (D5; the settings API does not expose it); availability map with reasons such as `not_supported`, `deferred`, `not_requested`); update docs (`analytics-api-contract.md`, `analytics-entitlements.md`, `analytics-metrics.md`) and the two absence-guard tests (5.4). *Depends on:* S0 (D1–D3). *Acceptance:* every test in 5.4 passes; `sync:registries` dry-run lists exactly one new `PermissionDefinition` and no role-template change; a school-realm session receives 403 for the new route; **no metric data is returned**. *Excluded:* any metric, any grant, any role template.
 
@@ -585,7 +585,7 @@ S0 owner decisions & baseline ──┬─► S1 authorization foundation ──
 |---|---|---|
 | D1 | Key name, scope, sensitivity of `platform.analytics.view` | `ALL`, STAFF only; sensitivity per owner |
 | D2 | How revenue is gated | additionally require `platform.subscriptions.view` |
-| D3 | Production `grantsAll` platform roles before registration | inventory first |
+| D3 | `grantsAll` platform roles in the first-deployment environment before registration | pre-deployment inventory first; no automatic grants; owner approves the access impact |
 | D4 | Revenue basis and refunds | cash, gross, named `cashCollectedKobo`; accrual and refund adjustments not defined |
 | D5 | Reporting timezone and how it is sourced | platform zone from `PlatformSettings.defaultTimezone`, read directly with an `Africa/Lagos` fallback (not in the settings API today); echoed in every response |
 | D6 | Tenant-metric population and treatment of unprovisioned schools | population = non-deleted `active` and `suspended` schools; unprovisioned members of the population make `complete` false (6.2). **D6b:** only if the owner explicitly wants a provisioned-only metric, declare it with `population.scope = "provisioned_schools_only"` and the excluded count (7.3.1 example 3) |
@@ -618,7 +618,7 @@ School and verification model, writers and lack of history (3.1); identities ver
 
 ### 10.3 Unavailable evidence (not obtainable from the repository)
 
-Production or staging data and row counts (re-confirmed unavailable in the S0 follow-up: section 11); the number of schools now and projected; production platform roles and members (5.3; re-confirmed unavailable, 11.3); real `max_connections` and actual replica counts (4.2); audit completeness and retention; whether any environment applied the timezone-history migration; CI check results for the `analytics-module` head (the API returned no check runs); provider settlement data for revenue reconciliation; the share of production paid invoices that lack exactly one qualifying attempt (legacy or repaired rows); query plans for any platform query; behaviour of the pool under concurrent school traffic; the effect of `rate-limit.middleware.ts` differences between branches.
+Data and row counts from any deployed or test environment (production is not applicable because SchoolOS has never been deployed; development/test and staging were not inspected or are unavailable: section 11); the number of schools now and projected; platform roles and members of the first-deployment environment (5.3; pending pre-deployment gate, 11.3); real `max_connections` and actual replica counts (4.2); audit completeness and retention; whether any environment applied the timezone-history migration; CI check results for the `analytics-module` head (the API returned no check runs); provider settlement data for revenue reconciliation; the share of paid invoices in any future environment that lack exactly one qualifying attempt (legacy or repaired rows; none exist yet); query plans for any platform query; behaviour of the pool under concurrent school traffic; the effect of `rate-limit.middleware.ts` differences between branches.
 
 ### 10.4 Commands and tests **not** run
 
@@ -630,66 +630,82 @@ Not run: `npm install`/`ci`, `tsc`, the unit and database-backed test suites (in
 
 ### 10.6 Scope check
 
-The S0 evidence follow-up (section 11) is documentation only and changes this one file only. The paragraph below describes the original report PR.
+The S0 evidence gate and its pre-production correction (section 11) are documentation only and change this one file only. The paragraph below describes the original report PR.
 
 This PR adds one file, `docs/audit/analytics-r5.2-platform-preparation.md`. It changes no code, route, permission, role template, registry, entitlement, schema, migration, generated client, seed or test, does not register or grant `platform.analytics.view`, and does not touch R5.1 or PR #127.
 
 ---
 
-## 11. S0 evidence follow-up: production roles/members and data-volume baseline
+## 11. S0 evidence gate (revised for a pre-production system)
 
-**Scope.** Documentation and evidence only, per the S0 follow-up on Issue #130 (comment 7864692659). This section changes no code, route, permission, role template, grant, schema, migration, seed or deployment, and starts no implementation slice. The owner decisions D1–D16 are recorded on Issue #130 (comment 7864641105); this section does not restate or alter them.
+> **Owner clarification (Issue #130, comment 7865715321): SchoolOS is pre-production and has never been deployed.** There is no production environment to inspect. The production platform role/member inventory and production row counts are therefore **not applicable: they do not exist yet**. They are not "inaccessible", and their absence is not an outstanding operator-access task. **No production query was run, and none is required for this document.** This section replaces the earlier framing of the S0 follow-up (comment 7864692659) that recorded them as unavailable evidence the owner or operator had not supplied.
+
+**Scope.** Documentation and evidence only. This section changes no code, route, permission, role template, grant, schema, migration, seed or deployment, and starts no implementation slice. The owner decisions D1–D16 are recorded on Issue #130 (comment 7864641105) and are unchanged by this section; where this section differs from the earlier S0 wording, the clarification above governs.
 
 ### 11.1 Outcome
 
-| Evidence task | Result | Evidence class |
+| S0 item | Result | Environment class |
 |---|---|---|
-| D3: production platform role names, `grantsAll` assignments, member counts | **Not obtained. Unavailable.** | Unavailable evidence |
-| Volume baseline: `School`, `SubscriptionInvoice`, `AuditLog` row counts | **Not obtained. Unavailable.** | Unavailable evidence |
-| Whether an approved read-only production or staging path exists | **None accessible to this task** (11.2) | Repository facts, plus the result of the access check |
-| Exact read-only queries and metadata an operator should supply | Provided (11.5), **not executed anywhere** | Proposal |
+| Production platform role/member inventory | **Not applicable.** Production has never existed. | Production |
+| Production `School` / `SubscriptionInvoice` / `AuditLog` row counts | **Not applicable.** No production data exists. | Production |
+| Development/test evidence | **None obtained.** No usable non-production database was available to this task and none was inspected (11.2). | Development/test |
+| Staging evidence | **Unavailable.** No staging environment is known to exist or to be approved for read-only inspection. | Staging |
+| D3 | Reframed as a **pre-deployment authorization gate** (11.3). | n/a |
+| Data-volume baseline | Reframed as a **pre-launch capacity baseline**, **pending** (11.4). | n/a |
+| Proposed inventory and count queries | Provided (11.5), **proposed and not executed anywhere**. | n/a |
 
-No count, role assignment, member number or capacity statement in this report is derived from a real environment. Nothing was estimated or guessed.
+No count, role assignment, member number or capacity statement in this report comes from a real or test environment. Nothing was estimated or invented, and this report makes no claim about live users, data volume or capacity.
 
-### 11.2 Access determination
+### 11.2 Evidence by environment
 
-Checked on 2026-12-19 at about 09:39 UTC.
+| Environment | What this report contains | Limits |
+|---|---|---|
+| **Repository facts [Verified]** | Platform role/member models and enums, `grantsAll` behaviour, permission evaluation, `School` / `SubscriptionInvoice` / `AuditLog` model structure and soft-delete fields (sections 3, 5, 11.3, 11.4). All read from source at the SHAs in section 2. | Source reading only. No runtime behaviour is claimed. |
+| **Development/test** | **No database was inspected.** Repository artifacts exist but are not evidence of any database's contents: `docker-compose.yml` defines a local Postgres 15 and Redis service (a definition only; it was not started and holds no data in the repository); `API/scripts/seed-test-data.ts` is a script that creates local test data, including one platform role named "Local Test Platform Admin" with `grantsAll: true`, one platform member and a test school (it was read, not run). The committed `docs/backend/evidence/r0.6-sweep-load-test.json` (generated 2026-12-13 on `refactor/modules`; 40 sandbox schools, 2 vCPU / 7.8 GB; used in 4.5) is **synthetic** sweep evidence, not a real school population and not a measurement of the proposed aggregator. | There is no environment label, schema or migration version, or capture time to report, because no database was inspected. The seed is **not** evidence of what will exist in the deployment environment. |
+| **Staging** | None. | **Unavailable** unless an actual staging environment exists and the owner approves a read-only inspection of it. No such environment is named in the repository or on Issue #130. |
+| **Production** | None. | **Not applicable.** SchoolOS has never been deployed. |
 
-- **Approved path named by the request: none.** Issue #130 and the S0 follow-up name no environment, host, replica, read-only role or credential. The follow-up says to proceed only where approved read-only access is available and not to attempt to obtain credentials.
-- **Session environment [Verified by inspection].** No database-related environment variable (names matching database, postgres, `PG*`, prisma, staging or prod) is set in the working environment. A `psql` client binary is installed, but no connection target was configured for it. **No connection to any database was attempted.**
-- **GitHub token.** The request supplied a GitHub token for repository access. It is a source-control credential, not a database credential, and was used only for GitHub REST calls and git operations on this repository. It grants no database access and was not used to look for any.
-- **Repository.** No document, script or workflow in the repository at the inspected head names an approved read-only production or staging environment. `docs/GO_LIVE_CHECKLIST.md` says migrations are run first on "a copy of production data first (a staging database)", which shows that a staging copy is part of the intended practice. It gives no connection details and no evidence that such a copy exists or what it contains. That statement is a repository fact about intent, not an observation of any environment.
+**How the access check was made (2026-12-19, about 09:39 UTC).** No database-related environment variable (names matching database, postgres, `PG*`, prisma, staging or prod) was set in the task environment. A `psql` client binary is installed but no connection target was configured, and **no connection to any database was attempted**. The GitHub token supplied for this work is a source-control credential, not a database credential, and was used only for GitHub REST calls and git operations. `docs/GO_LIVE_CHECKLIST.md` describes running migrations on "a copy of production data first (a staging database)"; that is an intention for a future deployment, not evidence that such a database exists. If no usable non-production database is available, this report says so plainly rather than substituting counts.
 
-**Conclusion:** the evidence class for every figure in 11.3 and 11.4 is *Unavailable*. There are no production facts and no staging observations in this report.
+### 11.3 D3: pre-deployment authorization gate
 
-### 11.3 D3: production platform role and member inventory
+D3 is **not** a request to inspect production. It is a gate that must be passed **before `platform.analytics.view` is registered or synced in the environment intended for first deployment**:
 
-**Production or staging result: Unavailable.** Platform role names, `grantsAll` assignments and member counts were not read from any environment.
+1. **Inventory, in that environment:** the actual platform roles, their active/inactive state, which roles have `grantsAll`, active and inactive role assignments, and the affected member counts by member status.
+2. **Review the effective access impact**, including D2: revenue figures require **both** `platform.analytics.view` and `platform.subscriptions.view` (11.5, queries B and C).
+3. **No automatic grants, permission registration, registry sync or rollout** until the owner has reviewed the inventory and explicitly approved the access impact. Any grant is a separate owner decision.
 
-**Repository facts [Verified] that bear on the question**
+Repository role templates and local test seeds are **not** proof of what will exist in the deployment environment.
+
+**Repository facts [Verified] that bear on the gate**
 
 - Models (`API/prisma/public.prisma`): `PlatformRole` (`name` unique, `systemKey?`, `kind` enum `PlatformRoleKind { LOCKED, CUSTOM }`, `grantsAll`, `isActive`), `PlatformMember` (`userId` unique, `status` enum `MemberStatus { active, suspended, removed }`), `PlatformMemberRole` (`memberId`, `roleId`; composite key), `PlatformRolePermission` (`roleId`, `permissionKey`).
-- Effect of `grantsAll`: `Access.can(key)` in `API/src/foundation/access.service.ts` returns true when the realm matches and the actor's role set is `grantsAll` or holds the key (the expression `this.grantsAll || this.permissions.has(key)`), evaluated against the live registry (section 5.3). A newly registered key is therefore held by every member of a `grantsAll` role that is applied, with no grant step.
+- Effect of `grantsAll`: `Access.can(key)` in `API/src/foundation/access.service.ts` returns true when the realm matches and the actor's role set is `grantsAll` or holds the key (the expression `this.grantsAll || this.permissions.has(key)`), evaluated against the live registry (section 5.3). A newly registered key is therefore held by every member of an applied `grantsAll` role, with no grant step.
 - Platform effective access is resolved in `Access`'s `loadPlatform` (`API/src/foundation/access.service.ts`, about lines 220–240): the member must be `status = active`; roles with `isActive = false` are skipped; `grantsAll` is true if **any** applied role has it; explicit permissions are the union over applied roles; each platform permission is `ALL` scope. `PlatformRolePermission.permissionKey` references `PermissionDefinition.key`, so while `platform.analytics.view` is unregistered no role can explicitly hold it. Not verified at runtime, and the code path does not show any other gate (for example the state of the linked `User`) that could further restrict a session.
-- Repository role templates do not represent production assignments (section 5.1; D3). The only `grantsAll: true` platform role created in code is the local test seed `API/scripts/seed-test-data.ts` (`ROLE_NAME = "Local Test Platform Admin"`, `grantsAll: true`, lines about 35 and 133–134). There is no evidence in the repository whether that seed, or any equivalent production role, exists in production.
+- The only `grantsAll: true` platform role created in code is the local test seed (`API/scripts/seed-test-data.ts`, `ROLE_NAME = "Local Test Platform Admin"`, `grantsAll: true`, lines about 35 and 133–134). It is a local test artifact and says nothing about the first-deployment environment.
 
-**Implication for rollout and permission impact.** Because the inventory is missing, the number of production staff who would gain `platform.analytics.view` on registration day, and how many of them would also gain revenue access under D2 (which needs both `platform.analytics.view` and `platform.subscriptions.view`), **is unknown**. This report makes no claim that the impact is small, nil or acceptable. D3 therefore remains a closed gate: the key must not be registered, synced or released, and no grant may be made, until the operator evidence in 11.5 is supplied and the owner records a separate decision on any grants. This is consistent with the S0 authorization boundary on Issue #130 and with RK-05 and RK-20.
+**Implication.** Before deployment there are no live users to affect. What the gate prevents is first-deployment surprise: registering the key in an environment whose broad `grantsAll` roles would receive analytics and revenue access without any grant. How many people that would be cannot be determined now, because the first-deployment environment's platform roles have not been inventoried. This report makes no claim that the eventual impact is small, nil or acceptable.
 
-### 11.4 Data-volume baseline
+### 11.4 Pre-launch capacity baseline
 
-**Production or staging result: Unavailable.** The table records what is known and what was not captured. Entries are not estimates; "not captured" means no figure exists.
+The volume baseline is **pending** and is part of **pre-launch readiness**. There is no production population, and no representative non-production dataset was available or inspected. No estimate is offered.
 
-| Model (table, platform database) | Environment | Capture time | Count | Exact or estimate | Deleted / soft-deleted treatment to record |
-|---|---|---|---|---|---|
-| `School` | none accessible | not captured | not captured | n/a | `deletedAt` is the soft-delete marker (`API/prisma/public.prisma`, index `@@index([deletedAt])`); report total, non-deleted, and non-deleted by `status` (`pending`, `active`, `suspended`, `deactivated`), plus the D6 candidate population (non-deleted `active` + `suspended`) and how many of it are unprovisioned (`schemaProvisionedAt` or `schemaName` null) |
-| `SubscriptionInvoice` | none accessible | not captured | not captured | n/a | No soft-delete field; rows leave the "paid" population only through `status` (`open`, `paid`, `void`, `uncollectible`). Report counts by `status`, and the `createdAt` range |
-| `AuditLog` | none accessible | not captured | not captured | n/a | No soft-delete field. It is a single table in the platform (public) database with an optional `schoolId`; the tenant schema defines no `AuditLog` model, so one table covers this baseline. Report whether the figure is an exact count or a planner estimate, and the `createdAt` range |
+| Model (table, platform database) | Baseline status | What to record when it is taken | Deleted / soft-deleted treatment |
+|---|---|---|---|
+| `School` | **Pending** | Environment; whether data is synthetic or real; schema/migration version; capture time; counts by `status`, soft-deletion and provisioning; the D6 candidate population (non-deleted `active` + `suspended`) and how many are unprovisioned | `deletedAt` is the soft-delete marker (`API/prisma/public.prisma`, index `@@index([deletedAt])`). Report total, non-deleted, and non-deleted by `status` (`pending`, `active`, `suspended`, `deactivated`) |
+| `SubscriptionInvoice` | **Pending** | As above; counts by `status` and the `createdAt` range | No soft-delete field. Rows leave the "paid" population only through `status` (`open`, `paid`, `void`, `uncollectible`) |
+| `AuditLog` | **Pending** | As above; exact count or planner estimate, and the `createdAt` range | No soft-delete field. A single table in the platform (public) database with an optional `schoolId`; the tenant schema defines no `AuditLog` model, so one table covers this baseline |
 
-**Implication.** There is no production anchor for the D15 target school count, for the cost of the platform-owned queries (RK-15), or for index decisions. Section 4.5's statement stands unchanged: no capacity claim is made. The S2 measurement harness will have to take its target population from the owner, not from this report (RK-16, RK-21).
+**Rules for the baseline**
 
-### 11.5 Evidence request for the owner/operator
+- Use approved development or staging data **only where it is representative and available**.
+- **Label synthetic or test data clearly** and never present it as a real school population.
+- If no representative dataset exists, the baseline stays **pending**, and taking the baseline and running the load test are explicit pre-launch readiness steps. Do not substitute invented estimates.
+- The D15 acceptance thresholds (8.4) are validated later by the S2 measurement harness. The "agreed target population" for that test is an owner-chosen planning figure, not a measured one. Until a representative dataset exists, platform-query cost (RK-15), index decisions and the D15 population remain unsized, and section 4.5's statement stands: no capacity claim is made.
 
-Please supply the results below from an environment the owner approves, and state which environment it is. Everything requested is **aggregate-only**: no names, emails, user ids, member ids, school ids or row data. Run each statement in a read-only transaction against the platform (public) database. A statement timeout is shown so a slow query cannot hold the database; if it times out, report that rather than retrying without a limit.
+### 11.5 Proposed pre-deployment inventory and baseline queries
+
+These are **proposed operator queries**. They are **not executed queries, and they are not verified results of any environment.** They are for the owner or whoever prepares the first-deployment environment, to run **only against an approved environment** (an approved non-production copy, or the first-deployment environment before launch) through an approved **read-only** path. Nothing here may be run against any environment without that approval. Everything requested is **aggregate-only**: no names, emails, user ids, member ids, school ids or row data. Each statement is run in a read-only transaction against the platform (public) database, with a statement timeout so a slow query cannot hold the database; if one times out, report that rather than retrying without a limit.
 
 The SQL below is **proposed and has not been executed against any database**; it was written from the Prisma models in 11.3 and 11.4 and should be checked by whoever runs it. Table names are the Prisma model names because the models have no `@@map`; add a schema qualifier if the platform database does not use the default schema.
 
@@ -739,7 +755,8 @@ FROM "School" GROUP BY 1, 2, 3 ORDER BY 1, 2, 3;
 SELECT "status", COUNT(*) AS invoices, MIN("createdAt") AS first_created, MAX("createdAt") AS last_created
 FROM "SubscriptionInvoice" GROUP BY 1 ORDER BY 1;
 
--- F. Volume: AuditLog. F1 is exact (run on staging, or in a low-traffic window on production if the owner approves); F2 is a planner estimate and cheap.
+-- F. Volume: AuditLog. F1 is exact; F2 is a planner estimate and cheap. Run only on an approved non-production copy or on the
+--    first-deployment environment before launch, as a read-only session.
 SELECT COUNT(*) AS audit_rows, MIN("createdAt") AS first_created, MAX("createdAt") AS last_created FROM "AuditLog";
 SELECT reltuples::bigint AS estimated_audit_rows FROM pg_class WHERE oid = to_regclass('"AuditLog"');
 
@@ -750,25 +767,27 @@ COMMIT;
 
 - **B** is the *potential `grantsAll` exposure count*. Its filters (active member, active role, `grantsAll`) mirror `loadPlatform`, so, if the code path in 11.3 is accurate, every member it counts would hold every newly registered platform key, including `platform.analytics.view` and the existing `platform.subscriptions.view`, on registration day with no grant.
 - **C** is only the *existing explicit subscription-permission inventory*. It says who can already see subscription data by explicit role permission. It is **not** a count of actual or new revenue-access holders, because D2 requires both keys and the analytics key is unregistered (no member can hold it explicitly).
-- **Combined D2 effective-access count: unavailable.** It was not obtained and no query here claims to produce a confirmed figure. Under the repository facts in 11.3, and only before any grant of the analytics key, the set that would hold both keys is the set B counts (a member reaches both keys only through `grantsAll`, because the analytics key cannot be held explicitly). That is a code-derived expectation, not a measured result. It would stop being true after any grant of `platform.analytics.view`, and it does not account for restrictions outside the role/member tables (for example the state of the linked `User`, which `loadPlatform` does not examine). The confirmed combined figure therefore needs production data plus owner/operator review of B's result and of those other gates.
+- **Combined D2 effective-access count: not yet determinable.** It has not been obtained, because the first-deployment environment has not been inventoried (11.3), and no query here claims to produce a confirmed figure. Under the repository facts in 11.3, and only before any grant of the analytics key, the set that would hold both keys is the set B counts (a member reaches both keys only through `grantsAll`, because the analytics key cannot be held explicitly). That is a code-derived expectation, not a measured result. It would stop being true after any grant of `platform.analytics.view`, and it does not account for restrictions outside the role/member tables (for example the state of the linked `User`, which `loadPlatform` does not examine). The confirmed combined figure therefore needs the first-deployment inventory plus owner review of B's result and of those other gates.
 
-Please also record with the results: the environment (production, staging, copy of production) and, for a copy, the date it was taken; the capture time and timezone; the database role used and that it is read-only; whether each count is exact (A–E, F1) or an estimate (F2); and the schema-version or migration head of the database. If the environment is a copy, the figures describe that copy, not production, and should be labelled that way in the evidence matrix.
+Please also record with any results: the environment class (development, test, staging, or the first-deployment pre-launch environment) and whether its data is synthetic or real; the capture time and timezone; the database role used and that it is read-only; whether each count is exact (A–E, F1) or an estimate (F2); and the schema-version or migration head of the database. Results from a development or test copy describe that copy only and are labelled that way in the evidence matrix; they do not stand in for the first-deployment environment.
 
-### 11.6 Evidence matrix additions
+### 11.6 Evidence matrix (by environment)
 
-| Class | Items from this follow-up |
+| Class | Items |
 |---|---|
-| Production facts | **None.** |
-| Staging observations | **None.** |
-| Repository facts [Verified] | Platform role/member models and enums, the `grantsAll` evaluation, the local-only `grantsAll` seed role, `School`/`SubscriptionInvoice`/`AuditLog` models and their soft-delete fields (11.3, 11.4); no approved read-only environment is named anywhere in the repository (11.2); `GO_LIVE_CHECKLIST.md` expects a staging copy of production data (11.2). |
-| Unavailable evidence | Production platform roles, `grantsAll` assignments and member counts (D3); current `School`, `SubscriptionInvoice` and `AuditLog` row counts and date ranges; any staging data; whether a staging copy exists. |
-| Proposals | The read-only queries and metadata list in 11.5, not executed. B is a potential-exposure count and C an existing-permission inventory; neither is a confirmed D2 effective-access count, which is unavailable. |
-| Commands and tests not run | Every query in 11.5; any connection to any database; `npm` install/test/typecheck, `prisma` commands, `npm run check:db-budget`, and `npm run load:sweep` (as in 10.4). No load test or tenant fan-out was run against any environment. |
-| What was run | `git fetch`, `git show`, `git grep` and file reads on the repository; read-only GitHub REST calls for Issue #130 and its comments and for the pull-request and branch lists; an inspection of environment-variable **names** (not values) and of installed client binaries. |
+| Repository facts [Verified] | Platform role/member models and enums, the `grantsAll` evaluation and `loadPlatform` resolution, the local-only `grantsAll` seed role, `School` / `SubscriptionInvoice` / `AuditLog` models and soft-delete fields (11.3, 11.4); no staging environment is named anywhere in the repository (11.2); `GO_LIVE_CHECKLIST.md` describes a future staging copy of production data (11.2). |
+| Development/test evidence | **None inspected.** Existing artifacts: `docker-compose.yml` (a definition), the seed script (read, not run) and the committed synthetic sweep load-test JSON (used in 4.5, labelled synthetic). No schema/migration version or capture time applies because no database was inspected. |
+| Staging evidence | **Unavailable.** No staging environment known to exist or approved for read-only inspection. |
+| Production evidence | **Not applicable.** SchoolOS has never been deployed. No production query was run or is required. |
+| Pending (pre-launch / pre-deployment) | First-deployment platform role/member inventory and D2 effective-access review (D3 gate, 11.3); pre-launch capacity baseline and D15 load test on representative data (11.4). |
+| Proposals | The read-only queries and metadata list in 11.5, not executed. B is a potential-exposure count and C an existing-permission inventory; neither is a confirmed D2 effective-access count. |
+| Commands and tests not run | Every query in 11.5; any connection to any database; `npm` install/test/typecheck, `prisma` commands, `npm run check:db-budget` and `npm run load:sweep` (as in 10.4). No load test or tenant fan-out was run against any environment. |
+| What was run | `git fetch`, `git show`, `git grep` and file reads on the repository; read-only GitHub REST calls for Issue #130 and its comments and for pull-request and branch information; an inspection of environment-variable **names** (not values) and of installed client binaries. |
 
 ### 11.7 Risk and rollout implications
 
-1. **Permission impact is unknown, not low.** RK-05 stays High and is now paired with RK-20. Registration of `platform.analytics.view`, any `sync:registries` run that adds it, and any grant stay blocked on 11.5 plus a separate owner decision (D3; Issue #130 authorization boundary).
-2. **Revenue exposure follows the same unknown, and 11.5 does not measure it directly.** D2 requires both `platform.analytics.view` and `platform.subscriptions.view`. Query B gives the potential `grantsAll` exposure count (members who would hold both keys on registration through `grantsAll`, per the code reading in 11.3). Query C is only the existing explicit subscription-permission inventory and is not a count of revenue-access holders. The confirmed combined D2 effective-access count remains unavailable and needs owner/operator review.
-3. **Capacity and index questions are unanswered.** RK-15, RK-16 and RK-21 stand. The D15 thresholds are validated later by the S2 harness; nothing here changes them.
-4. **No change to the design.** None of the section 1–10 conclusions depend on the missing figures. They change what may be released and when, not what is proposed.
+1. **Permission impact is unassessed until the pre-deployment inventory is taken.** RK-05 and RK-20 are reframed accordingly. Registering or syncing `platform.analytics.view`, any grant, and any rollout stay blocked until the owner has reviewed the first-deployment inventory and explicitly approved the access impact (D3; Issue #130 authorization boundary).
+2. **Revenue exposure follows the same gate.** D2 requires both `platform.analytics.view` and `platform.subscriptions.view`. Query B gives the potential `grantsAll` exposure count (members who would hold both keys at registration through `grantsAll`, per the code reading in 11.3). Query C is only the existing explicit subscription-permission inventory and is not a count of revenue-access holders. The combined D2 effective-access count is determined in the pre-deployment review, not here.
+3. **Capacity and index questions are a pre-launch readiness item.** RK-15, RK-16 and RK-21 stand until a representative dataset exists. The D15 thresholds are validated later by the S2 harness; nothing here changes them.
+4. **No change to the design.** None of the section 1–10 conclusions or the owner decisions D1–D16 depend on production data. They change what must be done before first deployment and launch, not what is proposed.
+5. **No unsupported claims.** This report makes no statement about live users, real data volume, capacity or production readiness.
