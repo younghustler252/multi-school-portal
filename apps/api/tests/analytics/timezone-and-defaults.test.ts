@@ -99,10 +99,15 @@ describe("registries", () => {
     it("the permission registry is still valid with the analytics keys", () => {
         assert.deepEqual(validatePermissionRegistry(), []);
     });
-    it("analytics permissions: finance is school-wide only; the platform key is deliberately not registered yet (R-07)", () => {
+    it("analytics permissions: finance is school-wide only; platform.analytics.view is registered in code (R5.2.1 / S1: PLATFORM realm, ALL, STAFF, sensitive)", () => {
         assert.deepEqual(permissionByKey("analytics.finance.view")!.scopes, ["ALL"]);
         assert.equal(permissionByKey("analytics.finance.view")!.isSensitive, true);
-        assert.equal(permissionByKey("platform.analytics.view"), undefined);
+        const platform = permissionByKey("platform.analytics.view")!;
+        assert.ok(platform);
+        assert.equal(platform.realm, "PLATFORM");
+        assert.deepEqual([...platform.scopes], ["ALL"]);
+        assert.deepEqual([...platform.personas], ["STAFF"]);
+        assert.equal(platform.isSensitive, true);
         assert.ok(permissionByKey("analytics.view")!.scopes.includes("ASSIGNED"));
     });
     it("every analytics feature key is registered and its dependencies exist", () => {

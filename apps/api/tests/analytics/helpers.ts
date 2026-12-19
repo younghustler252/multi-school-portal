@@ -31,3 +31,7 @@ export const PREMIUM_PLAN: Record<string, Row> = { ...FULL_BOOLS, "analytics.loo
 export const FREE_PLAN: Record<string, Row> = { "modules.attendance": { bool: true } };
 
 export const ms = (iso: string): number => Date.parse(iso);
+
+/** A PLATFORM-realm staff Access (admin host) holding the given permissions (key -> scope). `grantsAll` models a platform role with grantsAll. */
+export const platformStaff = (perms: Record<string, Scope>, grantsAll = false): Access =>
+    new Access("platform", "user-p", "pm1", null, null, new Set(), grantsAll, new Map(Object.entries(perms)) as never, new Set());
