@@ -234,12 +234,17 @@ Registering the key and syncing registries immediately gives it to **every activ
 - **Existing tests that assert the key is absent and must be deliberately changed in R5.2.1** (they are guards, not bugs): `API/tests/analytics/timezone-and-defaults.test.ts:105` (`permissionByKey("platform.analytics.view")` is undefined) and `API/tests/analytics/capabilities.http.test.ts:190` ("platform analytics (Stage 4) does not exist: no route answers for it").
 - A platform HTTP test per route: no token → 401, school token → 403/tenant mismatch, platform member without the key → 403, with the key → 200, with the key but without `platform.subscriptions.view` on `/subscriptions` → 403, inactive `PlatformMember` → `MEMBERSHIP_INACTIVE`.
 
-### 5.5 Unresolved owner decisions (authorization)
+### 5.5 Authorization decision status
 
-- **D1** Key name, `ALL`-only scope and whether it is `isSensitive` (R-07 in the R5.1 documents; also the open question in PR #109).
-- **D2** Revenue/billing figures require `platform.subscriptions.view` in addition (recommended) or a separate `platform.analytics.revenue.view` key.
-- **D3** Audit of production `grantsAll` platform roles before registering (5.3).
-- **D8** Whether platform analytics reads are audit-logged (8.5).
+Status as of the owner decisions D1–D16 recorded on Issue #130 (comment 7864641105) and the owner review of this PR (comment 7865386579). Settled decisions are listed for traceability; they are **not** implemented, and no permission is registered or granted by this document.
+
+| Item | Status | Detail |
+|---|---|---|
+| **D1** key, scope, audience | **Settled** | Exact key `platform.analytics.view`, scope `ALL`, available to platform `STAFF` only; enforced server-side; not exposed to school-realm roles. The owner directs that analytics be treated as sensitive platform operational/financial information. |
+| **D1** registry `isSensitive` flag (R-07 in the R5.1 documents; also the open question in PR #109) | **Open** | The decision text does not state whether the registered `PermissionDefinition` is flagged `isSensitive`. It is to be answered by the owner before S1 registers the key. |
+| **D2** revenue gating | **Settled** | Revenue metrics additionally require `platform.subscriptions.view`; both permissions must be present; the analytics permission alone must not disclose revenue. A separate `platform.analytics.revenue.view` key is not adopted. |
+| **D8** audit of analytics reads | **Settled** | One audit event per tenant fan-out request and one revenue-sensitive read event per revenue request, with actor, request/correlation id, metric family, effective period/timezone, coverage outcome and timestamp; no tenant-level personal data or returned row data in the event (8.5). |
+| **D3** production `grantsAll` inventory (5.3) | **Open: evidence and rollout gate, not a design choice** | The owner settled the approach: inventory actual production `grantsAll` platform roles and members before registration or rollout, no automatic grants, an explicit impact report, and a separate owner decision on any grants. The inventory itself is **unavailable** (no approved read-only environment was accessible; 11.3). Registration, sync and release stay blocked until the operator evidence in 11.5 is supplied and the owner records a separate grant decision. |
 
 ---
 
@@ -489,10 +494,19 @@ Cross-check (no fan-out needed): `candidateSchools` must equal `P-2.active + P-2
 | Eligible schools exist and all failed | HTTP 503, no partial body |
 | Candidates exist but none eligible | 200, `complete: false`, `total: null` |
 
-### 8.4 Synchronous fan-out versus a read model **[Proposal; the decision needs measurement]**
+### 8.4 Synchronous fan-out versus a read model **[Thresholds decided by the owner (D15); measurement pending]**
 
 - **Viable now with caveats:** platform-owned metrics (no fan-out). They need no design risk beyond indexes on `School.createdAt` (none exists today: indexes are `status`, `(status, activatedAt)`, `deletedAt`) and on `SubscriptionInvoice.paidAt`/`issuedAt` (existing invoice indexes are `(schoolId, createdAt)`, `(subscriptionId, status)`, `(status, dueDate)`, `(status, nextAttemptAt)`). Whether sequential scans are acceptable at current row counts is **[Unavailable]**: no row counts or `EXPLAIN` exist for these queries. **Adding indexes is a schema change and out of scope here**; it is a recorded dependency (S3 below).
-- **Synchronous tenant fan-out is acceptable only if measurement says so.** Evidence today: 40 sandbox schools, sweep-style work, no API contention (4.5). The gate to pass before enabling `include=tenant` in production: measure, in a production-like environment with representative schema count and concurrent school traffic, **p95 and max end-to-end latency**, **peak `capacityWaiters`**, **peak `connections.active` against `worstCase`**, **school-user error rate during the fan-out**, and **behaviour with one stuck school**. Pass criteria are an owner decision (D15).
+- **Synchronous tenant fan-out is acceptable only if measurement says so.** The pass criteria are **decided (D15, Issue #130 comment 7864641105)** and are stated below. Evidence today: 40 sandbox schools, sweep-style work, no API contention (4.5). The gate to pass before enabling `include=tenant` in production: measure, in a production-like environment with representative schema count and concurrent school traffic, **p95 and max end-to-end latency**, **peak `capacityWaiters`**, **peak `connections.active` against `worstCase`**, **school-user error rate during the fan-out**, and **behaviour with one stuck school**.
+  - **D15 acceptance thresholds (owner-approved; initial acceptance thresholds, not claims about current capacity).** Synchronous fan-out is acceptable only if a **representative, repeatable load test at the agreed target population** shows **all** of the following:
+    1. **p95 response latency ≤ 3 seconds and p99 ≤ 5 seconds** for the analytics aggregation path.
+    2. **No request exceeds the configured hard deadline.**
+    3. **`capacityWaiters` remains 0 at steady state and does not grow over the run.**
+    4. **Aggregator-attributable school-request error-rate increase ≤ 0.1 percentage points versus the control run.**
+    5. **Coverage and timeout semantics remain correct under saturation** (7.3 and 8.3: partial results, `total: null` when incomplete, no mislabelled completeness).
+  - **Required reporting with the result:** the tested school count, tenant database row sizes, concurrency, pool settings, hardware/runtime, and confidence limits.
+  - **If the test cannot meet the thresholds:** do not ship synchronous tenant metrics; propose the S6 aggregate/read-model design for a separate review (next bullet).
+  - **Still not set by this report:** the "agreed target population" (the school count to test at) has no production anchor because the volume baseline is unavailable (11.4, RK-21); it must be agreed with the owner before the S2 harness is run. The thresholds are validated by the S2 measurement harness before S5 is eligible; nothing in this report has been measured against them.
 - **If it fails the gate:** a refreshed aggregate. Options for the owner: (1) a sweep (the `refactor/modules` framework suits this: checkpointed, bounded, retry-safe) writes per-school counts into a new platform-owned table, and the endpoint reads it with `asOf` and an explicit staleness field; (2) a pre-computed snapshot per period. Both need a **schema change and a new job**, so they are separate, separately approved work and not part of this task. The response contract (7.3) already has room for `asOf` per metric.
 - **Cache/freshness:** no cache is proposed for the first release. A cache is only justified by measured load and a stated tolerance for staleness; neither exists.
 
@@ -565,6 +579,8 @@ S0 owner decisions & baseline ──┬─► S1 authorization foundation ──
 
 ### 9.3 Consolidated owner decisions
 
+> **Status note.** The owner recorded D1–D16 on Issue #130 (comment 7864641105). The "Recommendation" column below is this report's original recommendation, retained for traceability, except **D15**, whose row now states the owner-approved thresholds exactly. For the current status of the authorization decisions see 5.5. The recorded owner decisions govern wherever this table differs from them. Recording a decision does not authorize implementation, registration or grants.
+
 | ID | Decision | Recommendation |
 |---|---|---|
 | D1 | Key name, scope, sensitivity of `platform.analytics.view` | `ALL`, STAFF only; sensitivity per owner |
@@ -581,7 +597,7 @@ S0 owner decisions & baseline ──┬─► S1 authorization foundation ──
 | D12 | Login-accounts permission and founding-membership timestamp | keep membership-creation flow deferred |
 | D13 | Remediate existing `/platform/subscriptions/stats` (released schools included, list-price MRR, `mrrKobo` naming on cash trend) | separate issue; do not copy |
 | D14 | Statement-timeout mechanism | database-side, verified against the adapter before use |
-| D15 | Pass criteria for synchronous fan-out | owner to set latency, `capacityWaiters`, error-rate thresholds |
+| D15 | Pass criteria for synchronous fan-out | **Decided by the owner:** at the agreed target population, a representative, repeatable load test must show p95 ≤ 3 s and p99 ≤ 5 s for the aggregation path; no request over the configured hard deadline; `capacityWaiters` 0 at steady state and not growing; aggregator-attributable school-request error-rate increase ≤ 0.1 percentage points versus the control run; coverage/timeout semantics correct under saturation. Report school count, tenant DB row sizes, concurrency, pool settings, hardware/runtime and confidence limits. If not met, do not ship synchronous tenant metrics; propose S6 for separate review (8.4) |
 | D16 | Platform-created schools in verification/registration figures | label limitation; snapshot only |
 
 ---
