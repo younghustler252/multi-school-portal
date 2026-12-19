@@ -57,7 +57,10 @@ class Base {
         const loansByStaff = new Map<string, LoanDue[]>();
         for (const l of await d.loanRepository.dueFor([...current.keys()], run.periodYear, run.periodMonth)) loansByStaff.set(l.staffId, [...(loansByStaff.get(l.staffId) ?? []), l]);
 
-        const sig = (ls: { kind: string; componentId: string | null; loanId: string | null; amountKobo: bigint }[]) => ls.map(l => `${l.kind}|${l.componentId ?? ""}|${l.loanId ?? ""}|${l.amountKobo}`).sort().join(";");
+        // Everything that decides what a line posts: the line's kind, component, loan, type (earning / deduction / employer contribution), amount and BOTH posting accounts
+        // (accrualLines books the approved accrual to the stored line's accounts, so a component whose accounts changed after the calculation must not be approved from the old ones).
+        type SigLine = { kind: string; componentId: string | null; loanId: string | null; type: string; amountKobo: bigint; expenseAccountId: string | null; liabilityAccountId: string | null };
+        const sig = (ls: SigLine[]) => ls.map(l => `${l.kind}|${l.componentId ?? ""}|${l.loanId ?? ""}|${l.type}|${l.amountKobo}|${l.expenseAccountId ?? ""}|${l.liabilityAccountId ?? ""}`).sort().join(";");
         const slips = new Map(run.payslips.map(p => [p.staffId, p]));
         const changes: { staffId: string; reason: string }[] = [];
         for (const sid of slips.keys()) if (!current.has(sid)) changes.push({ staffId: sid, reason: "NO_LONGER_PAID" });
