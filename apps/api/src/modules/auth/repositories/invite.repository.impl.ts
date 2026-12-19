@@ -115,7 +115,12 @@ export class InviteRepositoryImpl implements IInviteRepository {
     }
 
     // Phase-boundary renewal / safe-start check for P3. A single statement so check and extension cannot interleave.
-    async renewLeaseForTenantStep(id: string, claimToken: string, acceptedUserId: string, minRemainingSeconds: number, leaseSeconds: number): Promise<Date | null> {
+    renewLeaseForTenantStep(id: string, claimToken: string, acceptedUserId: string, minRemainingSeconds: number, leaseSeconds: number): Promise<Date | null> {
+        return this.renewLeaseAtBoundary(id, claimToken, acceptedUserId, minRemainingSeconds, leaseSeconds);
+    }
+
+    // The one statement behind every phase-boundary renewal (before P3 and before P4): same fence, same database clock.
+    async renewLeaseAtBoundary(id: string, claimToken: string, acceptedUserId: string, minRemainingSeconds: number, leaseSeconds: number): Promise<Date | null> {
         if (!Number.isInteger(leaseSeconds) || leaseSeconds < 1 || leaseSeconds > 3600) throw new RangeError("leaseSeconds must be an integer from 1 to 3600");
         if (!Number.isInteger(minRemainingSeconds) || minRemainingSeconds < 0 || minRemainingSeconds > leaseSeconds) {
             throw new RangeError("minRemainingSeconds must be an integer from 0 up to leaseSeconds (a renewed lease must itself satisfy the safe-start rule)");
