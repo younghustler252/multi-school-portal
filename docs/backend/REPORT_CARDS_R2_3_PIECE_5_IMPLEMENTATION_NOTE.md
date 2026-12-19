@@ -58,7 +58,7 @@ Effective reviewer: the claim action in force on the open revision (the claim no
 ## 5. Query behaviour
 
 - Overview: term lookups, one class listing in scope, one fingerprint-candidate read, `counts` (one statement), branch and staff name reads, plus per-class source fingerprints.
-- Queue: the same prefix plus one `rows` statement (LIMIT/OFFSET, total by window count). Page size does not change the number of statements (tested).
+- Queue: the same prefix plus one `rows` statement (LIMIT/OFFSET; the total is counted over the filtered CTE independently of the page window, so an out-of-range page returns no rows and still reports the real total). Page size does not change the number of statements (tested).
 - Stage, claim, approval, missing-subject and expected-student logic are one CTE, so counts and rows cannot drift apart.
 - Known cost: `stale_source` needs the class's current fingerprint, so there are two reads per class that has an open card in scope for the term (batches of 5). This is O(classes), not O(cards). It is the only part not in SQL, because the staleness rule is not expressible there.
 
@@ -66,9 +66,23 @@ Effective reviewer: the claim action in force on the open revision (the claim no
 
 `tests/report-cards/desk.http.db.test.ts` (real middleware and tenant schema over HTTP, 12 tests): exact counts for ALL; status and attention filters equal overview counts; stable sort and pagination, validation errors; combined filters; ALL, BRANCH and ASSIGNED counts and rows; fail-closed 404s for out-of-scope, unknown and cross-tenant ids; BRANCH review grant gets no workspace, no reviewer data, no review or release; reviewer filter after reassignment; workspace payload for under_review, approved, stale, incomplete and returned cards; family privacy; current versus released history after an amendment; no N+1.
 
-## 7. Verification (local, disposable PG16 and Redis, TZ=UTC; CI NOT RUN)
+## 7. Verification
 
-From `apps/api` with the test env exported: `npm test` 2627 tests, 2627 pass, 0 fail; `npx tsc --noEmit -p .` exit 0; `npm run check:db-budget` see the completion report on Issue #132. Web checks not run (no shared contract or web file changed). Prisma generate and validate are BLOCKED (schema engine download HTTP 403); there is no `tenant.prisma` and no migration change in this piece. Migration drift unverified. The R0.2 fail-closed tenant migration gate remains unproven.
+**Local evidence** (developer machine, disposable PG16 and Redis, TZ=UTC), on head `1b2d512`:
+- `npm test` (apps/api): 2627 tests, 2627 pass, 0 fail. The Desk file `desk.http.db.test.ts` passes 12 of 12, including the out-of-range page assertions.
+- `npx tsc --noEmit -p .`: exit 0.
+- `npm run check:db-budget`: committed 448, headroom 24, satisfied.
+- Web checks: not run locally (no shared contract or web file changed).
+- Local `prisma generate` and `prisma validate`: BLOCKED (the schema engine download returned HTTP 403), so neither ran locally.
+
+**GitHub CI evidence** (workflow `CI`, run #528, `pull_request` on PR #135, head `1b2d51288201de80aff42131908b8c030bf3c43a`): completed, success.
+- `api`: success. Steps: Verify disposable PostgreSQL test database is configured; Generate Prisma clients; Committed Prisma clients are up to date; Apply public database migrations; API typecheck; Deployment connection budget; API tests (including PostgreSQL-backed suites).
+- `web`: success (tests, typecheck, lint, build).
+- `audit`: success (`npm audit --omit=dev --audit-level=high`).
+- GitGuardian Security Checks: success.
+The earlier head `8457ac4` was also green in CI.
+
+**Prisma and migrations:** CI generated the Prisma clients and confirmed the committed clients are up to date, so client generation is verified in CI (it was blocked only locally). There is no `tenant.prisma` and no migration change in this piece. `prisma validate` was not run anywhere, and migration drift was not checked, so both remain unverified. The CI step applies the public migrations only. The R0.2 fail-closed tenant migration gate remains unproven. No live tenant migration was run.
 
 ## 8. Findings and limitations
 
