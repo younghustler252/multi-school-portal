@@ -3,6 +3,7 @@ import { AppError, NotFoundError, ForbiddenError } from "../../../shared/errors/
 /* Report card errors. Codes are stable; the frontend switches on them. */
 export const reportCardErrors = {
     notFound:         () => new NotFoundError("Report card"),
+    filterNotFound:   (what: string) => new NotFoundError(what),
     classNotFound:    () => new NotFoundError("Class"),
     termNotFound:     () => new AppError("There is no current term. Pick a term", 409, true, "REPORT_CARDS_NO_TERM"),
     cannotSee:        () => new ForbiddenError("You cannot see this class"),

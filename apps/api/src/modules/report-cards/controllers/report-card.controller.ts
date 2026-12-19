@@ -5,9 +5,10 @@ import { UpdateRemarksUseCase } from "../usecases/update-remarks.usecase";
 import { PublishReportCardsUseCase, UnpublishReportCardsUseCase } from "../usecases/publish-report-cards.usecases";
 import { ReportCardPdfUseCase, ReportCardPreviewUseCase, ListTemplatesUseCase, TemplatePreviewUseCase, ClassPdfUseCase, ClassPdfStatusUseCase } from "../usecases/report-card-render.usecases";
 import { ClaimReviewUseCase, ApproveReviewUseCase, ReturnReviewUseCase, ReturnApprovedReviewUseCase, ReassignReviewUseCase, SubmitReviewUseCase, CorrectReviewUseCase, RecallReviewUseCase, ClarifyReviewUseCase, ListClarificationsUseCase } from "../usecases/review-actions.usecases";
+import { DeskOverviewUseCase, DeskQueueUseCase, ReviewWorkspaceUseCase } from "../usecases/desk.usecases";
 import { sendSuccess } from "../../../shared/utils/api-response";
 import { getAccess } from "../../../infrastructure/middleware/rbac.middleware";
-import { CardParams, TemplateQuery, ListCardsQuery, OverviewQuery, GenerateDto, RemarksDto, PublishDto, UnpublishDto, ClassPdfQuery, ClassPdfJobParams, ReviewReturnDto, ReassignReviewDto, ReviewActionDto, ClarifyReviewDto } from "../dtos/report-card.dto";
+import { CardParams, TemplateQuery, ListCardsQuery, OverviewQuery, GenerateDto, RemarksDto, PublishDto, UnpublishDto, ClassPdfQuery, ClassPdfJobParams, ReviewReturnDto, ReassignReviewDto, ReviewActionDto, DeskOverviewQuery, DeskQueueQuery, ClarifyReviewDto } from "../dtos/report-card.dto";
 import { reportCardErrors } from "../domain/report-cards.errors";
 
 interface Dependencies {
@@ -20,6 +21,7 @@ interface Dependencies {
     returnApprovedReviewUseCase: ReturnApprovedReviewUseCase; reassignReviewUseCase: ReassignReviewUseCase;
     submitReviewUseCase: SubmitReviewUseCase; correctReviewUseCase: CorrectReviewUseCase; recallReviewUseCase: RecallReviewUseCase;
     clarifyReviewUseCase: ClarifyReviewUseCase; listClarificationsUseCase: ListClarificationsUseCase;
+    deskOverviewUseCase: DeskOverviewUseCase; deskQueueUseCase: DeskQueueUseCase; reviewWorkspaceUseCase: ReviewWorkspaceUseCase;
 }
 
 /* REPORT CARD CONTROLLER (school realm). The acting person comes ONLY from the verified session, never the body. */
@@ -33,6 +35,15 @@ export class ReportCardController {
 
     list = async (req: Request, res: Response, next: NextFunction) => {
         try { const r = await this.d.listReportCardsUseCase.execute(ListCardsQuery.parse(req.query), getAccess(req)); res.status(200).json({ success: true, message: "Report cards retrieved successfully", data: r.data, meta: r.meta }); } catch (e) { next(e); }
+    };
+    deskOverview = async (req: Request, res: Response, next: NextFunction) => {
+        try { sendSuccess(res, await this.d.deskOverviewUseCase.execute(DeskOverviewQuery.parse(req.query), getAccess(req)), "Report cards desk overview retrieved successfully"); } catch (e) { next(e); }
+    };
+    deskQueue = async (req: Request, res: Response, next: NextFunction) => {
+        try { const r = await this.d.deskQueueUseCase.execute(DeskQueueQuery.parse(req.query), getAccess(req)); res.status(200).json({ success: true, message: "Report cards desk queue retrieved successfully", data: r.data, meta: r.meta }); } catch (e) { next(e); }
+    };
+    reviewWorkspace = async (req: Request, res: Response, next: NextFunction) => {
+        try { sendSuccess(res, await this.d.reviewWorkspaceUseCase.execute(idOf(req), getAccess(req)), "Review workspace retrieved successfully"); } catch (e) { next(e); }
     };
     overview = async (req: Request, res: Response, next: NextFunction) => {
         try { sendSuccess(res, await this.d.classOverviewUseCase.execute(OverviewQuery.parse(req.query), getAccess(req)), "Class report card overview retrieved successfully"); } catch (e) { next(e); }
