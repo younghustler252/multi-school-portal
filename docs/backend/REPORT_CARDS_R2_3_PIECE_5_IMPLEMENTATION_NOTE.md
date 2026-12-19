@@ -16,7 +16,7 @@ Queue response: `{ data: [...], meta }` with the standard pagination meta. Row: 
 
 Overview response: `term`, `scope`, `counts {total, byStage, readyForPublication, attention}`, `filterOptions {branches, classes, teachers, reviewers?}`, `can {review, reassign, publish}`. Counts ignore `status` and `attention` (they are the breakdown) and honour term, branch, class, teacher and reviewer.
 
-Sort order is stable: class name, student last name, student first name, then card id (or student id for expected rows). Pagination is LIMIT/OFFSET over that order; the total comes from the same statement.
+Sort order is stable: class name, student last name, student first name, then card id (or student id for expected rows). Pagination is LIMIT/OFFSET over that order. The total is counted over the filtered set independently of the page window, so an out-of-range page returns no rows and still reports the real total.
 
 ## 2. Stage and indicator definitions (exact)
 

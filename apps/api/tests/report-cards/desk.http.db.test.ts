@@ -196,7 +196,13 @@ describe("report cards desk and review workspace over HTTP (real middleware, rea
 		assert.equal(new Set(seen).size, 14);
 		const names = (await queue("admin")).data.map((r: any) => r.class?.name ?? "");
 		assert.deepEqual(names, [...names].sort(), "ordered by class name, then student name");
-		assert.equal((await queue("admin", { limit: 4, page: 9 })).data.length, 0);
+		const beyond = await queue("admin", { limit: 4, page: 9 });
+		assert.equal(beyond.data.length, 0);
+		assert.equal(beyond.meta.total, 14, "an out-of-range page keeps the real total");
+		assert.equal(beyond.meta.totalPages, 4);
+		const beyondFiltered = await queue("admin", { status: "draft", limit: 2, page: 7 });
+		assert.deepEqual([beyondFiltered.data.length, beyondFiltered.meta.total], [0, 4], "the same under a filter");
+		assert.equal((await queue("admin", { status: "published", classId: c.c3, page: 3 })).meta.total, 0, "a filter that matches nothing is still total 0");
 		assert.equal((await call("GET", "/desk/queue?limit=101", { who: "admin" })).status, 400);
 		assert.equal((await call("GET", "/desk/queue?status=overdue", { who: "admin" })).status, 400);
 		assert.equal((await call("GET", "/desk/queue?bogus=1", { who: "admin" })).status, 400);

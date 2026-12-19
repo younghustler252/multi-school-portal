@@ -147,15 +147,21 @@ export class DeskRepository {
 	async rows(c: DeskCtx, f: { stage: DeskStage | null; ready: boolean; attention: Attention | null; page: number; limit: number }): Promise<{ total: number; rows: DeskRowRecord[] }> {
 		const attentionSql = f.attention ? `AND d.${ATTENTION_COLUMNS[f.attention]}` : "";
 		const raw = await this.db.$queryRawUnsafe<Array<Record<string, any>>>(`${CTE}
-			SELECT d.card_id, d.student_id, s."firstName" AS student_first, s."lastName" AS student_last, s."admissionNumber" AS admission_number,
-				d.class_id, k."name" AS class_name, k."branchId" AS branch_id, d.stage, d.has_released, d.revision_id, d.revision_number, d.submitted_at, d.missing_count,
-				d.stale, d.incomplete, d.effective_approval, d.reviewer_id, d.ready, d.a_returned, d.a_submitted, d.a_review, d.a_approved,
-				count(*) OVER()::int AS total
-			FROM desk d JOIN "Student" s ON s."id" = d.student_id LEFT JOIN "Class" k ON k."id" = d.class_id
-			WHERE ($6::text IS NULL OR d.stage = $6::text) AND ($7::boolean IS NOT TRUE OR d.ready) ${attentionSql}
-			ORDER BY k."name" ASC NULLS LAST, s."lastName" ASC, s."firstName" ASC, COALESCE(d.card_id, d.student_id) ASC
-			LIMIT $8 OFFSET $9`, ...this.args(c), f.stage, f.ready, f.limit, (f.page - 1) * f.limit);
-		const rows = raw.map<DeskRowRecord>(r => {
+			, filtered AS (
+				SELECT d.*, s."firstName" AS student_first, s."lastName" AS student_last, s."admissionNumber" AS admission_number,
+					k."name" AS class_name, k."branchId" AS branch_id
+				FROM desk d JOIN "Student" s ON s."id" = d.student_id LEFT JOIN "Class" k ON k."id" = d.class_id
+				WHERE ($6::text IS NULL OR d.stage = $6::text) AND ($7::boolean IS NOT TRUE OR d.ready) ${attentionSql}
+			), total AS (SELECT count(*)::int AS n FROM filtered), page AS (
+				SELECT * FROM filtered
+				ORDER BY class_name ASC NULLS LAST, student_last ASC, student_first ASC, COALESCE(card_id, student_id) ASC
+				LIMIT $8 OFFSET $9
+			)
+			SELECT total.n AS total, p.* FROM total LEFT JOIN page p ON true
+			ORDER BY p.class_name ASC NULLS LAST, p.student_last ASC, p.student_first ASC, COALESCE(p.card_id, p.student_id) ASC`, ...this.args(c), f.stage, f.ready, f.limit, (f.page - 1) * f.limit);
+		const total = raw.length ? Number(raw[0].total) : 0;
+		const pageRows = raw.filter(r => r.student_id);
+		const rows = pageRows.map<DeskRowRecord>(r => {
 			const attention: Attention[] = [];
 			if (r.a_returned) attention.push("returned_awaiting_correction");
 			if (r.a_submitted) attention.push("submitted_awaiting_claim");
@@ -170,7 +176,7 @@ export class DeskRepository {
 				stale: !!r.stale, incomplete: !!r.incomplete, effectiveApproval: !!r.effective_approval, reviewerId: r.reviewer_id, ready: !!r.ready, attention,
 			};
 		});
-		return { total: raw.length ? Number(raw[0].total) : 0, rows };
+		return { total, rows };
 	}
 
 	/** Everything the review workspace reads about one card, in four bounded statements. */
