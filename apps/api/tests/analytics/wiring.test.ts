@@ -18,6 +18,12 @@ describe("analytics container wiring", () => {
             "analyticsPeriodService", "schoolTimeZoneService", "analyticsReadRepository", "timezoneHistoryRepository",
             "academicsAnalyticsUseCase", "financeAnalyticsUseCase", "analyticsExportUseCase", "analyticsAcademicsRepository", "analyticsFinanceRepository"]) assert.ok(s.resolve(name), name);
     });
+    it("resolves the platform analytics registrations (R5.2.1 / S1), built on the shared prismaClient", () => {
+        const s = scope();
+        for (const name of ["platformAnalyticsController", "getPlatformAnalyticsCapabilitiesUseCase", "platformAnalyticsSettingsService"]) assert.ok(s.resolve(name), name);
+        assert.equal(s.resolve("platformAnalyticsSettingsService").d.prismaClient, s.resolve("prismaClient"));
+        assert.equal(typeof s.resolve("platformAnalyticsController").capabilities, "function");
+    });
     it("the controller exposes every route handler", () => {
         const c = scope().resolve("analyticsController");
         for (const h of ["capabilities", "overview", "students", "enrolments", "staff", "attendance", "academics", "finance", "exportCsv"]) assert.equal(typeof c[h], "function", h);
@@ -30,6 +36,11 @@ describe("analytics container wiring", () => {
     it("the access service is built on the existing entitlement service (not a second resolver)", () => {
         const e = scope().resolve("analyticsEntitlementsService");
         assert.equal(e.d.entitlementsService, scope().resolve("entitlementsService"));
+    });
+    it("the platform analytics router has exactly one route in S1: GET /capabilities", () => {
+        const router = require("../../src/modules/analytics/routes/analytics.platform.routes").default;
+        const paths = router.stack.filter((l: any) => l.route).map((l: any) => `${Object.keys(l.route.methods)[0].toUpperCase()} ${l.route.path}`).sort();
+        assert.deepEqual(paths, ["GET /capabilities"]);
     });
     it("the routes module loads (every guard and handler is importable)", () => {
         const router = require("../../src/modules/analytics/routes/analytics.routes").default;
