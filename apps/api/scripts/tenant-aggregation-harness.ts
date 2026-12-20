@@ -91,23 +91,28 @@ export async function runHarness(o: HarnessOptions) {
 
         const samples = { maxCapacityWaiters: 0, maxConnectionsWaiting: 0, maxPools: 0, maxActiveConnections: 0 };
         const sampler = setInterval(() => {
+            try {
             const t = getDatabasePoolMetrics().tenant;
             samples.maxCapacityWaiters = Math.max(samples.maxCapacityWaiters, t.capacityWaiters);
             samples.maxConnectionsWaiting = Math.max(samples.maxConnectionsWaiting, t.connections.waiting);
             samples.maxPools = Math.max(samples.maxPools, t.pools);
             samples.maxActiveConnections = Math.max(samples.maxActiveConnections, t.connections.active);
+            } catch { /* a failed sample is skipped; it must never crash the run */ }
         }, o.sampleEveryMs ?? 10);
 
         const perRun: Record<string, unknown>[] = []; const latencies: number[] = []; let unavailable = 0;
-        for (let r = 0; r < o.runs; r++) {
-            const s = Date.now();
-            try {
-                const res = await aggregator.aggregate(spec);
-                const ms = Date.now() - s; latencies.push(ms);
-                perRun.push({ run: r, ms, complete: res.coverage.complete, read: res.coverage.readSchools, unreadable: res.coverage.unreadableSchools, byReason: res.coverage.unreadableByReason, peakConcurrent: res.diagnostics.peakConcurrent, pressureLimitedLaunches: res.diagnostics.pressureLimitedLaunches, deadlineReached: res.diagnostics.deadlineReached, students: res.observed.students });
-            } catch (e) { unavailable++; const ms = Date.now() - s; latencies.push(ms); perRun.push({ run: r, ms, error: (e as { code?: string }).code ?? "error" }); }
+        try {
+            for (let r = 0; r < o.runs; r++) {
+                const s = Date.now();
+                try {
+                    const res = await aggregator.aggregate(spec);
+                    const ms = Date.now() - s; latencies.push(ms);
+                    perRun.push({ run: r, ms, complete: res.coverage.complete, read: res.coverage.readSchools, unreadable: res.coverage.unreadableSchools, byReason: res.coverage.unreadableByReason, peakConcurrent: res.diagnostics.peakConcurrent, pressureLimitedLaunches: res.diagnostics.pressureLimitedLaunches, deadlineReached: res.diagnostics.deadlineReached, students: res.observed.students });
+                } catch (e) { unavailable++; const ms = Date.now() - s; latencies.push(ms); perRun.push({ run: r, ms, error: (e as { code?: string }).code ?? "error" }); }
+            }
+        } finally {
+            clearInterval(sampler);          // always: a failed run must not leave a live timer (and so a live process) behind
         }
-        clearInterval(sampler);
         const sorted = [...latencies].sort((a, b) => a - b);
         const poolSettings = getDatabasePoolMetrics().tenant;
 

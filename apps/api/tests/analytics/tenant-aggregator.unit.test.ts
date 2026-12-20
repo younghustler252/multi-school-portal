@@ -197,17 +197,28 @@ describe("TenantAggregator: changed during the request, no retry, no mutation of
 });
 
 describe("TenantAggregator: concurrency gate, ordering and pool pressure", () => {
-    it("K = min(requested, floor(maxTenantPools / 2)), never below 1", () => {
+    it("K = min(requested, floor(maxTenantPools / 2)); a requested value below 1 is raised to 1", () => {
         assert.equal(resolveConcurrencyLimit(99, 10), 5);
         assert.equal(resolveConcurrencyLimit(3, 10), 3);
         assert.equal(resolveConcurrencyLimit(2, 7), 2);
         assert.equal(resolveConcurrencyLimit(9, 7), 3);
-        assert.equal(resolveConcurrencyLimit(4, 1), 1, "one pool: one school at a time is the least that makes progress");
+        assert.equal(resolveConcurrencyLimit(3, 2), 1);
         assert.equal(resolveConcurrencyLimit(0, 10), 1);
         assert.equal(resolveConcurrencyLimit(Number.NaN, 10), 2, "NaN falls back to the default");
     });
 
-    for (const [requested, pools, expected] of [[99, 10, 5], [3, 10, 3], [99, 6, 3], [99, 3, 1]] as const) {
+    it("FAILS CLOSED when the hard ceiling floor(maxTenantPools / 2) is below 1: it never rounds K up past the ceiling", () => {
+        for (const pools of [1, 0, -3, 1.5, Number.NaN]) assert.throws(() => resolveConcurrencyLimit(4, pools), /maxTenantPools >= 2/, String(pools));
+    });
+
+    it("an aggregator cannot even be built on a process with maxTenantPools = 1, and never reads the population", () => {
+        const pop = new FakePopulation([candidate(1)]);
+        assert.throws(() => make(pop, new FakeRunner(() => ok(1)), { max: 1 }), /maxTenantPools >= 2/);
+        assert.equal(pop.listCalls, 0);
+        assert.doesNotThrow(() => make(pop, new FakeRunner(() => ok(1)), { max: 2 }));
+    });
+
+    for (const [requested, pools, expected] of [[99, 10, 5], [3, 10, 3], [99, 6, 3], [99, 3, 1], [5, 2, 1]] as const) {
         it(`peak concurrency never exceeds K (requested ${requested}, maxTenantPools ${pools} => K ${expected})`, async () => {
             const runner = new FakeRunner(() => ({ delayMs: 8, ok: { students: 1, staff: 1 } }));
             const r = await make(new FakePopulation(Array.from({ length: 20 }, (_, i) => candidate(i + 1))), runner, { k: requested, max: pools }).aggregate(SPEC());

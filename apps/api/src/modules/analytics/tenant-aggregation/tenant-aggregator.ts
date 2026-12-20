@@ -16,7 +16,7 @@ import { TenantAggregationUnavailableError, TenantReadFailure } from "./tenant-a
 | One call = one bounded fan-out over the schools a platform report needs:
 |  1. Fix the candidate population ONCE from platform-owned School records, stable order by school id.
 |  2. Schools with no schema are counted (notProvisionedSchools) and never queried; they make the result incomplete.
-|  3. Read the rest through the runner with at most K schools in flight (K <= floor(maxTenantPools / 2), minimum 1).
+|  3. Read the rest through the runner with at most K schools in flight (K <= floor(maxTenantPools / 2); refuses to run when that is below 1).
 |     Under pool pressure (capacityWaiters or waiting connections) the gate drops to ONE at a time.
 |  4. A whole-request deadline stops STARTING schools (the rest are `timeout`). It cannot stop a running school: that is
 |     the job of the database-side statement timeout inside the runner. Nothing here uses Promise.race as cancellation.
@@ -36,9 +36,16 @@ export interface TenantAggregatorDeps {
     now?:       () => number;
 }
 
-/** K = min(requested, floor(maxTenantPools / 2)), never below 1 (one school at a time is the least that makes progress). */
+/**
+ * K = min(requested, floor(maxTenantPools / 2)). The ceiling is HARD: when it is below 1 (maxTenantPools < 2) there is no
+ * safe K, so this throws (fails closed) instead of rounding up. The aggregator then cannot be built on such a process, and
+ * no tenant fan-out can run there. A requested value below 1 is raised to 1 (it is only a preference).
+ */
 export function resolveConcurrencyLimit(requested: number, maxTenantPools: number): number {
-    const ceiling = Math.max(1, Math.floor(maxTenantPools / 2));
+    if (!Number.isInteger(maxTenantPools) || maxTenantPools < 2) {
+        throw new Error(`Tenant aggregation needs maxTenantPools >= 2 (got ${maxTenantPools}): the concurrency ceiling floor(maxTenantPools / 2) would be below 1, and the fan-out must never use the whole pool bound.`);
+    }
+    const ceiling = Math.floor(maxTenantPools / 2);
     const wanted  = Number.isFinite(requested) ? Math.floor(requested) : DEFAULT_AGGREGATION_CONFIG.maxConcurrency;
     return Math.max(1, Math.min(wanted, ceiling));
 }
@@ -82,6 +89,7 @@ export class TenantAggregator {
             perSchoolTimeoutMs: positiveInt("perSchoolTimeoutMs", merged.perSchoolTimeoutMs),
             requestDeadlineMs:  positiveInt("requestDeadlineMs", merged.requestDeadlineMs),
         };
+        resolveConcurrencyLimit(this.config.maxConcurrency, deps.pressure.maxTenantPools);   // fail closed at construction, not mid-request
     }
 
     /** The gate in force for this process. */

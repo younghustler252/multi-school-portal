@@ -71,7 +71,7 @@ export interface TenantReadSession {
 export type TenantReadDb = import("../../../infrastructure/database/prisma/tenant.context").TenantTransactionClient;
 
 export interface TenantAggregationConfig {
-    /** Requested gate K. The ceiling floor(maxTenantPools / 2) always wins (minimum 1). */
+    /** Requested gate K. The ceiling floor(maxTenantPools / 2) always wins; below 2 pools the aggregator refuses to run (fails closed). */
     maxConcurrency: number;
     /** Total database time one school may use (each statement gets what is left of it, as `statement_timeout`). */
     perSchoolTimeoutMs: number;

@@ -19,4 +19,20 @@ describe("tenant aggregation evidence harness (smoke, tiny N)", { skip: dbTestsE
         finally { await admin.end(); }
         process.stdout.write(`S2_HARNESS_SMOKE ${JSON.stringify({ inputs: out.inputs, latencyMs: out.latencyMs, poolPressure: out.poolPressure, data: out.data })}\n`);
     });
+
+    it("leaves no sampling timer and no schema behind, on a normal run and on a run whose aggregations fail", async () => {
+        const { runHarness } = await import("../../scripts/tenant-aggregation-harness");
+        const timers = () => (process as any).getActiveResourcesInfo().filter((r: string) => r === "Timeout").length;
+        const admin = new Pool({ connectionString: testDatabaseUrl, max: 1 });
+        try {
+            for (const [label, over] of [["normal", {}], ["failing (1 ms budgets)", { schoolTimeoutMs: 1, deadlineMs: 1 }]] as const) {
+                const before = timers();
+                const out = await runHarness({ databaseUrl: testDatabaseUrl!, schools: 2, studentsPerSchool: 10, concurrency: 2, runs: 3, schoolTimeoutMs: 3_000, deadlineMs: 10_000, ...over });
+                await new Promise(r => setTimeout(r, 50));
+                assert.ok(timers() <= before, `${label}: ${timers() - before} timer(s) left running`);
+                assert.equal((await admin.query(`SELECT count(*)::int AS n FROM pg_namespace WHERE nspname LIKE $1`, [`harness_s2_${out.runId}_%`])).rows[0].n, 0, `${label}: schemas dropped`);
+                process.stdout.write(`S2_HARNESS_CLEANUP ${JSON.stringify({ case: label, unavailableRuns: out.unavailableRuns, completeRuns: (out.perRun as any[]).filter(r => r.complete).length })}\n`);
+            }
+        } finally { await admin.end(); }
+    });
 });
