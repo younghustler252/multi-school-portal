@@ -8,7 +8,7 @@ import { dbTestsEnabled, skipReason, testDatabaseUrl } from "../helpers/test-dat
 describe("tenant aggregation evidence harness (smoke, tiny N)", { skip: dbTestsEnabled ? false : skipReason }, () => {
     it("provisions synthetic schemas, reports numbers only, and drops every schema it created", async () => {
         const { runHarness } = await import("../../scripts/tenant-aggregation-harness");
-        const out = await runHarness({ databaseUrl: testDatabaseUrl!, schools: 4, studentsPerSchool: 40, concurrency: 2, runs: 3, schoolTimeoutMs: 3_000, deadlineMs: 10_000 });
+        const out = await runHarness({ databaseUrl: testDatabaseUrl!, confirmDatabase: new URL(testDatabaseUrl!).pathname.slice(1), schools: 4, studentsPerSchool: 40, concurrency: 2, runs: 3, schoolTimeoutMs: 3_000, deadlineMs: 10_000 });
         assert.match(out.label, /SYNTHETIC/);
         assert.equal(out.latencyMs.n, 3);
         assert.equal(out.unavailableRuns, 0);
@@ -27,7 +27,7 @@ describe("tenant aggregation evidence harness (smoke, tiny N)", { skip: dbTestsE
         try {
             for (const [label, over] of [["normal", {}], ["failing (1 ms budgets)", { schoolTimeoutMs: 1, deadlineMs: 1 }]] as const) {
                 const before = timers();
-                const out = await runHarness({ databaseUrl: testDatabaseUrl!, schools: 2, studentsPerSchool: 10, concurrency: 2, runs: 3, schoolTimeoutMs: 3_000, deadlineMs: 10_000, ...over });
+                const out = await runHarness({ databaseUrl: testDatabaseUrl!, confirmDatabase: new URL(testDatabaseUrl!).pathname.slice(1), schools: 2, studentsPerSchool: 10, concurrency: 2, runs: 3, schoolTimeoutMs: 3_000, deadlineMs: 10_000, ...over });
                 await new Promise(r => setTimeout(r, 50));
                 assert.ok(timers() <= before, `${label}: ${timers() - before} timer(s) left running`);
                 assert.equal((await admin.query(`SELECT count(*)::int AS n FROM pg_namespace WHERE nspname LIKE $1`, [`harness_s2_${out.runId}_%`])).rows[0].n, 0, `${label}: schemas dropped`);

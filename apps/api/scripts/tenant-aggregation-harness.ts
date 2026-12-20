@@ -5,14 +5,20 @@
 | Provisions N synthetic tenant schemas in a DISPOSABLE TEST database, runs the TenantAggregator against them R times,
 | and prints raw measurements as JSON. It then drops every schema it created.
 |
-| SAFETY
-|  - Needs TEST_DATABASE_URL, and the database name must contain "test". Anything else is refused. It never reads DATABASE_URL.
-|  - It only ever touches schemas named harness_s2_<runId>_<n> that it created itself, and labels them SYNTHETIC (COMMENT ON SCHEMA).
+| SAFETY (fail closed; all checks run BEFORE any connection or schema operation: scripts/lib/disposable-database.ts)
+|  - The target must be an approved disposable database: loopback host (localhost, 127.0.0.1, ::1) AND an approved name
+|    (schoolos_test, core_test, optionally with a short suffix). A name that merely contains "test" is not accepted
+|    (`contest`, `production_test` are refused), and no URL override (host=, hostaddr=, options=, ...) is accepted.
+|  - You must confirm the database by name: --confirm-database <name> (must equal the URL's database).
+|  - The application's own DATABASE_URL (what the tenant pools use) must be the SAME approved target; the harness never rewrites it.
+|    Run it through the npm script, which loads tests/setup/env.ts so DATABASE_URL = TEST_DATABASE_URL.
+|  - It only ever creates, analyses and drops schemas named harness_s2_<runId>_<n> that it created itself, and labels them
+|    SYNTHETIC (COMMENT ON SCHEMA). The DROP re-checks that name pattern.
 |  - It writes nothing to the public schema and never calls production, staging or any other live database.
 |
-| USAGE (from apps/api; the target population is NOT set by the owner yet, so N is whatever you pass):
-|   TEST_DATABASE_URL=postgresql://.../schoolos_test npx tsx scripts/tenant-aggregation-harness.ts \
-|       --schools 50 --students 2000 --concurrency 3 --runs 30 --school-timeout-ms 2000 --deadline-ms 5000 [--out result.json]
+| USAGE (from apps/api; the D15 target population is NOT set by the owner yet, so N is whatever you pass):
+|   TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/schoolos_test npm run harness:tenant-aggregation -w apps/api -- \
+|       --confirm-database schoolos_test --schools 50 --students 2000 --concurrency 3 --runs 30 --school-timeout-ms 2000 --deadline-ms 5000 [--out result.json]
 |
 | This produces MEASUREMENTS. It does not decide D15 pass/fail; the harness prints no verdict.
 |--------------------------------------------------------------------------
@@ -22,26 +28,28 @@ import os from "os";
 import { randomBytes } from "crypto";
 import { readdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
+import { assertDisposableTarget, assertSameDisposableTarget } from "./lib/disposable-database";
 
 export interface HarnessOptions {
     schools: number; studentsPerSchool: number; concurrency: number; runs: number;
     schoolTimeoutMs: number; deadlineMs: number; sampleEveryMs?: number; databaseUrl: string;
+    /** Must equal the database name in `databaseUrl`. */
+    confirmDatabase: string;
 }
 const MAX_SCHOOLS_WITHOUT_FLAG = 500;
 const percentile = (sorted: number[], p: number) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))] : null;
 
-function assertSafe(url: string): void {
-    const name = decodeURIComponent(new URL(url).pathname.replace(/^\//, ""));
-    if (!/test/i.test(name)) throw new Error(`Refusing to run: database "${name}" must contain the word "test". The harness creates and drops schemas.`);
-}
+const HARNESS_SCHEMA = /^harness_s2_[0-9a-f]{8}_[0-9]{4}$/;
 
 export async function runHarness(o: HarnessOptions) {
-    assertSafe(o.databaseUrl);
+    // 1. Identity checks first: no connection, no import of the app's pools, nothing touched until all of these pass.
+    const target = assertDisposableTarget(o.databaseUrl, { confirmDatabase: o.confirmDatabase, requireConfirm: true });
+    assertSameDisposableTarget(o.databaseUrl, process.env.DATABASE_URL);
+    if (o.schools > 9_999) throw new Error("--schools must be at most 9999 (schema names carry a 4-digit index)");
     for (const [k, v] of Object.entries({ schools: o.schools, studentsPerSchool: o.studentsPerSchool, concurrency: o.concurrency, runs: o.runs, schoolTimeoutMs: o.schoolTimeoutMs, deadlineMs: o.deadlineMs }))
         if (!Number.isInteger(v) || v < 1) throw new Error(`--${k} must be a whole number of at least 1`);
 
-    process.env.DATABASE_URL = o.databaseUrl;                         // the app's pools must point at the TEST database, never anything else
-    const { getDatabasePoolMetrics, withTenantTransaction, disconnectPrisma } = await import("../src/infrastructure/database/prisma/prisma.client");
+    const { getDatabasePoolMetrics, withTenantTransaction } = await import("../src/infrastructure/database/prisma/prisma.client");
     const { TenantAggregator } = await import("../src/modules/analytics/tenant-aggregation/tenant-aggregator");
     const { PrismaTenantReadRunner } = await import("../src/modules/analytics/tenant-aggregation/prisma-tenant-read.runner");
     const { tenantPoolPressureProbe } = await import("../src/modules/analytics/tenant-aggregation/create-tenant-aggregator");
@@ -50,6 +58,8 @@ export async function runHarness(o: HarnessOptions) {
     const runId = randomBytes(4).toString("hex");
     const admin = new Pool({ connectionString: o.databaseUrl, max: 2 });
     const created: string[] = [];
+    const confirmed = (await admin.query("SELECT current_database() AS db")).rows[0].db;        // a read-only identity check before any schema operation
+    if (confirmed !== target.database) { await admin.end(); throw new Error("Refusing to continue: the connected database is not the confirmed one."); }
     const migrationsDir = join(process.cwd(), "prisma", "tenant-migrations");
     const migrations = readdirSync(migrationsDir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort().map(n => readFileSync(join(migrationsDir, n, "migration.sql"), "utf8"));
 
@@ -57,6 +67,7 @@ export async function runHarness(o: HarnessOptions) {
         const t0 = Date.now();
         for (let i = 0; i < o.schools; i++) {
             const schema = `harness_s2_${runId}_${String(i).padStart(4, "0")}`;
+            if (!HARNESS_SCHEMA.test(schema)) throw new Error("internal: harness schema name outside its pattern");
             created.push(schema);
             const c = await admin.connect();
             try {
@@ -68,7 +79,7 @@ export async function runHarness(o: HarnessOptions) {
                 await c.query(`INSERT INTO "Student"(id, "firstName", "lastName", "branchId", "isActive", "graduatedAt", "graduatedTermId", "updatedAt")
                                SELECT gen_random_uuid()::text, 'Synthetic', 'S' || g, 'b-${schema}', (g % 10 <> 0), CASE WHEN g % 20 = 0 THEN now() END, CASE WHEN g % 20 = 0 THEN 'synthetic-term' END, now()
                                FROM generate_series(1, $1) g`, [o.studentsPerSchool]);
-                await c.query("ANALYZE");
+                await c.query(`ANALYZE "${schema}"."Student"`);                    // this table only: a bare ANALYZE would scan every schema in the database
             } finally { try { await c.query("RESET search_path"); } catch { /* released below */ } c.release(); }
         }
         const provisionMs = Date.now() - t0;
@@ -78,12 +89,11 @@ export async function runHarness(o: HarnessOptions) {
                     (SELECT sum(pg_total_relation_size(c.oid))::float8 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relkind = 'r') AS schema_bytes`, [created[0]])).rows[0];
 
         const candidates = created.map(schema => ({ id: schema.replace("harness_s2_", "hid-"), schemaName: schema, provisioned: true }));
-        const failedIds: string[] = [];
         const aggregator = new TenantAggregator({
             population: { listCandidates: async () => candidates, stillUnchanged: async cs => new Set(cs.map(c => c.id)) },
             runner: new PrismaTenantReadRunner((fn, options) => withTenantTransaction(fn, options)),
             pressure: tenantPoolPressureProbe,
-            log: { schoolUnreadable: e => failedIds.push(e.reason), summary: () => undefined },
+            log: { schoolUnreadable: () => undefined, summary: () => undefined },
             config: { maxConcurrency: o.concurrency, perSchoolTimeoutMs: o.schoolTimeoutMs, requestDeadlineMs: o.deadlineMs },
         });
         const spec = { metricKeys: ["students", "branches"] as const, read: async (s: { run<T>(f: (db: any) => Promise<T>): Promise<T> }) =>
@@ -128,20 +138,23 @@ export async function runHarness(o: HarnessOptions) {
             confidence: `Single process, single database host, ${o.runs} sequential runs, no concurrent school traffic and no control group. p99 over ${o.runs} runs is not meaningful below ~100 runs. Say nothing about production capacity from this.`,
         };
     } finally {
-        for (const s of created) { try { await admin.query(`DROP SCHEMA IF EXISTS "${s}" CASCADE`); } catch (e) { console.error(`cleanup failed for ${s}:`, (e as Error).message); } }
-        await admin.end();
-        const { disconnectPrisma: d } = await import("../src/infrastructure/database/prisma/prisma.client");
-        await d();
+        for (const s of created) {
+            if (!HARNESS_SCHEMA.test(s)) { console.error("cleanup refused: a schema name outside the harness pattern"); continue; }
+            try { await admin.query(`DROP SCHEMA IF EXISTS "${s}" CASCADE`); } catch (e) { console.error(`cleanup failed for ${s}:`, (e as Error).message); }
+        }
+        try { await admin.end(); } catch { /* already closed */ }
+        try { const { disconnectPrisma } = await import("../src/infrastructure/database/prisma/prisma.client"); await disconnectPrisma(); } catch { /* never imported or already closed: do not mask the real error */ }
     }
 }
 
 const arg = (name: string, fallback: number) => { const i = process.argv.indexOf(`--${name}`); return i > -1 ? Number(process.argv[i + 1]) : fallback; };
 if (require.main === module) {
     const url = process.env.TEST_DATABASE_URL;
-    if (!url) { console.error("TEST_DATABASE_URL is required (a disposable database whose name contains \"test\")."); process.exit(2); }
+    if (!url) { console.error("TEST_DATABASE_URL is required (an approved disposable test database on this machine, see the header of this script)."); process.exit(2); }
     const schools = arg("schools", 10);
     if (schools > MAX_SCHOOLS_WITHOUT_FLAG && !process.argv.includes("--allow-large")) { console.error(`--schools above ${MAX_SCHOOLS_WITHOUT_FLAG} needs --allow-large`); process.exit(2); }
-    runHarness({ databaseUrl: url, schools, studentsPerSchool: arg("students", 500), concurrency: arg("concurrency", 2), runs: arg("runs", 10), schoolTimeoutMs: arg("school-timeout-ms", 2_000), deadlineMs: arg("deadline-ms", 5_000) })
+    const ci = process.argv.indexOf("--confirm-database");
+    runHarness({ databaseUrl: url, confirmDatabase: ci > -1 ? String(process.argv[ci + 1] ?? "") : "", schools, studentsPerSchool: arg("students", 500), concurrency: arg("concurrency", 2), runs: arg("runs", 10), schoolTimeoutMs: arg("school-timeout-ms", 2_000), deadlineMs: arg("deadline-ms", 5_000) })
         .then(out => { const json = JSON.stringify(out, null, 2); const f = process.argv.indexOf("--out"); if (f > -1) writeFileSync(process.argv[f + 1], json); else console.log(json); })
         .catch(e => { console.error(e instanceof Error ? e.message : e); process.exit(1); });
 }

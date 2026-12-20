@@ -9,13 +9,14 @@
 |   after(async ()  => { await school.drop(); });
 |   it("...", () => school.run(async () => { ...code that calls getTenantClient()... }));
 |
-| Safety: it refuses to run unless TEST_DATABASE_URL is set AND the database name contains "test".
+| Safety: it refuses to run unless TEST_DATABASE_URL is an approved disposable target (loopback host and an approved database name; see scripts/lib/disposable-database.ts).
 |--------------------------------------------------------------------------
 */
 import { Pool }                  from "pg";
 import { randomBytes, randomUUID } from "crypto";
 import { readdirSync, readFileSync } from "fs";
 import { join }                  from "path";
+import { assertDisposableTarget } from "../../scripts/lib/disposable-database";
 
 export const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 export const dbTestsEnabled  = Boolean(testDatabaseUrl);
@@ -25,13 +26,8 @@ export const skipReason      = "TEST_DATABASE_URL is not set. See docs/TESTING_G
 const migrationsDir = join(process.cwd(), "prisma", "tenant-migrations");
 
 function assertSafeDatabase(url: string): void {
-    const databaseName = decodeURIComponent(new URL(url).pathname.replace(/^\//, ""));
-    if (!/test/i.test(databaseName)) {
-        throw new Error(
-            `Refusing to run: the database name "${databaseName}" must contain the word "test". ` +
-            `Tests create and delete schemas, so they only run against a database made for testing.`,
-        );
-    }
+    // Exact allowlist (loopback host + approved database names), not a substring check: see scripts/lib/disposable-database.ts
+    assertDisposableTarget(url);
 }
 
 export interface TestSchool {
