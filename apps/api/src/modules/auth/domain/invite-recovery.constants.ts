@@ -38,3 +38,7 @@ export const INVITE_P4_TX_TIMEOUT_MS  = 10_000;
 export const INVITE_P4_TX_MAX_WAIT_MS = 5_000;
 export const INVITE_P4_SAFETY_MARGIN_SECONDS = 5;
 export const INVITE_P4_MIN_REMAINING_SECONDS = Math.ceil((INVITE_P4_TX_TIMEOUT_MS + INVITE_P4_TX_MAX_WAIT_MS) / 1000) + INVITE_P4_SAFETY_MARGIN_SECONDS;
+
+/** P5 (session issuance). PROVISIONAL like the rest. One short public transaction (two locks, one insert); there is no lease renewal at this boundary (a COMPLETED invite cannot be renewed), so P5 simply must finish inside what remains of the lease. */
+export const INVITE_P5_TX_TIMEOUT_MS  = 10_000;
+export const INVITE_P5_TX_MAX_WAIT_MS = 5_000;
