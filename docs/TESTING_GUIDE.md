@@ -54,7 +54,7 @@ Database tests create and drop temporary tenant schemas. Never point them at dev
 
 The file belongs in `apps/api` because npm executes the workspace script with that directory as its working directory; `tests/setup/env.ts` checks for `.env.test` relative to the current working directory.
 
-The helper requires `TEST_DATABASE_URL` and refuses to run unless the database name contains `test` (case-insensitive). It creates a random `test_school_...` schema, applies sorted migrations from `apps/api/prisma/tenant-migrations/`, runs the test inside that tenant context, and drops the schema afterward.
+The helper requires `TEST_DATABASE_URL` and refuses to run unless it is an approved disposable target: a loopback host (`localhost`, `127.0.0.1`, `::1`) and a database named `schoolos_test` or `core_test` (optionally with a short `_suffix`), with no connection-string overrides such as `?host=`. A name that merely contains `test` (for example `contest` or `production_test`) is refused. The rules live in `apps/api/scripts/lib/disposable-database.ts`. It creates a random `test_school_...` schema, applies sorted migrations from `apps/api/prisma/tenant-migrations/`, runs the test inside that tenant context, and drops the schema afterward.
 
 The helper does not create an isolated public-schema database for every test. Inspect the setup of tests that touch public/platform persistence.
 
