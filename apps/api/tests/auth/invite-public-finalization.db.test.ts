@@ -270,13 +270,70 @@ describe("R4.1.2C P4 atomic public finalization (real PostgreSQL)", { skip: dbTe
             await assert.rejects(() => p4.execute(s.input(receipt)), code("ACCEPT_IN_PROGRESS"));
             await untouched(s, before);
         });
-        it("the lease passing DURING the transaction (changed on the same connection) fails the final fence and rolls the other writes back", async () => {
+        // FOLLOW-UP (PR #134, after the P5 review): now() is the transaction-START time and never advances inside a transaction; clock_timestamp() does. The previous
+        // version of this test rewrote the stored expiry to a value earlier than the frozen timestamp, which simulates an already-expired value, not time passing.
+        // These tests let REAL time pass on the database clock inside the SAME transaction: a short future expiry is set with the advancing clock, the transaction
+        // sleeps past it (pg_sleep), and the final conditional update must refuse and roll everything back.
+        const shortLease = (tx: any, inviteId: string) => tx.$executeRaw`UPDATE "Invite" SET "claimExpiresAt" = timezone('UTC', clock_timestamp()) + interval '1 second' WHERE "id" = ${inviteId}`;
+        const sleep = (tx: any, secs: number) => tx.$executeRawUnsafe(`SELECT pg_sleep(${secs})`);
+        const rolledBack = async (s: Awaited<ReturnType<typeof scenario>>) => {
+            assert.equal((await links(s.user.id)).length, 0, "UserSchool rolled back");
+            assert.equal((await userRow(s.user.id)).isEmailVerified, false, "verification rolled back");
+            const i = await w.invite(s.invite.id); assert.equal(i.phase, "USER_READY"); assert.equal(i.accepted, false); assert.equal(i.completedAt, null);
+        };
+
+        it("a lease that is live at the locked read and EXPIRES BY WALL CLOCK while P4 runs fails the final fence; UserSchool and verification roll back (non-UTC session)", async () => {
+            const s = await scenario(); const receipt = await s.p3();
+            let liveAtLockedRead = false;
+            await assert.rejects(() => p4.execute(s.input(receipt), {
+                afterInviteLock: async tx => { liveAtLockedRead = true; await shortLease(tx, s.invite.id); await sleep(tx, 1.6); },
+            }), code("ACCEPT_IN_PROGRESS"));
+            assert.equal(liveAtLockedRead, true, "the locked read had already passed (lease live) before time ran out");
+            await rolledBack(s);
+        });
+
+        it("same, with the lease lapsing while the middle writes run (expiry set after the user lock, slept past just before the final update)", async () => {
             const s = await scenario(); const receipt = await s.p3();
             await assert.rejects(() => p4.execute(s.input(receipt), {
-                beforeInviteTransition: async tx => { await tx.$executeRaw`UPDATE "Invite" SET "claimExpiresAt" = timezone('UTC', now()) - interval '1 second' WHERE "id" = ${s.invite.id}`; },
+                afterUserLock: async tx => { await shortLease(tx, s.invite.id); },
+                beforeInviteTransition: async tx => { await sleep(tx, 1.6); },
             }), code("ACCEPT_IN_PROGRESS"));
-            assert.equal((await links(s.user.id)).length, 0); assert.equal((await userRow(s.user.id)).isEmailVerified, false);
-            const i = await w.invite(s.invite.id); assert.equal(i.phase, "USER_READY"); assert.equal(i.accepted, false); assert.equal(i.completedAt, null);
+            await rolledBack(s);
+        });
+
+        it("control: a lease that stays live through the same sleep still completes, as the winner (the test measures expiry, not the sleep)", async () => {
+            const s = await scenario(); const receipt = await s.p3();
+            const r = await p4.execute(s.input(receipt), {
+                afterInviteLock: async tx => {
+                    await tx.$executeRaw`UPDATE "Invite" SET "claimExpiresAt" = timezone('UTC', clock_timestamp()) + interval '30 seconds' WHERE "id" = ${s.invite.id}`;
+                    await sleep(tx, 1.6);
+                },
+            });
+            assert.equal(r.completedByThisCall, true);
+            assert.equal((await w.invite(s.invite.id)).phase, "COMPLETED");
+        });
+
+        it("the premise, proved on this server: now() is frozen inside one transaction while clock_timestamp() advances", async () => {
+            await w.prisma.$transaction(async tx => {
+                const a = (await tx.$queryRaw<{ n: Date; c: Date }[]>`SELECT now() AS n, clock_timestamp() AS c`)[0];
+                await tx.$executeRawUnsafe(`SELECT pg_sleep(0.3)`);
+                const b = (await tx.$queryRaw<{ n: Date; c: Date }[]>`SELECT now() AS n, clock_timestamp() AS c`)[0];
+                assert.equal(a.n.getTime(), b.n.getTime()); assert.ok(b.c.getTime() - a.c.getTime() >= 250);
+            });
+        });
+
+        it("a lease that lapses in the gap between the boundary renewal and the transaction is refused at the locked read, before any write", async () => {
+            const s = await scenario(); const receipt = await s.p3();
+            let wrote = false;
+            await assert.rejects(() => p4.execute(s.input(receipt), {
+                afterBoundary: async () => {                        // outside any transaction: the lease is cut to one second and time passes
+                    await w.prisma.$executeRaw`UPDATE "Invite" SET "claimExpiresAt" = timezone('UTC', clock_timestamp()) + interval '1 second' WHERE "id" = ${s.invite.id}`;
+                    await new Promise(r => setTimeout(r, 1600));
+                },
+                afterUserLock: async () => { wrote = true; },
+            }), code("ACCEPT_IN_PROGRESS"));
+            assert.equal(wrote, false, "refused at the locked read, before the user was even locked");
+            await rolledBack(s);
         });
 
         // The locked read already rejects all of these in normal operation. These tests change the row AFTER that read, on the same connection, so the final

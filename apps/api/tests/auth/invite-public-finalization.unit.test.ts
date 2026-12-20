@@ -34,6 +34,21 @@ describe("P3 receipt registry", () => {
     });
 });
 
+describe("P4 lease predicates use an advancing database clock (follow-up)", () => {
+    const lines = code(read("src/modules/auth/services/invite-public-finalization.service.ts")).split("\n");
+    it("every comparison with claimExpiresAt uses clock_timestamp(); none uses now() or CURRENT_TIMESTAMP", () => {
+        const lease = lines.filter(l => /claimExpiresAt/.test(l));
+        assert.equal(lease.length, 3, "locked read, final conditional update, post-failure re-read");
+        for (const l of lease) { assert.match(l, /timezone\('UTC', clock_timestamp\(\)\)/); assert.doesNotMatch(l, /\bnow\(\)|CURRENT_TIMESTAMP/i); }
+    });
+    it("now() survives only in the acceptedAt/completedAt pair, which must be one identical instant", () => {
+        const withNow = lines.filter(l => /\bnow\(\)/.test(l));
+        assert.equal(withNow.length, 1);
+        assert.match(withNow[0], /"acceptedAt" = timezone\('UTC', now\(\)\), "completedAt" = timezone\('UTC', now\(\)\)/);
+        assert.doesNotMatch(lines.join("\n"), /CURRENT_TIMESTAMP|transaction_timestamp/i);
+    });
+});
+
 describe("P4 stays inside its slice", () => {
     const src = code(read("src/modules/auth/services/invite-public-finalization.service.ts"));
     for (const [what, re] of [
