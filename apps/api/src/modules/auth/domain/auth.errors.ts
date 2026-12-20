@@ -51,6 +51,10 @@ export const authErrors = {
     // R4.1.2B (P3). Terminal: retrying the same invite cannot succeed until an administrator acts.
     personaLinkedElsewhere: () => new AppError("This person's record is already linked to a different account. Ask your administrator for help", 409, true, AuthCodes.PERSONA_LINKED_ELSEWHERE),
     personaInactive:    () => new AppError("This person is no longer active at this school, so the invitation cannot be completed. Ask your administrator for help", 409, true, AuthCodes.PERSONA_INACTIVE),
+    // R4.1.2D (P5). Terminal: the invitation's single session already exists; sign in normally.
+    // R4.1.2D (P5). Terminal and NOT retryable: the invitation is already completed, so repeating it cannot sign the person in. Points to sign-in / recovery / admin.
+    sessionAuthorityLost: () => new AppError("Your account is ready, but we couldn't sign you in automatically. Please sign in with your email and password, use \"Forgot password\" if you need to, or contact your school administrator for help", 409, true, AuthCodes.SESSION_AUTHORITY_LOST),
+    sessionAlreadyIssued: () => new AppError("This invitation has already been used to sign in. Please sign in with your email and password", 409, true, AuthCodes.SESSION_ALREADY_ISSUED),
     acceptMembershipConflict: () => new AppError("This invitation cannot be completed automatically. Ask your administrator to send a new one", 409, true, AuthCodes.ACCEPT_MEMBERSHIP_CONFLICT),
     roleNotAllowed:     () => new ForbiddenError("You cannot grant a role with more access than you hold", AuthCodes.ROLE_NOT_ALLOWED),
     personaUnavailable: () => new ForbiddenError("That profile is not available for this account", AuthCodes.PERSONA_NOT_AVAILABLE),

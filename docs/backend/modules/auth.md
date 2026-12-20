@@ -354,11 +354,13 @@ Current Auth code catalogue includes:
 - `INVITE_EXPIRED`
 - `INVITE_ALREADY_USED`
 - `INVITE_REVOKED`
-- `ACCEPT_IN_PROGRESS` (409; R4.1.2A: another live attempt owns the invitation, or this attempt lost its claim, including at the P4 finalization fence; retry shortly)
+- `ACCEPT_IN_PROGRESS` (409; R4.1.2A: another live attempt owns the invitation, or this attempt lost its claim, including at the P4 finalization fence; retry shortly. Never used by P5)
 - `ACCEPT_CONFLICT` (409; transient race, retry)
 - `ACCEPT_ACCOUNT_CHANGED` (409; the account changed while accepting, retry and prove the password again)
 - `ACCOUNT_EXISTS_SIGN_IN_REQUIRED` (409; an account appeared for this email: use that account's existing password, or sign in or reset it first)
 - `ACCEPT_STATE_INCONSISTENT` (409; the recorded user is missing, inactive or different, the invite was revoked or completed for another user, or (R4.1.2C P4) the caller's invite/receipt facts disagree with the stored invite: fails closed, needs an administrator)
+- `SESSION_AUTHORITY_LOST` (409; R4.1.2D P5, terminal and NOT retryable: the P4 winner's lease ended or its claim token was replaced before the session could be issued; the account is complete, the message points to normal sign-in, password recovery or the school administrator, never to retrying the invitation. Genuinely inconsistent invite state stays `ACCEPT_STATE_INCONSISTENT`)
+- `SESSION_ALREADY_ISSUED` (409; R4.1.2D P5, terminal: this invitation has already minted its one session (or one is being minted by a concurrent attempt); the person signs in normally)
 - `PERSONA_LINKED_ELSEWHERE` (409; R4.1.2B P3, terminal: the staff/guardian/student record already belongs to a different login; needs an administrator)
 - `PERSONA_INACTIVE` (409; R4.1.2B P3, terminal, decision D13: the person was deactivated or removed before the tenant step committed; nothing was granted; needs an administrator)
 - `ACCEPT_MEMBERSHIP_CONFLICT` (409; R4.1.2B P3, terminal: the invite's deterministic Membership exists but does not match the invite's user, persona, record or role; integrity conflict, fails closed)

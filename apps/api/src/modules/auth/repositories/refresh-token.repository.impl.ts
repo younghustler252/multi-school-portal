@@ -13,8 +13,8 @@ export class RefreshTokenRepositoryImpl implements IRefreshTokenRepository {
         this.prisma = prismaClient;
     }
 
-    async create(data: Prisma.RefreshTokenUncheckedCreateInput): Promise<RefreshTokenEntity> {
-        return (await this.prisma.refreshToken.create({ data })) as unknown as RefreshTokenEntity;
+    async create(data: Prisma.RefreshTokenUncheckedCreateInput, tx?: Prisma.TransactionClient): Promise<RefreshTokenEntity> {
+        return (await (tx ?? this.prisma).refreshToken.create({ data })) as unknown as RefreshTokenEntity;
     }
 
     async findById(id: string): Promise<RefreshTokenEntity | null> {
