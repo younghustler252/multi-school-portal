@@ -5,6 +5,7 @@ import { IInviteRepository } from "../repositories/invite.repository";
 import { ClaimHandle } from "./invite-claim.service";
 import { TenantAcceptanceResult } from "./invite-tenant-acceptance.service";
 import { isIssuedTenantReceipt } from "./tenant-receipt";
+import { issueFinalizationResult } from "./finalization-authority";
 import { authErrors } from "../domain/auth.errors";
 import { AuthCodes } from "../domain/auth.enums";
 import { PersonaType } from "../types/auth.types";
@@ -102,7 +103,15 @@ export class InvitePublicFinalizationService {
         this.invites = inviteRepository;
     }
 
-    async execute(input: PublicFinalizationInput, hooks: PublicFinalizationHooks = {}): Promise<PublicFinalizationResult> {
+    async execute(input: PublicFinalizationInput, hooks: PublicFinalizationHooks = {}): Promise<Readonly<PublicFinalizationResult>> {
+        const result = await this.executeUnstamped(input, hooks);
+        // R4.1.2D: every result leaves P4 as a frozen, registered object; only the winner's carries session authority (finalization-authority.ts).
+        return issueFinalizationResult(result, result.completedByThisCall
+            ? { inviteId: input.invite.id, claimToken: input.claim.claimToken, userId: result.userId, schoolId: input.invite.schoolId, membershipId: result.membershipId }
+            : null);
+    }
+
+    private async executeUnstamped(input: PublicFinalizationInput, hooks: PublicFinalizationHooks): Promise<PublicFinalizationResult> {
         const { claim, invite, receipt } = input;
         const userId = claim.acceptedUserId;
 
