@@ -144,7 +144,7 @@ export class InvitePublicFinalizationService {
         // 1. Lock the invite first. A takeover or completion by anyone else now waits for this transaction, and a stale owner is refused BEFORE it can write anything.
         const row = (await tx.$queryRaw<InviteRow[]>`
             SELECT "id", "schoolId", "persona"::text AS "persona", "personaEntityId", "email", "phase"::text AS "phase", "accepted", "revokedAt",
-                   "acceptedUserId", "claimToken", ("claimExpiresAt" IS NOT NULL AND "claimExpiresAt" > timezone('UTC', now())) AS "live"
+                   "acceptedUserId", "claimToken", ("claimExpiresAt" IS NOT NULL AND "claimExpiresAt" > timezone('UTC', clock_timestamp())) AS "live"
             FROM "Invite" WHERE "id" = ${invite.id} FOR UPDATE`)[0];
         await hooks.afterInviteLock?.(tx);
         const verdict = this.classify(row, input, userId);
@@ -166,7 +166,11 @@ export class InvitePublicFinalizationService {
         }
         await hooks.afterVerification?.(tx);
 
-        // 5. The authoritative fence, and the LAST write: the conditional completion. acceptedAt and completedAt come from one database timestamp.
+        // 5. The authoritative fence, and the LAST write: the conditional completion.
+        // CLOCKS (R4.1.2C follow-up): the LEASE is compared with clock_timestamp(), which advances between statements. now() / CURRENT_TIMESTAMP is the
+        // transaction-START time and is constant for this whole transaction, so a fence written with it could not see the lease run out while the earlier steps
+        // ran. acceptedAt and completedAt deliberately stay on now(): they must be ONE identical instant (two clock_timestamp() calls in one statement differ),
+        // and the transaction's start is an accurate "accepted at" for a transaction that commits or rolls back as a unit.
         await hooks.beforeInviteTransition?.(tx);
         const changed = await tx.$executeRaw`
             UPDATE "Invite" SET
@@ -178,7 +182,7 @@ export class InvitePublicFinalizationService {
               AND "acceptedUserId" = ${userId}
               AND "accepted" = false
               AND "revokedAt" IS NULL
-              AND "claimExpiresAt" > timezone('UTC', now())`;
+              AND "claimExpiresAt" > timezone('UTC', clock_timestamp())`;
         if (changed !== 1) throw new FenceMissed();                             // rolls back the UserSchool and verification writes above
         await hooks.afterInviteTransition?.(tx);
         return done(true);
@@ -187,6 +191,7 @@ export class InvitePublicFinalizationService {
     /**
      * Decides from the LOCKED invite row whether to proceed, answer "already completed", or fail closed. Runs before any write.
      * The persisted row is the authority: caller-supplied school, persona and persona record must agree with it and with the P3 receipt.
+     * `live` (lease still valid) is computed with clock_timestamp() by the callers' queries: it is a point-in-time reading, and the final conditional UPDATE re-checks it.
      */
     private classify(row: InviteRow | undefined, input: PublicFinalizationInput, userId: string): "proceed" | "completed" {
         const { claim, invite, receipt } = input;
@@ -218,7 +223,7 @@ export class InvitePublicFinalizationService {
         const { invite, receipt } = input;
         const row = (await this.prisma.$queryRaw<InviteRow[]>`
             SELECT "id", "schoolId", "persona"::text AS "persona", "personaEntityId", "email", "phase"::text AS "phase", "accepted", "revokedAt",
-                   "acceptedUserId", "claimToken", ("claimExpiresAt" IS NOT NULL AND "claimExpiresAt" > timezone('UTC', now())) AS "live"
+                   "acceptedUserId", "claimToken", ("claimExpiresAt" IS NOT NULL AND "claimExpiresAt" > timezone('UTC', clock_timestamp())) AS "live"
             FROM "Invite" WHERE "id" = ${invite.id}`)[0];
         let verdict: "proceed" | "completed";
         try { verdict = this.classify(row, input, userId); }
