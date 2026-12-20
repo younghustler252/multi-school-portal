@@ -73,7 +73,7 @@ describe("TenantAggregator on real tenant schemas (correctness; not the D15 perf
         const seed = (school: TestSchool, active: number, inactive: number, graduated: number) => school.run(async () => {
             const db: any = getTenantClient(); const branchId = await mainBranchId(db);
             const mk = (n: number, extra: object) => Array.from({ length: n }, (_, i) => ({ firstName: "Synthetic", lastName: `S${i}`, branchId, ...extra }));
-            await db.student.createMany({ data: [...mk(active, {}), ...mk(inactive, { isActive: false }), ...mk(graduated, { graduatedAt: new Date("2026-07-01T00:00:00Z") })] });
+            await db.student.createMany({ data: [...mk(active, {}), ...mk(inactive, { isActive: false }), ...mk(graduated, { graduatedAt: new Date("2026-07-01T00:00:00Z"), graduatedTermId: "synthetic-term" })] });
         });
         await seed(n1, 3, 1, 1);          // active students: 3
         await seed(n2, 2, 0, 0);          // active students: 2

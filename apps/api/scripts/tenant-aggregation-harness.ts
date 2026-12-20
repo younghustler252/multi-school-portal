@@ -65,8 +65,8 @@ export async function runHarness(o: HarnessOptions) {
                 await c.query(`SET search_path TO "${schema}"`);
                 for (const sql of migrations) await c.query(sql);
                 await c.query(`INSERT INTO "Branch"(id, name, code, "isMain", "updatedAt") VALUES ('b-${schema}', 'Synthetic Main', 'SYN', true, now())`);
-                await c.query(`INSERT INTO "Student"(id, "firstName", "lastName", "branchId", "isActive", "graduatedAt", "updatedAt")
-                               SELECT gen_random_uuid()::text, 'Synthetic', 'S' || g, 'b-${schema}', (g % 10 <> 0), CASE WHEN g % 20 = 0 THEN now() END, now()
+                await c.query(`INSERT INTO "Student"(id, "firstName", "lastName", "branchId", "isActive", "graduatedAt", "graduatedTermId", "updatedAt")
+                               SELECT gen_random_uuid()::text, 'Synthetic', 'S' || g, 'b-${schema}', (g % 10 <> 0), CASE WHEN g % 20 = 0 THEN now() END, CASE WHEN g % 20 = 0 THEN 'synthetic-term' END, now()
                                FROM generate_series(1, $1) g`, [o.studentsPerSchool]);
                 await c.query("ANALYZE");
             } finally { try { await c.query("RESET search_path"); } catch { /* released below */ } c.release(); }
