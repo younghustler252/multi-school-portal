@@ -20,3 +20,11 @@ export const inviteMembershipId = (inviteId: string): string => uuidV5(inviteId,
 
 /** AuditService.log idempotency key for the acceptance event; the audit id derived from it is what makes relay delivery idempotent. */
 export const inviteAcceptedAuditKey = (inviteId: string): string => `invite-accepted:${inviteId}`;
+
+/**
+ * R4.1.2D (P5). The id (primary key) of the ONE refresh-token row an invitation may ever mint: UUIDv5(NAMESPACE_INVITE_SESSION, invite.id).
+ * `RefreshToken.id` is the primary key, so a second P5 for the same invite fails on the database itself, whatever the application does.
+ * Disjoint from every other refresh-token id (`randomUUID()`, version 4) by the version nibble. Never change the namespace.
+ */
+export const NAMESPACE_INVITE_SESSION = "c3a5e9d2-7f14-4b86-a0d3-8e1b6f42a975";
+export const inviteSessionTokenId = (inviteId: string): string => uuidV5(inviteId, NAMESPACE_INVITE_SESSION);
