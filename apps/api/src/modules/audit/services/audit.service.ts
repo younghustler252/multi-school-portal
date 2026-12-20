@@ -36,6 +36,9 @@ function deterministicUuid(key: string): string {
     return `${x.slice(0, 8)}-${x.slice(8, 12)}-${x.slice(12, 16)}-${x.slice(16, 20)}-${x.slice(20, 32)}`;
 }
 
+/** The AuditLog / AuditOutbox row id that `idempotencyKey` produces (exposed so a caller can prove its event was enqueued). */
+export const auditEventId = (idempotencyKey: string): string => deterministicUuid(idempotencyKey);
+
 export interface LogParams {
     userId?:            string;
     schoolId?:          string | null;
@@ -64,6 +67,9 @@ export class AuditService {
         this.auditRepository = auditRepository;
         this.outbox = auditOutboxRepository;
     }
+
+    /** True when events logged inside a school transaction are saved in that transaction's outbox (false: `log` would fall back to a best-effort public write). */
+    get enqueuesInTransaction(): boolean { return !!this.outbox; }
 
     async log(params: LogParams): Promise<void> {
         // Inside a school transaction the event is saved in the school's outbox IN THAT TRANSACTION (REM-077): it exists

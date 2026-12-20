@@ -66,10 +66,15 @@ export class StaffPortalService {
         }));
     }
 
-    /** Cancels invitations still waiting for this staff member (used when they are deactivated). */
+    /**
+     * Cancels invitations still waiting for this staff member (used when they are deactivated).
+     * D13 (R4.1.2B): ONLY `PENDING` invites. A CLAIMED / USER_READY invite is a live acceptance in flight and is never revoked from under its owner:
+     * revoking after the tenant commit would make completion impossible. Such an acceptance is stopped tenant-side instead (P3 re-checks that the
+     * person is still active and fails closed), or, once P3 has committed, by the normal staff deactivation of the membership.
+     */
     async cancelPendingInvites(schoolId: string, staffId: string): Promise<void> {
         await this.prisma.invite.updateMany({
-            where: { schoolId, persona: "STAFF", personaEntityId: staffId, accepted: false, revokedAt: null },
+            where: { schoolId, persona: "STAFF", personaEntityId: staffId, accepted: false, phase: "PENDING", revokedAt: null },
             data:  { revokedAt: new Date() },
         });
     }

@@ -40,6 +40,19 @@ export interface IInviteRepository {
      */
     verifyUserReadyOwnership(id: string, claimToken: string, acceptedUserId: string): Promise<boolean>;
 
+    /**
+     * Phase-boundary lease check before P3 (design 6.4 rules 7 and 8). One fenced UPDATE on the DATABASE clock: the owner must still hold the live
+     * USER_READY claim for `acceptedUserId` (token, phase, user, not accepted/revoked, lease not expired). If less than `minRemainingSeconds` of lease
+     * remain, the lease is extended to now + `leaseSeconds`; otherwise it is left alone. Returns the lease end, or null when the claim is lost
+     * (stop at once, write nothing). Never changes phase, token or user.
+     */
+    renewLeaseForTenantStep(id: string, claimToken: string, acceptedUserId: string, minRemainingSeconds: number, leaseSeconds: number): Promise<Date | null>;
+    /**
+     * Records a short machine code (`lastError`) on the invite for later administrative reconciliation. Fenced on the owner's token and USER_READY;
+     * changes nothing else (the phase, user and lease stay), so it can never release or reset a resolved user. Returns whether a row was updated.
+     */
+    recordClaimError(id: string, claimToken: string, code: string): Promise<boolean>;
+
     /** Conditional: false when the invite is no longer a plain pending one (accepted, revoked or in flight). */
     replaceToken(id: string, tokenHash: string, expiresAt: Date): Promise<boolean>;
     deleteExpired(): Promise<void>;
