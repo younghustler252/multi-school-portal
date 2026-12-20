@@ -13,6 +13,7 @@ import { LoginAttemptService } from "./services/login-attempt.service";
 import { InviteClaimService }          from "./services/invite-claim.service";
 import { InviteUserResolutionService } from "./services/invite-user-resolution.service";
 import { InviteTenantAcceptanceService } from "./services/invite-tenant-acceptance.service";
+import { InvitePublicFinalizationService } from "./services/invite-public-finalization.service";
 import { AuthPolicyService }   from "./services/auth-policy.service";
 import { AuthAuditService }    from "./services/auth-audit.service";
 import { AuthMessageService }  from "./services/auth-message.service";
@@ -76,6 +77,8 @@ export const registerAuth = (container: AwilixContainer): void => {
         inviteUserResolutionService: asClass(InviteUserResolutionService).scoped(),
         // R4.1.2B: P3 tenant acceptance transaction. Needs auditService (registerAudit). Registered but not yet called by the accept endpoint.
         inviteTenantAcceptanceService: asClass(InviteTenantAcceptanceService).scoped(),
+        // R4.1.2C: P4 public finalization transaction. Registered but not yet called by the accept endpoint.
+        invitePublicFinalizationService: asClass(InvitePublicFinalizationService).scoped(),
 
         // Use cases
         registerUseCase:       asClass(RegisterUseCase).scoped(),

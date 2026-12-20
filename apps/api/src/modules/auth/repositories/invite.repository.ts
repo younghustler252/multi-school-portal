@@ -47,6 +47,8 @@ export interface IInviteRepository {
      * (stop at once, write nothing). Never changes phase, token or user.
      */
     renewLeaseForTenantStep(id: string, claimToken: string, acceptedUserId: string, minRemainingSeconds: number, leaseSeconds: number): Promise<Date | null>;
+    /** The same fenced, database-clock renewal for any later phase boundary (R4.1.2C: before P4). Identical semantics and checks as `renewLeaseForTenantStep`. */
+    renewLeaseAtBoundary(id: string, claimToken: string, acceptedUserId: string, minRemainingSeconds: number, leaseSeconds: number): Promise<Date | null>;
     /**
      * Records a short machine code (`lastError`) on the invite for later administrative reconciliation. Fenced on the owner's token and USER_READY;
      * changes nothing else (the phase, user and lease stay), so it can never release or reset a resolved user. Returns whether a row was updated.

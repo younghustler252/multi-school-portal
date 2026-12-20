@@ -6,6 +6,7 @@ import { AuditService, auditEventId } from "../../audit/services/audit.service";
 import { IInviteRepository } from "../repositories/invite.repository";
 import { ClaimHandle } from "./invite-claim.service";
 import { createFoundingStaffRecord } from "./founding-staff";
+import { issueTenantReceipt } from "./tenant-receipt";
 import { authErrors } from "../domain/auth.errors";
 import { AuthCodes } from "../domain/auth.enums";
 import { PersonaType } from "../types/auth.types";
@@ -38,6 +39,12 @@ export interface TenantAcceptanceInput {
 export interface TenantAcceptanceResult {
     membershipId:    string;
     personaEntityId: string;
+    /**
+     * The persona record the INVITE named when P3 ran (null = a founding-administrator invite, whose Staff record P3 created or reused). Carried so P4 can
+     * require exact equality, NULL included, with the persisted invite: `personaEntityId` above can never be compared with a NULL column, because a
+     * founding invite legitimately has one.
+     */
+    invitePersonaEntityId: string | null;
     userId:          string;
     /** True when the deterministic Membership already existed (an earlier P3 committed): it was verified and nothing was written. */
     alreadyCommitted: boolean;
@@ -96,7 +103,7 @@ export class InviteTenantAcceptanceService {
         this.audit   = auditService;
     }
 
-    async execute(input: TenantAcceptanceInput, hooks: TenantAcceptanceHooks = {}): Promise<TenantAcceptanceResult> {
+    async execute(input: TenantAcceptanceInput, hooks: TenantAcceptanceHooks = {}): Promise<Readonly<TenantAcceptanceResult>> {
         const { claim, invite, role } = input;
         const userId = claim.acceptedUserId;
 
@@ -114,7 +121,7 @@ export class InviteTenantAcceptanceService {
         if (!leaseEnd) throw authErrors.acceptInProgress();
 
         try {
-            return await withTenantTransaction(tx => this.run(tx, input, userId, user, hooks), TX);
+            return issueTenantReceipt(await withTenantTransaction(tx => this.run(tx, input, userId, user, hooks), TX));   // R4.1.2C: the receipt P4 requires
         } catch (err) {
             const code = err instanceof AppError ? err.code : undefined;
             if (code && TERMINAL_CODES.has(code)) await this.recordQuietly(claim, code);
@@ -173,7 +180,7 @@ export class InviteTenantAcceptanceService {
             if (!queued) throw new Error("auth.invite_accepted was not enqueued in the tenant AuditOutbox (audit service has no outbox?): rolling back");
             await hooks.afterAudit?.();
 
-            return { membershipId, personaEntityId, userId, alreadyCommitted: false };
+            return { membershipId, personaEntityId, invitePersonaEntityId: invite.personaEntityId ?? null, userId, alreadyCommitted: false };
         } catch (err) {
             // A concurrent writer won a unique race despite the lock (for example the same login linked through another route): transient, retry converges.
             if (isUniqueViolation(err)) throw authErrors.acceptConflict();
@@ -198,7 +205,7 @@ export class InviteTenantAcceptanceService {
         // Mismatch means data this invite did not write sits on its deterministic id: integrity conflict, never silently accepted or overwritten.
         if (!matches) throw authErrors.acceptMembershipConflict();
         // Status is NOT compared: a deactivation after P3 suspends the membership through the staff lifecycle (D13); that must not block completion.
-        return { membershipId: m.id, personaEntityId: m.personaEntityId, userId, alreadyCommitted: true };
+        return { membershipId: m.id, personaEntityId: m.personaEntityId, invitePersonaEntityId: invite.personaEntityId ?? null, userId, alreadyCommitted: true };
     }
 
     // ── persona record: lock, eligibility (D13), idempotent link ─────────────────────────────────────────────────────────────

@@ -28,3 +28,13 @@ export const INVITE_P3_TX_MAX_WAIT_MS = 5_000;
 export const INVITE_P3_SAFETY_MARGIN_SECONDS = 5;
 /** Remaining lease P3 requires before it starts: tenant transaction timeout + pool wait + safety margin. */
 export const INVITE_P3_MIN_REMAINING_SECONDS = Math.ceil((INVITE_P3_TX_TIMEOUT_MS + INVITE_P3_TX_MAX_WAIT_MS) / 1000) + INVITE_P3_SAFETY_MARGIN_SECONDS;
+
+/**
+ * P4 (public finalization transaction). PROVISIONAL, same status as the constants above (design D6, section 6.4 rules 7 to 9). The transaction is
+ * short (lock, three small writes, one conditional update); the timeout is deliberately generous until P4 durations are measured under load.
+ * Safe-start rule: P4 begins only with at least TIMEOUT + POOL WAIT + SAFETY MARGIN of lease left on the DATABASE clock, otherwise the lease is renewed first.
+ */
+export const INVITE_P4_TX_TIMEOUT_MS  = 10_000;
+export const INVITE_P4_TX_MAX_WAIT_MS = 5_000;
+export const INVITE_P4_SAFETY_MARGIN_SECONDS = 5;
+export const INVITE_P4_MIN_REMAINING_SECONDS = Math.ceil((INVITE_P4_TX_TIMEOUT_MS + INVITE_P4_TX_MAX_WAIT_MS) / 1000) + INVITE_P4_SAFETY_MARGIN_SECONDS;
