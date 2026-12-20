@@ -10,6 +10,8 @@ import { InviteRepositoryImpl }         from "./repositories/invite.repository.i
 import { TokenHashService }    from "./services/token-hash.service";
 import { AuthSessionService }  from "./services/auth-session.service";
 import { LoginAttemptService } from "./services/login-attempt.service";
+import { InviteClaimService }          from "./services/invite-claim.service";
+import { InviteUserResolutionService } from "./services/invite-user-resolution.service";
 import { AuthPolicyService }   from "./services/auth-policy.service";
 import { AuthAuditService }    from "./services/auth-audit.service";
 import { AuthMessageService }  from "./services/auth-message.service";
@@ -68,6 +70,9 @@ export const registerAuth = (container: AwilixContainer): void => {
         otpService:          asClass(OtpService).scoped(),
         membershipService:   asClass(MembershipService).scoped(),
         inviteService:       asClass(InviteService).scoped(),
+        // R4.1.2A: durable invitation state (P1 claim, P2 user resolution). Registered but not yet called by the accept endpoint.
+        inviteClaimService:          asClass(InviteClaimService).scoped(),
+        inviteUserResolutionService: asClass(InviteUserResolutionService).scoped(),
 
         // Use cases
         registerUseCase:       asClass(RegisterUseCase).scoped(),

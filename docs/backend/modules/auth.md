@@ -354,6 +354,11 @@ Current Auth code catalogue includes:
 - `INVITE_EXPIRED`
 - `INVITE_ALREADY_USED`
 - `INVITE_REVOKED`
+- `ACCEPT_IN_PROGRESS` (409; R4.1.2A: another live attempt owns the invitation, or this attempt lost its claim; retry shortly)
+- `ACCEPT_CONFLICT` (409; transient race, retry)
+- `ACCEPT_ACCOUNT_CHANGED` (409; the account changed while accepting, retry and prove the password again)
+- `ACCOUNT_EXISTS_SIGN_IN_REQUIRED` (409; an account appeared for this email: use that account's existing password, or sign in or reset it first)
+- `ACCEPT_STATE_INCONSISTENT` (409; the recorded user is missing or different: fails closed, needs an administrator)
 - `ROLE_NOT_ALLOWED`
 - `PERSONA_NOT_AVAILABLE`
 - `IMPERSONATION_INVALID`

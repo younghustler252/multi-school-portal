@@ -22,6 +22,12 @@ export const AuthCodes = {
     INVITE_EXPIRED:        "INVITE_EXPIRED",
     INVITE_ALREADY_USED:   "INVITE_ALREADY_USED",
     INVITE_REVOKED:        "INVITE_REVOKED",
+    // R4.1.2A: invitation acceptance recovery (R4.1.1 design, section 7 "retry classes")
+    ACCEPT_IN_PROGRESS:    "ACCEPT_IN_PROGRESS",            // another live attempt owns the invite, or this attempt lost its claim: retry shortly
+    ACCEPT_CONFLICT:       "ACCEPT_CONFLICT",               // transient race: retry
+    ACCEPT_ACCOUNT_CHANGED: "ACCEPT_ACCOUNT_CHANGED",       // the account changed while accepting: retry and prove again
+    ACCOUNT_EXISTS_SIGN_IN_REQUIRED: "ACCOUNT_EXISTS_SIGN_IN_REQUIRED", // 409: an account appeared for this email; use its existing password
+    ACCEPT_STATE_INCONSISTENT: "ACCEPT_STATE_INCONSISTENT", // recorded user missing/different: fail closed, needs an administrator
     ROLE_NOT_ALLOWED:      "ROLE_NOT_ALLOWED",
     PERSONA_NOT_AVAILABLE: "PERSONA_NOT_AVAILABLE",
     IMPERSONATION_INVALID: "IMPERSONATION_INVALID",

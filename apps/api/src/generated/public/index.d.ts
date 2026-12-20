@@ -541,6 +541,16 @@ export const FeedbackStatus: {
 export type FeedbackStatus = (typeof FeedbackStatus)[keyof typeof FeedbackStatus]
 
 
+export const InvitePhase: {
+  PENDING: 'PENDING',
+  CLAIMED: 'CLAIMED',
+  USER_READY: 'USER_READY',
+  COMPLETED: 'COMPLETED'
+};
+
+export type InvitePhase = (typeof InvitePhase)[keyof typeof InvitePhase]
+
+
 export const CapturedPaymentExceptionKind: {
   paid_on_void: 'paid_on_void',
   duplicate_payment: 'duplicate_payment',
@@ -709,6 +719,10 @@ export const FeedbackType: typeof $Enums.FeedbackType
 export type FeedbackStatus = $Enums.FeedbackStatus
 
 export const FeedbackStatus: typeof $Enums.FeedbackStatus
+
+export type InvitePhase = $Enums.InvitePhase
+
+export const InvitePhase: typeof $Enums.InvitePhase
 
 export type CapturedPaymentExceptionKind = $Enums.CapturedPaymentExceptionKind
 
@@ -12840,8 +12854,18 @@ export namespace Prisma {
 
   export type AggregateInvite = {
     _count: InviteCountAggregateOutputType | null
+    _avg: InviteAvgAggregateOutputType | null
+    _sum: InviteSumAggregateOutputType | null
     _min: InviteMinAggregateOutputType | null
     _max: InviteMaxAggregateOutputType | null
+  }
+
+  export type InviteAvgAggregateOutputType = {
+    claimAttempts: number | null
+  }
+
+  export type InviteSumAggregateOutputType = {
+    claimAttempts: number | null
   }
 
   export type InviteMinAggregateOutputType = {
@@ -12859,6 +12883,14 @@ export namespace Prisma {
     revokedAt: Date | null
     expiresAt: Date | null
     createdAt: Date | null
+    phase: $Enums.InvitePhase | null
+    claimToken: string | null
+    claimedAt: Date | null
+    claimExpiresAt: Date | null
+    claimAttempts: number | null
+    acceptedUserId: string | null
+    completedAt: Date | null
+    lastError: string | null
   }
 
   export type InviteMaxAggregateOutputType = {
@@ -12876,6 +12908,14 @@ export namespace Prisma {
     revokedAt: Date | null
     expiresAt: Date | null
     createdAt: Date | null
+    phase: $Enums.InvitePhase | null
+    claimToken: string | null
+    claimedAt: Date | null
+    claimExpiresAt: Date | null
+    claimAttempts: number | null
+    acceptedUserId: string | null
+    completedAt: Date | null
+    lastError: string | null
   }
 
   export type InviteCountAggregateOutputType = {
@@ -12893,9 +12933,25 @@ export namespace Prisma {
     revokedAt: number
     expiresAt: number
     createdAt: number
+    phase: number
+    claimToken: number
+    claimedAt: number
+    claimExpiresAt: number
+    claimAttempts: number
+    acceptedUserId: number
+    completedAt: number
+    lastError: number
     _all: number
   }
 
+
+  export type InviteAvgAggregateInputType = {
+    claimAttempts?: true
+  }
+
+  export type InviteSumAggregateInputType = {
+    claimAttempts?: true
+  }
 
   export type InviteMinAggregateInputType = {
     id?: true
@@ -12912,6 +12968,14 @@ export namespace Prisma {
     revokedAt?: true
     expiresAt?: true
     createdAt?: true
+    phase?: true
+    claimToken?: true
+    claimedAt?: true
+    claimExpiresAt?: true
+    claimAttempts?: true
+    acceptedUserId?: true
+    completedAt?: true
+    lastError?: true
   }
 
   export type InviteMaxAggregateInputType = {
@@ -12929,6 +12993,14 @@ export namespace Prisma {
     revokedAt?: true
     expiresAt?: true
     createdAt?: true
+    phase?: true
+    claimToken?: true
+    claimedAt?: true
+    claimExpiresAt?: true
+    claimAttempts?: true
+    acceptedUserId?: true
+    completedAt?: true
+    lastError?: true
   }
 
   export type InviteCountAggregateInputType = {
@@ -12946,6 +13018,14 @@ export namespace Prisma {
     revokedAt?: true
     expiresAt?: true
     createdAt?: true
+    phase?: true
+    claimToken?: true
+    claimedAt?: true
+    claimExpiresAt?: true
+    claimAttempts?: true
+    acceptedUserId?: true
+    completedAt?: true
+    lastError?: true
     _all?: true
   }
 
@@ -12987,6 +13067,18 @@ export namespace Prisma {
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
      * 
+     * Select which fields to average
+    **/
+    _avg?: InviteAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: InviteSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
      * Select which fields to find the minimum value
     **/
     _min?: InviteMinAggregateInputType
@@ -13017,6 +13109,8 @@ export namespace Prisma {
     take?: number
     skip?: number
     _count?: InviteCountAggregateInputType | true
+    _avg?: InviteAvgAggregateInputType
+    _sum?: InviteSumAggregateInputType
     _min?: InviteMinAggregateInputType
     _max?: InviteMaxAggregateInputType
   }
@@ -13036,7 +13130,17 @@ export namespace Prisma {
     revokedAt: Date | null
     expiresAt: Date
     createdAt: Date
+    phase: $Enums.InvitePhase
+    claimToken: string | null
+    claimedAt: Date | null
+    claimExpiresAt: Date | null
+    claimAttempts: number
+    acceptedUserId: string | null
+    completedAt: Date | null
+    lastError: string | null
     _count: InviteCountAggregateOutputType | null
+    _avg: InviteAvgAggregateOutputType | null
+    _sum: InviteSumAggregateOutputType | null
     _min: InviteMinAggregateOutputType | null
     _max: InviteMaxAggregateOutputType | null
   }
@@ -13070,6 +13174,14 @@ export namespace Prisma {
     revokedAt?: boolean
     expiresAt?: boolean
     createdAt?: boolean
+    phase?: boolean
+    claimToken?: boolean
+    claimedAt?: boolean
+    claimExpiresAt?: boolean
+    claimAttempts?: boolean
+    acceptedUserId?: boolean
+    completedAt?: boolean
+    lastError?: boolean
     sentBy?: boolean | UserDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["invite"]>
 
@@ -13088,6 +13200,14 @@ export namespace Prisma {
     revokedAt?: boolean
     expiresAt?: boolean
     createdAt?: boolean
+    phase?: boolean
+    claimToken?: boolean
+    claimedAt?: boolean
+    claimExpiresAt?: boolean
+    claimAttempts?: boolean
+    acceptedUserId?: boolean
+    completedAt?: boolean
+    lastError?: boolean
     sentBy?: boolean | UserDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["invite"]>
 
@@ -13106,6 +13226,14 @@ export namespace Prisma {
     revokedAt?: boolean
     expiresAt?: boolean
     createdAt?: boolean
+    phase?: boolean
+    claimToken?: boolean
+    claimedAt?: boolean
+    claimExpiresAt?: boolean
+    claimAttempts?: boolean
+    acceptedUserId?: boolean
+    completedAt?: boolean
+    lastError?: boolean
     sentBy?: boolean | UserDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["invite"]>
 
@@ -13124,9 +13252,17 @@ export namespace Prisma {
     revokedAt?: boolean
     expiresAt?: boolean
     createdAt?: boolean
+    phase?: boolean
+    claimToken?: boolean
+    claimedAt?: boolean
+    claimExpiresAt?: boolean
+    claimAttempts?: boolean
+    acceptedUserId?: boolean
+    completedAt?: boolean
+    lastError?: boolean
   }
 
-  export type InviteOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "email" | "persona" | "personaEntityId" | "roleId" | "roleKey" | "token" | "schoolId" | "sentById" | "accepted" | "acceptedAt" | "revokedAt" | "expiresAt" | "createdAt", ExtArgs["result"]["invite"]>
+  export type InviteOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "email" | "persona" | "personaEntityId" | "roleId" | "roleKey" | "token" | "schoolId" | "sentById" | "accepted" | "acceptedAt" | "revokedAt" | "expiresAt" | "createdAt" | "phase" | "claimToken" | "claimedAt" | "claimExpiresAt" | "claimAttempts" | "acceptedUserId" | "completedAt" | "lastError", ExtArgs["result"]["invite"]>
   export type InviteInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     sentBy?: boolean | UserDefaultArgs<ExtArgs>
   }
@@ -13157,6 +13293,14 @@ export namespace Prisma {
       revokedAt: Date | null
       expiresAt: Date
       createdAt: Date
+      phase: $Enums.InvitePhase
+      claimToken: string | null
+      claimedAt: Date | null
+      claimExpiresAt: Date | null
+      claimAttempts: number
+      acceptedUserId: string | null
+      completedAt: Date | null
+      lastError: string | null
     }, ExtArgs["result"]["invite"]>
     composites: {}
   }
@@ -13595,6 +13739,14 @@ export namespace Prisma {
     readonly revokedAt: FieldRef<"Invite", 'DateTime'>
     readonly expiresAt: FieldRef<"Invite", 'DateTime'>
     readonly createdAt: FieldRef<"Invite", 'DateTime'>
+    readonly phase: FieldRef<"Invite", 'InvitePhase'>
+    readonly claimToken: FieldRef<"Invite", 'String'>
+    readonly claimedAt: FieldRef<"Invite", 'DateTime'>
+    readonly claimExpiresAt: FieldRef<"Invite", 'DateTime'>
+    readonly claimAttempts: FieldRef<"Invite", 'Int'>
+    readonly acceptedUserId: FieldRef<"Invite", 'String'>
+    readonly completedAt: FieldRef<"Invite", 'DateTime'>
+    readonly lastError: FieldRef<"Invite", 'String'>
   }
     
 
@@ -48442,7 +48594,15 @@ export namespace Prisma {
     acceptedAt: 'acceptedAt',
     revokedAt: 'revokedAt',
     expiresAt: 'expiresAt',
-    createdAt: 'createdAt'
+    createdAt: 'createdAt',
+    phase: 'phase',
+    claimToken: 'claimToken',
+    claimedAt: 'claimedAt',
+    claimExpiresAt: 'claimExpiresAt',
+    claimAttempts: 'claimAttempts',
+    acceptedUserId: 'acceptedUserId',
+    completedAt: 'completedAt',
+    lastError: 'lastError'
   };
 
   export type InviteScalarFieldEnum = (typeof InviteScalarFieldEnum)[keyof typeof InviteScalarFieldEnum]
@@ -49219,6 +49379,20 @@ export namespace Prisma {
    * Reference to a field of type 'Persona[]'
    */
   export type ListEnumPersonaFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Persona[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'InvitePhase'
+   */
+  export type EnumInvitePhaseFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'InvitePhase'>
+    
+
+
+  /**
+   * Reference to a field of type 'InvitePhase[]'
+   */
+  export type ListEnumInvitePhaseFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'InvitePhase[]'>
     
 
 
@@ -50356,6 +50530,14 @@ export namespace Prisma {
     revokedAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
     expiresAt?: DateTimeFilter<"Invite"> | Date | string
     createdAt?: DateTimeFilter<"Invite"> | Date | string
+    phase?: EnumInvitePhaseFilter<"Invite"> | $Enums.InvitePhase
+    claimToken?: StringNullableFilter<"Invite"> | string | null
+    claimedAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
+    claimExpiresAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
+    claimAttempts?: IntFilter<"Invite"> | number
+    acceptedUserId?: StringNullableFilter<"Invite"> | string | null
+    completedAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
+    lastError?: StringNullableFilter<"Invite"> | string | null
     sentBy?: XOR<UserScalarRelationFilter, UserWhereInput>
   }
 
@@ -50374,6 +50556,14 @@ export namespace Prisma {
     revokedAt?: SortOrderInput | SortOrder
     expiresAt?: SortOrder
     createdAt?: SortOrder
+    phase?: SortOrder
+    claimToken?: SortOrderInput | SortOrder
+    claimedAt?: SortOrderInput | SortOrder
+    claimExpiresAt?: SortOrderInput | SortOrder
+    claimAttempts?: SortOrder
+    acceptedUserId?: SortOrderInput | SortOrder
+    completedAt?: SortOrderInput | SortOrder
+    lastError?: SortOrderInput | SortOrder
     sentBy?: UserOrderByWithRelationInput
   }
 
@@ -50395,6 +50585,14 @@ export namespace Prisma {
     revokedAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
     expiresAt?: DateTimeFilter<"Invite"> | Date | string
     createdAt?: DateTimeFilter<"Invite"> | Date | string
+    phase?: EnumInvitePhaseFilter<"Invite"> | $Enums.InvitePhase
+    claimToken?: StringNullableFilter<"Invite"> | string | null
+    claimedAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
+    claimExpiresAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
+    claimAttempts?: IntFilter<"Invite"> | number
+    acceptedUserId?: StringNullableFilter<"Invite"> | string | null
+    completedAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
+    lastError?: StringNullableFilter<"Invite"> | string | null
     sentBy?: XOR<UserScalarRelationFilter, UserWhereInput>
   }, "id" | "token">
 
@@ -50413,9 +50611,19 @@ export namespace Prisma {
     revokedAt?: SortOrderInput | SortOrder
     expiresAt?: SortOrder
     createdAt?: SortOrder
+    phase?: SortOrder
+    claimToken?: SortOrderInput | SortOrder
+    claimedAt?: SortOrderInput | SortOrder
+    claimExpiresAt?: SortOrderInput | SortOrder
+    claimAttempts?: SortOrder
+    acceptedUserId?: SortOrderInput | SortOrder
+    completedAt?: SortOrderInput | SortOrder
+    lastError?: SortOrderInput | SortOrder
     _count?: InviteCountOrderByAggregateInput
+    _avg?: InviteAvgOrderByAggregateInput
     _max?: InviteMaxOrderByAggregateInput
     _min?: InviteMinOrderByAggregateInput
+    _sum?: InviteSumOrderByAggregateInput
   }
 
   export type InviteScalarWhereWithAggregatesInput = {
@@ -50436,6 +50644,14 @@ export namespace Prisma {
     revokedAt?: DateTimeNullableWithAggregatesFilter<"Invite"> | Date | string | null
     expiresAt?: DateTimeWithAggregatesFilter<"Invite"> | Date | string
     createdAt?: DateTimeWithAggregatesFilter<"Invite"> | Date | string
+    phase?: EnumInvitePhaseWithAggregatesFilter<"Invite"> | $Enums.InvitePhase
+    claimToken?: StringNullableWithAggregatesFilter<"Invite"> | string | null
+    claimedAt?: DateTimeNullableWithAggregatesFilter<"Invite"> | Date | string | null
+    claimExpiresAt?: DateTimeNullableWithAggregatesFilter<"Invite"> | Date | string | null
+    claimAttempts?: IntWithAggregatesFilter<"Invite"> | number
+    acceptedUserId?: StringNullableWithAggregatesFilter<"Invite"> | string | null
+    completedAt?: DateTimeNullableWithAggregatesFilter<"Invite"> | Date | string | null
+    lastError?: StringNullableWithAggregatesFilter<"Invite"> | string | null
   }
 
   export type PlanWhereInput = {
@@ -54050,6 +54266,14 @@ export namespace Prisma {
     revokedAt?: Date | string | null
     expiresAt: Date | string
     createdAt?: Date | string
+    phase?: $Enums.InvitePhase
+    claimToken?: string | null
+    claimedAt?: Date | string | null
+    claimExpiresAt?: Date | string | null
+    claimAttempts?: number
+    acceptedUserId?: string | null
+    completedAt?: Date | string | null
+    lastError?: string | null
     sentBy: UserCreateNestedOneWithoutInvitesSentInput
   }
 
@@ -54068,6 +54292,14 @@ export namespace Prisma {
     revokedAt?: Date | string | null
     expiresAt: Date | string
     createdAt?: Date | string
+    phase?: $Enums.InvitePhase
+    claimToken?: string | null
+    claimedAt?: Date | string | null
+    claimExpiresAt?: Date | string | null
+    claimAttempts?: number
+    acceptedUserId?: string | null
+    completedAt?: Date | string | null
+    lastError?: string | null
   }
 
   export type InviteUpdateInput = {
@@ -54084,6 +54316,14 @@ export namespace Prisma {
     revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    phase?: EnumInvitePhaseFieldUpdateOperationsInput | $Enums.InvitePhase
+    claimToken?: NullableStringFieldUpdateOperationsInput | string | null
+    claimedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimAttempts?: IntFieldUpdateOperationsInput | number
+    acceptedUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
     sentBy?: UserUpdateOneRequiredWithoutInvitesSentNestedInput
   }
 
@@ -54102,6 +54342,14 @@ export namespace Prisma {
     revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    phase?: EnumInvitePhaseFieldUpdateOperationsInput | $Enums.InvitePhase
+    claimToken?: NullableStringFieldUpdateOperationsInput | string | null
+    claimedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimAttempts?: IntFieldUpdateOperationsInput | number
+    acceptedUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type InviteCreateManyInput = {
@@ -54119,6 +54367,14 @@ export namespace Prisma {
     revokedAt?: Date | string | null
     expiresAt: Date | string
     createdAt?: Date | string
+    phase?: $Enums.InvitePhase
+    claimToken?: string | null
+    claimedAt?: Date | string | null
+    claimExpiresAt?: Date | string | null
+    claimAttempts?: number
+    acceptedUserId?: string | null
+    completedAt?: Date | string | null
+    lastError?: string | null
   }
 
   export type InviteUpdateManyMutationInput = {
@@ -54135,6 +54391,14 @@ export namespace Prisma {
     revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    phase?: EnumInvitePhaseFieldUpdateOperationsInput | $Enums.InvitePhase
+    claimToken?: NullableStringFieldUpdateOperationsInput | string | null
+    claimedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimAttempts?: IntFieldUpdateOperationsInput | number
+    acceptedUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type InviteUncheckedUpdateManyInput = {
@@ -54152,6 +54416,14 @@ export namespace Prisma {
     revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    phase?: EnumInvitePhaseFieldUpdateOperationsInput | $Enums.InvitePhase
+    claimToken?: NullableStringFieldUpdateOperationsInput | string | null
+    claimedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimAttempts?: IntFieldUpdateOperationsInput | number
+    acceptedUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type PlanCreateInput = {
@@ -58158,6 +58430,13 @@ export namespace Prisma {
     not?: NestedEnumPersonaFilter<$PrismaModel> | $Enums.Persona
   }
 
+  export type EnumInvitePhaseFilter<$PrismaModel = never> = {
+    equals?: $Enums.InvitePhase | EnumInvitePhaseFieldRefInput<$PrismaModel>
+    in?: $Enums.InvitePhase[] | ListEnumInvitePhaseFieldRefInput<$PrismaModel>
+    notIn?: $Enums.InvitePhase[] | ListEnumInvitePhaseFieldRefInput<$PrismaModel>
+    not?: NestedEnumInvitePhaseFilter<$PrismaModel> | $Enums.InvitePhase
+  }
+
   export type InviteCountOrderByAggregateInput = {
     id?: SortOrder
     email?: SortOrder
@@ -58173,6 +58452,18 @@ export namespace Prisma {
     revokedAt?: SortOrder
     expiresAt?: SortOrder
     createdAt?: SortOrder
+    phase?: SortOrder
+    claimToken?: SortOrder
+    claimedAt?: SortOrder
+    claimExpiresAt?: SortOrder
+    claimAttempts?: SortOrder
+    acceptedUserId?: SortOrder
+    completedAt?: SortOrder
+    lastError?: SortOrder
+  }
+
+  export type InviteAvgOrderByAggregateInput = {
+    claimAttempts?: SortOrder
   }
 
   export type InviteMaxOrderByAggregateInput = {
@@ -58190,6 +58481,14 @@ export namespace Prisma {
     revokedAt?: SortOrder
     expiresAt?: SortOrder
     createdAt?: SortOrder
+    phase?: SortOrder
+    claimToken?: SortOrder
+    claimedAt?: SortOrder
+    claimExpiresAt?: SortOrder
+    claimAttempts?: SortOrder
+    acceptedUserId?: SortOrder
+    completedAt?: SortOrder
+    lastError?: SortOrder
   }
 
   export type InviteMinOrderByAggregateInput = {
@@ -58207,6 +58506,18 @@ export namespace Prisma {
     revokedAt?: SortOrder
     expiresAt?: SortOrder
     createdAt?: SortOrder
+    phase?: SortOrder
+    claimToken?: SortOrder
+    claimedAt?: SortOrder
+    claimExpiresAt?: SortOrder
+    claimAttempts?: SortOrder
+    acceptedUserId?: SortOrder
+    completedAt?: SortOrder
+    lastError?: SortOrder
+  }
+
+  export type InviteSumOrderByAggregateInput = {
+    claimAttempts?: SortOrder
   }
 
   export type EnumPersonaWithAggregatesFilter<$PrismaModel = never> = {
@@ -58217,6 +58528,16 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumPersonaFilter<$PrismaModel>
     _max?: NestedEnumPersonaFilter<$PrismaModel>
+  }
+
+  export type EnumInvitePhaseWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.InvitePhase | EnumInvitePhaseFieldRefInput<$PrismaModel>
+    in?: $Enums.InvitePhase[] | ListEnumInvitePhaseFieldRefInput<$PrismaModel>
+    notIn?: $Enums.InvitePhase[] | ListEnumInvitePhaseFieldRefInput<$PrismaModel>
+    not?: NestedEnumInvitePhaseWithAggregatesFilter<$PrismaModel> | $Enums.InvitePhase
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumInvitePhaseFilter<$PrismaModel>
+    _max?: NestedEnumInvitePhaseFilter<$PrismaModel>
   }
 
   export type PlanEntitlementListRelationFilter = {
@@ -61254,6 +61575,10 @@ export namespace Prisma {
     set?: $Enums.Persona
   }
 
+  export type EnumInvitePhaseFieldUpdateOperationsInput = {
+    set?: $Enums.InvitePhase
+  }
+
   export type UserUpdateOneRequiredWithoutInvitesSentNestedInput = {
     create?: XOR<UserCreateWithoutInvitesSentInput, UserUncheckedCreateWithoutInvitesSentInput>
     connectOrCreate?: UserCreateOrConnectWithoutInvitesSentInput
@@ -62778,6 +63103,13 @@ export namespace Prisma {
     not?: NestedEnumPersonaFilter<$PrismaModel> | $Enums.Persona
   }
 
+  export type NestedEnumInvitePhaseFilter<$PrismaModel = never> = {
+    equals?: $Enums.InvitePhase | EnumInvitePhaseFieldRefInput<$PrismaModel>
+    in?: $Enums.InvitePhase[] | ListEnumInvitePhaseFieldRefInput<$PrismaModel>
+    notIn?: $Enums.InvitePhase[] | ListEnumInvitePhaseFieldRefInput<$PrismaModel>
+    not?: NestedEnumInvitePhaseFilter<$PrismaModel> | $Enums.InvitePhase
+  }
+
   export type NestedEnumPersonaWithAggregatesFilter<$PrismaModel = never> = {
     equals?: $Enums.Persona | EnumPersonaFieldRefInput<$PrismaModel>
     in?: $Enums.Persona[] | ListEnumPersonaFieldRefInput<$PrismaModel>
@@ -62786,6 +63118,16 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumPersonaFilter<$PrismaModel>
     _max?: NestedEnumPersonaFilter<$PrismaModel>
+  }
+
+  export type NestedEnumInvitePhaseWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.InvitePhase | EnumInvitePhaseFieldRefInput<$PrismaModel>
+    in?: $Enums.InvitePhase[] | ListEnumInvitePhaseFieldRefInput<$PrismaModel>
+    notIn?: $Enums.InvitePhase[] | ListEnumInvitePhaseFieldRefInput<$PrismaModel>
+    not?: NestedEnumInvitePhaseWithAggregatesFilter<$PrismaModel> | $Enums.InvitePhase
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumInvitePhaseFilter<$PrismaModel>
+    _max?: NestedEnumInvitePhaseFilter<$PrismaModel>
   }
 
   export type NestedEnumSubscriptionStatusFilter<$PrismaModel = never> = {
@@ -64410,6 +64752,14 @@ export namespace Prisma {
     revokedAt?: Date | string | null
     expiresAt: Date | string
     createdAt?: Date | string
+    phase?: $Enums.InvitePhase
+    claimToken?: string | null
+    claimedAt?: Date | string | null
+    claimExpiresAt?: Date | string | null
+    claimAttempts?: number
+    acceptedUserId?: string | null
+    completedAt?: Date | string | null
+    lastError?: string | null
   }
 
   export type InviteUncheckedCreateWithoutSentByInput = {
@@ -64426,6 +64776,14 @@ export namespace Prisma {
     revokedAt?: Date | string | null
     expiresAt: Date | string
     createdAt?: Date | string
+    phase?: $Enums.InvitePhase
+    claimToken?: string | null
+    claimedAt?: Date | string | null
+    claimExpiresAt?: Date | string | null
+    claimAttempts?: number
+    acceptedUserId?: string | null
+    completedAt?: Date | string | null
+    lastError?: string | null
   }
 
   export type InviteCreateOrConnectWithoutSentByInput = {
@@ -64615,6 +64973,14 @@ export namespace Prisma {
     revokedAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
     expiresAt?: DateTimeFilter<"Invite"> | Date | string
     createdAt?: DateTimeFilter<"Invite"> | Date | string
+    phase?: EnumInvitePhaseFilter<"Invite"> | $Enums.InvitePhase
+    claimToken?: StringNullableFilter<"Invite"> | string | null
+    claimedAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
+    claimExpiresAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
+    claimAttempts?: IntFilter<"Invite"> | number
+    acceptedUserId?: StringNullableFilter<"Invite"> | string | null
+    completedAt?: DateTimeNullableFilter<"Invite"> | Date | string | null
+    lastError?: StringNullableFilter<"Invite"> | string | null
   }
 
   export type FeedbackUpsertWithWhereUniqueWithoutUserInput = {
@@ -69981,6 +70347,14 @@ export namespace Prisma {
     revokedAt?: Date | string | null
     expiresAt: Date | string
     createdAt?: Date | string
+    phase?: $Enums.InvitePhase
+    claimToken?: string | null
+    claimedAt?: Date | string | null
+    claimExpiresAt?: Date | string | null
+    claimAttempts?: number
+    acceptedUserId?: string | null
+    completedAt?: Date | string | null
+    lastError?: string | null
   }
 
   export type FeedbackCreateManyUserInput = {
@@ -70102,6 +70476,14 @@ export namespace Prisma {
     revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    phase?: EnumInvitePhaseFieldUpdateOperationsInput | $Enums.InvitePhase
+    claimToken?: NullableStringFieldUpdateOperationsInput | string | null
+    claimedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimAttempts?: IntFieldUpdateOperationsInput | number
+    acceptedUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type InviteUncheckedUpdateWithoutSentByInput = {
@@ -70118,6 +70500,14 @@ export namespace Prisma {
     revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    phase?: EnumInvitePhaseFieldUpdateOperationsInput | $Enums.InvitePhase
+    claimToken?: NullableStringFieldUpdateOperationsInput | string | null
+    claimedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimAttempts?: IntFieldUpdateOperationsInput | number
+    acceptedUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type InviteUncheckedUpdateManyWithoutSentByInput = {
@@ -70134,6 +70524,14 @@ export namespace Prisma {
     revokedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    phase?: EnumInvitePhaseFieldUpdateOperationsInput | $Enums.InvitePhase
+    claimToken?: NullableStringFieldUpdateOperationsInput | string | null
+    claimedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    claimAttempts?: IntFieldUpdateOperationsInput | number
+    acceptedUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    completedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastError?: NullableStringFieldUpdateOperationsInput | string | null
   }
 
   export type FeedbackUpdateWithoutUserInput = {
