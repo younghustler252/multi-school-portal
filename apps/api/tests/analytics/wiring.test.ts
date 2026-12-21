@@ -20,7 +20,7 @@ describe("analytics container wiring", () => {
     });
     it("resolves the platform analytics registrations (R5.2.1 / S1), built on the shared prismaClient", () => {
         const s = scope();
-        for (const name of ["platformAnalyticsController", "getPlatformAnalyticsCapabilitiesUseCase", "platformAnalyticsSettingsService"]) assert.ok(s.resolve(name), name);
+        for (const name of ["platformAnalyticsController", "getPlatformAnalyticsCapabilitiesUseCase", "platformAnalyticsSettingsService", "platformMetricsUseCases", "platformMetricsRepository"]) assert.ok(s.resolve(name), name);
         assert.equal(s.resolve("platformAnalyticsSettingsService").d.prismaClient, s.resolve("prismaClient"));
         assert.equal(typeof s.resolve("platformAnalyticsController").capabilities, "function");
     });
@@ -37,10 +37,10 @@ describe("analytics container wiring", () => {
         const e = scope().resolve("analyticsEntitlementsService");
         assert.equal(e.d.entitlementsService, scope().resolve("entitlementsService"));
     });
-    it("the platform analytics router has exactly one route in S1: GET /capabilities", () => {
+    it("the platform analytics router has exactly the S1 and S3 routes (no subscriptions route yet)", () => {
         const router = require("../../src/modules/analytics/routes/analytics.platform.routes").default;
         const paths = router.stack.filter((l: any) => l.route).map((l: any) => `${Object.keys(l.route.methods)[0].toUpperCase()} ${l.route.path}`).sort();
-        assert.deepEqual(paths, ["GET /capabilities"]);
+        assert.deepEqual(paths, ["GET /capabilities", "GET /overview", "GET /schools", "GET /users"]);
     });
     it("the routes module loads (every guard and handler is importable)", () => {
         const router = require("../../src/modules/analytics/routes/analytics.routes").default;
