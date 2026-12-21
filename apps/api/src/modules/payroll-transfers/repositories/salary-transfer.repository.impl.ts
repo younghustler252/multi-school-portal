@@ -1,3 +1,4 @@
+import { transferErrors } from "../domain/transfer.errors";
 import { getTenantClient } from "../../../infrastructure/database/prisma/prisma.client";
 import { NewSalaryTransfer, SalaryTransferEntity, TransferStatus } from "../domain/transfer.entity";
 import { ISalaryTransferRepository, PayoutDetails, TransferPatch } from "./salary-transfer.repository";
@@ -59,6 +60,20 @@ export class SalaryTransferRepositoryImpl implements ISalaryTransferRepository {
     async lockRun(runId: string) {
         await this.db.$queryRawUnsafe(`SELECT id FROM "PayrollRun" WHERE id = $1 FOR UPDATE`, runId);
     }
+    async settlementsByRun(runId: string) {
+        const rows = await this.db.$queryRawUnsafe<{ payslipId: string; via: "TRANSFER" | "MANUAL"; paidOn: string; accountId: string; reference: string | null }[]>(
+            `SELECT t."payslipId" AS "payslipId", 'TRANSFER' AS via, to_char(je."entryDate", 'YYYY-MM-DD') AS "paidOn", t."fromAccountId" AS "accountId", NULL::text AS reference
+               FROM "SalaryTransfer" t JOIN "JournalEntry" je ON je.id = t."journalId"
+              WHERE t."runId" = $1 AND t.status = 'SUCCESS'
+             UNION ALL
+             SELECT p.id, 'MANUAL', to_char(je."entryDate", 'YYYY-MM-DD'), jl."ledgerAccountId", p."paymentReference"
+               FROM "Payslip" p
+               JOIN "JournalEntry" je ON je."sourceType"::text = 'PAYROLL_PAYMENT' AND je."sourceId" = p.id AND je.purpose = 'MANUAL'
+               JOIN "JournalLine" jl ON jl."journalId" = je.id AND jl."creditKobo" > 0
+              WHERE p."runId" = $1 AND p.status::text = 'PAID'
+              ORDER BY 1`, runId);
+        return rows;
+    }
     async hasLiveTransfers(runId: string) {
         const rows = await this.db.$queryRawUnsafe<any[]>(`SELECT 1 FROM "SalaryTransfer" WHERE "runId" = $1 AND status IN ('PENDING','SENDING','PROCESSING','UNKNOWN','SUCCESS') LIMIT 1`, runId);
         return rows.length > 0;
@@ -71,6 +86,15 @@ export class SalaryTransferRepositoryImpl implements ISalaryTransferRepository {
         return r ?? null;
     }
     async insertMany(rows: NewSalaryTransfer[]) {
+        try { await this.insertEach(rows); }
+        catch (e: any) {
+            // Raw SQL reports a unique violation as P2010 with the PostgreSQL code in meta (not P2002). The partial unique index "one live transfer per payslip" (REM-050) is the
+            // last line of defence: if it fires, someone else already has a live transfer for the payslip. Say so as a conflict instead of a 500.
+            if (e?.code === "P2002" || (e?.code === "P2010" && (e?.meta?.code === "23505" || /SalaryTransfer_one_live_per_payslip/.test(String(e?.meta?.message ?? e?.message))))) throw transferErrors.alreadyLive();
+            throw e;
+        }
+    }
+    private async insertEach(rows: NewSalaryTransfer[]) {
         for (const t of rows) {
             await this.db.$executeRawUnsafe(
                 `INSERT INTO "SalaryTransfer" (id, "runId", "payslipId", "staffId", attempt, reference, "amountKobo", "bankCode", "bankName", "accountName", "accountNumberEncrypted", "accountLast4", "fromAccountId", "initiatedById", "updatedAt")

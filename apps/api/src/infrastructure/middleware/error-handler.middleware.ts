@@ -26,11 +26,15 @@ const POOL_ERRORS: Record<string, { code: string; message: string }> = {
     TENANT_POOL_SHUTTING_DOWN: { code: "SERVICE_UNAVAILABLE", message: "The service is restarting. Please try again in a moment." },
 };
 
+// body-parser failures (R3.2): a body that is not valid JSON or is too large is the CALLER's mistake. It used to fall through to the default 500 (and Sentry).
+const BODY_ERRORS = new Set(["entity.parse.failed", "entity.too.large"]);
+
 const isClientError = (err: any): boolean =>
     err?.name === "ZodError" ||
     err?.name === "JsonWebTokenError" ||
     err?.name === "TokenExpiredError" ||
     err?.message === "Not allowed by CORS" ||
+    BODY_ERRORS.has(err?.type) ||
     Boolean(PRISMA_CLIENT_ERRORS[err?.code]) ||
     (err instanceof AppError && err.statusCode < 500);
 
@@ -74,6 +78,10 @@ export const errorHandler = (
             ...(err instanceof ValidationError && err.fields && { errors: err.fields }),
         });
     }
+
+    // ── Request body that cannot be read ─────────────────────────────────
+    if (err?.type === "entity.parse.failed") return res.status(400).json({ success: false, message: "The request body is not valid JSON", code: "INVALID_JSON" });
+    if (err?.type === "entity.too.large")    return res.status(413).json({ success: false, message: "The request body is too large", code: "PAYLOAD_TOO_LARGE" });
 
     // ── Database pool pressure ───────────────────────────────────────────
     const poolError = POOL_ERRORS[err?.code];

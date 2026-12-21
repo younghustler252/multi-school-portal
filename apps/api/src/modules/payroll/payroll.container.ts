@@ -1,3 +1,4 @@
+import { PayInputsLock } from "./services/pay-inputs-lock";
 import { asClass } from "awilix";
 import type { AwilixContainer } from "awilix";
 import { ComponentMapper, ProfileMapper, RunMapper, LoanMapper, RemittanceMapper } from "./mappers/payroll.mapper";
@@ -28,6 +29,7 @@ export const registerPayroll = (container: AwilixContainer): void => {
         remittanceMapper: asClass(RemittanceMapper).singleton(),
 
         payComponentRepository:   asClass(PayComponentRepositoryImpl).scoped(),
+        payInputsLock:            asClass(PayInputsLock).singleton(),          // REM-040: also resolved by the staff module's status use cases
         payProfileRepository:     asClass(PayProfileRepositoryImpl).scoped(),
         payrollRunRepository:     asClass(PayrollRunRepositoryImpl).scoped(),
         loanRepository:           asClass(LoanRepositoryImpl).scoped(),

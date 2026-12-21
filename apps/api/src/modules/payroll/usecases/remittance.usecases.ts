@@ -102,12 +102,19 @@ export class ReverseRemittanceUseCase {
     }
 }
 
-/* What is withheld and still owed, account by account (the payroll liability accounts). */
+/* What is withheld and still owed, account by account.
+   REM-042: which accounts count as "payroll liabilities" must match what pay-component setup accepts (ANY active liability account), so the list is every liability account
+   payroll accrues to (a component's, or one a payslip line was booked to) plus every account with the PAYROLL_LIABILITY subtype. Salaries payable is left out: it is net
+   pay owed to staff, paid through a payroll run, and CreateRemittance refuses it, so offering it here would be offering something that cannot be done. */
 export class RemittancesDueUseCase {
     constructor(private readonly d: Dependencies, private readonly now: () => Date = () => new Date()) {}
     async execute() {
-        const rows = await this.d.ledgerReportRepository.balancesAsOf(todayInFinanceZone(this.now()), false);
-        return rows.filter(r => r.type === "LIABILITY" && r.subtype === "PAYROLL_LIABILITY" && r.balanceKobo !== 0n)
+        const [rows, inUse] = await Promise.all([
+            this.d.ledgerReportRepository.balancesAsOf(todayInFinanceZone(this.now()), false),
+            this.d.payrollContextRepository ? this.d.payrollContextRepository.liabilityAccountIdsInUse() : Promise.resolve([] as string[]),
+        ]);
+        const accruedTo = new Set(inUse);
+        return rows.filter(r => r.type === "LIABILITY" && !r.isMoneyAccount && r.systemKey !== "SALARIES_PAYABLE" && (r.subtype === "PAYROLL_LIABILITY" || accruedTo.has(r.accountId)) && r.balanceKobo !== 0n)
             .map(r => ({ account: { id: r.accountId, code: r.code, name: r.name }, owedKobo: r.balanceKobo.toString() }));
     }
 }

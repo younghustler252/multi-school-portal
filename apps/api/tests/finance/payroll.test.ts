@@ -522,6 +522,16 @@ describe("payroll: staff loans", () => {
         assert.equal(w.books.journals.length, before);
         assert.equal((await w.getRun.execute(r.id)).status, "PENDING_APPROVAL");
     });
+
+    it("a loan that became payable AFTER pay was calculated stops the approval as a stale input (REM-040); calculating again includes it", async () => {
+        const { w } = await school();
+        const r = await w.pending();
+        await w.lend("s1", 60_000, 40_000);                                       // disbursed after the calculation: the payslip has no repayment for it
+        const before = w.books.journals.length;
+        await assert.rejects(w.approveAs(r.id), (e: any) => e.code === "PAYROLL_STALE_INPUTS" && e.details.changes.some((c: any) => c.staffId === "s1" && c.reason === "NEW_LOAN"));
+        assert.equal(w.books.journals.length, before, "nothing was posted");
+        assert.equal((await w.getRun.execute(r.id)).status, "PENDING_APPROVAL");
+    });
 });
 
 describe("payroll: remittances (paying withheld tax, pension and dues onward)", () => {

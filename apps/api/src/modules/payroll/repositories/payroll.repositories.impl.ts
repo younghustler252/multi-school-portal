@@ -1,3 +1,4 @@
+import { lockPayInputs } from "../services/pay-inputs-lock";
 import { BaseTenantRepository } from "../../../infrastructure/repository/base.repository";
 import { getTenantClient } from "../../../infrastructure/database/prisma/prisma.client";
 import { ComponentMapper, LoanMapper, ProfileMapper, RemittanceMapper, RunMapper, payslipOf } from "../mappers/payroll.mapper";
@@ -54,6 +55,8 @@ export class PayProfileRepositoryImpl extends BaseTenantRepository<PayProfileEnt
         await getTenantClient().$executeRawUnsafe(`SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, `payprofile:${staffId}`);
     }
 
+    async lockPayInputs(schoolId: string, mode: "change" | "approve"): Promise<void> { await lockPayInputs(schoolId, mode); }
+
     async latest(staffId: string) {
         const rows = await this.model().findMany({ where: { staffId }, orderBy: { effectiveFrom: "desc" }, take: 1, include: PROFILE_INCLUDE });
         return this.mapOne(rows[0] ?? null);
@@ -72,7 +75,8 @@ export class PayProfileRepositoryImpl extends BaseTenantRepository<PayProfileEnt
             include: { components: { where: { isActive: true }, include: { component: true } } },
         });
         return rows.map((r: any) => ({
-            staffId: r.staffId, profileId: r.id, basicSalaryKobo: r.basicSalaryKobo,
+            staffId: r.staffId, profileId: r.id, profileCreatedAt: r.createdAt, basicSalaryKobo: r.basicSalaryKobo,
+            bank: { bankName: r.bankName, accountName: r.accountName, last4: r.accountNumberLast4 },
             assigned: r.components.filter((c: any) => c.component.isActive && !c.component.deletedAt)
                 .map((c: any) => ({ component: this.componentMapper.toDomain(c.component), valueOverride: c.valueOverride })),
         }));
@@ -132,7 +136,13 @@ export class PayrollRunRepositoryImpl extends BaseTenantRepository<PayrollRunEnt
     }
 
     async markPayslipsPaid(runId: string, at: Date, reference: string | null): Promise<void> {
-        await this.prisma.payslip.updateMany({ where: { runId }, data: { status: "PAID", paidAt: at, paymentReference: reference } });
+        // only payslips still waiting: one already paid by hand keeps its own date and reference
+        await this.prisma.payslip.updateMany({ where: { runId, status: "FINAL" }, data: { status: "PAID", paidAt: at, paymentReference: reference } });
+    }
+
+    async markPayslipPaid(payslipId: string, at: Date, reference: string): Promise<boolean> {
+        const r = await this.prisma.payslip.updateMany({ where: { id: payslipId, status: "FINAL" }, data: { status: "PAID", paidAt: at, paymentReference: reference } });
+        return r.count > 0;
     }
 
     async markPayslipUnpaid(payslipId: string, paidWithReference: string): Promise<boolean> {
@@ -218,6 +228,14 @@ export class RemittanceRepositoryImpl extends BaseTenantRepository<RemittanceEnt
 /* Staff facts the payroll needs. Finance only reads the Staff table. */
 export class PayrollContextRepositoryImpl implements IPayrollContextRepository {
     private get db() { return getTenantClient(); }
+
+    async liabilityAccountIdsInUse(): Promise<string[]> {
+        const [components, lines] = await Promise.all([
+            this.db.payComponent.findMany({ where: { liabilityAccountId: { not: null } }, select: { liabilityAccountId: true }, distinct: ["liabilityAccountId"] }),
+            this.db.payslipLine.findMany({ where: { liabilityAccountId: { not: null } }, select: { liabilityAccountId: true }, distinct: ["liabilityAccountId"] }),
+        ]);
+        return [...new Set([...components, ...lines].map(r => r.liabilityAccountId as string))];
+    }
 
     async staffInfo(ids: string[]): Promise<StaffInfo[]> {
         if (ids.length === 0) return [];

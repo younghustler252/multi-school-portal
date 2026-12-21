@@ -22,6 +22,7 @@ function reverseWorld(transferStatuses: string[], opts: { appearsAfterEarlyCheck
             async markPayslipsVoid() { calls.push("voidPayslips"); },
         },
         postingService: { async reverse() { calls.push("reverseJournal"); } },
+        payInputsLock: { async lock() { /* not under test here */ } },
         loanRepository: { async reverseRepayments() { calls.push("restoreLoans"); } },
         auditService: { async log() { calls.push("audit"); } },
         runMapper: { toResponse: (r: any) => r }, payrollContextRepository: { async staffInfo() { return []; } },
@@ -62,7 +63,7 @@ describe("REM-044: manual payment re-checks after claiming the run", () => {
         const run: any = { id: "run1", status: "APPROVED", version: 1, runNumber: "PR-1", periodYear: 2026, periodMonth: 10, payslips: [{ id: "ps1", staffId: "s1", netKobo: 100n }] };
         const d: any = {
             payrollRunRepository: { async findById() { return { ...run }; }, async transition() { return true; }, async markPayslipsPaid() { posted.push("paid"); } },
-            salaryTransferRepository: { async hasLiveTransfers() { return ++n > 1; } },
+            salaryTransferRepository: { async hasLiveTransfers() { return ++n > 1; }, async lockRun() { /* not under test here */ } },
             ledgerAccountRepository: { async findById() { return { id: "a-bank", systemKey: null, isActive: true, isPostable: true, type: "ASSET" }; }, async findPostable() { return []; } },
             postingService: { async post() { posted.push("journal"); return { id: "j" }; } }, auditService: { async log() {} },
         };
