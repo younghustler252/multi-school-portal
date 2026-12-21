@@ -143,3 +143,11 @@ Local verification at `555d3b3`: web `vitest` (37 files, 375 tests) passed, `tsc
 **Scope:** Report Desk workspace, tests and this note only. No backend, contract, lifecycle or family change.
 
 **Fresh local verification (not CI):** `npx vitest run` in `apps/web`: 41 files, 413 tests passed. `npm run typecheck` clean. `npm run lint` 0 errors, 62 existing warnings. `next build` still unverified (Google Fonts blocked here). CI has not run.
+
+## 12. Pass/fail correction
+
+The frozen content now shows the snapshot's own `isPass`: a "Result" column per subject (`SubjectResult.isPass`) and an "Overall result" line (`StudentResult.overallGrade.isPass`), as "Pass", "Fail" or "Not set" when the snapshot has no value. Nothing is recalculated: no pass mark, grade or score is compared in the web app, so a subject can read "Fail" beside a high total or "Pass" beside grade F exactly when the snapshot says so. `readSnapshot` reads `overallIsPass` only when it is a boolean.
+
+Test (`review-workspace-content.test.tsx`): a fixture with a failing subject carrying a high total and grade A, a passing subject with grade F and total 30, a subject with no `isPass`, and an overall `isPass: false` asserts Fail, Pass, Not set and an overall Fail; the base fixture asserts Pass for both. `readSnapshot` is asserted to return null for a missing overall value.
+
+Fresh local verification (not CI): `npx vitest run` in `apps/web`: 41 files, 414 tests passed; `npm run typecheck` clean; `npm run lint` 0 errors, 62 existing warnings. `next build` still unverified (Google Fonts blocked here). CI has not run. Scope unchanged; no PR.

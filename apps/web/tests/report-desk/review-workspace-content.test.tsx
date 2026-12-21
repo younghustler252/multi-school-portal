@@ -67,6 +67,24 @@ describe("frozen revision content", () => {
 		expect(frozen.getByText(/Read-only copy as it was when this revision was prepared/)).toBeInTheDocument();
 	});
 
+	it("shows the snapshot's own pass or fail for each subject and overall, never recalculated", async () => {
+		const failing = structuredClone(snapshot) as unknown as { result: { subjects: Record<string, unknown>[]; overallGrade: unknown } };
+		failing.result.subjects[0] = { ...failing.result.subjects[0], total: 83, grade: "A", isPass: false };
+		failing.result.subjects.push({ classSubjectId: "cs4", subjectName: "Physics", teacher: null, ca: 10, exam: 20, total: 30, grade: "F", remark: null, isPass: true, position: null, outOf: null, parts: [] });
+		failing.result.overallGrade = { grade: "A", remark: "Distinction", isPass: false };
+		open(workspace({}, failing));
+		const frozen = within(await screen.findByLabelText("Frozen content"));
+		expect(within(frozen.getByRole("row", { name: /Mathematics/ })).getByText("Fail")).toBeInTheDocument();
+		expect(within(frozen.getByRole("row", { name: /Physics/ })).getByText("Pass")).toBeInTheDocument();
+		expect(within(frozen.getByRole("row", { name: /English/ })).getAllByText("Not set").length).toBeGreaterThan(0);
+		expect(frozen.getByText("Overall result").nextElementSibling).toHaveTextContent("Fail");
+		cleanup();
+		open(workspace());
+		const ok = within(await screen.findByLabelText("Frozen content"));
+		expect(within(ok.getByRole("row", { name: /Mathematics/ })).getByText("Pass")).toBeInTheDocument();
+		expect(ok.getByText("Overall result").nextElementSibling).toHaveTextContent("Pass");
+	});
+
 	it("is read-only: no input, no button, no editable element inside the frozen content", async () => {
 		open(workspace());
 		const frozen = await screen.findByLabelText("Frozen content");
@@ -87,6 +105,7 @@ describe("frozen revision content", () => {
 		expect(readSnapshot(null)).toBeNull();
 		expect(readSnapshot("x")).toBeNull();
 		const c = readSnapshot({ result: { subjects: [{ subjectName: "Art" }, 7], totalScore: "9" } })!;
+		expect(c.totals.overallIsPass).toBeNull();
 		expect(c.subjects).toEqual([{ subjectName: "Art", teacher: null, parts: [], ca: null, exam: null, total: null, grade: null, remark: null, isPass: null, position: null, outOf: null }]);
 		expect(c.totals.totalScore).toBeNull();
 		expect(c.attendance).toBeNull();

@@ -11,7 +11,7 @@ export interface SnapshotSubject {
 export interface FrozenContent {
 	generatedAt: string | null; session: string | null; term: string | null; className: string | null; studentName: string | null;
 	subjects: SnapshotSubject[]; missing: string[];
-	totals: { totalScore: number | null; averageScore: number | null; subjectsCounted: number | null; position: number | null; outOf: number | null; overallGrade: string | null; overallRemark: string | null };
+	totals: { totalScore: number | null; averageScore: number | null; subjectsCounted: number | null; position: number | null; outOf: number | null; overallGrade: string | null; overallRemark: string | null; overallIsPass: boolean | null };
 	attendance: { marked: number; present: number; absent: number; late: number; excused: number } | null;
 }
 
@@ -43,7 +43,7 @@ export function readSnapshot(raw: unknown): FrozenContent | null {
 		missing: (Array.isArray(result.missing) ? result.missing : []).flatMap(m => { const n = str(obj(m)?.subjectName); return n ? [n] : []; }),
 		totals: {
 			totalScore: num(result.totalScore), averageScore: num(result.averageScore), subjectsCounted: num(result.subjectsCounted), position: num(result.position), outOf: num(result.outOf),
-			overallGrade: str(grade?.grade), overallRemark: str(grade?.remark),
+			overallGrade: str(grade?.grade), overallRemark: str(grade?.remark), overallIsPass: typeof grade?.isPass === "boolean" ? grade.isPass : null,
 		},
 		attendance: att ? { marked: num(att.marked) ?? 0, present: num(att.present) ?? 0, absent: num(att.absent) ?? 0, late: num(att.late) ?? 0, excused: num(att.excused) ?? 0 } : null,
 	};
