@@ -169,7 +169,7 @@ describe("ReportDeskScreen", () => {
 		expect(screen.queryByRole("list", { name: "Report cards by stage" })).toBeNull();
 	});
 
-	it("carries no workflow controls and no family fields in this slice", async () => {
+	it("carries no reviewer controls on the queue (they live in the workspace)", async () => {
 		mount();
 		await screen.findByText("Ada Obi");
 		for (const name of ["Approve", "Claim", "Return", "Reassign", "Publish"]) expect(screen.queryByRole("button", { name })).toBeNull();

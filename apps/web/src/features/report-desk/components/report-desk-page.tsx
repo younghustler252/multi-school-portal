@@ -11,9 +11,12 @@ export function ReportDeskPage() {
 	const pathname = usePathname();
 	const search = useSearchParams();
 	const filters = useMemo(() => filtersFromSearch(new URLSearchParams(search.toString())), [search]);
-	const onChange = useCallback((next: DeskFilters) => {
-		const q = filtersToSearch(next).toString();
+	const card = search.get("card");
+	const go = useCallback((next: DeskFilters, selected: string | null) => {
+		const params = filtersToSearch(next);
+		if (selected) params.set("card", selected);
+		const q = params.toString();
 		router.replace(q ? `${pathname}?${q}` : pathname);
 	}, [router, pathname]);
-	return <ReportDeskScreen filters={filters} onFiltersChange={onChange} />;
+	return <ReportDeskScreen filters={filters} onFiltersChange={next => go(next, card)} selectedCard={card} onSelectCard={id => go(filters, id)} />;
 }

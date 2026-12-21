@@ -7,13 +7,15 @@ import { useDeskOverview, useDeskQueue } from "../hooks/use-report-desk";
 import { failureOf, termOptions, withFilter, type DeskFilters } from "../lib/desk-model";
 import { DeskOverviewCounts } from "./desk-overview";
 import { DeskFilterBar } from "./desk-filters";
+import { DeskRowActions } from "./desk-row-actions";
+import { ReviewWorkspaceSheet } from "./review-workspace";
 import { DeskQueue } from "./desk-queue";
 import { DeskError, DeskLoading } from "./desk-states";
 
-interface Props { filters: DeskFilters; onFiltersChange: (next: DeskFilters) => void }
+interface Props { filters: DeskFilters; onFiltersChange: (next: DeskFilters) => void; selectedCard?: string | null; onSelectCard?: (cardId: string | null) => void }
 
 /** The Report Desk: overview counts, filters and the queue. The filters live in the address bar (the page wrapper), so a view can be shared and reloaded. */
-export function ReportDeskScreen({ filters, onFiltersChange }: Props) {
+export function ReportDeskScreen({ filters, onFiltersChange, selectedCard = null, onSelectCard = () => {} }: Props) {
 	const overview = useDeskOverview(filters);
 	const queue = useDeskQueue(filters);
 	const sessions = useSessions();
@@ -35,7 +37,9 @@ export function ReportDeskScreen({ filters, onFiltersChange }: Props) {
 						<DeskFilterBar options={overview.data.filterOptions} terms={terms} selectedTermId={filters.termId ?? overview.data.term.id} filters={filters} onChange={change} onClear={clear} />
 						{queue.isPending ? <DeskLoading label="Loading the queue" />
 							: queue.isError ? <DeskError failure={failureOf(queue.error)} onRetry={() => queue.refetch()} />
-							: <DeskQueue rows={queue.data.data} meta={queue.data.meta} now={now} filtered={filtered} onClear={clear} onPage={page => change({ page })} />}
+							: <DeskQueue rows={queue.data.data} meta={queue.data.meta} now={now} filtered={filtered} onClear={clear} onPage={page => change({ page })}
+								renderActions={row => <DeskRowActions row={row} overview={overview.data} onOpen={onSelectCard} />} />}
+						<ReviewWorkspaceSheet cardId={selectedCard} overview={overview.data} onClose={() => onSelectCard(null)} />
 					</div>
 				)}
 		</>
