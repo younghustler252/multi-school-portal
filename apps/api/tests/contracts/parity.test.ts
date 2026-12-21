@@ -8,6 +8,7 @@ import { SaveTemplateDto, PreviewTemplateDto } from "../../src/modules/message-t
 import { UpdateSchoolPreferencesDto } from "../../src/modules/school-settings/dtos/school-settings.dto";
 import { ProvisioningQuery } from "../../src/modules/school/usecases/platform/school-provisioning.usecases";
 import { GenerateDto, RemarksDto, PublishDto, UnpublishDto, ListCardsQuery, TemplateQuery, ClassPdfQuery, ClassPdfJobParams } from "../../src/modules/report-cards/dtos/report-card.dto";
+import { DeskOverviewQuery, DeskQueueQuery, ReviewReturnDto, ReassignReviewDto, ClarifyReviewDto, ReviewActionDto } from "../../src/modules/report-cards/dtos/report-card.dto";
 import { REPORT_CARD_TEMPLATES } from "../../src/infrastructure/pdf/report-card.html";
 import { ImpersonateSchoolDto } from "../../src/modules/school/usecases/platform/impersonate-school.usecase";
 
@@ -54,6 +55,23 @@ const pairs: Pair[] = [
     { name: "ListReportCardsQuery", shared: C.ListReportCardsQueryRequest, api: ListCardsQuery, samples: [
         {}, { page: "2" }, { page: "0" }, { limit: "100" }, { limit: "101" }, { status: "draft" }, { status: "generated" }, { termId: "x" }, { classId: UID, studentId: UID },
     ] },
+    { name: "DeskOverviewQuery", shared: C.DeskOverviewQueryRequest, api: DeskOverviewQuery, samples: [
+        {}, { termId: UID }, { termId: "x" }, { branchId: UID, classId: UID, teacherId: UID, reviewerId: UID }, { reviewerId: "nope" }, { page: 1 }, { extra: 1 },
+    ] },
+    { name: "DeskQueueQuery", shared: C.DeskQueueQueryRequest, api: DeskQueueQuery, samples: [
+        {}, { status: "ready_for_publication" }, { status: "overdue" }, { attention: "stale_source" }, { attention: "overdue" }, { page: "0" }, { page: "3", limit: "100" },
+        { limit: "101" }, { limit: "0" }, { classId: UID, status: "draft", page: "2" }, { classId: "x" }, { bogus: 1 },
+    ] },
+    { name: "ReviewReturn", shared: C.ReviewReturnRequest, api: ReviewReturnDto, samples: [
+        {}, { reason: "" }, { reason: "   " }, { reason: "Wrong remark" }, { reason: long(500) }, { reason: long(501) }, { reason: "x", extra: 1 }, { reason: 5 },
+    ] },
+    { name: "ReassignReview", shared: C.ReassignReviewRequest, api: ReassignReviewDto, samples: [
+        {}, { reviewerUserId: UID }, { reviewerUserId: UID, reason: "Away" }, { reviewerUserId: "x", reason: "Away" }, { reviewerUserId: UID, reason: "" }, { reviewerUserId: UID, reason: long(501) },
+    ] },
+    { name: "ClarifyReview", shared: C.ClarifyReviewRequest, api: ClarifyReviewDto, samples: [
+        {}, { message: "" }, { message: "Which subject?" }, { message: long(2000) }, { message: long(2001) }, { message: "x", extra: 1 },
+    ] },
+    { name: "ReviewAction", shared: C.ReviewActionRequest, api: ReviewActionDto, samples: [{}, { a: 1 }, { reason: "x" }] },
     { name: "ReportCardTemplateQuery", shared: C.ReportCardTemplateQuery, api: TemplateQuery, samples: [
         {}, { template: "classic" }, { template: "modern" }, { template: "minimal" }, { template: "custom_letterhead" }, { template: "fancy" }, { template: 5 },
     ] },

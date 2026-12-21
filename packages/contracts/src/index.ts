@@ -14,6 +14,7 @@ export * from "./provisioning";
 export * from "./school-settings";
 export * from "./platform";
 export * from "./report-cards";
+export * from "./report-desk";
 export * from "./me-permissions";
 export * from "./staff";
 export * from "./platform-users";

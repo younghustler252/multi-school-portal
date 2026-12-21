@@ -67,6 +67,7 @@ export const ROUTES = {
 		attendance: "/school/attendance",
 		grades: "/school/grades",
 		reportCards: "/school/report-cards",
+		reportDesk: "/school/report-desk",
 		fees: { list: "/school/fees", detail: (id: Id) => join("/school/fees", id) },
 		payments: "/school/payments",
 		notifications: "/school/notifications",
@@ -81,6 +82,7 @@ export const ROUTES = {
 		attendance: "/teaching/attendance",
 		grades: "/teaching/grades",
 		reportCards: "/teaching/report-cards",
+		reportDesk: "/teaching/report-desk",
 		notifications: "/teaching/notifications",
 	},
 
