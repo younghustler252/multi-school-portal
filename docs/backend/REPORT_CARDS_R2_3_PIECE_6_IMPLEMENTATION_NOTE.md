@@ -92,7 +92,7 @@ Source-read only. No UI code, no test, no build was run for Piece 6 yet. CI: not
 
 Built: additive contracts (`packages/contracts/src/report-desk.ts`, with API parity tests); `apps/web/src/features/report-desk` (service, pure model, grouped `use-report-desk.ts`, overview counts, filters, queue, states, screen, page wrapper); routes `/school/report-desk` and `/teaching/report-desk` (rule `report_cards.view`, ASSIGNED, School entry superseded by Teaching); dev-only DOM test dependencies. No backend change, no legacy report-card import, no `/publish` call, family routes untouched.
 
-Slice 1 has no lifecycle controls, workspace or reassignment. Those are slice 2, after review.
+Slice 1 had no lifecycle controls, workspace or reassignment; slice 2 (section 10) adds them.
 
 Known limitations (decisions on #136): the reviewer filter, and later the reassignment picker, list only reviewers currently holding work in the returned scope (`overview.filterOptions.reviewers`), not a directory of eligible reviewers; the server stays authoritative.
 
@@ -113,3 +113,21 @@ Local verification at `555d3b3`: web `vitest` (37 files, 375 tests) passed, `tsc
 - `npm run typecheck`: clean; `npm run lint`: 0 errors, 62 existing warnings
 - `npm ci` (npm 10) and `npm ls`: clean
 - `npm run build`: not verified; Google Fonts is blocked by the sandbox proxy. CI not run (no PR).
+
+## 10. Slice 2: review workspace and lifecycle controls
+
+**Built** (all under `apps/web/src/features/report-desk`, plus tests; no backend, contract or family change):
+- `lib/desk-actions.ts` (pure): which controls to offer. `components/review-workspace.tsx` (side sheet, `?card=<id>` in the address bar), `desk-row-actions.tsx`, `reason-dialog.tsx` (one dialog for mandatory reasons and clarification messages), `reassign-dialog.tsx`, `clarification-panel.tsx`; `hooks/use-report-desk.ts` gains `useDeskWorkspace`, `useDeskClarifications`, `useDeskAction`.
+- Workspace sections, all from `GET /:id/review/workspace`: student, class and term; current revision (origin, based-on, remarks, totals); workflow (state, effective reviewer, approval in effect, submitter and elapsed time, informational only); readiness (stale source, missing subjects, blockers); append-only action history; released history and the version families see; clarifications from `GET /:id/review/clarifications`.
+- Reviewer controls come only from the server: `workspace.can.review` and `workspace.can.reassign`, combined with `workflow.status`. Claim at submitted; approve at under_review; return at submitted or under_review (reason required, max 500); return an approved card (reason required); reassign at under_review (reason required, only when `can.reassign`). Clarify (max 2000) when the caller can review.
+- Queue rows (teaching and school): submit at draft, open correction at returned, recall at submitted, clarify at submitted, under_review or returned. These are chosen by stage only, so they are not presented as guaranteed permission: a 403, 409 or 422 shows the server's message and every Desk read is refetched. "Open review" appears only when `overview.can.review`; the teaching route therefore exposes no workspace for callers the server does not allow.
+- Self-approval: the notice appears only when the approve response says `selfApproval: true`.
+- After any action, success or failure, all `report-desk` queries are invalidated; a reason or clarification dialog stays open and shows the server's message on failure.
+
+**Reassignment (decision 1, option A):** targets are only `overview.filterOptions.reviewers` minus the current reviewer. The dialog says they are reviewers who currently hold report cards in the viewed scope and not everyone who could review; an empty list shows an "unavailable" state with no target; the server's 422 is shown and is authoritative. Known limitation: a reviewer with no work in scope cannot be chosen.
+
+**Tests** (`tests/report-desk/report-desk-actions.test.tsx`, 25 cases, real clicks and typing with Testing Library): row actions per stage and route called; no action for approved, expected or no card; 403 and 409 refusals with refetch; clarification limit, trimming and send; "Open review" gating; workspace sections rendered from the fixture; the exact control set for six status and `can` combinations; claim and approve, self-approval notice shown and not shown; approve refused; return and return-approved with mandatory, trimmed reason, 500 limit and server refusal keeping the dialog open; reassignment picker contents, wording, 422, empty state; clarification list and send; workspace 403 and 404. `family-privacy.test.ts` asserts no family or learning page references the Desk and the Desk imports nothing from the legacy report-card feature. The API test (earlier) asserts every service call uses a contract URL.
+
+**Not covered:** school-context change clearing cached Desk data relies on the existing auth-store `queryClient.clear()` and the `report-desk` key prefix; it is not re-tested here. Visual and keyboard behaviour was not exercised in a browser (jsdom only).
+
+**Verification (local, not CI):** `npx vitest run` in `apps/web`: 40 files, 407 tests passed. `npm run typecheck` clean. `npm run lint` 0 errors, 62 existing warnings. `next build` still unverified (Google Fonts blocked here). CI has not run.
