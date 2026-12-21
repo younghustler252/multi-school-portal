@@ -5,7 +5,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { classifyTenantError } from "../../src/modules/analytics/tenant-aggregation/classify-tenant-error";
 import { PrismaTenantReadRunner } from "../../src/modules/analytics/tenant-aggregation/prisma-tenant-read.runner";
-import { PrismaTenantPopulationSource, type SchoolPopulationDb } from "../../src/modules/analytics/tenant-aggregation/prisma-tenant-population.source";
+import { PrismaTenantPopulationSource } from "../../src/modules/analytics/tenant-aggregation/prisma-tenant-population.source";
+import type { PlatformTransactionRunner } from "../../src/modules/analytics/tenant-aggregation/platform-bounded-read";
 import { TenantReadFailure } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.errors";
 import { TenantContext } from "../../src/infrastructure/database/prisma/tenant.context";
 import type { TenantReadSpec } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.types";
@@ -138,23 +139,73 @@ describe("PrismaTenantPopulationSource: platform School records only, default po
         { id: "a", schemaName: null, schemaProvisionedAt: null },
         { id: "c", schemaName: "school_c", schemaProvisionedAt: null },
     ];
-    const fakeDb = () => { const calls: any[] = []; const db: SchoolPopulationDb = { school: { findMany: async (args) => { calls.push(args); return rows.filter(r => !args.where.id || args.where.id.in.includes(r.id)); } } }; return { db, calls }; };
+    /** A fake platform transaction runner that records every statement in order, like the real read-only transaction would see them. */
+    const fakeTx = (over: { failAt?: "set" | "config" | "find"; failWith?: unknown } = {}) => {
+        const events: any[] = []; const txOptions: any[] = [];
+        const tx = {
+            $executeRawUnsafe: async (sql: string) => { events.push(["exec", sql]); if (over.failAt === "set") throw over.failWith; return 0; },
+            $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => { events.push(["query", strings.join("?"), ...values]); if (over.failAt === "config") throw over.failWith; return []; },
+            school: { findMany: async (args: any) => { events.push(["findMany", args]); if (over.failAt === "find") throw over.failWith; return rows.filter(r => !args.where.id || args.where.id.in.includes(r.id)); } },
+        };
+        const transaction: PlatformTransactionRunner = async (fn, options) => { txOptions.push(options); return fn(tx); };
+        return { transaction, events, txOptions };
+    };
 
     it("asks for non-deleted active+suspended schools, ordered by id, selecting only id and schema fields; takes no input", async () => {
-        const { db, calls } = fakeDb();
-        const list = await new PrismaTenantPopulationSource(db).listCandidates();
-        assert.deepEqual(calls[0], { where: { deletedAt: null, status: { in: ["active", "suspended"] } }, select: { id: true, schemaName: true, schemaProvisionedAt: true }, orderBy: { id: "asc" } });
+        const { transaction, events } = fakeTx();
+        const list = await new PrismaTenantPopulationSource(transaction).listCandidates({ timeoutMs: 800 });
+        assert.deepEqual(events[2][1], { where: { deletedAt: null, status: { in: ["active", "suspended"] } }, select: { id: true, schemaName: true, schemaProvisionedAt: true }, orderBy: { id: "asc" } });
         assert.deepEqual(list.map(c => [c.id, c.provisioned]), [["b", true], ["a", false], ["c", false]], "provisioned needs BOTH schemaName and schemaProvisionedAt");
     });
 
+    it("every platform read is read-only FIRST, then sets a database-side statement_timeout (bound parameter, <= the budget), then reads", async () => {
+        const { transaction, events, txOptions } = fakeTx();
+        await new PrismaTenantPopulationSource(transaction).listCandidates({ timeoutMs: 800 });
+        assert.deepEqual(events[0], ["exec", "SET TRANSACTION READ ONLY"]);
+        assert.equal(events[1][0], "query");
+        assert.match(events[1][1], /set_config\('statement_timeout', \?, true\)/);
+        const ms = Number(events[1][2]); assert.ok(Number.isInteger(ms) && ms >= 1 && ms <= 800, `timeout ${ms} must be within the 800 ms budget`);
+        assert.equal(events[2][0], "findMany");
+        assert.equal(txOptions[0].maxWait, 800, "waiting for a connection is part of the same budget");
+        assert.ok(txOptions[0].timeout > ms, "client-side timeout is only a backstop, after the database one");
+    });
+
+    it("no time left: nothing is sent to the database at all (no unbounded fallback)", async () => {
+        const { transaction, events } = fakeTx();
+        const src = new PrismaTenantPopulationSource(transaction);
+        for (const timeoutMs of [0, -5, 0.4, Number.NaN]) {
+            await assert.rejects(src.listCandidates({ timeoutMs }), (e: unknown) => e instanceof TenantReadFailure && e.reason === "timeout");
+            await assert.rejects(src.stillUnchanged([{ id: "b", schemaName: "school_b", provisioned: true }], { timeoutMs }), (e: unknown) => e instanceof TenantReadFailure && e.reason === "timeout");
+        }
+        assert.equal(events.length, 0);
+    });
+
+    it("time spent waiting for a connection comes out of the same budget", async () => {
+        const events: any[] = []; let now = 1_000;
+        const tx = { $executeRawUnsafe: async () => 0, $queryRaw: async (_s: TemplateStringsArray, ...v: unknown[]) => { events.push(v[0]); return []; }, school: { findMany: async () => [] } };
+        const transaction: PlatformTransactionRunner = async (fn) => { now += 300; return fn(tx); };       // 300 ms to get a connection
+        await new PrismaTenantPopulationSource(transaction, undefined, () => now).listCandidates({ timeoutMs: 800 });
+        assert.equal(events[0], "500");
+        const late: PlatformTransactionRunner = async (fn) => { now += 900; return fn(tx); };              // connection arrives after the budget
+        await assert.rejects(new PrismaTenantPopulationSource(late, undefined, () => now).listCandidates({ timeoutMs: 800 }), (e: unknown) => e instanceof TenantReadFailure && e.reason === "timeout");
+    });
+
+    it("a database timeout (57014) or pool failure on a platform read is classified, not leaked raw", async () => {
+        const e57014 = Object.assign(new Error("canceling statement due to statement timeout"), { name: "DriverAdapterError", cause: { kind: "postgres", code: "57014" } });
+        const { transaction } = fakeTx({ failAt: "find", failWith: e57014 });
+        await assert.rejects(new PrismaTenantPopulationSource(transaction).listCandidates({ timeoutMs: 500 }), (e: unknown) => e instanceof TenantReadFailure && e.reason === "timeout");
+    });
+
     it("stillUnchanged: same schema name, still provisioned and in the population; a missing or renamed school is not", async () => {
-        const { db, calls } = fakeDb();
-        const src = new PrismaTenantPopulationSource(db);
+        const { transaction, events } = fakeTx();
+        const src = new PrismaTenantPopulationSource(transaction);
         const before = [{ id: "b", schemaName: "school_b", provisioned: true }, { id: "c", schemaName: "school_c", provisioned: true }, { id: "gone", schemaName: "school_gone", provisioned: true }, { id: "b2", schemaName: "x", provisioned: true }];
-        const unchanged = await src.stillUnchanged(before);
+        const unchanged = await src.stillUnchanged(before, { timeoutMs: 800 });
         assert.deepEqual([...unchanged], ["b"], "c lost its provisioning, `gone` and b2 are not in the table");
-        assert.deepEqual(calls[0].where, { deletedAt: null, status: { in: ["active", "suspended"] }, id: { in: ["b", "c", "gone", "b2"] } });
-        assert.equal((await src.stillUnchanged([])).size, 0);
-        assert.equal(calls.length, 1, "an empty check does not query");
+        assert.deepEqual(events[0], ["exec", "SET TRANSACTION READ ONLY"]);
+        assert.deepEqual(events[2][1].where, { deletedAt: null, status: { in: ["active", "suspended"] }, id: { in: ["b", "c", "gone", "b2"] } });
+        const n = events.length;
+        assert.equal((await src.stillUnchanged([], { timeoutMs: 800 })).size, 0);
+        assert.equal(events.length, n, "an empty check does not query");
     });
 });

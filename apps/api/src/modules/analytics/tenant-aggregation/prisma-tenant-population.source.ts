@@ -1,4 +1,5 @@
-import type { TenantCandidate, TenantPopulationSource } from "./tenant-aggregation.ports";
+import type { PopulationReadLimits, TenantCandidate, TenantPopulationSource } from "./tenant-aggregation.ports";
+import { runBoundedPlatformRead, type PlatformReadTx, type PlatformTransactionRunner } from "./platform-bounded-read";
 
 /*
 | The candidate population, read from the PLATFORM (public) School table only.
@@ -25,25 +26,29 @@ const toCandidate = (r: SchoolRow): TenantCandidate => ({
 
 export class PrismaTenantPopulationSource implements TenantPopulationSource {
     private readonly statuses: PopulationStatus[];
-    constructor(private readonly db: SchoolPopulationDb, statuses: readonly PopulationStatus[] = DEFAULT_POPULATION_STATUSES) {
+    constructor(
+        private readonly transaction: PlatformTransactionRunner,
+        statuses: readonly PopulationStatus[] = DEFAULT_POPULATION_STATUSES,
+        private readonly clock: () => number = Date.now,
+    ) {
         this.statuses = [...statuses];
     }
 
-    async listCandidates(): Promise<TenantCandidate[]> {
-        const rows = await this.db.school.findMany({
+    async listCandidates(limits: PopulationReadLimits): Promise<TenantCandidate[]> {
+        const rows = await runBoundedPlatformRead<PlatformReadTx & SchoolPopulationDb, SchoolRow[]>(this.transaction, limits, (tx) => tx.school.findMany({
             where: { deletedAt: null, status: { in: this.statuses } },
             select: { id: true, schemaName: true, schemaProvisionedAt: true },
             orderBy: { id: "asc" },
-        });
+        }), this.clock);
         return rows.map(toCandidate);
     }
 
-    async stillUnchanged(candidates: readonly TenantCandidate[]): Promise<ReadonlySet<string>> {
+    async stillUnchanged(candidates: readonly TenantCandidate[], limits: PopulationReadLimits): Promise<ReadonlySet<string>> {
         if (candidates.length === 0) return new Set();
-        const rows = await this.db.school.findMany({
+        const rows = await runBoundedPlatformRead<PlatformReadTx & SchoolPopulationDb, SchoolRow[]>(this.transaction, limits, (tx) => tx.school.findMany({
             where: { deletedAt: null, status: { in: this.statuses }, id: { in: candidates.map(c => c.id) } },
             select: { id: true, schemaName: true, schemaProvisionedAt: true },
-        });
+        }), this.clock);
         const now = new Map(rows.map(r => [r.id, toCandidate(r)] as const));
         return new Set(candidates.filter(c => {
             const current = now.get(c.id);

@@ -3,8 +3,8 @@
    Performance (D15) is NOT tested here: that is the evidence harness's job. */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { TenantAggregator, resolveConcurrencyLimit, validateAggregate } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregator";
-import { TenantAggregationUnavailableError } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.errors";
+import { TenantAggregator, resolveConcurrencyLimit, validateAggregate, validateReadSpec } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregator";
+import { InvalidTenantReadSpecError, TenantAggregationUnavailableError } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.errors";
 import { UNREADABLE_REASONS, type TenantAggregationResult, type UnreadableReason } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.types";
 import { AppError } from "../../src/shared/errors/domain.errors";
 import { FakePopulation, FakeRunner, RecordingLog, SPEC, candidate, fixedPressure, prng, schemaOf, schoolId, type Outcome } from "./tenant-aggregation.helpers";
@@ -305,6 +305,102 @@ describe("TenantAggregator: nothing identifying ever leaves", () => {
         const base = { population: new FakePopulation([]), runner: new FakeRunner(() => ok(1)), pressure: fixedPressure(10) };
         for (const config of [{ maxConcurrency: 0 }, { perSchoolTimeoutMs: 0 }, { requestDeadlineMs: -1 }, { perSchoolTimeoutMs: 1.5 }])
             assert.throws(() => new TenantAggregator({ ...base, config }), /must be a whole number of at least 1/);
+    });
+});
+
+describe("TenantAggregator: a bad read spec is refused before ANY database read (item 5)", () => {
+    const read = async () => ({ students: 0, staff: 0 });
+    const bad: [string, unknown][] = [
+        ["empty metricKeys", { metricKeys: [], read }],
+        ["duplicate keys", { metricKeys: ["students", "students"], read }],
+        ["a non-string key", { metricKeys: ["students", 7], read }],
+        ["an empty-string key", { metricKeys: ["students", ""], read }],
+        ["a whitespace-only key", { metricKeys: ["students", "   "], read }],
+        ["a key with a space", { metricKeys: ["stu dents"], read }],
+        ["a key starting with a digit", { metricKeys: ["1students"], read }],
+        ["__proto__", { metricKeys: ["__proto__"], read }],
+        ["constructor", { metricKeys: ["students", "constructor"], read }],
+        ["metricKeys not an array", { metricKeys: "students", read }],
+        ["metricKeys missing", { read }],
+        ["read missing", { metricKeys: ["students"] }],
+        ["read not a function", { metricKeys: ["students"], read: "nope" }],
+        ["more than 32 keys", { metricKeys: Array.from({ length: 33 }, (_, i) => `k${i}`), read }],
+        ["a null spec", null],
+        ["an undefined spec", undefined],
+    ];
+    for (const [name, spec] of bad) {
+        it(`${name}: rejected with INVALID_TENANT_READ_SPEC, no population read, no tenant read`, async () => {
+            const pop = new FakePopulation([1, 2, 3].map(i => candidate(i)));
+            const runner = new FakeRunner(() => ok(1));
+            const log = new RecordingLog();
+            await assert.rejects(make(pop, runner, { log }).aggregate(spec as any), (e: unknown) => e instanceof InvalidTenantReadSpecError && (e as any).code === "INVALID_TENANT_READ_SPEC");
+            assert.equal(pop.listCalls, 0, "no population read");
+            assert.equal(pop.recheckCalls, 0);
+            assert.deepEqual(runner.started, [], "no tenant read");
+            assert.equal(log.summaries.length, 0);
+        });
+    }
+    it("a valid spec passes the same check", () => {
+        assert.doesNotThrow(() => validateReadSpec({ metricKeys: ["students", "staff_2"], read }));
+    });
+});
+
+describe("TenantAggregator: platform population reads share the request deadline (item 4)", () => {
+    it("the first read is given at most the request deadline, and the recheck at most what is left", async () => {
+        const pop = new FakePopulation([1, 2].map(i => candidate(i)));
+        const runner = new FakeRunner(c => c.id === schoolId(1) ? ok(1) : { fail: "schema_error" });
+        await make(pop, runner, { deadline: 4_000 }).aggregate(SPEC());
+        assert.ok(pop.listLimits[0].timeoutMs >= 1 && pop.listLimits[0].timeoutMs <= 4_000);
+        assert.equal(pop.recheckCalls, 1);
+        assert.ok(pop.recheckLimits[0].timeoutMs >= 1 && pop.recheckLimits[0].timeoutMs < pop.listLimits[0].timeoutMs + 1, "never more than the first budget, and shrinking");
+    });
+
+    it("a slow initial population read is bounded by the deadline: 503 with no counts, and no school is read", async () => {
+        const pop = new FakePopulation([1, 2, 3].map(i => candidate(i)), new Set(), false, true);
+        const runner = new FakeRunner(() => ok(1));
+        const log = new RecordingLog();
+        const t0 = Date.now();
+        await assert.rejects(make(pop, runner, { deadline: 150, log }).aggregate(SPEC()), (e: unknown) => {
+            assert.ok(e instanceof TenantAggregationUnavailableError);
+            assert.equal((e as AppError).statusCode, 503);
+            assert.deepEqual((e as AppError).details, { populationUnavailable: true }, "coverage is unknown, so no counts are claimed");
+            return true;
+        });
+        const elapsed = Date.now() - t0;
+        assert.ok(elapsed >= 100 && elapsed < 1_000, `bounded by the 150 ms deadline, took ${elapsed} ms`);
+        assert.deepEqual(runner.started, []);
+        assert.equal(pop.recheckCalls, 0);
+        assert.equal(log.summaries[0].populationUnavailable, true);
+    });
+
+    it("an initial population read that FAILS (not just slow) is the same unavailable answer, never a guessed coverage", async () => {
+        const pop = new FakePopulation([candidate(1)]);
+        pop.listCandidates = async () => { throw new Error("public database unavailable"); };
+        await assert.rejects(make(pop, new FakeRunner(() => ok(1))).aggregate(SPEC()), TenantAggregationUnavailableError);
+    });
+
+    it("a slow recheck is bounded: the original failure reasons stand, coverage stays correct, and the call returns within the deadline", async () => {
+        const pop = new FakePopulation([1, 2, 3].map(i => candidate(i)), new Set([schoolId(2)]), false, false, true);
+        const runner = new FakeRunner(c => c.id === schoolId(1) ? ok(1) : { fail: "schema_error" });
+        const t0 = Date.now();
+        const r = await make(pop, runner, { deadline: 400 }).aggregate(SPEC());
+        const elapsed = Date.now() - t0;
+        invariants(r);
+        assert.equal(pop.recheckCalls, 1);
+        assert.ok(elapsed < 1_500, `bounded, took ${elapsed} ms`);
+        assert.equal(r.coverage.unreadableByReason.schema_error, 2, "recheck could not complete: no school is re-labelled changed_during_request");
+        assert.equal(r.coverage.unreadableByReason.changed_during_request, 0);
+        assert.equal(r.coverage.readSchools, 1);
+        assert.equal(r.total, null);
+    });
+
+    it("deadline already spent after the tenant reads: the recheck is skipped (not run unbounded) and the original reasons stand", async () => {
+        const pop = new FakePopulation([1, 2].map(i => candidate(i)), new Set([schoolId(2)]));
+        const runner = new FakeRunner(c => c.id === schoolId(1) ? ok(1) : { hangUntilTimeout: true });
+        const r = await make(pop, runner, { deadline: 120, school: 5_000 }).aggregate(SPEC());
+        invariants(r);
+        assert.equal(pop.recheckCalls, 0, "no time left, nothing sent to the platform database");
+        assert.equal(r.coverage.unreadableByReason.timeout, 1);
     });
 });
 

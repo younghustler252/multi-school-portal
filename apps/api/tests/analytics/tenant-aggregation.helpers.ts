@@ -1,6 +1,6 @@
 /* Fakes for the tenant aggregator: no database. A fake runner stands in for "the database-side timeout" by honouring the limits it is given. */
 import type {
-    AggregationLog, PoolPressureProbe, PoolPressureSample, TenantCandidate, TenantPopulationSource, TenantReadLimits, TenantReadRunner,
+    AggregationLog, PoolPressureProbe, PoolPressureSample, PopulationReadLimits, TenantCandidate, TenantPopulationSource, TenantReadLimits, TenantReadRunner,
 } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.ports";
 import type { TenantReadSpec } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.types";
 import { TenantReadFailure } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.errors";
@@ -18,11 +18,22 @@ export const SPEC = (read?: TenantReadSpec<"students" | "staff">["read"]): Tenan
     ({ metricKeys: ["students", "staff"], read: read ?? (async () => ({ students: 0, staff: 0 })) });
 
 export class FakePopulation implements TenantPopulationSource {
-    listCalls = 0; recheckCalls = 0;
-    constructor(public candidates: TenantCandidate[], public changed: Set<string> = new Set(), public recheckFails = false) {}
-    async listCandidates() { this.listCalls++; return [...this.candidates]; }
-    async stillUnchanged(cs: readonly TenantCandidate[]) {
-        this.recheckCalls++;
+    listCalls = 0; recheckCalls = 0; listLimits: PopulationReadLimits[] = []; recheckLimits: PopulationReadLimits[] = [];
+    /** `hangList` / `hangRecheck` behave like a slow platform query: they only end when the (simulated) database timeout fires. */
+    constructor(public candidates: TenantCandidate[], public changed: Set<string> = new Set(), public recheckFails = false,
+                public hangList = false, public hangRecheck = false) {}
+    private async hang(limits: PopulationReadLimits): Promise<never> {
+        await sleep(Math.max(1, limits.timeoutMs));
+        throw new TenantReadFailure("timeout");
+    }
+    async listCandidates(limits: PopulationReadLimits) {
+        this.listCalls++; this.listLimits.push(limits);
+        if (this.hangList) await this.hang(limits);
+        return [...this.candidates];
+    }
+    async stillUnchanged(cs: readonly TenantCandidate[], limits: PopulationReadLimits) {
+        this.recheckCalls++; this.recheckLimits.push(limits);
+        if (this.hangRecheck) await this.hang(limits);
         if (this.recheckFails) throw new Error("public database unavailable");
         return new Set(cs.filter(c => !this.changed.has(c.id)).map(c => c.id));
     }

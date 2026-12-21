@@ -8,7 +8,8 @@
 |
 |   1. protocol is postgres:// or postgresql://, one plain host, no unix socket, no host list;
 |   2. the host is one of APPROVED_HOSTS (loopback only; this is also the CI service identity, localhost:5432);
-|   3. the database name matches APPROVED_DATABASE_NAME exactly (schoolos_test, core_test, or either with a short suffix);
+|   3. the whole (host, port, database) tuple is in APPROVED_TARGETS: port 5432 only, database names exactly `schoolos_test` or
+|      `core_test`. There is no pattern and no suffix: `schoolos_test_prod`, `core_test_live`, another port, all refused;
 |   4. the URL carries no connection-string override of host, hostaddr, service, options, ... (only APPROVED_QUERY_PARAMS);
 |   5. callers that DROP or create many schemas also pass `confirmDatabase`, which must equal the database name.
 |
@@ -16,7 +17,11 @@
 |--------------------------------------------------------------------------
 */
 export const APPROVED_HOSTS: readonly string[] = ["localhost", "127.0.0.1", "::1"];
-export const APPROVED_DATABASE_NAME = /^(schoolos|core)_test(_[a-z0-9]{1,12})?$/;
+export const APPROVED_PORT = 5432;
+export const APPROVED_DATABASE_NAMES: readonly string[] = ["schoolos_test", "core_test"];
+/** The complete, explicit allowlist. Widening it is a code change reviewed on its own, never a setting. */
+export const APPROVED_TARGETS: readonly DatabaseTarget[] = APPROVED_HOSTS.flatMap(host =>
+    APPROVED_DATABASE_NAMES.map(database => ({ host, port: APPROVED_PORT, database })));
 export const APPROVED_QUERY_PARAMS: readonly string[] = ["sslmode", "connect_timeout", "application_name"];
 
 export class UnsafeDatabaseTargetError extends Error {
@@ -50,9 +55,11 @@ export function parseDisposableTarget(url: unknown): DatabaseTarget {
 
     const rawName = u.pathname.replace(/^\//, "");
     if (rawName.includes("/") || rawName.includes("%")) throw new UnsafeDatabaseTargetError("the database name is not a single plain name");
-    if (!APPROVED_DATABASE_NAME.test(rawName)) throw new UnsafeDatabaseTargetError("the database name is not on the approved disposable-test list (schoolos_test, core_test, optionally with a short suffix); a name containing \"test\" is not enough");
 
-    return { host, port, database: rawName };
+    const target: DatabaseTarget = { host, port, database: rawName };
+    if (!APPROVED_TARGETS.some(t => targetKey(t) === targetKey(target)))
+        throw new UnsafeDatabaseTargetError(`the host/port/database combination is not on the approved list (loopback, port ${APPROVED_PORT}, database ${APPROVED_DATABASE_NAMES.join(" or ")} exactly); a name containing "test" or a valid-looking port is not enough`);
+    return target;
 }
 
 /** Throws unless `url` is an approved disposable target. `confirmDatabase`, when required by the caller, must equal the database name exactly. */

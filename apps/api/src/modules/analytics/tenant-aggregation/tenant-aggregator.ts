@@ -7,14 +7,16 @@ import {
     consoleAggregationLog,
     type AggregationLog, type PoolPressureProbe, type TenantCandidate, type TenantPopulationSource, type TenantReadRunner,
 } from "./tenant-aggregation.ports";
-import { TenantAggregationUnavailableError, TenantReadFailure } from "./tenant-aggregation.errors";
+import { InvalidTenantReadSpecError, TenantAggregationUnavailableError, TenantReadFailure } from "./tenant-aggregation.errors";
 
 /*
 |--------------------------------------------------------------------------
 | TENANT AGGREGATOR (R5.2.2 / S2), purpose-built (decision D9 option a). It does NOT import the R0.6 sweep framework.
 |
 | One call = one bounded fan-out over the schools a platform report needs:
-|  1. Fix the candidate population ONCE from platform-owned School records, stable order by school id.
+|  0. Validate the read spec (non-empty, unique, plain keys) before anything is read.
+|  1. Fix the candidate population ONCE from platform-owned School records, stable order by school id. That platform read, and the
+|     final re-check, are bounded by a database-side timeout taken from what is left of the request deadline.
 |  2. Schools with no schema are counted (notProvisionedSchools) and never queried; they make the result incomplete.
 |  3. Read the rest through the runner with at most K schools in flight (K <= floor(maxTenantPools / 2); refuses to run when that is below 1).
 |     Under pool pressure (capacityWaiters or waiting connections) the gate drops to ONE at a time.
@@ -75,6 +77,25 @@ export function validateAggregate<K extends string>(value: unknown, keys: readon
     return out;
 }
 
+const METRIC_KEY = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+const MAX_METRIC_KEYS = 32;
+
+/** The spec must name a non-empty, unique set of plain identifier keys and a read function. Checked before anything is read. */
+export function validateReadSpec(spec: unknown): void {
+    if (!spec || typeof spec !== "object") throw new InvalidTenantReadSpecError("the spec is missing");
+    const { metricKeys, read } = spec as { metricKeys?: unknown; read?: unknown };
+    if (!Array.isArray(metricKeys) || metricKeys.length === 0) throw new InvalidTenantReadSpecError("metricKeys must be a non-empty array");
+    if (metricKeys.length > MAX_METRIC_KEYS) throw new InvalidTenantReadSpecError(`metricKeys may hold at most ${MAX_METRIC_KEYS} keys`);
+    const seen = new Set<string>();
+    for (const key of metricKeys) {
+        if (typeof key !== "string" || !METRIC_KEY.test(key)) throw new InvalidTenantReadSpecError("every metric key must be a plain identifier string (letters, digits, underscore; starting with a letter)");
+        if (key === "__proto__" || key === "constructor" || key === "prototype") throw new InvalidTenantReadSpecError("a metric key names a reserved object property");
+        if (seen.has(key)) throw new InvalidTenantReadSpecError("metric keys must be unique");
+        seen.add(key);
+    }
+    if (typeof read !== "function") throw new InvalidTenantReadSpecError("read must be a function");
+}
+
 export class TenantAggregator {
     private readonly log: AggregationLog;
     private readonly config: TenantAggregationConfig;
@@ -96,13 +117,26 @@ export class TenantAggregator {
     get concurrencyLimit(): number { return resolveConcurrencyLimit(this.config.maxConcurrency, this.deps.pressure.maxTenantPools); }
 
     async aggregate<K extends string>(spec: TenantReadSpec<K>): Promise<TenantAggregationResult<K>> {
+        validateReadSpec(spec);                                              // fail fast: no population read, no school read for a bad spec
+
         const startedAt  = this.now();
         const deadlineAt = startedAt + this.config.requestDeadlineMs;
         const limit      = this.concurrencyLimit;
+        const remaining  = () => Math.floor(deadlineAt - this.now());
 
-        // 1. Fix the population once. Duplicate ids collapse (keeps the invariant candidate = read + unreadable + notProvisioned).
+        // 1. Fix the population once, within what is left of the request deadline (a database-side timeout inside the source).
+        //    If it cannot be read in time we know nothing about coverage, so the request is unavailable (503), never a guess.
+        let listed: TenantCandidate[];
+        try {
+            if (remaining() < 1) throw new Error("no time left");
+            listed = await this.deps.population.listCandidates({ timeoutMs: remaining() });
+        } catch {
+            this.log.summary({ populationUnavailable: true, elapsedMs: this.now() - startedAt });
+            throw new TenantAggregationUnavailableError(null);
+        }
+        // Duplicate ids collapse (keeps the invariant candidate = read + unreadable + notProvisioned).
         const unique = new Map<string, TenantCandidate>();
-        for (const c of await this.deps.population.listCandidates()) if (!unique.has(c.id)) unique.set(c.id, c);
+        for (const c of listed) if (!unique.has(c.id)) unique.set(c.id, c);
         const candidates = [...unique.values()].sort(byId);
 
         // 2. Unprovisioned schools are counted, never queried.
@@ -155,9 +189,11 @@ export class TenantAggregator {
 
         // 4. A school that failed AND is no longer in the population/provisioned/same schema changed during the request.
         const recheckable = failures.filter(f => f.reason === "schema_error" || f.reason === "connection_error" || f.reason === "unknown");
-        if (recheckable.length > 0) {
+        // The re-check is a platform read too: it only runs if request time is left, and then within that time (database-side).
+        // If the deadline is already spent it is skipped and the original reasons stand: never an unbounded read, never an invented cause.
+        if (recheckable.length > 0 && remaining() >= 1) {
             try {
-                const unchanged = await this.deps.population.stillUnchanged(recheckable.map(f => f.candidate));
+                const unchanged = await this.deps.population.stillUnchanged(recheckable.map(f => f.candidate), { timeoutMs: remaining() });
                 for (const f of recheckable) if (!unchanged.has(f.candidate.id)) f.reason = "changed_during_request";
             } catch {
                 // Keep the original reasons: a failed re-check must not hide or invent a cause.

@@ -1,7 +1,7 @@
 /* The fail-closed guard for anything that creates or drops schemas (scripts/lib/disposable-database.ts). Pure: no connection is ever opened. */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { APPROVED_HOSTS, assertDisposableTarget, assertSameDisposableTarget, parseDisposableTarget, UnsafeDatabaseTargetError } from "../../scripts/lib/disposable-database";
+import { APPROVED_HOSTS, APPROVED_TARGETS, assertDisposableTarget, assertSameDisposableTarget, parseDisposableTarget, UnsafeDatabaseTargetError } from "../../scripts/lib/disposable-database";
 
 const refused = (url: unknown, opts?: Parameters<typeof assertDisposableTarget>[1]) =>
     assert.throws(() => assertDisposableTarget(url, opts), (e: unknown) => e instanceof UnsafeDatabaseTargetError && (e as UnsafeDatabaseTargetError).code === "UNSAFE_DATABASE_TARGET", String(url));
@@ -11,12 +11,30 @@ describe("disposable database guard: what is accepted", () => {
     for (const [name, url, expected] of [
         ["the CI service identity", CI, { host: "localhost", port: 5432, database: "schoolos_test" }],
         ["the documented local name", "postgresql://postgres:password@localhost:5432/core_test", { host: "localhost", port: 5432, database: "core_test" }],
-        ["a suffixed parallel database", "postgres://u:p@127.0.0.1:5544/schoolos_test_ab12", { host: "127.0.0.1", port: 5544, database: "schoolos_test_ab12" }],
-        ["IPv6 loopback", "postgresql://u:p@[::1]:5432/core_test_x1", { host: "::1", port: 5432, database: "core_test_x1" }],
+        ["IPv4 loopback", "postgres://u:p@127.0.0.1:5432/schoolos_test", { host: "127.0.0.1", port: 5432, database: "schoolos_test" }],
+        ["IPv6 loopback", "postgresql://u:p@[::1]:5432/core_test", { host: "::1", port: 5432, database: "core_test" }],
         ["default port and an approved parameter", "postgresql://u:p@LOCALHOST/schoolos_test?sslmode=disable", { host: "localhost", port: 5432, database: "schoolos_test" }],
     ] as const) it(name, () => assert.deepEqual(parseDisposableTarget(url), expected));
 
+    it("the allowlist is exactly the explicit loopback x 5432 x {schoolos_test, core_test} tuples (6), nothing computed from a pattern", () => {
+        assert.equal(APPROVED_TARGETS.length, 6);
+        assert.deepEqual([...new Set(APPROVED_TARGETS.map(t => t.port))], [5432]);
+        assert.deepEqual([...new Set(APPROVED_TARGETS.map(t => t.database))].sort(), ["core_test", "schoolos_test"]);
+    });
     it("the host allowlist is loopback only", () => assert.deepEqual([...APPROVED_HOSTS], ["localhost", "127.0.0.1", "::1"]));
+});
+
+describe("disposable database guard: exact identity (item 1): a valid-looking but unapproved port or database name is refused", () => {
+    for (const port of [5433, 5544, 5431, 1, 6543, 65535, 15432, 54320])
+        it(`refuses approved host and database on unapproved port ${port}`, () => refused(`postgresql://u:p@localhost:${port}/schoolos_test`));
+    for (const name of ["schoolos_test_prod", "core_test_live", "schoolos_test_ab12", "core_test_x1", "schoolos_test_1", "core_test_staging", "schoolos_test_prod_copy"])
+        it(`refuses suffixed database ${name} even on an approved host and port`, () => refused(`postgresql://u:p@localhost:5432/${name}`));
+    it("refuses the combination on each approved host when the port is not 5432", () => { for (const host of ["localhost", "127.0.0.1", "[::1]"]) refused(`postgresql://u:p@${host}:5433/core_test`); });
+    it("refuses non-integer or out-of-range ports", () => { for (const port of ["0", "65536", "99999", "5432x"]) refused(`postgresql://u:p@localhost:${port}/schoolos_test`); });
+    it("the confirmation does not widen it: --confirm-database with a suffixed name is still refused", () =>
+        refused("postgresql://u:p@localhost:5432/schoolos_test_prod", { confirmDatabase: "schoolos_test_prod", requireConfirm: true }));
+    it("two different approved tuples are different targets", () =>
+        assert.throws(() => assertSameDisposableTarget("postgresql://u:p@localhost:5432/schoolos_test", "postgresql://u:p@localhost:5432/core_test"), UnsafeDatabaseTargetError));
 });
 
 describe("disposable database guard: ambiguous database names are refused", () => {

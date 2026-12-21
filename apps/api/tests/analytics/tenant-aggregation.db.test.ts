@@ -6,12 +6,14 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { Pool } from "pg";
 import { createTestSchool, dbTestsEnabled, mainBranchId, skipReason, testDatabaseUrl, type TestSchool } from "../helpers/test-database";
-import { getDatabasePoolMetrics, getTenantClient, withTenantTransaction } from "../../src/infrastructure/database/prisma/prisma.client";
+import { getDatabasePoolMetrics, getTenantClient, prisma, withTenantTransaction } from "../../src/infrastructure/database/prisma/prisma.client";
 import { TenantContext } from "../../src/infrastructure/database/prisma/tenant.context";
 import { TenantAggregator } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregator";
+import { PrismaTenantPopulationSource } from "../../src/modules/analytics/tenant-aggregation/prisma-tenant-population.source";
+import { runBoundedPlatformRead, type PlatformTransactionRunner } from "../../src/modules/analytics/tenant-aggregation/platform-bounded-read";
 import { PrismaTenantReadRunner } from "../../src/modules/analytics/tenant-aggregation/prisma-tenant-read.runner";
 import { tenantPoolPressureProbe } from "../../src/modules/analytics/tenant-aggregation/create-tenant-aggregator";
-import { TenantAggregationUnavailableError } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.errors";
+import { TenantAggregationUnavailableError, TenantReadFailure } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.errors";
 import type { PoolPressureProbe, TenantCandidate } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.ports";
 import type { TenantAggregationResult, TenantReadSession, TenantReadSpec } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.types";
 import { ACTIVE_STUDENT_WHERE } from "../../src/modules/students/domain/student-eligibility";
@@ -229,5 +231,53 @@ describe("TenantAggregator on real tenant schemas (correctness; not the D15 perf
         assert.ok(everyResult.length >= 8);
         for (const s of [n1, n2, n3, brokenTable, brokenColumn]) { assert.ok(!wire.includes(s.schoolId)); assert.ok(!wire.includes(s.schemaName)); }
         assert.doesNotMatch(wire, /Synthetic|firstName|lastName|test_school_/);
+    });
+});
+
+/* Item 4: the platform (public database) reads run through the SAME read-only + database-side timeout mechanism, on the REAL public client.
+   Nothing here locks or writes platform tables: it uses pg_sleep and a refused CREATE SCHEMA only. */
+describe("platform population reads on the real public client: read-only, database-side timeout, nothing left behind", { skip: dbTestsEnabled ? false : skipReason }, () => {
+    let admin: Pool;
+    const realTransaction: PlatformTransactionRunner = (fn, options) => prisma.$transaction(fn as any, options);
+    const waitFor = async (check: () => Promise<boolean>, ms = 4_000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await check()) return true; await sleep(50); } return check(); };
+
+    before(() => { admin = new Pool({ connectionString: testDatabaseUrl, max: 2 }); });
+    after(async () => { await admin.end(); });
+
+    it("a slow platform statement (pg_sleep 37 s) is cancelled BY THE DATABASE at the budget, classified `timeout`, and no statement stays in pg_stat_activity", async () => {
+        const t0 = Date.now();
+        await assert.rejects(
+            runBoundedPlatformRead<any, unknown>(realTransaction, { timeoutMs: 800 }, (tx) => tx.$queryRaw`SELECT 1 FROM pg_sleep(37)`),
+            (e: unknown) => e instanceof TenantReadFailure && e.reason === "timeout");
+        const elapsed = Date.now() - t0;
+        assert.ok(elapsed < 6_000, `took ${elapsed} ms: the 37 s sleep must have been cancelled, not waited for`);
+        const gone = await waitFor(async () => (await admin.query(
+            `SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid() AND state <> 'idle' AND query LIKE '%pg_sleep(37)%'`)).rows[0].n === 0);
+        assert.ok(gone, "pg_stat_activity still shows the sleeping platform statement");
+        process.stdout.write(`S2_PLATFORM_TIMEOUT_EVIDENCE ${JSON.stringify({ requestedSleepSeconds: 37, budgetMs: 800, elapsedMs: elapsed, sleepingStatementsAfter: 0 })}\n`);
+    });
+
+    it("the statement timeout does not outlive the transaction: no pooled public connection keeps it", async () => {
+        const seen = await Promise.all(Array.from({ length: 8 }, async () => (await prisma.$queryRaw<{ v: string }[]>`SELECT current_setting('statement_timeout') AS v`)[0].v));
+        for (const v of seen) assert.equal(v, "0", "baseline statement_timeout on the public pool");
+    });
+
+    it("platform reads are READ ONLY: a write attempt inside the bounded read is refused by PostgreSQL (25006) and changes nothing", async () => {
+        const probe = `s2_ro_probe_${Date.now().toString(36)}`;
+        await assert.rejects(
+            runBoundedPlatformRead<any, unknown>(realTransaction, { timeoutMs: 3_000 }, (tx) => tx.$executeRawUnsafe(`CREATE SCHEMA ${probe}`)),
+            (e: unknown) => e instanceof TenantReadFailure && e.reason === "unknown");
+        const exists = (await admin.query(`SELECT count(*)::int AS n FROM pg_namespace WHERE nspname = $1`, [probe])).rows[0].n;
+        assert.equal(exists, 0);
+    });
+
+    it("the real source: listCandidates and stillUnchanged run bounded and return platform School facts only", async () => {
+        const src = new PrismaTenantPopulationSource(realTransaction);
+        const list = await src.listCandidates({ timeoutMs: 5_000 });
+        assert.ok(Array.isArray(list));
+        for (const c of list) assert.deepEqual(Object.keys(c).sort(), ["id", "provisioned", "schemaName"]);
+        const unchanged = await src.stillUnchanged(list.slice(0, 5), { timeoutMs: 5_000 });
+        assert.ok(unchanged instanceof Set);
+        await assert.rejects(src.listCandidates({ timeoutMs: 0 }), (e: unknown) => e instanceof TenantReadFailure && e.reason === "timeout");
     });
 });

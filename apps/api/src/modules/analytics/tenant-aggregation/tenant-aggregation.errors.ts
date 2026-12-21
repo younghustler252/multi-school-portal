@@ -19,13 +19,20 @@ export const AGGREGATION_RETRY_AFTER_SECONDS = 5;
  */
 export class TenantAggregationUnavailableError extends AppError {
     readonly retryAfterSeconds: number;
-    constructor(coverage: TenantAggregationCoverage, retryAfterSeconds: number = AGGREGATION_RETRY_AFTER_SECONDS) {
-        super("School figures are temporarily unavailable. Try again shortly.", 503, true, "TENANT_AGGREGATION_UNAVAILABLE", {
+    /** `coverage` is null when the population itself could not be read in time: nothing is known, so no counts are claimed. */
+    constructor(coverage: TenantAggregationCoverage | null, retryAfterSeconds: number = AGGREGATION_RETRY_AFTER_SECONDS) {
+        super("School figures are temporarily unavailable. Try again shortly.", 503, true, "TENANT_AGGREGATION_UNAVAILABLE", coverage ? {
             candidateSchools: coverage.candidateSchools,
             unreadableSchools: coverage.unreadableSchools,
             notProvisionedSchools: coverage.notProvisionedSchools,
             unreadableByReason: { ...coverage.unreadableByReason },
-        });
+        } : { populationUnavailable: true });
         this.retryAfterSeconds = retryAfterSeconds;
     }
+}
+
+/** The caller's TenantReadSpec is malformed. A programming error: thrown before any population or school is read. */
+export class InvalidTenantReadSpecError extends Error {
+    readonly code = "INVALID_TENANT_READ_SPEC";
+    constructor(reason: string) { super(`Invalid tenant read spec: ${reason}`); this.name = "InvalidTenantReadSpecError"; }
 }

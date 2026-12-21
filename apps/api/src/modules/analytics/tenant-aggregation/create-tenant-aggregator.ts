@@ -2,7 +2,7 @@ import { prisma, tenantPoolManager, withTenantTransaction } from "../../../infra
 import type { PoolPressureProbe } from "./tenant-aggregation.ports";
 import type { TenantAggregationConfig } from "./tenant-aggregation.types";
 import { TenantAggregator } from "./tenant-aggregator";
-import { PrismaTenantPopulationSource, type SchoolPopulationDb } from "./prisma-tenant-population.source";
+import { PrismaTenantPopulationSource } from "./prisma-tenant-population.source";
 import { PrismaTenantReadRunner } from "./prisma-tenant-read.runner";
 
 /** Pressure comes from the process's real tenant pools (the same numbers /health exposes, aggregate only). */
@@ -21,7 +21,7 @@ export const tenantPoolPressureProbe: PoolPressureProbe = {
  */
 export function createTenantAggregator(config: Partial<TenantAggregationConfig> = {}): TenantAggregator {
     return new TenantAggregator({
-        population: new PrismaTenantPopulationSource(prisma as unknown as SchoolPopulationDb),
+        population: new PrismaTenantPopulationSource((fn, options) => prisma.$transaction(fn, options)),
         runner:     new PrismaTenantReadRunner((fn, options) => withTenantTransaction(fn, options)),
         pressure:   tenantPoolPressureProbe,
         config,

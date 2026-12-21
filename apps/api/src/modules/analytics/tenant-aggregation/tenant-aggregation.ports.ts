@@ -12,14 +12,23 @@ export interface TenantCandidate {
     provisioned: boolean;
 }
 
+/** Time a platform (public database) read may use. Derived from what is left of the request deadline; always >= 1 ms. */
+export interface PopulationReadLimits {
+    timeoutMs: number;
+}
+
 export interface TenantPopulationSource {
-    /** The candidate population, from platform-owned School records only. Called once per request. Order does not matter (the aggregator sorts by id). */
-    listCandidates(): Promise<TenantCandidate[]>;
+    /**
+     * The candidate population, from platform-owned School records only. Called once per request. Order does not matter (the aggregator sorts by id).
+     * Contract: the read is bounded by a DATABASE-SIDE timeout of `limits.timeoutMs`; on timeout or any failure it throws.
+     */
+    listCandidates(limits: PopulationReadLimits): Promise<TenantCandidate[]>;
     /**
      * Which of `candidates` are still in the population, provisioned, and on the same schema name right now.
      * Used once, after the reads, to tell "the school changed during the request" from "the school is broken".
+     * Same contract: bounded database-side by `limits.timeoutMs`; the aggregator keeps the original reasons if it throws.
      */
-    stillUnchanged(candidates: readonly TenantCandidate[]): Promise<ReadonlySet<string>>;
+    stillUnchanged(candidates: readonly TenantCandidate[], limits: PopulationReadLimits): Promise<ReadonlySet<string>>;
 }
 
 export interface TenantReadLimits {

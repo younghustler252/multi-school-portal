@@ -7,13 +7,17 @@
 |
 | SAFETY (fail closed; all checks run BEFORE any connection or schema operation: scripts/lib/disposable-database.ts)
 |  - The target must be an approved disposable database: loopback host (localhost, 127.0.0.1, ::1) AND an approved name
-|    (schoolos_test, core_test, optionally with a short suffix). A name that merely contains "test" is not accepted
-|    (`contest`, `production_test` are refused), and no URL override (host=, hostaddr=, options=, ...) is accepted.
+|    (schoolos_test, core_test) on port 5432, as one explicit host/port/database tuple. There is no suffix: `schoolos_test_prod`
+|    and `core_test_live` are refused, as are other ports and any name that merely contains "test" (`contest`, `production_test`).
+|    No URL override (host=, hostaddr=, options=, ...) is accepted.
 |  - You must confirm the database by name: --confirm-database <name> (must equal the URL's database).
 |  - The application's own DATABASE_URL (what the tenant pools use) must be the SAME approved target; the harness never rewrites it.
 |    Run it through the npm script, which loads tests/setup/env.ts so DATABASE_URL = TEST_DATABASE_URL.
 |  - It only ever creates, analyses and drops schemas named harness_s2_<runId>_<n> that it created itself, and labels them
-|    SYNTHETIC (COMMENT ON SCHEMA). The DROP re-checks that name pattern.
+|    SYNTHETIC (COMMENT ON SCHEMA). A schema becomes "owned" (and so droppable) ONLY after its CREATE SCHEMA succeeded, so a name
+|    collision with a pre-existing schema can never lead to that schema being dropped. The DROP re-checks the name pattern.
+|  - The admin pool is always closed. A schema that could not be dropped makes the run FAIL (HarnessCleanupError); the harness
+|    never returns a result while an owned schema is still there, and never hides the original error behind a cleanup failure.
 |  - It writes nothing to the public schema and never calls production, staging or any other live database.
 |
 | USAGE (from apps/api; the D15 target population is NOT set by the owner yet, so N is whatever you pass):
@@ -35,6 +39,19 @@ export interface HarnessOptions {
     schoolTimeoutMs: number; deadlineMs: number; sampleEveryMs?: number; databaseUrl: string;
     /** Must equal the database name in `databaseUrl`. */
     confirmDatabase: string;
+    /** Test seams only. `runId` must be 8 hex characters. The pool factory is called AFTER every safety check has passed. */
+    runId?: string;
+    createPool?: (url: string) => Pool;
+    migrationsDir?: string;
+}
+
+/** Thrown when the run itself succeeded but an owned schema (or the pool) could not be cleaned up. Never silently a success. */
+export class HarnessCleanupError extends Error {
+    readonly code = "HARNESS_CLEANUP_FAILED";
+    constructor(readonly failures: { target: string; message: string }[]) {
+        super(`Harness cleanup failed for ${failures.length} item(s): ${failures.map(f => f.target).join(", ")}. Schemas listed may still exist and must be dropped by hand.`);
+        this.name = "HarnessCleanupError";
+    }
 }
 const MAX_SCHOOLS_WITHOUT_FLAG = 500;
 const percentile = (sorted: number[], p: number) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))] : null;
@@ -49,29 +66,52 @@ export async function runHarness(o: HarnessOptions) {
     for (const [k, v] of Object.entries({ schools: o.schools, studentsPerSchool: o.studentsPerSchool, concurrency: o.concurrency, runs: o.runs, schoolTimeoutMs: o.schoolTimeoutMs, deadlineMs: o.deadlineMs }))
         if (!Number.isInteger(v) || v < 1) throw new Error(`--${k} must be a whole number of at least 1`);
 
-    const { getDatabasePoolMetrics, withTenantTransaction } = await import("../src/infrastructure/database/prisma/prisma.client");
-    const { TenantAggregator } = await import("../src/modules/analytics/tenant-aggregation/tenant-aggregator");
-    const { PrismaTenantReadRunner } = await import("../src/modules/analytics/tenant-aggregation/prisma-tenant-read.runner");
-    const { tenantPoolPressureProbe } = await import("../src/modules/analytics/tenant-aggregation/create-tenant-aggregator");
-    const { ACTIVE_STUDENT_WHERE } = await import("../src/modules/students/domain/student-eligibility");
+    const runId = o.runId ?? randomBytes(4).toString("hex");
+    if (!/^[0-9a-f]{8}$/.test(runId)) throw new Error("runId must be 8 lowercase hex characters");
 
-    const runId = randomBytes(4).toString("hex");
-    const admin = new Pool({ connectionString: o.databaseUrl, max: 2 });
-    const created: string[] = [];
-    const confirmed = (await admin.query("SELECT current_database() AS db")).rows[0].db;        // a read-only identity check before any schema operation
-    if (confirmed !== target.database) { await admin.end(); throw new Error("Refusing to continue: the connected database is not the confirmed one."); }
-    const migrationsDir = join(process.cwd(), "prisma", "tenant-migrations");
-    const migrations = readdirSync(migrationsDir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort().map(n => readFileSync(join(migrationsDir, n, "migration.sql"), "utf8"));
-
+    // From here on a pool exists: EVERYTHING below runs inside one scope whose cleanup always closes it.
+    const admin = (o.createPool ?? ((url: string) => new Pool({ connectionString: url, max: 2 })))(o.databaseUrl);
+    const owned: string[] = [];                                          // only schemas whose CREATE SCHEMA succeeded in THIS run
+    let result: Awaited<ReturnType<typeof measure>> | undefined; let failed = false; let failure: unknown;
     try {
+        result = await measure();
+    } catch (e) { failed = true; failure = e; }
+
+    const cleanupFailures: { target: string; message: string }[] = [];
+    for (const s of owned) {
+        if (!HARNESS_SCHEMA.test(s)) { cleanupFailures.push({ target: "(name outside the harness pattern)", message: "cleanup refused" }); continue; }
+        try { await admin.query(`DROP SCHEMA IF EXISTS "${s}" CASCADE`); } catch (e) { cleanupFailures.push({ target: s, message: (e as Error).message }); }
+    }
+    try { await admin.end(); } catch (e) { cleanupFailures.push({ target: "(admin pool)", message: (e as Error).message }); }
+    try { const { disconnectPrisma } = await import("../src/infrastructure/database/prisma/prisma.client"); await disconnectPrisma(); } catch { /* never imported or already closed: not a harness resource */ }
+
+    for (const f of cleanupFailures) console.error(`cleanup failed for ${f.target}: ${f.message}`);
+    if (failed) {                                                         // the original error always wins; cleanup problems ride along
+        if (cleanupFailures.length && failure && typeof failure === "object") { try { (failure as { cleanupFailures?: unknown }).cleanupFailures = cleanupFailures; } catch { /* frozen error object: already logged above */ } }
+        throw failure;
+    }
+    if (cleanupFailures.length) throw new HarnessCleanupError(cleanupFailures);
+    return result!;
+
+    async function measure() {
+        const confirmed = (await admin.query("SELECT current_database() AS db")).rows[0].db;     // a read-only identity check before any schema operation
+        if (confirmed !== target.database) throw new Error("Refusing to continue: the connected database is not the confirmed one.");
+        const migrationsDir = o.migrationsDir ?? join(process.cwd(), "prisma", "tenant-migrations");
+        const migrations = readdirSync(migrationsDir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort().map(n => readFileSync(join(migrationsDir, n, "migration.sql"), "utf8"));
+        const { getDatabasePoolMetrics, withTenantTransaction } = await import("../src/infrastructure/database/prisma/prisma.client");
+        const { TenantAggregator } = await import("../src/modules/analytics/tenant-aggregation/tenant-aggregator");
+        const { PrismaTenantReadRunner } = await import("../src/modules/analytics/tenant-aggregation/prisma-tenant-read.runner");
+        const { tenantPoolPressureProbe } = await import("../src/modules/analytics/tenant-aggregation/create-tenant-aggregator");
+        const { ACTIVE_STUDENT_WHERE } = await import("../src/modules/students/domain/student-eligibility");
+
         const t0 = Date.now();
         for (let i = 0; i < o.schools; i++) {
             const schema = `harness_s2_${runId}_${String(i).padStart(4, "0")}`;
             if (!HARNESS_SCHEMA.test(schema)) throw new Error("internal: harness schema name outside its pattern");
-            created.push(schema);
             const c = await admin.connect();
             try {
-                await c.query(`CREATE SCHEMA "${schema}"`);
+                await c.query(`CREATE SCHEMA "${schema}"`);              // fails on a name collision: nothing is owned, so nothing will be dropped
+                owned.push(schema);                                      // ownership starts HERE, never before
                 await c.query(`COMMENT ON SCHEMA "${schema}" IS 'SYNTHETIC: tenant-aggregation harness run ${runId}; safe to drop'`);
                 await c.query(`SET search_path TO "${schema}"`);
                 for (const sql of migrations) await c.query(sql);
@@ -86,9 +126,9 @@ export async function runHarness(o: HarnessOptions) {
 
         const sizes = (await admin.query(
             `SELECT pg_total_relation_size(format('%I.%I', $1::text, 'Student')::regclass)::float8 AS student_bytes,
-                    (SELECT sum(pg_total_relation_size(c.oid))::float8 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relkind = 'r') AS schema_bytes`, [created[0]])).rows[0];
+                    (SELECT sum(pg_total_relation_size(c.oid))::float8 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relkind = 'r') AS schema_bytes`, [owned[0]])).rows[0];
 
-        const candidates = created.map(schema => ({ id: schema.replace("harness_s2_", "hid-"), schemaName: schema, provisioned: true }));
+        const candidates = owned.map(schema => ({ id: schema.replace("harness_s2_", "hid-"), schemaName: schema, provisioned: true }));
         const aggregator = new TenantAggregator({
             population: { listCandidates: async () => candidates, stillUnchanged: async cs => new Set(cs.map(c => c.id)) },
             runner: new PrismaTenantReadRunner((fn, options) => withTenantTransaction(fn, options)),
@@ -137,13 +177,6 @@ export async function runHarness(o: HarnessOptions) {
             poolPressure: samples, unavailableRuns: unavailable, perRun,
             confidence: `Single process, single database host, ${o.runs} sequential runs, no concurrent school traffic and no control group. p99 over ${o.runs} runs is not meaningful below ~100 runs. Say nothing about production capacity from this.`,
         };
-    } finally {
-        for (const s of created) {
-            if (!HARNESS_SCHEMA.test(s)) { console.error("cleanup refused: a schema name outside the harness pattern"); continue; }
-            try { await admin.query(`DROP SCHEMA IF EXISTS "${s}" CASCADE`); } catch (e) { console.error(`cleanup failed for ${s}:`, (e as Error).message); }
-        }
-        try { await admin.end(); } catch { /* already closed */ }
-        try { const { disconnectPrisma } = await import("../src/infrastructure/database/prisma/prisma.client"); await disconnectPrisma(); } catch { /* never imported or already closed: do not mask the real error */ }
     }
 }
 
