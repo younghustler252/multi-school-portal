@@ -5,6 +5,7 @@
 import { payrollWorld, N } from "./payroll-world";
 import { PaymentProviderError } from "../../../src/infrastructure/payments/interfaces/payment.provider.interface";
 import { TransferMapper } from "../../../src/modules/payroll-transfers/mappers";
+import { dayString } from "../../../src/modules/ledger/domain/ledger.dates";
 import { TransferOutcomeService } from "../../../src/modules/payroll-transfers/usecases/transfer-outcome.service";
 import {
     StartTransfersUseCase, SendTransfersUseCase, ReconcileTransfersUseCase, RetryTransferUseCase, CancelTransferUseCase, GetRunTransfersUseCase, HandleTransferEventUseCase,
@@ -30,6 +31,16 @@ export function transfersWorld(opts: { enabled?: boolean; settings?: Record<stri
         async payslipsWithLiveTransfer(ids: string[]) { return new Set([...transfers.values()].filter(t => ids.includes(t.payslipId) && ["PENDING", "SENDING", "PROCESSING", "UNKNOWN", "SUCCESS"].includes(t.status)).map(t => t.payslipId)); },
         async lastAttempt(pid: string) { return Math.max(0, ...[...transfers.values()].filter(t => t.payslipId === pid).map(t => t.attempt)); },
         async lockRun() { await w.onLockRun?.(); },
+        async settlementsByRun(runId: string) {
+            const out: any[] = [], run = w.runs.get(runId); if (!run) return out;
+            const journal = (pred: (j: any) => boolean) => w.books.journals.find(pred);
+            for (const t of transfers.values()) if (t.runId === runId && t.status === "SUCCESS") { const j = journal((x: any) => x.id === t.journalId); out.push({ payslipId: t.payslipId, via: "TRANSFER", paidOn: dayString(j.entryDate), accountId: t.fromAccountId, reference: null }); }
+            for (const p of run.payslips) if (p.status === "PAID") {
+                const j = journal((x: any) => x.sourceType === "PAYROLL_PAYMENT" && x.sourceId === p.id && x.purpose === "MANUAL");
+                if (j) out.push({ payslipId: p.id, via: "MANUAL", paidOn: dayString(j.entryDate), accountId: j.lines.find((l: any) => l.creditKobo > 0n).accountId, reference: p.paymentReference ?? null });
+            }
+            return out;
+        },
         async hasLiveTransfers(runId: string) { return [...transfers.values()].some(t => t.runId === runId && ["PENDING", "SENDING", "PROCESSING", "UNKNOWN", "SUCCESS"].includes(t.status)); },
         async payoutDetails(staffId: string) { return bank.get(staffId) ?? null; },
         async insertMany(rows: any[]) {

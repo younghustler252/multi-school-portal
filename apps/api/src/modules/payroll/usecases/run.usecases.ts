@@ -8,6 +8,7 @@ import { AuditService } from "../../audit/services/audit.service";
 import { calculatePay, LoanDue } from "../domain/payroll-calc";
 import { PayrollRunEntity, PayslipSnapshot } from "../domain/payroll.entity";
 import { payrollErrors } from "../domain/payroll.errors";
+import { summariseSettlement, RunSettlementSummary, Settlement } from "../domain/payroll-settlement";
 import { accrualLines, firstDayOfMonth, lastDayOfMonth, monthLabel, paymentLines, payslipNumber, runNumber } from "../domain/payroll.policy";
 import { FinanceSettingsReader, approvalsRequired, settingsOf } from "../../finance-settings/domain/finance-settings";
 import { dayString, parseDay, todayInFinanceZone } from "../../ledger/domain/ledger.dates";
@@ -21,7 +22,7 @@ interface Dependencies {
     numberSequenceService: NumberSequenceService; runMapper: RunMapper; auditService: AuditService;
     paymentContextRepository: { schoolHeader(schoolId: string): Promise<{ name: string | null; address: string | null; logoUrl: string | null }> };
     financeSettingsService?: FinanceSettingsReader;      // finance.allow_self_approval; absent in hand-built tests (default: not allowed)
-    salaryTransferRepository?: { hasLiveTransfers(runId: string): Promise<boolean>; lockRun(runId: string): Promise<void> };      // set when salary transfers exist: a run with transfers started is not paid by hand too
+    salaryTransferRepository?: { hasLiveTransfers(runId: string): Promise<boolean>; lockRun(runId: string): Promise<void>; settlementsByRun?(runId: string): Promise<Settlement[]> };      // set when salary transfers exist: a run with transfers started is not paid by hand too
 }
 
 async function loadRun(d: Pick<Dependencies, "payrollRunRepository">, id: string): Promise<PayrollRunEntity> {
@@ -363,7 +364,7 @@ export class PayRunUseCase extends Base {
         if (paidOn < firstDayOfMonth(run.periodYear, run.periodMonth)) throw payrollErrors.payDateInvalid("The payment cannot be dated before the month it pays");
         const account = await resolveMoneyAccount(d.ledgerAccountRepository, dto.accountId);
 
-        let settledKobo = 0n;
+        let settledKobo = 0n; let runLevel!: RunSettlementSummary;
         await this.raceGuard(run, () => this.transaction(async () => {
             // R3.2 review: the SAME run lock as per-payslip manual payment and as starting transfers, taken FIRST. Everything below is read under it, because a payslip paid by
             // hand changes the payslip but NOT the run's status or version, so the compare-and-set on the run cannot see it. Whichever request wins the lock, the other
@@ -373,20 +374,23 @@ export class PayRunUseCase extends Base {
             if (locked.status !== "APPROVED") throw payrollErrors.notApproved(locked.status);
             if (await d.salaryTransferRepository?.hasLiveTransfers(id)) throw payrollErrors.hasTransfers();
             const unpaid = locked.payslips.filter(p => p.status !== "PAID");          // payslips already paid by hand are not paid again
+            // the run-level fields describe the WHOLE settlement: this payment AND any payslips already paid by hand earlier (with their own dates, accounts and references), see payroll-settlement.ts
+            const earlier = (await d.salaryTransferRepository?.settlementsByRun?.(id)) ?? [];
+            const settlement = runLevel = summariseSettlement([...earlier, { via: "MANUAL", paidOn, accountId: account.id, reference: dto.reference ?? null }], paidOn);
             settledKobo = unpaid.reduce((sum, p) => sum + p.netKobo, 0n);
             const posted = await d.postingService.post({
                 entryDate: paidOn, description: `Salaries paid ${run.runNumber}`, sourceType: "PAYROLL_PAYMENT", sourceId: run.id, purpose: "PAY",
                 lines: paymentLines(unpaid, account.id), actorUserId,
             });
             const ok = await d.payrollRunRepository.transition(id, ["APPROVED"], locked.version, {
-                status: "PAID", paidAt: this.now(), paidById: actorUserId, paidOn: parseDay(paidOn), paidFromAccountId: account.id, paymentReference: dto.reference ?? null, paymentJournalId: posted.journal.id,
+                status: "PAID", paidAt: this.now(), paidById: actorUserId, paidOn: parseDay(settlement.paidOn), paidFromAccountId: settlement.paidFromAccountId, paymentReference: settlement.paymentReference, paymentJournalId: posted.journal.id,
             });
             if (!ok) throw payrollErrors.runChanged();
             await d.payrollRunRepository.markPayslipsPaid(id, this.now(), dto.reference ?? null);
         }));
         await d.auditService.log({
             userId: actorUserId, schoolId, action: "payroll.run.paid", entity: "PayrollRun", entityId: id,
-            newValue: { netKobo: run.netKobo.toString(), paidNowKobo: settledKobo.toString(), accountId: account.id, paidOn, reference: dto.reference ?? null },
+            newValue: { netKobo: run.netKobo.toString(), paidNowKobo: settledKobo.toString(), accountId: account.id, paidOn, reference: dto.reference ?? null, runPaidOn: runLevel.paidOn, runPaidFromAccountId: runLevel.paidFromAccountId, runPaymentReference: runLevel.paymentReference },
         });
         return respond(d, await loadRun(d, id));
     }

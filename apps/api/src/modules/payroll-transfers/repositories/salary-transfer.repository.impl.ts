@@ -60,6 +60,20 @@ export class SalaryTransferRepositoryImpl implements ISalaryTransferRepository {
     async lockRun(runId: string) {
         await this.db.$queryRawUnsafe(`SELECT id FROM "PayrollRun" WHERE id = $1 FOR UPDATE`, runId);
     }
+    async settlementsByRun(runId: string) {
+        const rows = await this.db.$queryRawUnsafe<{ payslipId: string; via: "TRANSFER" | "MANUAL"; paidOn: string; accountId: string; reference: string | null }[]>(
+            `SELECT t."payslipId" AS "payslipId", 'TRANSFER' AS via, to_char(je."entryDate", 'YYYY-MM-DD') AS "paidOn", t."fromAccountId" AS "accountId", NULL::text AS reference
+               FROM "SalaryTransfer" t JOIN "JournalEntry" je ON je.id = t."journalId"
+              WHERE t."runId" = $1 AND t.status = 'SUCCESS'
+             UNION ALL
+             SELECT p.id, 'MANUAL', to_char(je."entryDate", 'YYYY-MM-DD'), jl."ledgerAccountId", p."paymentReference"
+               FROM "Payslip" p
+               JOIN "JournalEntry" je ON je."sourceType"::text = 'PAYROLL_PAYMENT' AND je."sourceId" = p.id AND je.purpose = 'MANUAL'
+               JOIN "JournalLine" jl ON jl."journalId" = je.id AND jl."creditKobo" > 0
+              WHERE p."runId" = $1 AND p.status::text = 'PAID'
+              ORDER BY 1`, runId);
+        return rows;
+    }
     async hasLiveTransfers(runId: string) {
         const rows = await this.db.$queryRawUnsafe<any[]>(`SELECT 1 FROM "SalaryTransfer" WHERE "runId" = $1 AND status IN ('PENDING','SENDING','PROCESSING','UNKNOWN','SUCCESS') LIMIT 1`, runId);
         return rows.length > 0;

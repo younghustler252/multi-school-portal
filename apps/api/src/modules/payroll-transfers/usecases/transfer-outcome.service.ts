@@ -7,6 +7,7 @@ import { Outcome, nextStatus } from "../domain/transfer.policy";
 import { transferErrors } from "../domain/transfer.errors";
 import { ActorType } from "../../audit/domain/audit.enums";
 import { parseDay, todayInFinanceZone } from "../../ledger/domain/ledger.dates";
+import { BANK_TRANSFERS, settledWithTransfers, summariseSettlement } from "../../payroll/domain/payroll-settlement";
 
 interface Dependencies {
     salaryTransferRepository: ISalaryTransferRepository; payrollRunRepository: IPayrollRunRepository; postingService: PostingService; auditService: AuditService;
@@ -20,7 +21,6 @@ const defaultTransaction = async <T>(fn: () => Promise<T>): Promise<T> => {
     return withTenantTransaction(async () => fn());
 };
 
-const BANK_TRANSFERS = "bank transfers";   // the reference the run and payslips get when transfers paid them
 const NOT_YET_CONFIRMED: TransferStatus[] = ["PENDING", "SENDING", "PROCESSING", "UNKNOWN"];
 
 /*
@@ -31,7 +31,7 @@ const NOT_YET_CONFIRMED: TransferStatus[] = ["PENDING", "SENDING", "PROCESSING",
 |   reversed  the bank returned the money: the booking is reversed through the posting service. If the success was never seen, it is booked first.
 |             If the run had been marked PAID because of its transfers, it goes back to APPROVED and this person's payslip back to FINAL, in the
 |             same transaction (REM-049): the run is only PAID while every salary is paid. A retry that succeeds pays the run again. A run paid
-|             by hand (not "bank transfers") is not touched.
+|             by hand only (no transfer in its settlement) is not touched.
 | Repeats are harmless (same status = no change). A contradiction (a failure for a transfer already paid) changes nothing and is audited.
 */
 export class TransferOutcomeService {
@@ -90,7 +90,7 @@ export class TransferOutcomeService {
 
     /*
     | A returned salary makes the payslip (and, if it was PAID, the run) unpaid again. Runs inside the reversal's transaction.
-    | The run is only reopened while it is PAID by transfers. The payslip is judged on its OWN reference ("bank transfers"), not the run's: after
+    | The run is only reopened while it is PAID with transfers in its settlement (only by transfers, or by transfers and by hand). The payslip is judged on its OWN reference ("bank transfers"), not the run's: after
     | the first return clears the run's reference, a later return from the same run must still reopen its own payslip. Anything paid by hand is left alone.
     */
     private async reopenAfterReturn(t: SalaryTransferEntity): Promise<void> {
@@ -98,7 +98,7 @@ export class TransferOutcomeService {
         const run = await d.payrollRunRepository.findById(t.runId);
         if (!run) return;
         if (run.status === "PAID") {
-            if (run.paymentReference !== BANK_TRANSFERS) return;   // paid by hand: not touched
+            if (!settledWithTransfers(run.paymentReference)) return;   // paid by hand only: not touched (a run settled by transfers and by hand IS reopened: one of its salaries came back)
             const ok = await d.payrollRunRepository.transition(run.id, ["PAID"], run.version, { status: "APPROVED", paidAt: null, paidById: null, paidOn: null, paidFromAccountId: null, paymentReference: null });
             if (!ok) throw transferErrors.changed();
         }
@@ -124,7 +124,9 @@ export class TransferOutcomeService {
         });
     }
 
-    /* When every salary of an approved run has a confirmed transfer, the run is PAID and its payslips are marked paid. */
+    /* When every salary of an approved run has a confirmed transfer or a payment by hand, the run is PAID and its payslips are marked paid.
+       The run-level paidOn / paidFromAccountId / paymentReference describe the WHOLE settlement as recorded (payroll-settlement.ts): never "today" and never a fixed "bank transfers" label
+       when people were paid by hand. A run settled by both says so, and names no single account or reference that is not true of every payment. */
     /* REM-046: `paidById` is whoever triggered the confirmation (the person who sent it, or ran the reconcile), or null when the provider's webhook confirmed it with nobody signed in. The person who STARTED the transfers stays on each transfer as initiatedById; they are not the person who confirmed the payment. */
     async completeRunIfPaid(runId: string, info: { source: string; schoolId: string; actorUserId: string | null }): Promise<boolean> {
         const paidById = info.actorUserId;
@@ -134,17 +136,21 @@ export class TransferOutcomeService {
         // paid = a confirmed transfer, or a payslip already paid by hand (R3.2 manual payments)
         const paid = new Set([...(await d.salaryTransferRepository.listByRun(runId)).filter(x => x.status === "SUCCESS").map(x => x.payslipId), ...run.payslips.filter(p => p.status === "PAID").map(p => p.id)]);
         if (!run.payslips.filter(p => p.netKobo > 0n).every(p => paid.has(p.id))) return false;
-        const today = todayInFinanceZone(this.now());
-        const accounts = new Set((await d.salaryTransferRepository.listByRun(runId)).filter(x => x.status === "SUCCESS").map(x => x.fromAccountId));
+        const settlement = summariseSettlement(await d.salaryTransferRepository.settlementsByRun(runId), todayInFinanceZone(this.now()));
         const ok = await d.payrollRunRepository.transition(runId, ["APPROVED"], run.version, {
-            status: "PAID", paidAt: this.now(), paidById, paidOn: parseDay(today), paidFromAccountId: accounts.size === 1 ? [...accounts][0] : null, paymentReference: BANK_TRANSFERS,
+            status: "PAID", paidAt: this.now(), paidById, paidOn: parseDay(settlement.paidOn), paidFromAccountId: settlement.paidFromAccountId, paymentReference: settlement.paymentReference,
         });
         if (!ok) return false;
-        await d.payrollRunRepository.markPayslipsPaid(runId, this.now(), BANK_TRANSFERS);
+        // the payslips still waiting here were paid by confirmed transfers (those paid by hand keep their own reference); in a run paid only by hand the rest have nothing to pay, so no payment reference
+        await d.payrollRunRepository.markPayslipsPaid(runId, this.now(), settlement.kind === "MANUAL" ? null : BANK_TRANSFERS);
         // who confirmed it, and through what: a provider webhook has no signed-in user (the actor is then the system), a person's send / reconcile / manual payment is that person
         await d.auditService.log({
             userId: paidById ?? "SYSTEM_PAYROLL_TRANSFERS", ...(paidById ? {} : { actorType: ActorType.SYSTEM }), schoolId: info.schoolId, action: "payroll.run.paid", entity: "PayrollRun", entityId: runId,
-            oldValue: { status: "APPROVED" }, newValue: { status: "PAID", via: BANK_TRANSFERS, confirmationSource: info.source, confirmedBy: paidById, netKobo: run.netKobo.toString() },
+            oldValue: { status: "APPROVED" }, newValue: {
+                status: "PAID", via: settlement.kind === "TRANSFERS" ? BANK_TRANSFERS : settlement.kind === "MANUAL" ? "manual payments" : "bank transfers and manual payments", confirmationSource: info.source, confirmedBy: paidById, netKobo: run.netKobo.toString(),
+                paidOn: settlement.paidOn, paidFromAccountId: settlement.paidFromAccountId, paymentReference: settlement.paymentReference,
+                settlement: { transfers: settlement.transfers, manual: settlement.manual, accountIds: settlement.accountIds, dates: settlement.dates, references: settlement.references },
+            },
         });
         return true;
     }

@@ -1,4 +1,5 @@
 import { NewSalaryTransfer, SalaryTransferEntity, TransferStatus } from "../domain/transfer.entity";
+import { Settlement } from "../../payroll/domain/payroll-settlement";
 
 export interface PayoutDetails { profileId: string; bankCode: string | null; bankName: string | null; accountName: string | null; accountNumberEncrypted: string | null; accountLast4: string | null }
 
@@ -20,6 +21,9 @@ export interface ISalaryTransferRepository {
     lockRun(runId: string): Promise<void>;
     /** True when any transfer of the run is live: manual payment of the run is then refused. */
     hasLiveTransfers(runId: string): Promise<boolean>;
+    /** Every payment that currently settles a salary of the run, as recorded: a confirmed transfer (the day and money account of its payment journal) and a payslip paid by hand (the day and
+     *  money account of its journal, and the reference it was paid with). A returned (reversed) transfer is not a settlement. Run-level payment fields are derived from these. */
+    settlementsByRun(runId: string): Promise<(Settlement & { payslipId: string })[]>;
     /** The bank details in force for a staff member on a day, with the stored (encrypted) account number. */
     payoutDetails(staffId: string, day: string): Promise<PayoutDetails | null>;
     insertMany(rows: NewSalaryTransfer[]): Promise<void>;
