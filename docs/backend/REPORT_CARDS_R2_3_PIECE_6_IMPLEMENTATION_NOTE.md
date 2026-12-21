@@ -151,3 +151,27 @@ The frozen content now shows the snapshot's own `isPass`: a "Result" column per 
 Test (`review-workspace-content.test.tsx`): a fixture with a failing subject carrying a high total and grade A, a passing subject with grade F and total 30, a subject with no `isPass`, and an overall `isPass: false` asserts Fail, Pass, Not set and an overall Fail; the base fixture asserts Pass for both. `readSnapshot` is asserted to return null for a missing overall value.
 
 Fresh local verification (not CI): `npx vitest run` in `apps/web`: 41 files, 414 tests passed; `npm run typecheck` clean; `npm run lint` 0 errors, 62 existing warnings. `next build` still unverified (Google Fonts blocked here). CI has not run. Scope unchanged; no PR.
+
+## 13. Final verification and handoff
+
+Branch `feature/report-cards-r2.3-desk-ui`, based on `feature/report-cards` @ `c6c9282`. Code head before this note: `1402f3c5e97c23b28de48dbd4d572f930f86c2f4` ("Report Cards R2.3 Piece 6: show snapshot pass/fail per subject and overall without recalculation"). The final head is the commit that adds this section; the issue update names its full SHA.
+
+**Commits** (oldest first): `6cd7ee5` discovery note; `8abb4ab` DOM test dev dependencies; `031eac0` additive contracts and parity tests; `555d3b3` read-only Desk; `88ee575` term selector, 400/422 tests, minimal lockfile, app-aligned React; `77a51ef` workspace, row actions, dialogs; `ca71417` slice 2 note; `563e77f` frozen content and approval evidence; `f1b2d9c` correction note; `1402f3c` pass/fail; then this section.
+
+**Scope check against `origin/feature/report-cards` (`git diff --name-only`, 37 files before this section):** `apps/web` (Desk feature, two route pages, `routes.ts`, `route-access.ts`, tests, `vitest.config.mts`, `package.json`), `packages/contracts/src/report-desk.ts` and its index export, `apps/api/tests/contracts/parity.test.ts`, `package-lock.json`, and the notes. No file under `apps/api/src`, no schema or migration, no family or learning page or DTO, no `features/report-cards` file. The only added line containing `/publish` is a comment saying the Desk does not call it. `report-desk-api.test.ts` asserts every service call uses a contract URL and `family-privacy.test.ts` asserts no family or learning page references the Desk and the Desk imports nothing legacy.
+
+**Final local verification on this head (not CI):**
+- `cd apps/web && npx vitest run`: 41 files, 414 tests passed
+- `cd apps/web && npm run typecheck` (`tsc --noEmit`): exit 0, no errors
+- `cd apps/web && npm run lint` (`eslint`): exit 0, 0 errors, 62 existing warnings
+- `cd apps/api && npx tsx --import ./tests/setup/env.ts --test tests/contracts/parity.test.ts`: 23 of 23 passed
+
+**Remaining limitations**
+- `next build` (`npm run build`) is unverified: the sandbox proxy refuses the Google Fonts fetch the layout needs. It must be confirmed by CI or a local run with network access.
+- No CI has run; there is no PR.
+- No browser verification: tests run in jsdom only, so layout, responsive behaviour, focus handling in sheets and dialogs, and keyboard flow were not exercised in a real browser.
+- The bundler's own React handling at runtime is unverified (see section 9).
+- Reassignment targets are limited to reviewers returned in the overview (decision 1).
+- Row actions are chosen by stage; the server decides.
+- School-context change relies on the existing auth-store `queryClient.clear()`; not re-tested.
+- Prisma generate and validate could not run locally (unchanged environment limit); no Prisma input changed in this piece.
