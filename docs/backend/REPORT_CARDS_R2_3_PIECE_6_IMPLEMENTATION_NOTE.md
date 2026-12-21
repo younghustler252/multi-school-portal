@@ -131,3 +131,15 @@ Local verification at `555d3b3`: web `vitest` (37 files, 375 tests) passed, `tsc
 **Not covered:** school-context change clearing cached Desk data relies on the existing auth-store `queryClient.clear()` and the `report-desk` key prefix; it is not re-tested here. Visual and keyboard behaviour was not exercised in a browser (jsdom only).
 
 **Verification (local, not CI):** `npx vitest run` in `apps/web`: 40 files, 407 tests passed. `npm run typecheck` clean. `npm run lint` 0 errors, 62 existing warnings. `next build` still unverified (Google Fonts blocked here). CI has not run.
+
+## 11. Slice 2 review corrections
+
+**Frozen revision content.** The workspace now renders `current.content.snapshot`, read-only (`components/frozen-content.tsx`, `lib/snapshot.ts`). Shape source: `CardSnapshot`, `StudentResult` and `SubjectResult` in `apps/api/src/modules/report-cards/domain/report-card.policy.ts`, built by `ReportCardBuilder.snapshotFor` and returned unchanged by `desk.usecases.ts` (`snapshot: current.snapshot`). The contract types it as `unknown` and was not changed; `readSnapshot` reads it defensively and drops anything missing or of the wrong type instead of inventing it. Shown: generation time; per subject the teacher, every assessment part with score of maximum (or "absent"), CA, exam, total, grade and remark, subject position; subjects missing from the revision; subjects counted, total, average, overall grade and remark, class position; attendance summary. If the snapshot is not an object with a `result`, the workspace says the frozen content could not be read and shows nothing in its place. The content is plain text in a table: no input, button or editable element.
+
+**Approval evidence.** Under "Approval" the workspace keeps the clear boolean line ("Approved and in effect" or "No approval in effect") and, from `workflow.approvals`, lists each effective approval as "Approved by <name>, <time>" (an unnamed approver is shown as "Unnamed"). No list when nothing is in effect. Workspace only: the Desk, its routes and DTOs are not exposed to family or student views (asserted by `family-privacy.test.ts`).
+
+**Tests** (`tests/report-desk/review-workspace-content.test.tsx`, 6 cases): fixture snapshot mirroring `CardSnapshot` with subject parts, an absent part, a missing subject, overall grade, position and attendance, each value asserted; read-only (no textbox, spinbutton, combobox, button, input, textarea, select or contenteditable inside the frozen content); unreadable snapshot message; `readSnapshot` tolerance of malformed input; approver and time shown beside the boolean; no list when none is in effect and unnamed approver wording.
+
+**Scope:** Report Desk workspace, tests and this note only. No backend, contract, lifecycle or family change.
+
+**Fresh local verification (not CI):** `npx vitest run` in `apps/web`: 41 files, 413 tests passed. `npm run typecheck` clean. `npm run lint` 0 errors, 62 existing warnings. `next build` still unverified (Google Fonts blocked here). CI has not run.
