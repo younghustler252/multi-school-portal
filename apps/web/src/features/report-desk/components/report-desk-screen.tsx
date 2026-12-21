@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
+import { useSessions } from "@/features/school/hooks/use-sessions";
 import { useDeskOverview, useDeskQueue } from "../hooks/use-report-desk";
-import { failureOf, withFilter, type DeskFilters } from "../lib/desk-model";
+import { failureOf, termOptions, withFilter, type DeskFilters } from "../lib/desk-model";
 import { DeskOverviewCounts } from "./desk-overview";
 import { DeskFilterBar } from "./desk-filters";
 import { DeskQueue } from "./desk-queue";
@@ -15,6 +16,8 @@ interface Props { filters: DeskFilters; onFiltersChange: (next: DeskFilters) => 
 export function ReportDeskScreen({ filters, onFiltersChange }: Props) {
 	const overview = useDeskOverview(filters);
 	const queue = useDeskQueue(filters);
+	const sessions = useSessions();
+	const terms = termOptions(sessions.data);
 	const [now] = useState(() => new Date());
 	const change = (c: Partial<DeskFilters>) => onFiltersChange(withFilter(filters, c));
 	const clear = () => onFiltersChange({ termId: filters.termId, page: 1 });
@@ -29,7 +32,7 @@ export function ReportDeskScreen({ filters, onFiltersChange }: Props) {
 					<div className="space-y-6">
 						<DeskOverviewCounts overview={overview.data} activeStatus={filters.status} activeAttention={filters.attention}
 							onStatus={status => change({ status })} onAttention={attention => change({ attention })} />
-						<DeskFilterBar options={overview.data.filterOptions} filters={filters} onChange={change} onClear={clear} />
+						<DeskFilterBar options={overview.data.filterOptions} terms={terms} selectedTermId={filters.termId ?? overview.data.term.id} filters={filters} onChange={change} onClear={clear} />
 						{queue.isPending ? <DeskLoading label="Loading the queue" />
 							: queue.isError ? <DeskError failure={failureOf(queue.error)} onRetry={() => queue.refetch()} />
 							: <DeskQueue rows={queue.data.data} meta={queue.data.meta} now={now} filtered={filtered} onClear={clear} onPage={page => change({ page })} />}

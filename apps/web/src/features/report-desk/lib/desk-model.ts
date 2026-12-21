@@ -84,3 +84,11 @@ export function elapsedLabel(iso: string | null | undefined, now: Date): string 
 	const days = Math.floor(hours / 24);
 	return `${days} day${days === 1 ? "" : "s"} ago`;
 }
+
+export interface TermOption { id: string; label: string }
+interface SessionWithTerms { name: string; terms?: { id: string; name: string }[] }
+
+/** Reporting periods for the selector, newest school year first (the order GET /sessions returns), terms in calendar order within a year. */
+export function termOptions(sessions: SessionWithTerms[] | undefined): TermOption[] {
+	return (sessions ?? []).flatMap(s => (s.terms ?? []).map(t => ({ id: t.id, label: `${s.name}, ${t.name}` })));
+}

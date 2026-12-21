@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/lib/api/api-error";
-import { elapsedLabel, failureOf, filtersFromSearch, filtersToSearch, lastPageOf, pageState, withFilter } from "@/features/report-desk/lib/desk-model";
+import { termOptions, elapsedLabel, failureOf, filtersFromSearch, filtersToSearch, lastPageOf, pageState, withFilter } from "@/features/report-desk/lib/desk-model";
 
 const meta = (o: Partial<{ total: number; page: number; totalPages: number }> = {}) => ({ total: 0, page: 1, limit: 25, totalPages: 0, hasNext: false, hasPrev: false, ...o });
 const err = (status: number | null) => new ApiError({ message: "API said so", status, code: "X" as never });
@@ -52,5 +52,14 @@ describe("elapsedLabel", () => {
 		expect(elapsedLabel("2026-12-19T09:00:00Z", now)).toBe("3 hours ago");
 		expect(elapsedLabel(null, now)).toBeNull();
 		expect(elapsedLabel("2020-01-01T00:00:00Z", now)).not.toMatch(/overdue|late|breach|sla/i);
+	});
+});
+
+describe("termOptions", () => {
+	it("flattens sessions into labelled terms in the order given, tolerating no data", () => {
+		expect(termOptions([{ name: "2026/2027", terms: [{ id: "a", name: "First term" }, { id: "b", name: "Second term" }] }, { name: "2025/2026" }])).toEqual([
+			{ id: "a", label: "2026/2027, First term" }, { id: "b", label: "2026/2027, Second term" },
+		]);
+		expect(termOptions(undefined)).toEqual([]);
 	});
 });

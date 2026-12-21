@@ -11,6 +11,8 @@ import type { DeskOverview, DeskQueuePage, DeskQueueRow } from "@schoolos/contra
 import type { DeskFilters } from "@/features/report-desk/lib/desk-model";
 
 const api = vi.hoisted(() => ({ overview: vi.fn(), queue: vi.fn() }));
+const sessions = vi.hoisted(() => ({ data: undefined as unknown }));
+vi.mock("@/features/school/hooks/use-sessions", () => ({ useSessions: () => ({ data: sessions.data }) }));
 vi.mock("@/features/report-desk/services/report-desk.api", () => ({ reportDeskApi: api }));
 import { ReportDeskScreen } from "@/features/report-desk/components/report-desk-screen";
 
@@ -23,7 +25,7 @@ const overview = (o: Partial<DeskOverview> = {}): DeskOverview => ({
 });
 const row = (o: Partial<DeskQueueRow> = {}): DeskQueueRow => ({
 	key: "k1", cardId: "card1", stage: "submitted", readyForPublication: false, hasReleased: false, student: { id: "s1", name: "Ada Obi", admissionNumber: "A-001" },
-	class: { id: "c1", name: "JSS 1A", branchId: null }, revision: { number: 2, submittedAt: "2026-12-16T12:00:00Z" }, missingSubjects: 0, attention: [], ...o,
+	class: { id: "c1", name: "JSS 1A", branchId: null }, revision: { number: 2, submittedAt: new Date(Date.now() - 3 * 86400000 - 60000).toISOString() }, missingSubjects: 0, attention: [], ...o,
 });
 const page = (rows: DeskQueueRow[], m: Partial<DeskQueuePage["meta"]> = {}): DeskQueuePage => ({ data: rows, meta: { total: rows.length, page: 1, limit: 25, totalPages: 1, hasNext: false, hasPrev: false, ...m } });
 const apiErr = (status: number | null, message: string) => new ApiError({ message, status, code: "X" as never });
@@ -34,7 +36,11 @@ function mount(filters: DeskFilters = { page: 1 }, onFiltersChange = vi.fn()) {
 	return onFiltersChange;
 }
 
-beforeEach(() => { api.overview.mockResolvedValue(overview()); api.queue.mockResolvedValue(page([row()])); });
+beforeEach(() => {
+	sessions.data = [
+		{ name: "2026/2027", terms: [{ id: "t1", name: "First term" }, { id: "t2", name: "Second term" }] },
+		{ name: "2025/2026", terms: [{ id: "t0", name: "Third term" }] },
+	]; api.overview.mockResolvedValue(overview()); api.queue.mockResolvedValue(page([row()])); });
 afterEach(cleanup);
 
 describe("ReportDeskScreen", () => {
@@ -115,6 +121,52 @@ describe("ReportDeskScreen", () => {
 		mount();
 		await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
 		await waitFor(() => expect(screen.getByText("Ada Obi")).toBeInTheDocument());
+	});
+
+	it("offers the school's terms and passes the chosen one through, clearing term-bound filters", async () => {
+		const onChange = mount({ page: 4, classId: "c1", status: "draft" });
+		const select = await screen.findByLabelText("Reporting period");
+		expect(select).toHaveValue("t1");
+		expect(within(select).getAllByRole("option").map(o => o.textContent)).toEqual(["2026/2027, First term", "2026/2027, Second term", "2025/2026, Third term"]);
+		await userEvent.selectOptions(select, "t0");
+		expect(onChange).toHaveBeenLastCalledWith({ page: 1, termId: "t0", status: "draft", classId: undefined, teacherId: undefined, reviewerId: undefined });
+	});
+
+	it("sends the selected term to both reads and keeps it when filters are cleared", async () => {
+		const onChange = mount({ page: 1, termId: "t0", classId: "c1" });
+		await screen.findByText("Ada Obi");
+		expect(api.overview).toHaveBeenCalledWith(expect.objectContaining({ termId: "t0" }));
+		expect(api.queue).toHaveBeenCalledWith(expect.objectContaining({ termId: "t0" }));
+		expect(screen.getByLabelText("Reporting period")).toHaveValue("t0");
+		await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+		expect(onChange).toHaveBeenLastCalledWith({ termId: "t0", page: 1 });
+	});
+
+	it("without a sessions list there is no selector and the server's term is shown", async () => {
+		sessions.data = undefined;
+		mount();
+		await screen.findByText("Ada Obi");
+		expect(screen.queryByLabelText("Reporting period")).toBeNull();
+		expect(screen.getByText(/2026\/2027, First term/)).toBeInTheDocument();
+	});
+
+	it("shows the API's message for 400 and 422 without a retry", async () => {
+		for (const [status, msg] of [[400, "That filter is not valid"], [422, "Cannot be processed"]] as const) {
+			api.queue.mockRejectedValue(apiErr(status, msg));
+			mount();
+			const alert = await screen.findByRole("alert");
+			expect(alert).toHaveTextContent(msg);
+			expect(alert).toHaveAttribute("data-kind", status === 400 ? "invalid" : "conflict");
+			expect(within(alert).queryByRole("button", { name: "Try again" })).toBeNull();
+			cleanup();
+		}
+	});
+
+	it("a failed overview read is shown instead of the counts, with the same rules", async () => {
+		api.overview.mockRejectedValue(apiErr(400, "Bad term"));
+		mount({ page: 1, termId: "nope" });
+		expect(await screen.findByRole("alert")).toHaveTextContent("Bad term");
+		expect(screen.queryByRole("list", { name: "Report cards by stage" })).toBeNull();
 	});
 
 	it("carries no workflow controls and no family fields in this slice", async () => {
