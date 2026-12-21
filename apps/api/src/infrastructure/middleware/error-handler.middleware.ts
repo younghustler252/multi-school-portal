@@ -66,6 +66,10 @@ export const errorHandler = (
         const hideMessage = serverFault && !err.isOperational;       // never leak internals from non-operational 5xx errors
         const code        = err.code ?? (serverFault ? "INTERNAL_ERROR" : undefined);
 
+        // An error may say how long a client should wait (e.g. TenantAggregationUnavailableError). Only a positive number is sent.
+        const retryAfter = (err as { retryAfterSeconds?: unknown }).retryAfterSeconds;
+        if (typeof retryAfter === "number" && Number.isFinite(retryAfter) && retryAfter > 0) res.setHeader("Retry-After", String(Math.ceil(retryAfter)));
+
         return res.status(err.statusCode).json({
             success: false,
             message: hideMessage ? "Internal server error" : err.message,

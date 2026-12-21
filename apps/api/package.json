@@ -31,7 +31,8 @@
     "typecheck": "tsc --noEmit",
     "test:local": "ALLOW_LOCAL_TEST_ADMIN_BOOTSTRAP=true tsx scripts/seed-test-data.ts && npx newman run ../../docs/api-testing/CORE.read-only-smoke.postman_collection.json -e ../../docs/api-testing/CORE.local.postman_environment.json",
     "db:reset:test": "ALLOW_TEST_DATABASE_RESET=true tsx scripts/reset-test-database.ts",
-    "check:db-budget": "tsx scripts/check-connection-budget.ts"
+    "check:db-budget": "tsx scripts/check-connection-budget.ts",
+    "harness:tenant-aggregation": "tsx --import ./tests/setup/env.ts scripts/tenant-aggregation-harness.ts"
   },
   "keywords": [],
   "author": "Young Tech",
