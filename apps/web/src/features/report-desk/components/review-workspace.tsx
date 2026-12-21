@@ -11,6 +11,7 @@ import { SELF_APPROVAL_NOTICE, actionLabel, workspaceControls } from "../lib/des
 import { elapsedLabel, failureOf } from "../lib/desk-model";
 import { ClarificationPanel } from "./clarification-panel";
 import { DeskError, DeskLoading } from "./desk-states";
+import { FrozenContent } from "./frozen-content";
 import { ReasonDialog } from "./reason-dialog";
 import { ReassignDialog } from "./reassign-dialog";
 
@@ -111,7 +112,15 @@ function WorkflowSection({ ws }: { ws: Workspace }) {
 			<dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
 				<dt className="text-muted-foreground">State</dt><dd>{workflow.status ? actionLabel(workflow.status) : "No open revision"}</dd>
 				<dt className="text-muted-foreground">Reviewer</dt><dd>{workflow.reviewer ? person(workflow.reviewer) : "Nobody has claimed it"}</dd>
-				<dt className="text-muted-foreground">Approval</dt><dd>{workflow.approvalEffective ? "Approved and in effect" : "No approval in effect"}</dd>
+				<dt className="text-muted-foreground">Approval</dt>
+				<dd>
+					{workflow.approvalEffective ? "Approved and in effect" : "No approval in effect"}
+					{workflow.approvals.length > 0 && (
+						<ul aria-label="Approval evidence" className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+							{workflow.approvals.map(a => <li key={a.actionId}>Approved by {person(a.by)}, {new Date(a.at).toLocaleString()}</li>)}
+						</ul>
+					)}
+				</dd>
 				{ws.current?.submittedBy && <><dt className="text-muted-foreground">Submitted by</dt><dd>{person(ws.current.submittedBy)}{submitted ? `, ${submitted}` : ""}</dd></>}
 			</dl>
 		</Section>
@@ -133,6 +142,8 @@ function ContentSection({ ws }: { ws: Workspace }) {
 				<dt className="text-muted-foreground">Teacher remark</dt><dd className="whitespace-pre-wrap">{c.teacherRemark ?? "None"}</dd>
 				<dt className="text-muted-foreground">Principal remark</dt><dd className="whitespace-pre-wrap">{c.principalRemark ?? "None"}</dd>
 			</dl>
+			<h4 className="pt-2 text-sm font-medium">Frozen content</h4>
+			<FrozenContent snapshot={c.snapshot} />
 		</Section>
 	);
 }
