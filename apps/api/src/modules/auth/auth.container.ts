@@ -1,4 +1,4 @@
-import { asClass }          from "awilix";
+import { asClass, asValue }  from "awilix";
 import type { AwilixContainer } from "awilix";
 
 import { UserMapper }                   from "./mappers/user.mapper";
@@ -15,6 +15,8 @@ import { InviteUserResolutionService } from "./services/invite-user-resolution.s
 import { InviteTenantAcceptanceService } from "./services/invite-tenant-acceptance.service";
 import { InvitePublicFinalizationService } from "./services/invite-public-finalization.service";
 import { InviteSessionIssuanceService } from "./services/invite-session-issuance.service";
+import { InviteWelcomeDispatchService, WELCOME_ENQUEUE_TIMEOUT_MS } from "./services/invite-welcome-dispatch.service";
+import { InviteWelcomeDeliveryService } from "./services/invite-welcome-delivery.service";
 import { AuthPolicyService }   from "./services/auth-policy.service";
 import { AuthAuditService }    from "./services/auth-audit.service";
 import { AuthMessageService }  from "./services/auth-message.service";
@@ -82,6 +84,12 @@ export const registerAuth = (container: AwilixContainer): void => {
         invitePublicFinalizationService: asClass(InvitePublicFinalizationService).scoped(),
         // R4.1.2D: P5 winner-only session issuance. Registered but not yet called by the accept endpoint.
         inviteSessionIssuanceService: asClass(InviteSessionIssuanceService).scoped(),
+        // R4.1.2E: P6 welcome email. Dispatch (winner-only enqueue) and delivery (worker side). Registered but not yet called by the accept endpoint.
+        // The queue module is loaded lazily so building the container does not open a Redis client.
+        welcomeEnqueuer: asValue(async (inviteId: string) => (await import("../../infrastructure/jobs/queues/auth-welcome.queue")).enqueueWelcome(inviteId)),
+        welcomeEnqueueTimeoutMs: asValue(WELCOME_ENQUEUE_TIMEOUT_MS),
+        inviteWelcomeDispatchService: asClass(InviteWelcomeDispatchService).scoped(),
+        inviteWelcomeDeliveryService: asClass(InviteWelcomeDeliveryService).scoped(),
 
         // Use cases
         registerUseCase:       asClass(RegisterUseCase).scoped(),
