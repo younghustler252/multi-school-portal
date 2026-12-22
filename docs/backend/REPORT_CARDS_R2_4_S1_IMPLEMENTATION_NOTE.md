@@ -5,6 +5,7 @@ Issue #160 (implements discovery sections 8.1 and 8.2). Branch `feature/report-c
 ## Job identity
 - `services/class-pdf-job-id.ts`: `classPdfJobId(scope)` = `rcpdf-` + lowercase hex SHA-256 of `JSON.stringify(["class-pdf-job", 1, schoolId, tenantSchema, termId, classId, template, include, contentHash])`. The JSON array is positional and quoted, so neighbouring fields cannot alias; the leading `1` is the canonical version.
 - `template` is the effective template name the renderer resolved (after plan fall-back), `include` is the resolved include mode (default applied by the DTO), `contentHash` is the existing `pdfHash`.
+- The queued job carries the same resolved `templateName` used in the ID (not the raw `?template=`), so the worker renders exactly the template the identity represents even if the school default changes before it runs.
 - IDs contain no `:` and are never integer-like, so BullMQ accepts them. The hash is an identifier, not a secret and not authorization.
 - Cache identity is untouched: `classPdfKey` still returns the same `hash` and `folder` (`schools/{schoolId}/report-cards/{termId}/classes/{classId}`); it additionally returns the effective template name. Queue identity, cache identity and authorization are separate.
 

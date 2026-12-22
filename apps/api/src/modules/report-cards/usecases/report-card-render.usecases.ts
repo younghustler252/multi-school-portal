@@ -134,7 +134,7 @@ export class ClassPdfUseCase {
         if (cached) return { status: "ready", buffer: cached, filename, cardCount: items.length, cached: true };
 
         const jobId = classPdfJobId({ schoolId, tenantSchema, termId, classId: query.classId, template: templateName, include: query.include, contentHash: hash });
-        await this.d.classPdfQueue.enqueue(jobId, { schoolId, tenantSchema, termId, classId: query.classId, template: query.template, include: query.include });
+        await this.d.classPdfQueue.enqueue(jobId, { schoolId, tenantSchema, termId, classId: query.classId, template: templateName, include: query.include });
         return { status: "queued", jobId, filename, cardCount: items.length };
     }
 }

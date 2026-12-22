@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { renderReportCardHtml, REPORT_CARD_TEMPLATES, esc, safeImage, safeColor, ordinal } from "../../src/infrastructure/pdf/report-card.html";
 import { ReportCardRenderer, sampleData, templateDataFor } from "../../src/modules/report-cards/services/report-card-renderer.service";
 import { PdfCacheService, PdfCacheStore } from "../../src/modules/report-cards/services/pdf-cache.service";
+import { loadClassPdfItems } from "../../src/modules/report-cards/services/class-pdf-items";
+import { classPdfJobId } from "../../src/modules/report-cards/services/class-pdf-job-id";
 import { ReportCardPreviewUseCase, ReportCardPdfUseCase, ListTemplatesUseCase, TemplatePreviewUseCase, ClassPdfUseCase, ClassPdfStatusUseCase, ClassPdfJobRunner, ClassPdfQueuePort } from "../../src/modules/report-cards/usecases/report-card-render.usecases";
 import { GenerateReportCardsUseCase } from "../../src/modules/report-cards/usecases/generate-report-cards.usecase";
 import { admin, access, fakeRepo, worldWith, pub, auditLog, generateUc, noRevisions, fakeRevisions, seedReleased } from "./helpers";
@@ -116,6 +118,7 @@ async function setup(opts: { settings?: any; plan?: boolean } = {}) {
         classPdf: new ClassPdfUseCase({ ...deps, classPdfQueue, pdfCacheService }),
         classPdfStatus: new ClassPdfStatusUseCase({ classPdfQueue, reportCardsRepository: repo }),
         classPdfJobRunner: new ClassPdfJobRunner(deps),
+        keyOf: async (template?: string) => { const { items } = await loadClassPdfItems(repo, "term1", "c1", "published"); return renderer.classPdfKey("sch", "term1", "c1", items, template); },
     };
 }
 const family = () => access({ persona: "GUARDIAN", me: "g1", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } });
@@ -218,7 +221,7 @@ test("class PDF: a miss queues a background job, not an inline render; staff onl
     if (r.status !== "queued") throw new Error("unreachable");
     assert.equal(r.cardCount, 1); assert.match(r.filename, /report-cards\.pdf$/);
     assert.equal(s.classPdfQueue.jobs.length, 1);
-    assert.deepEqual(s.classPdfQueue.jobs[0].job, { schoolId: "sch", tenantSchema: "schema1", termId: "term1", classId: "c1", template: undefined, include: "published" });
+    assert.deepEqual(s.classPdfQueue.jobs[0].job, { schoolId: "sch", tenantSchema: "schema1", termId: "term1", classId: "c1", template: "classic", include: "published" });
     assert.equal((await s.classPdfStatus.execute(r.jobId, "sch", "schema1", admin())).status, "queued");
 
     // the background worker runs the job: gathers fresh and renders+caches
@@ -263,4 +266,43 @@ test("the print data comes only from the frozen snapshot (a changed sheet cannot
     const data = templateDataFor(snap, { teacherRemark: "t", principalRemark: null }, ctx, true);
     assert.equal(data.totalScore, snap.result.totalScore); assert.equal(data.position, snap.result.position); assert.equal(data.draft, true);
     assert.deepEqual(data.subjects.map(x => x.subjectName), snap.result.subjects.map((x: any) => x.subjectName));
+});
+
+const classPdfRequest = (s: Awaited<ReturnType<typeof setup>>, template?: string) => s.classPdf.execute({ classId: "c1", include: "published", ...(template ? { template } : {}) } as any, "sch", "schema1", admin());
+const queuedWith = async (s: Awaited<ReturnType<typeof setup>>, template: string | undefined, expected: string) => {
+    s.rows[0].status = "published";
+    const r = await classPdfRequest(s, template);
+    if (r.status !== "queued") throw new Error("expected a queued job");
+    const { job, jobId } = s.classPdfQueue.jobs[s.classPdfQueue.jobs.length - 1];
+    assert.equal(job.template, expected, "the job carries the resolved template, never the raw query value");
+    const key = await (s as any).keyOf(template);
+    assert.equal(jobId, classPdfJobId({ schoolId: "sch", tenantSchema: "schema1", termId: "term1", classId: "c1", template: expected, include: "published", contentHash: key.hash }));
+    return { r, job, jobId };
+};
+
+test("class PDF job: an omitted template with a non-classic school default enqueues the resolved template, matching the job id", async () => {
+    const s = await setup({ settings: { reportCardTemplate: "modern" } });
+    const { job } = await queuedWith(s, undefined, "modern");
+    assert.equal(job.template, "modern");
+});
+
+test("class PDF job: an explicit template, and the plan fall-back, enqueue the same resolved value used for the id", async () => {
+    const explicit = await setup({ settings: { reportCardTemplate: "modern" } });
+    await queuedWith(explicit, "minimal", "minimal");
+    const fallback = await setup({ settings: { reportCardTemplate: "custom_letterhead", reportCardLetterheadUrl: "https://files.example.test/lh.png" }, plan: false });
+    await queuedWith(fallback, undefined, "classic");
+    const classicDefault = await setup();
+    await queuedWith(classicDefault, undefined, "classic");
+});
+
+test("class PDF job: the worker renders the enqueued template even if the school default changes before it runs, and ids differ per effective template", async () => {
+    const settings = { reportCardTemplate: "modern", primaryColor: "#1f6f43" };
+    const s = await setup({ settings });
+    const { job, jobId } = await queuedWith(s, undefined, "modern");
+    settings.reportCardTemplate = "minimal";
+    await s.classPdfJobRunner.run(job.schoolId, job.termId, job.classId, job.include, job.template);
+    assert.equal(s.pdfCalls[s.pdfCalls.length - 1].t, "modern", "the worker used the identity's template, not the changed setting");
+    const other = await setup({ settings: { reportCardTemplate: "minimal" } });
+    const { jobId: otherId } = await queuedWith(other, undefined, "minimal");
+    assert.notEqual(otherId, jobId);
 });
