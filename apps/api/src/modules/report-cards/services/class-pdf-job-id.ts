@@ -11,6 +11,7 @@ import { createHash } from "node:crypto";
 */
 export const CLASS_PDF_JOB_ID_PATTERN = /^rcpdf-[0-9a-f]{64}$/;
 /** The id format before S1 (16 hex of the content hash). Accepted by the status route during the compatibility window and always answered as not found. */
+/** Compatibility window: accepted by validation only so old clients receive the normal 404. Exit: delete this pattern from the API DTO and the shared contract in the first release after the one that ships R2.4 S1 (see REPORT_CARDS_R2_4_S1_IMPLEMENTATION_NOTE.md). */
 export const LEGACY_CLASS_PDF_JOB_ID_PATTERN = /^[0-9a-f]{16}$/;
 const SCOPE_VERSION = 1;
 
