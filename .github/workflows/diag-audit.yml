@@ -13,36 +13,36 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Metadata
+      - name: Candidate B (narrow overrides + mongoose in-range update, lockfile-only)
         run: |
-          for v in 5.79.2 5.81.6 6.0.0 6.9.0; do echo "DIAG-BULLMQ $v deps=$(npm view bullmq@$v dependencies --json | tr -d '\n ') engines=$(npm view bullmq@$v engines --json | tr -d '\n ')"; done
-          echo "DIAG-BULLMQ-5x all: $(npm view 'bullmq@>=5.79.2 <6' version | awk '{print $NF}' | tr -d \'| tr '\n' ' ' | tail -c 300)"
-          for v in 8.3.0 8.5.0 8.6.0 9.3.0 9.4.0; do echo "DIAG-BB $v api peer=$(npm view @bull-board/api@$v peerDependencies --json 2>/dev/null| tr -d '\n ') deps=$(npm view @bull-board/api@$v dependencies --json 2>/dev/null| tr -d '\n ')"; done
-          echo "DIAG-BB-latest $(npm view @bull-board/api dist-tags --json | tr -d '\n ')"
-          echo "DIAG-MONGOOSE 9.13.0 $(npm view mongoose@9.13.0 dependencies.mongodb) 9.12.3 $(npm view mongoose@9.12.3 dependencies.mongodb)"
-          echo "DIAG-PRISMA-CLIENT $(npm view @prisma/client@7.8.0 peerDependencies --json | tr -d '\n ')"
-          echo "DIAG-PRISMA 7.10.1 deps mysql2=$(npm view prisma@7.10.1 dependencies.mysql2) ; @prisma/dev=$(npm view prisma@7.10.1 dependencies.@prisma/dev)"
-          echo "DIAG-PRISMADEV 0.24.17 mysql2=$(npm view @prisma/dev@0.24.17 dependencies.mysql2)"
-      - name: Candidate A (targeted overrides, lockfile-only)
-        run: |
-          cp package.json /tmp/package.orig.json; cp package-lock.json /tmp/lock.orig.json
           node -e '
           const fs=require("fs");const p=JSON.parse(fs.readFileSync("package.json"));
-          p.overrides={...p.overrides,mysql2:"3.26.1",semver:">=7.8.6 <8"};
           p.overrides.glob={".":p.overrides.glob["."],minimatch:">=11.0.10"};
+          p.overrides.mysql2="3.26.1";
+          p.overrides["semver@^7.0.0"]="7.8.6";
           fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");'
-          git diff --stat package.json
-          npm install --package-lock-only --ignore-scripts 2>&1 | tail -15
-          npm audit fix --omit=dev --package-lock-only --ignore-scripts 2>&1 | tail -30 || true
-          echo "DIAG-A-AUDIT"; npm audit --omit=dev --audit-level=high; echo "DIAG-A-EXIT=$?" || true
+          npm install --package-lock-only --ignore-scripts 2>&1 | tail -5
+          npm update mongoose -w @schoolos/api --package-lock-only --ignore-scripts 2>&1 | tail -5
+          git diff --stat -- package.json package-lock.json
+          git diff -- package.json
+      - name: Verify with clean install
+        run: |
+          npm ci 2>&1 | tail -5
+          echo "DIAG-B-AUDIT"; npm audit --omit=dev --audit-level=high; echo "DIAG-B-EXIT=$?"
           npm audit --omit=dev --json > /tmp/after.json || true
-          node -e 'const a=require("/tmp/after.json");console.log("DIAG-A-META",JSON.stringify(a.metadata.vulnerabilities));for(const [n,v] of Object.entries(a.vulnerabilities)){console.log("DIAG-A-V",n,v.severity,v.range,"fix="+JSON.stringify(v.fixAvailable))}'
-          git diff --stat
-          for p in mysql2 semver cron-parser minimatch mongodb mongoose; do echo "=== DIAG-A-LS $p"; npm ls $p --omit=dev --all 2>&1 | head -25; done
-      - name: Persist candidate A to diag branch
+          node -e 'const a=require("/tmp/after.json");console.log("DIAG-B-META",JSON.stringify(a.metadata.vulnerabilities));for(const [n,v] of Object.entries(a.vulnerabilities)){console.log("DIAG-B-V",n,v.severity,v.range,"fix="+JSON.stringify(v.fixAvailable))}'
+          for p in mysql2 semver cron-parser minimatch mongodb mongoose bullmq; do echo "=== DIAG-B-LS $p"; npm ls $p --omit=dev --all 2>&1 | head -25; done
+          echo "=== DIAG-B-LS-FULL semver (incl dev)"; npm ls semver --all 2>&1 | grep -E "semver@" | sort | uniq -c
+      - name: Package change summary
+        run: |
+          git show origin/analytics-module:package-lock.json > /tmp/old.json 2>/dev/null || git fetch -q origin analytics-module && git show origin/analytics-module:package-lock.json > /tmp/old.json
+          node -e '
+          const a=require("/tmp/old.json").packages,b=require("./package-lock.json").packages;
+          for(const k of [...new Set([...Object.keys(a),...Object.keys(b)])].sort()){const x=a[k],y=b[k];if(JSON.stringify(x)!==JSON.stringify(y))console.log("DIAG-B-CHG",k,x&&x.version,"->",y&&y.version,(y||x).dev?"DEV":"prod")}'
+      - name: Persist candidate B
         run: |
           git config user.name claude-diag; git config user.email noreply@anthropic.com
-          git checkout -q -b tmp-candidate
+          git checkout -q -b tmp-b
           git add package.json package-lock.json
-          git commit -q -m "diag candidate A (lockfile+manifest only)" || true
-          git push -q origin HEAD:refs/heads/diag/candidate-a --force
+          git commit -q -m "diag candidate B" || true
+          git push -q origin HEAD:refs/heads/diag/candidate-b --force
