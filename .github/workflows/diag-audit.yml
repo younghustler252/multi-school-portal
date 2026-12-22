@@ -1,0 +1,36 @@
+name: diag-audit
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: BEFORE audit (text)
+        run: npm audit --omit=dev --audit-level=high || echo "EXIT=$?"
+      - name: BEFORE audit (json)
+        run: |
+          npm audit --omit=dev --json > /tmp/before.json || true
+          node -e 'const a=require("/tmp/before.json");for(const [n,v] of Object.entries(a.vulnerabilities)){console.log("DIAG-V",n,v.severity,"range="+v.range,"direct="+v.isDirect,"fix="+JSON.stringify(v.fixAvailable),"via="+v.via.map(x=>typeof x==="string"?x:x.source+":"+x.url+":"+x.range).join(","))}'
+      - name: Trace paths
+        run: |
+          for p in mysql2 semver cron-parser minimatch mongodb mongoose bullmq prisma @prisma/dev; do echo "=== DIAG-LS $p"; npm ls $p --omit=dev --all 2>&1 | head -40 || true; done
+      - name: Latest versions
+        run: |
+          for p in mysql2 semver cron-parser minimatch mongodb mongoose bullmq; do echo "DIAG-LATEST $p $(npm view $p version) dist-tags: $(npm view $p dist-tags --json | tr -d '\n ')"; done
+          echo "DIAG-VER mysql2 >=3.24.7: $(npm view mysql2@'>=3.24.7' version | tr '\n' ' ')"
+          echo "DIAG-VER cron-parser >5.10.0: $(npm view cron-parser@'>5.10.0' version | tr '\n' ' ')"
+          echo "DIAG-VER semver 7.x: $(npm view semver@'>7.8.5' version | tr '\n' ' ')"
+          echo "DIAG-VER minimatch 11.x: $(npm view minimatch@'>11.0.9' version | tr '\n' ' ')"
+          echo "DIAG-VER mongodb 7.x: $(npm view mongodb@'>=7.9.0' version | tr '\n' ' ')"
+          echo "DIAG-PEER mongoose: $(npm view mongoose dependencies --json | tr -d '\n ')"
+          echo "DIAG-DEPS bullmq: $(npm view bullmq dependencies --json | tr -d '\n ')"
+          echo "DIAG-DEPS prisma: $(npm view prisma dependencies --json | tr -d '\n ')"
+      - name: Try npm audit fix (non-force) dry run
+        run: npm audit fix --omit=dev --dry-run 2>&1 | tail -60 || true
