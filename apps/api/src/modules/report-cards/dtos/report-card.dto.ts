@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CLASS_PDF_JOB_ID_PATTERN, LEGACY_CLASS_PDF_JOB_ID_PATTERN } from "../services/class-pdf-job-id";
 import { CLARIFICATION_MAX_LENGTH } from "../domain/review-policy";
 import { MAX_CARDS_PER_REQUEST, REMARK_MAX, UNPUBLISH_REASON_MIN, REVIEW_REASON_MAX } from "../domain/report-card.policy";
 
@@ -7,8 +8,8 @@ const id = z.string().uuid();
 const remark = z.string().trim().max(REMARK_MAX).nullable();   // null or empty clears it
 
 export const CardParams = z.object({ id });
-/** GET /report-cards/class-pdf/status/:jobId. The job id is the content hash PdfCacheService computes (16 hex chars). */
-export const ClassPdfJobParams = z.object({ jobId: z.string().regex(/^[0-9a-f]{16}$/, "Not a report card job id") });
+/** GET /report-cards/class-pdf/status/:jobId. The job id is "rcpdf-" + 64 hex (services/class-pdf-job-id.ts). The old 16-hex id is still accepted so an in-flight client gets a 404 (re-request the PDF) instead of a validation error; it is never looked up. */
+export const ClassPdfJobParams = z.object({ jobId: z.string().regex(new RegExp(`${CLASS_PDF_JOB_ID_PATTERN.source}|${LEGACY_CLASS_PDF_JOB_ID_PATTERN.source}`), "Not a report card job id") });
 
 export const ListCardsQuery = z.object({
     page:      z.coerce.number().int().min(1).default(1),

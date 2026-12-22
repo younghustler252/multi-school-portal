@@ -138,9 +138,9 @@ export class ReportCardRenderer {
         schoolId: string, termId: string, classId: string,
         items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean }>,
         requested?: string,
-    ): Promise<{ hash: string; folder: string }> {
-        const { hash, folder } = await this.classPdfPlan(schoolId, termId, classId, items, requested);
-        return { hash, folder };
+    ): Promise<{ hash: string; folder: string; templateName: string }> {
+        const { hash, folder, templateName } = await this.classPdfPlan(schoolId, termId, classId, items, requested);
+        return { hash, folder, templateName };
     }
 
     /**
