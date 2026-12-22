@@ -15,8 +15,9 @@ import { PlatformAnalyticsSettingsService, PlatformReportingTimeZone } from "../
 | `not_requested` is NOT a capabilities reason; it is reserved for a later request-specific metric response (for example a tenant
 | section that was not asked for with include=tenant).
 |
-| Nothing is released in S1, so every area is available:false. A later slice that ships an endpoint must change this use case on
-| purpose (and its tests); no area becomes available by accident.
+| S1 released nothing. S3 (R5.2.3) releases exactly three areas (overview, schools, users: the platform-owned metrics); every other
+| area stays available:false. A later slice that ships an endpoint must change RELEASED here on purpose (and its tests); no area
+| becomes available by accident.
 */
 export const PLATFORM_AVAILABILITY_REASONS = ["permission_missing", "not_released", "deferred", "no_source_data"] as const;
 export type PlatformAvailabilityReason = typeof PLATFORM_AVAILABILITY_REASONS[number];
@@ -28,6 +29,8 @@ export const PLATFORM_AREA_KEYS = [
 ] as const;
 export type PlatformAreaKey = typeof PLATFORM_AREA_KEYS[number];
 
+/** Areas whose endpoint exists. S3: the platform-owned metric routes. */
+const RELEASED: ReadonlySet<PlatformAreaKey> = new Set<PlatformAreaKey>(["overview", "schools", "users"]);
 /** `subscriptions` and `revenue` also need platform.subscriptions.view (D2). Every other planned area is "not_released" in S1. */
 const NEEDS_SUBSCRIPTIONS_VIEW: ReadonlySet<PlatformAreaKey> = new Set<PlatformAreaKey>(["subscriptions", "revenue"]);
 /** Permanently not offered for now, with the reason from the R5.2 preparation report (P-7 trials; P-8, P-12, T-5, T-6 deferred). */
@@ -57,6 +60,7 @@ export class GetPlatformAnalyticsCapabilitiesUseCase {
             const fixed = FIXED[key];
             if (fixed)                                                          areas[key] = { available: false, reason: fixed };
             else if (NEEDS_SUBSCRIPTIONS_VIEW.has(key) && !hasSubscriptions)    areas[key] = { available: false, reason: "permission_missing" };
+            else if (RELEASED.has(key))                                         areas[key] = { available: true, reason: null };
             else                                                                areas[key] = { available: false, reason: "not_released" };
         }
 

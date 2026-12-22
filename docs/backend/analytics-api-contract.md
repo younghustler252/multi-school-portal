@@ -1,6 +1,6 @@
 # Analytics API Contract
 
-> **Status:** Revision 8 (R5.1 Parts 1–3: school analytics). **Implemented:** `GET /analytics/capabilities` (Part 1); `GET /analytics/{overview,students,enrolments,staff,attendance}` (Part 2); and `GET /analytics/{academics,finance,exports/:key}` (Part 3). The school-level R5.1 implementation is complete in `analytics-module`, subject to the production/staging verification gates recorded in the Analytics audit and query-plan documents. **Platform analytics (R5.2.1 / S1) adds only `GET /platform/analytics/capabilities`** (availability metadata, no metric data); `platform.analytics.view` is defined in code (not synced to any database; no grants; D3 gate) and **no platform metric endpoint exists**. The overview `accounts` section remains unreleased (`not_released`). Envelopes verified against `shared/utils/api-response.ts`.
+> **Status:** Revision 8 (R5.1 Parts 1–3: school analytics). **Implemented:** `GET /analytics/capabilities` (Part 1); `GET /analytics/{overview,students,enrolments,staff,attendance}` (Part 2); and `GET /analytics/{academics,finance,exports/:key}` (Part 3). The school-level R5.1 implementation is complete in `analytics-module`, subject to the production/staging verification gates recorded in the Analytics audit and query-plan documents. **Platform analytics (R5.2.1 / S1) adds only `GET /platform/analytics/capabilities`** (availability metadata, no metric data); `platform.analytics.view` is defined in code (not synced to any database; no grants; D3 gate) and **no platform metric endpoint exists**. The overview `accounts` section remains unreleased (`not_released`). **R5.2.3 / S3 adds `GET /platform/analytics/{overview,schools,users}`** (platform-owned P-1..P-5, public database only; see "Platform metrics (S3)" below); `/subscriptions` and every tenant-derived section are not implemented. Envelopes verified against `shared/utils/api-response.ts`.
 
 ## Routes
 
@@ -18,7 +18,7 @@ School (host-resolved tenant; guards: `authenticate`, `requireTenant`, `requireP
 | `GET /analytics/admissions` | n/a | returns `available: false` until a source exists |
 | `GET /analytics/exports/:key` | `analytics.exports` | `analytics.export` + the report's own permission |
 
-Platform (admin host): **implemented in S1: `GET /platform/analytics/capabilities` only** (see "Platform analytics capabilities" below). **Not implemented:** `GET /platform/analytics/{overview,users,schools,subscriptions}`. Its permission, `platform.analytics.view`, is defined in the code registry (R5.2.1 / S1, sensitive, `ALL`, platform `STAFF` only) but is **not synced to any database and not granted to any role or role template**.
+Platform (admin host): **implemented in S1: `GET /platform/analytics/capabilities` only** (see "Platform analytics capabilities" below). **R5.2.3 / S3 implemented:** `GET /platform/analytics/{overview,schools,users}`. **Not implemented:** `GET /platform/analytics/subscriptions` (S4) and any `include=tenant` section (S5). Its permission, `platform.analytics.view`, is defined in the code registry (R5.2.1 / S1, sensitive, `ALL`, platform `STAFF` only) but is **not synced to any database and not granted to any role or role template**.
 
 ## Query parameters (school)
 
@@ -127,7 +127,8 @@ Returns, for the current school and caller: which analytics areas are entitled, 
 | `GET /analytics/overview`, `/students`, `/enrolments`, `/staff`, `/attendance` | 2 | **implemented** (analytics permission + plan, then the module's own permission and scope; `overview.sections.accounts` is `not_released`) |
 | `GET /analytics/academics`, `/finance`, `/exports/:key` | 3 | **implemented** (Issue #122): analytics permission + plan, then the module's own permission and scope; exports add `analytics.export` and the plan's export entitlement |
 | `GET /platform/analytics/capabilities` | R5.2.1 / S1 | implemented (metadata only); `platform.analytics.view` defined in code, not synced, not granted (D3) |
-| `GET /platform/analytics/{overview,users,schools,subscriptions}` | later slices | not started; each answers 404 |
+| `GET /platform/analytics/{overview,schools,users}` | R5.2.3 / S3 | implemented (platform-owned P-1..P-5; public database only; `platform.analytics.view`) |
+| `GET /platform/analytics/subscriptions` | later slice (S4) | not started; answers 404 |
 
 **Capabilities and released areas:** `RELEASED_AREAS` is `overview, students, enrolments, staff, attendance, attendance_advanced, academics, finance, export` after Part 3. (Before Part 3, `academics`, `finance` and `export` read `{ available: false, reason: "not_released" }` until Part 3, so a client never links to a screen that returns 404.) Precedence: `permission_missing`, then `plan_not_included`, then `not_released`. Each later part releases its areas by adding them to `RELEASED_AREAS`.
 
@@ -181,4 +182,28 @@ All take the query `from`, `to` (school-local `YYYY-MM-DD`, `to` exclusive; omit
 
 **Finance rules:** `dateBasis: "journal_entry_date"` (see audit section 26). Received, reversed and refunded are each counted on the date of the journal that records them; `netReceivedKobo` = received - reversed - refunded. A payment is reversed by a NEW journal (`sourceType PAYMENT`, `purpose REVERSE`, no `reversalOfId`) posted by the payments module, and a ledger reversal of a payment's own journal (`sourceType REVERSAL`) is counted as well. `collectionRate` is collected over invoiced for invoices issued in the period, as of now; collected leaves out allocations of a payment whose confirmation journal was reversed in the ledger. It is null with `nothing_invoiced` when nothing was invoiced. A school with no finance data returns zeros, not an error. All sums are exact (BigInt in the database sums, strings in the response).
 
-**Out of scope here:** platform metric endpoints (`/platform/analytics/{overview,users,schools,subscriptions}`) are not started and no route for them exists; only the S1 capabilities route does.
+**Out of scope here:** `/platform/analytics/subscriptions` is not started and no route for it exists; S1 shipped `/capabilities` and S3 ships `/overview`, `/schools`, `/users`.
+
+---
+
+## Platform metrics (R5.2.3 / S3; admin host)
+
+`GET /platform/analytics/overview`, `/schools`, `/users`. Guard: `authenticate` then `requirePermission("platform.analytics.view")` (the S1 foundation; no permission, role template, registry entry or grant is added). A school-realm session receives 403. **Public database only: no route here opens a tenant context, calls the TenantAggregator or reads a tenant schema**, and the responses have no `tenant`, coverage or `complete` field (platform-owned data is complete by construction).
+
+**Query** (strict; any other key is a 400, in particular `schoolId`, `include`, `branchId`, free text and pagination): `from`, `to` (platform-local `YYYY-MM-DD`, half-open, default month-to-date), `granularity` (`day|week|month`, default `month`), `weekStart` (`monday|sunday|saturday`, default `monday`). The range is validated like R5.1 (real dates, `from < to`, not in the future, `to` at most tomorrow) without plan limits; at most 400 buckets.
+
+**Envelope:** `{ success, message, data: { generatedAt, period, platform } }`, `Cache-Control: no-store`, `X-Analytics-Generated-At`, `X-Analytics-Time-Zone`. `period` echoes `from`, `to`, `granularity`, `weekStart`, `timezone` (`PlatformSettings.defaultTimezone`, else `Africa/Lagos`), `timezoneSource` (`platform_settings|fallback`) and `snapshotsIgnorePeriod: true`.
+
+| Route | `platform` contains | Basis |
+|---|---|---|
+| `/overview` | `schools` (P-1 `total`, P-2 `byStatus`, `notProvisioned`), `identities.total` (P-5 headline), `subscriptions: { available:false, reason:"not_released" }` | snapshot |
+| `/schools` | `snapshot` (P-1, P-2), `registrations` (P-3: `total`, `points[]` with `created` and `stillPresent`), `verification` (P-4 `byStatus`; `conversionRate` and `timeToVerify` `available:false, deferred`) | snapshot / flow / snapshot |
+| `/users` | `identities.snapshot` (`total`, `byEmailVerification`, `byActive`, `platformMembers`, `linkedToSchool`), `identities.newIdentities` (flow: `total`, `points[]`) | snapshot / flow |
+
+Every figure group carries `basis: "snapshot" | "flow"` and `limitations` codes. **Snapshots ignore the period**; flows count rows with `createdAt` in `[from, to)` where the bucket edges are platform-local midnights converted to UTC instants. P-1..P-4 exclude `School.deletedAt IS NOT NULL` (released schools); P-3 reports `created` (all rows) and `stillPresent`.
+
+**Small cohorts (D11):** school breakdowns (status, verification, `notProvisioned`) never show a cell of 1..4 schools: such cells are merged into `other` (keys never named), and `other` is withheld (`count: null, suppressed: true`) while it is below 5. Totals and time-series totals are not breakdown cells and are not suppressed. No two-dimensional combination is produced. **Accepted residual inference (owner review of PR #155):** the threshold does **not** prevent differencing. `total` (P-1) is always returned, so a withheld `other` equals `total` minus the visible cells and can be recomputed exactly; likewise `snapshot.total` and `verification.total` repeat the same population, and a time-series total can be compared with a snapshot taken at another moment. The rule only stops a single cell from naming a group of fewer than five schools. It is not a differential-privacy or disclosure-control guarantee, and platform staff can already list individual schools through `/platform/schools`. Do not describe the response as "safe against inference" in any UI or document.
+
+**Audit (D8):** one `platform.analytics.read` event per request that reached the data: `newValue = { route, period{from,to,granularity,weekStart,timezone}, snapshotsIgnorePeriod, outcome: "success"|"error" [, errorCode] }`; never a metric value or a personal field. **Correlation:** the event's `requestId` column is the request id of the existing `RequestContext` (set by `request-context.middleware`, returned to the caller as `X-Request-Id`; a caller-supplied id is kept only if it matches `^[A-Za-z0-9._-]{8,64}$`, otherwise one is generated). `AuditService.log` attaches it automatically; S3 adds no parallel correlation mechanism, and the id is not copied into `newValue`. Best-effort (`AuditService.log` outside a transaction swallows failures, which are printed and reported), so an event can be lost; refused (401/403) and invalid (400) requests are not audited because no metric was read.
+
+**Not in S3:** P-6 plan/subscription distribution. **Owner decision (Issue #152, 2026-12-21): P-6 is deferred entirely to S4**; S3 is P-1..P-5 only and the overview keeps `subscriptions: { available:false, reason:"not_released" }` as an explicit unavailable-state contract. Also not in S3: any money value, tenant-derived metrics, exports, caching.

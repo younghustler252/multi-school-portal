@@ -100,3 +100,10 @@ Reporting timezone: `PlatformSettings.defaultTimezone` (currently `Africa/Lagos`
 - Outstanding: open balance right now on `unpaid` and `partial` invoices.
 
 **Exports** write a report's table as CSV; the figures are the report's, not recomputed. Column labels carry the basis (for example "Received (journal date)").
+
+---
+
+## Platform-owned metrics P-1..P-5 (R5.2.3 / S3)
+
+Definitions are those of `docs/audit/analytics-r5.2-platform-preparation.md` section 6.1, implemented in `platform-metrics.repository.impl.ts` (public database only). **P-1** schools with `deletedAt IS NULL`. **P-2** the same rows by `status` plus `schemaProvisionedAt IS NULL`. **P-3** `School.createdAt` per platform-local bucket, `created` and `stillPresent`. **P-4** `verificationStatus` snapshot (no conversion or time-to-verify). **P-5** `User` identities: totals, verified/active splits, active `PlatformMember` count (reported separately, never subtracted), distinct users linked to a non-deleted school, and `User.createdAt` per bucket. Identities are global: a person in three schools is one identity, and none of this says anything about students, staff or guardians. Platform-created schools appear in snapshots as created (`active`, `verified`); no registration or verification history is claimed (D16). Calendar math uses the platform zone (D5); the period is half-open `[from, to)`.
+

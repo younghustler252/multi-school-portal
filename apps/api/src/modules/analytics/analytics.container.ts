@@ -16,6 +16,8 @@ import { GetAnalyticsCapabilitiesUseCase } from "./usecases/get-capabilities.use
 import { AnalyticsController } from "./controllers/analytics.controller";
 import { PlatformAnalyticsSettingsService } from "./services/platform-analytics-settings.service";
 import { GetPlatformAnalyticsCapabilitiesUseCase } from "./usecases/get-platform-capabilities.usecase";
+import { PlatformMetricsRepositoryImpl } from "./repositories/platform-metrics.repository.impl";
+import { PlatformMetricsUseCases } from "./usecases/platform-metrics.usecases";
 import { PlatformAnalyticsController } from "./controllers/platform-analytics.controller";
 
 /* Requires: the foundation container (entitlementsService, accessService) and the shared container (prismaClient). */
@@ -37,9 +39,11 @@ export const registerAnalytics = (container: AwilixContainer): void => {
         analyticsExportUseCase:          asClass(AnalyticsExportUseCase).scoped(),
         analyticsController:             asClass(AnalyticsController).scoped(),
 
-        // Platform analytics (R5.2.1 / S1): availability metadata only.
+        // Platform analytics: S1 availability metadata; S3 platform-owned metrics (no tenant access).
         platformAnalyticsSettingsService:          asClass(PlatformAnalyticsSettingsService).singleton(),
         getPlatformAnalyticsCapabilitiesUseCase:   asClass(GetPlatformAnalyticsCapabilitiesUseCase).scoped(),
+        platformMetricsRepository:                 asClass(PlatformMetricsRepositoryImpl).singleton(),   // R5.2.3 / S3: public database only
+        platformMetricsUseCases:                   asClass(PlatformMetricsUseCases).scoped(),
         platformAnalyticsController:               asClass(PlatformAnalyticsController).scoped(),
     });
 };
