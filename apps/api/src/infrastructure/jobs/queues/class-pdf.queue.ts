@@ -9,8 +9,8 @@ import { redisConnection } from "../connection";
 | enqueues here and answers 202 with a job id to poll. The worker re-gathers the cards itself (never trusts stale
 | data passed in the job) and writes the PDF into the same cache the route reads from, so once the job completes the
 | ORIGINAL route call (repeated, or polled by the client) is a cache hit.
-| Job id = the content hash the route itself computed, so two people asking for the exact same thing at the same
-| moment share one job instead of rendering twice.
+| Job id = rcpdf- + SHA-256 of the complete scope (school, tenant, term, class, effective template, include mode, content
+| hash), so two people asking for the exact same thing at the same moment share one job, and no two schools ever do.
 |--------------------------------------------------------------------------
 */
 export interface ClassPdfJob {

@@ -8,6 +8,7 @@ import { loadClassPdfItems } from "../services/class-pdf-items";
 import { cardsViewWhere, isFamily, mayViewClass } from "../services/report-card-scope";
 import { reportCardErrors } from "../domain/report-cards.errors";
 import { isVisibleCard } from "../domain/report-card.policy";
+import { CLASS_PDF_JOB_ID_PATTERN, classPdfJobId } from "../services/class-pdf-job-id";
 import type { ClassPdfQueryType } from "../dtos/report-card.dto";
 
 interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardRenderer: ReportCardRenderer; reportCardRevisionsRepository: ReportCardRevisionsRepository }
@@ -21,8 +22,15 @@ interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCar
 */
 export interface ClassPdfQueuePort {
     enqueue(jobId: string, job: { schoolId: string; tenantSchema: string; termId: string; classId: string; template?: string; include: "published" | "all" }): Promise<void>;
-    /** "queued" covers both waiting and active (the caller doesn't need to tell those apart); "done" / "failed" are terminal. "unknown" = no such job (expired from the queue, or never existed). */
-    status(jobId: string): Promise<"queued" | "done" | "failed" | "unknown">;
+    /**
+     * The job's own data and a way to read its state, or null when there is no such job (expired from the queue, or never existed).
+     * `state` is a separate call so a caller can refuse before any state is read. "queued" covers both waiting and active; "done" / "failed" are terminal.
+     */
+    find(jobId: string): Promise<ClassPdfJobHandle | null>;
+}
+export interface ClassPdfJobHandle {
+    data: { schoolId: string; tenantSchema: string; termId: string; classId: string };
+    state(): Promise<"queued" | "done" | "failed" | "unknown">;
 }
 
 /** The real queue (BullMQ/Redis), loaded on first use. */
@@ -32,14 +40,19 @@ export function bullClassPdfQueue(): ClassPdfQueuePort {
             const { enqueueClassPdf } = await import("../../../infrastructure/jobs/queues/class-pdf.queue");
             await enqueueClassPdf(jobId, job);
         },
-        async status(jobId) {
+        async find(jobId) {
             const { classPdfQueue } = await import("../../../infrastructure/jobs/queues/class-pdf.queue");
             const job = await classPdfQueue.getJob(jobId);
-            if (!job) return "unknown";
-            const state = await job.getState();
-            if (state === "completed") return "done";
-            if (state === "failed") return "failed";
-            return "queued";
+            if (!job) return null;
+            return {
+                data: { schoolId: job.data.schoolId, tenantSchema: job.data.tenantSchema, termId: job.data.termId, classId: job.data.classId },
+                async state() {
+                    const state = await job.getState();
+                    if (state === "completed") return "done";
+                    if (state === "failed") return "failed";
+                    return state === "unknown" ? "unknown" : "queued";
+                },
+            };
         },
     };
 }
@@ -116,21 +129,35 @@ export class ClassPdfUseCase {
         const { items } = await loadClassPdfItems(repo, termId, query.classId, query.include);
         const filename = safeFilename(cls.name);
 
-        const { hash, folder } = await this.d.reportCardRenderer.classPdfKey(schoolId, termId, query.classId, items, query.template);
+        const { hash, folder, templateName } = await this.d.reportCardRenderer.classPdfKey(schoolId, termId, query.classId, items, query.template);
         const cached = await this.d.pdfCacheService.peek(folder, hash);
         if (cached) return { status: "ready", buffer: cached, filename, cardCount: items.length, cached: true };
 
-        await this.d.classPdfQueue.enqueue(hash, { schoolId, tenantSchema, termId, classId: query.classId, template: query.template, include: query.include });
-        return { status: "queued", jobId: hash, filename, cardCount: items.length };
+        const jobId = classPdfJobId({ schoolId, tenantSchema, termId, classId: query.classId, template: templateName, include: query.include, contentHash: hash });
+        await this.d.classPdfQueue.enqueue(jobId, { schoolId, tenantSchema, termId, classId: query.classId, template: query.template, include: query.include });
+        return { status: "queued", jobId, filename, cardCount: items.length };
     }
 }
 
-/** GET /report-cards/class-pdf/status/:jobId — poll a class PDF job. Once "done", repeat the original GET /report-cards/class-pdf request: it will now be a cache hit. */
+/*
+| GET /report-cards/class-pdf/status/:jobId. Once "done", repeat the original GET /report-cards/class-pdf request: it will now be a cache hit.
+| The route gates (sign-in, tenant, report_cards.view, the report_cards.pdf plan feature) run first. After them, every way the job can be unavailable to this
+| caller gives the SAME answer, the same 404 body, and the job state is never read until the checks pass:
+|   - an id that does not exist, expired, or is in the old 16-hex format (never looked up);
+|   - a job of another school or tenant schema (compared with the verified request, never a client value);
+|   - a job whose class is missing in this tenant, or outside the caller's CURRENT scope (ALL, the branch of the class, or the class teacher). The class and
+|     term come from the job's own data; scope is checked now, not as it was when the job was queued.
+*/
 export class ClassPdfStatusUseCase {
-    constructor(private readonly d: { classPdfQueue: ClassPdfQueuePort }) {}
-    async execute(jobId: string, access: Access): Promise<{ status: "queued" | "done" | "failed" | "unknown" }> {
+    constructor(private readonly d: { classPdfQueue: ClassPdfQueuePort; reportCardsRepository: ReportCardsRepository }) {}
+    async execute(jobId: string, schoolId: string, tenantSchema: string, access: Access): Promise<{ status: "queued" | "done" | "failed" | "unknown" }> {
         if (isFamily(access)) throw reportCardErrors.notAllowed("see class report card jobs");
-        return { status: await this.d.classPdfQueue.status(jobId) };
+        if (!CLASS_PDF_JOB_ID_PATTERN.test(jobId)) throw reportCardErrors.classPdfJobNotFound();
+        const job = await this.d.classPdfQueue.find(jobId);
+        if (!job || job.data.schoolId !== schoolId || job.data.tenantSchema !== tenantSchema) throw reportCardErrors.classPdfJobNotFound();
+        const cls = await this.d.reportCardsRepository.classOf(job.data.classId);
+        if (!cls || !mayViewClass(access, cls.classTeacherId, cls.branchId)) throw reportCardErrors.classPdfJobNotFound();
+        return { status: await job.state() };
     }
 }
 
