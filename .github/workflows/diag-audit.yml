@@ -21,14 +21,23 @@ jobs:
           p.overrides.mysql2="3.26.1";
           p.overrides["semver@^7.0.0"]="7.8.6";
           fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");'
-          npm install --package-lock-only --ignore-scripts 2>&1 | tail -5
-          npm update mongoose -w @schoolos/api --package-lock-only --ignore-scripts 2>&1 | tail -5
+          npm install --package-lock-only --ignore-scripts 2>&1 | tail -3
+          npm update mysql2 semver minimatch --package-lock-only --ignore-scripts 2>&1 | tail -3
+          npm update mongoose mongodb -w @schoolos/api --package-lock-only --ignore-scripts 2>&1 | tail -3
+          npm ls mysql2 semver minimatch mongodb mongoose --package-lock-only --omit=dev --all 2>&1 | head -60
           git diff --stat -- package.json package-lock.json
           git diff -- package.json
+      - name: Persist candidate B
+        run: |
+          git config user.name claude-diag; git config user.email noreply@anthropic.com
+          git checkout -q -b tmp-b
+          git add package.json package-lock.json
+          git commit -q -m "diag candidate B" || true
+          git push -q origin HEAD:refs/heads/diag/candidate-b --force
       - name: Verify with clean install
         run: |
           npm ci 2>&1 | tail -5
-          echo "DIAG-B-AUDIT"; npm audit --omit=dev --audit-level=high; echo "DIAG-B-EXIT=$?"
+          echo "DIAG-B-AUDIT"; set +e; npm audit --omit=dev --audit-level=high; echo "DIAG-B-EXIT=$?"; set -e
           npm audit --omit=dev --json > /tmp/after.json || true
           node -e 'const a=require("/tmp/after.json");console.log("DIAG-B-META",JSON.stringify(a.metadata.vulnerabilities));for(const [n,v] of Object.entries(a.vulnerabilities)){console.log("DIAG-B-V",n,v.severity,v.range,"fix="+JSON.stringify(v.fixAvailable))}'
           for p in mysql2 semver cron-parser minimatch mongodb mongoose bullmq; do echo "=== DIAG-B-LS $p"; npm ls $p --omit=dev --all 2>&1 | head -25; done
@@ -39,10 +48,3 @@ jobs:
           node -e '
           const a=require("/tmp/old.json").packages,b=require("./package-lock.json").packages;
           for(const k of [...new Set([...Object.keys(a),...Object.keys(b)])].sort()){const x=a[k],y=b[k];if(JSON.stringify(x)!==JSON.stringify(y))console.log("DIAG-B-CHG",k,x&&x.version,"->",y&&y.version,(y||x).dev?"DEV":"prod")}'
-      - name: Persist candidate B
-        run: |
-          git config user.name claude-diag; git config user.email noreply@anthropic.com
-          git checkout -q -b tmp-b
-          git add package.json package-lock.json
-          git commit -q -m "diag candidate B" || true
-          git push -q origin HEAD:refs/heads/diag/candidate-b --force
