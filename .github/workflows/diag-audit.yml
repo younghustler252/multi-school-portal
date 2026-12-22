@@ -26,6 +26,11 @@ jobs:
           echo "DIAG-MV $(npm view mongoose@9.13.6 version) $(npm view mongoose@9.13.6 dependencies.mongodb)"
           sed -i 's/"mongoose": "\^9.12.3"/"mongoose": "^9.13.6"/' apps/api/package.json
           git diff apps/api/package.json
+          node -e '
+          const fs=require("fs");const l=JSON.parse(fs.readFileSync("package-lock.json"));
+          for(const k of Object.keys(l.packages)){ if(/^(apps\/api\/)?node_modules\/(mongoose|mongodb|bson|kareem|mquery|sift|@mongodb-js\/saslprep)$/.test(k)){console.log("DIAG-DEL",k,l.packages[k].version);delete l.packages[k];} }
+          l.packages["apps/api"].dependencies.mongoose="^9.13.6";
+          fs.writeFileSync("package-lock.json",JSON.stringify(l,null,2)+"\n");'
           npm install --package-lock-only --ignore-scripts 2>&1 | tail -15
           npm ls mysql2 semver minimatch mongodb mongoose --package-lock-only --omit=dev --all 2>&1 | head -60
           git diff --stat -- package.json package-lock.json apps/api/package.json; git diff -- apps/api/package.json
