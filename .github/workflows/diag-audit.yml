@@ -23,7 +23,10 @@ jobs:
           fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");'
           npm install --package-lock-only --ignore-scripts 2>&1 | tail -3
           npm update mysql2 semver minimatch --package-lock-only --ignore-scripts 2>&1 | tail -3
-          npm install mongoose@9.13.6 -w @schoolos/api --package-lock-only --ignore-scripts 2>&1 | tail -3
+          echo "DIAG-MV $(npm view mongoose@9.13.6 version) $(npm view mongoose@9.13.6 dependencies.mongodb)"
+          sed -i 's/"mongoose": "\^9.12.3"/"mongoose": "^9.13.6"/' apps/api/package.json
+          git diff apps/api/package.json
+          npm install --package-lock-only --ignore-scripts 2>&1 | tail -15
           npm ls mysql2 semver minimatch mongodb mongoose --package-lock-only --omit=dev --all 2>&1 | head -60
           git diff --stat -- package.json package-lock.json apps/api/package.json; git diff -- apps/api/package.json
           git diff -- package.json
