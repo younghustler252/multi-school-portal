@@ -15,7 +15,13 @@ export const defaultTransaction = async <T>(fn: () => Promise<T>): Promise<T> =>
     return withTenantTransaction(async () => fn());
 };
 
-export const isUniqueViolation = (e: unknown): boolean => (e as { code?: string })?.code === "P2002";
+/* A unique-index violation as Prisma reports it: P2002 from the query builder, but P2010 with the PostgreSQL code 23505 from the raw SQL these repositories use (found by the real-PostgreSQL
+   concurrency tests: two identical uploads at once made the loser answer 500 because only P2002 was recognised). */
+export const isUniqueViolation = (e: unknown): boolean => {
+    const x = e as { code?: string; meta?: { code?: string; driverAdapterError?: { cause?: { originalCode?: string; kind?: string } } } } | null | undefined;
+    const cause = x?.meta?.driverAdapterError?.cause;       // the shape the pg driver adapter gives raw-SQL failures: P2010 with the PostgreSQL code in meta.driverAdapterError.cause
+    return x?.code === "P2002" || (x?.code === "P2010" && (x?.meta?.code === "23505" || cause?.originalCode === "23505" || cause?.kind === "UniqueConstraintViolation"));
+};
 
 export const FAR_FUTURE = "9999-12-31";
 

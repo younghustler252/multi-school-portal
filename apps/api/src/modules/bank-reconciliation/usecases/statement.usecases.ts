@@ -4,7 +4,7 @@ import { ILedgerAccountRepository } from "../../ledger/repositories/ledger-accou
 import { ReconciliationMapper } from "../mappers/reconciliation.mapper";
 import { AuditService } from "../../audit/services/audit.service";
 import { parseBankCsv, ParsedBankLine, CsvProblem } from "../domain/bank-csv";
-import { withDedupeKeys, statementFingerprint } from "../domain/bank-lines";
+import { withDedupeKeys, statementFingerprint, probeKeys, resolveDuplicates } from "../domain/bank-lines";
 import { reconciliationErrors } from "../domain/reconciliation.errors";
 import { parseDay } from "../../ledger/domain/ledger.dates";
 import { koboOut } from "../../ledger/mappers/kobo";
@@ -57,8 +57,10 @@ export class ImportStatementUseCase {
         const fileHash = statementFingerprint(keyed.map(l => l.dedupeKey));
         if (await d.bankStatementRepository.findByFileHash(account.id, fileHash)) throw reconciliationErrors.statementDuplicate();
 
-        const existing = await d.bankStatementRepository.existingDedupeKeys(account.id, keyed.map(l => l.dedupeKey));
-        const fresh = keyed.filter(l => !existing.has(l.dedupeKey));
+        // REM-056: identical rows are compared by COUNT against what is stored; a disagreement is refused (listing the groups) unless the person confirms
+        const existing = await d.bankStatementRepository.existingDedupeKeys(account.id, probeKeys(keyed));
+        const { fresh, ambiguous } = resolveDuplicates(keyed, existing, dto.confirmAmbiguousDuplicates === true);
+        if (ambiguous.length > 0 && dto.confirmAmbiguousDuplicates !== true) throw reconciliationErrors.statementDuplicatesAmbiguous(ambiguous);
         if (fresh.length === 0) throw reconciliationErrors.statementDuplicate();
         await assertUnlocked(d.reconciliationRepository, account.id, fresh.map(l => l.date));
 
@@ -85,7 +87,7 @@ export class ImportStatementUseCase {
         const outKobo = fresh.reduce((s, l) => (l.amountKobo < 0n ? s - l.amountKobo : s), 0n);
         await d.auditService.log({
             userId: actorUserId, schoolId, action: "finance.bank_statement.imported", entity: "BankStatement", entityId: id,
-            newValue: { account: account.name, fileName: dto.fileName ?? null, imported: fresh.length, skippedDuplicates: keyed.length - fresh.length, unreadableRows: problems.length, inKobo: inKobo.toString(), outKobo: outKobo.toString() },
+            newValue: { account: account.name, fileName: dto.fileName ?? null, imported: fresh.length, skippedDuplicates: keyed.length - fresh.length, unreadableRows: problems.length, ambiguousDuplicateGroupsConfirmed: ambiguous.length, inKobo: inKobo.toString(), outKobo: outKobo.toString() },
         });
         return {
             statement: d.reconciliationMapper.statement((await d.bankStatementRepository.findStatement(id))!),
@@ -119,7 +121,10 @@ export class DeleteStatementUseCase {
         await assertUnlocked(d.reconciliationRepository, s.ledgerAccountId, [s.startDate]);
 
         await this.transaction(async () => {
-            await lockAccountAndCheck(d.reconciliationRepository, s.ledgerAccountId, [s.startDate]);
+            // EXCLUSIVE, not shared: with the shared lock a match could claim one of this statement's lines at the same moment, and the delete (which could not see that uncommitted claim)
+            // would then remove the line and leave a match group with no bank line. Exclusive waits for in-flight matches, then the count of matched lines below is the committed truth.
+            await d.reconciliationRepository.lockAccount(s.ledgerAccountId, "exclusive");
+            await assertUnlocked(d.reconciliationRepository, s.ledgerAccountId, [s.startDate]);
             // a match made since the check above would be orphaned by the delete: look again under the lock
             const nowMatched = await d.bankStatementRepository.matchedLineCount(id);
             if (nowMatched > 0) throw reconciliationErrors.statementHasMatches(nowMatched);

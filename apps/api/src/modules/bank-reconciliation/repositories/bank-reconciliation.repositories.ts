@@ -24,6 +24,9 @@ export interface IBankStatementRepository {
     /** Unmatched lines dated on or before the day, oldest first. */
     unmatchedUpTo(accountId: string, toDay: string): Promise<BankLineEntity[]>;
     /** Running balances printed by the bank, oldest first, up to the day. */
+    /** REM-054: the closing balance printed in a statement header, usable as the balance at `asOf` only when that statement is the latest word on the account up to that day:
+     *  its last line is the latest bank line dated on or before `asOf` (no later line from another statement). Ties: the most recently imported statement wins. */
+    closingBalanceAsOf(accountId: string, asOf: string): Promise<{ statementId: string; endDate: string; balanceKobo: bigint } | null>;
     balancesUpTo(accountId: string, toDay: string): Promise<{ date: string; balanceKobo: bigint | null }[]>;
 }
 

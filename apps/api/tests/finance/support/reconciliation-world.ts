@@ -79,6 +79,11 @@ export function reconciliationWorld() {
         async listLines(f: any) { return page(bankLines.filter(l => l.ledgerAccountId === f.accountId && filt(f.status, !!l.matchGroupId)), f.page, f.limit); },
         async findLines(ids: string[]) { return bankLines.filter(l => ids.includes(l.id)); },
         async unmatchedUpTo(a: string, day: string) { return bankLines.filter(l => l.ledgerAccountId === a && !l.matchGroupId && l.date <= day).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.lineNumber - y.lineNumber)); },
+        async closingBalanceAsOf(a: string, asOf: string) {
+            const latest = bankLines.filter(l => l.ledgerAccountId === a && l.date <= asOf).map(l => l.date).sort().pop();
+            const s = statements.filter(x => x.ledgerAccountId === a && x.closingBalanceKobo !== null && x.endDate <= asOf && x.endDate === latest).sort((x, y) => +y.importedAt - +x.importedAt)[0];
+            return s ? { statementId: s.id, endDate: s.endDate, balanceKobo: s.closingBalanceKobo } : null;
+        },
         async balancesUpTo(a: string, day: string) { return bankLines.filter(l => l.ledgerAccountId === a && l.date <= day).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.lineNumber - y.lineNumber)).map(l => ({ date: l.date, balanceKobo: l.balanceKobo })); },
     };
     const bookLineRepository: any = {

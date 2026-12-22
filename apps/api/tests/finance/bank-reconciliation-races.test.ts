@@ -150,7 +150,9 @@ describe("REM-053: sign-off vs changes on the same account", () => {
         const src = (f: string) => readFileSync(new URL(dir + f, import.meta.url), "utf8");
         assert.match(src("repositories/bank-reconciliation.repositories.impl.ts"), /FROM "LedgerAccount" WHERE id = \$1 \$\{mode === "shared" \? "FOR SHARE" : "FOR NO KEY UPDATE"\}/);
         assert.equal((src("usecases/matching.usecases.ts").match(/lockAccountAndCheck\(/g) ?? []).length, 5);
-        assert.equal((src("usecases/statement.usecases.ts").match(/lockAccountAndCheck\(/g) ?? []).length, 2);
+        // import takes the shared lock; deleting a statement takes the EXCLUSIVE lock (R3.2 Part 2: a shared lock let a match and a delete interleave). A wiring sanity check only: the proof is bank-reconciliation-concurrency.db.test.ts on PostgreSQL.
+        assert.equal((src("usecases/statement.usecases.ts").match(/lockAccountAndCheck\(/g) ?? []).length, 1);
+        assert.match(src("usecases/statement.usecases.ts"), /lockAccount\(s\.ledgerAccountId, "exclusive"\)/);
         assert.equal((src("usecases/reconciliation.usecases.ts").match(/lockAccount\(/g) ?? []).length, 2);
     });
 });

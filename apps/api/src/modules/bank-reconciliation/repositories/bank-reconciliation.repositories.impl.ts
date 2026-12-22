@@ -126,6 +126,15 @@ export class BankStatementRepositoryImpl extends Sql implements IBankStatementRe
         return rows.map(bankLineOf);
     }
 
+    async closingBalanceAsOf(accountId: string, asOf: string) {
+        const [r] = await this.db.$queryRawUnsafe<any[]>(
+            `SELECT s.id, s."endDate", s."closingBalanceKobo" FROM "BankStatement" s
+              WHERE s."ledgerAccountId" = $1 AND s."closingBalanceKobo" IS NOT NULL AND s."endDate" <= $2::date
+                AND s."endDate" = (SELECT MAX(l."txnDate") FROM "BankStatementLine" l WHERE l."ledgerAccountId" = $1 AND l."txnDate" <= $2::date)
+              ORDER BY s."importedAt" DESC, s.id DESC LIMIT 1`, accountId, asOf);
+        return r ? { statementId: r.id as string, endDate: day(r.endDate), balanceKobo: big(r.closingBalanceKobo) } : null;
+    }
+
     async balancesUpTo(accountId: string, toDay: string): Promise<{ date: string; balanceKobo: bigint | null }[]> {
         const rows = await this.db.$queryRawUnsafe<any[]>(
             `SELECT l."txnDate", l."balanceKobo" FROM "BankStatementLine" l
