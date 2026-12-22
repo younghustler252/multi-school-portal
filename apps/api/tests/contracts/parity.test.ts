@@ -81,6 +81,8 @@ const pairs: Pair[] = [
     ] },
     { name: "ClassPdfJobParams", shared: C.ClassPdfJobParamsRequest, api: ClassPdfJobParams, samples: [
         {}, { jobId: "0123456789abcdef" }, { jobId: "0123456789ABCDEF" }, { jobId: "abc" }, { jobId: "0123456789abcdef0" }, { jobId: "" },
+        { jobId: `rcpdf-${"a".repeat(64)}` }, { jobId: `rcpdf-${"A".repeat(64)}` }, { jobId: `rcpdf-${"a".repeat(63)}` }, { jobId: `rcpdf-${"a".repeat(65)}` }, { jobId: "rcpdf-" }, { jobId: `RCPDF-${"a".repeat(64)}` },
+        { jobId: `x-rcpdf-${"a".repeat(64)}` }, { jobId: `rcpdf-${"a".repeat(64)}\n` }, { jobId: `school1:${"a".repeat(16)}` }, { jobId: "a".repeat(64) },
     ] },
 ];
 
