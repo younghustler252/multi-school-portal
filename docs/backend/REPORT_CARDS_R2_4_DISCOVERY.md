@@ -6,7 +6,7 @@
 | Branch | `feature/report-cards-r2.4-discovery` (from `feature/report-cards` at `0f496e45346f0c8d71068ce51701969b776fe3ea`, the R2.3 Piece 6 merge) |
 | Type | Discovery and documentation only. No application, schema, migration, queue, dependency or web change. |
 | Status | For review. Nothing here is an approved decision. Recommendations are marked **Recommended default** and need owner approval. |
-| Revision | Corrected once after independent review (Issue #154 comment of 2026-12-22): job-ID format (section 8.1), authorization contract (8.2), durable archive handoff (8.3), draft handling in class PDFs (D8, 8.4), evidence (section 11). |
+| Revision | Corrected twice after independent review (Issue #154 comment of 2026-12-22): job-ID format (section 8.1), authorization contract (8.2), durable archive handoff (8.3), draft handling in class PDFs (D8, 8.4), evidence (section 11). |
 
 **Evidence labels.** *Implemented* = present in source. *Partial* / *Missing* = as stated. *Runtime-unverified* = depends on Redis, storage, the PDF browser, the worker process or a populated tenant schema and was not exercised. *Runtime-checked (scratch)* = exercised once by a throwaway script outside the repository (section 6.3); it proves library behaviour, not application behaviour.
 
@@ -297,7 +297,7 @@ Recommended order: S0 → S1 → S2 → S3 (these close the security and recover
 - colon-free and non-numeric (the `rcpdf-` prefix removes the integer case entirely, including the latent one in finding 5);
 - deterministic, so **same-tenant de-duplication is preserved** (two staff asking for the same class PDF in the same school share one job);
 - different schools with identical content get different IDs (the tenant identity is hashed in; NUL cannot occur in either input, so no concatenation ambiguity);
-- not reversible and not computable by another school, so it also stops being a guessable handle;
+- the tenant identity is included in the deterministic hash, providing namespace separation and avoiding exposure of the raw content hash; **this unkeyed hash is not secret, is not an authorization token, and may be computable by anyone who knows both inputs**. Tenant identity checks and caller-context class-scope authorization in section 8.2 remain mandatory;
 - **cache identity stays separate:** the storage path and `pdfHash` content hash are unchanged by S1. The job ID is queue/status identity only.
 
 **Alternative:** an opaque persisted job UUID (a tenant `ReportPdfJob` row, the R2.1 design). It gives tenant binding by schema, per-request retry, attempt history and a durable status that survives Redis loss, but needs a schema change and so cannot be S1. The derived ID is the no-schema bridge; if the persisted row is later adopted, the queue ID becomes that UUID and this format is retired. Either way the queue ID, status handle, authorization and cache identity remain separate things.
