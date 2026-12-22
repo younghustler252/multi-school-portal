@@ -21,7 +21,8 @@ import type { PlatformAnalyticsQueryType } from "../dtos/platform-analytics.dto"
 | SCHOOLS go through the D11 rule (cells of 1..4 schools are merged into `other`, withheld when still below 5; see cohort-privacy).
 |
 | Audit (D8): exactly one `platform.analytics.read` event per metric request that reached the data, written AFTER the read, with route,
-| period and outcome only: never a metric value and never a personal field. Best-effort, like every AuditService.log outside a
+| period and outcome only: never a metric value and never a personal field. The correlation id is NOT passed here: AuditService.log fills
+| `requestId` from the existing RequestContext (the same id the caller gets in X-Request-Id), so there is no parallel mechanism. Best-effort, like every AuditService.log outside a
 | transaction: a failed write is logged and reported, never fails the request. Limitation: an event can be lost (process stops between
 | the read and the write, or the audit write fails), and a request refused for an invalid query (400) or by authorization (401/403)
 | is not audited because no metric was read.
@@ -55,7 +56,7 @@ export class PlatformMetricsUseCases {
                     notProvisioned: thresholdSingle(s.notProvisioned),
                 },
                 identities: { basis: "snapshot" as const, total: u.total },
-                // P-6 (plan and subscription distribution) belongs to the S4 slice: nothing is computed or guessed here.
+                // P-6 (plan and subscription distribution) is deferred entirely to S4 (owner decision, Issue #152): nothing is computed or guessed here.
                 subscriptions: { available: false as const, reason: "not_released" as const },
             };
         });

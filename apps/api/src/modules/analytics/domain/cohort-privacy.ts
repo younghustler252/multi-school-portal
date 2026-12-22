@@ -7,8 +7,9 @@
 |   - cells with 1..4 schools are MERGED into one `other` cell (the keys that were merged are never named);
 |   - if the merged `other` is still below the threshold, its count is withheld (`count: null, suppressed: true`).
 | Totals (for example P-1) and time-series totals are NOT cells of a breakdown and are not touched. No two-dimensional combination
-| is ever produced. Limitation (documented, owner decision): a withheld `other` can be inferred by subtracting the visible cells from
-| the platform total, which the roadmap requires to be shown; this rule stops a SINGLE cell from naming a tiny group, not subtraction.
+| is ever produced. ACCEPTED RESIDUAL INFERENCE (owner review of PR #155): this does NOT prevent differencing. The platform total is
+| always shown, so a withheld `other` can be recomputed as total minus the visible cells. The rule only stops one cell from naming a
+| group of fewer than five schools; it is not a disclosure-control guarantee and must not be described as one.
 |--------------------------------------------------------------------------
 */
 export const SMALL_COHORT_THRESHOLD = 5;

@@ -33,15 +33,15 @@ describe("GET /api/v1/platform/analytics/{overview,schools,users} (real app)", {
     let sql: Pool;
     const accessByMembership: Record<string, ReturnType<typeof staff> | ReturnType<typeof platformStaff>> = {};
 
-    const get = (hostname: string, token: string | undefined, path: string, ua?: string) => new Promise<{ status: number; body: any; headers: http.IncomingHttpHeaders }>((resolve, reject) => {
-        const req = http.request({ host: "127.0.0.1", port, path, method: "GET", headers: { host: hostname, "x-forwarded-for": nextIp(), ...(ua ? { "user-agent": ua } : {}), ...(token ? { authorization: `Bearer ${token}` } : {}) } }, res => {
+    const get = (hostname: string, token: string | undefined, path: string, ua?: string, extra: Record<string, string> = {}) => new Promise<{ status: number; body: any; headers: http.IncomingHttpHeaders }>((resolve, reject) => {
+        const req = http.request({ host: "127.0.0.1", port, path, method: "GET", headers: { host: hostname, "x-forwarded-for": nextIp(), ...(ua ? { "user-agent": ua } : {}), ...extra, ...(token ? { authorization: `Bearer ${token}` } : {}) } }, res => {
             let raw = ""; res.on("data", c => raw += c);
             res.on("end", () => { let body: any = raw; try { body = JSON.parse(raw); } catch { /* keep text */ } resolve({ status: res.statusCode ?? 0, body, headers: res.headers }); });
         });
         req.on("error", reject); req.end();
     });
     const platformToken = (mid: string) => tokenFor({ sub: `u-${mid}`, tid: null, mid });
-    const auditRows = async (ua: string) => (await sql.query(`SELECT "userId", "schoolId", action, entity, module, "newValue", metadata, "userAgent" FROM "AuditLog" WHERE action = 'platform.analytics.read' AND "userAgent" = $1`, [ua])).rows;
+    const auditRows = async (ua: string) => (await sql.query(`SELECT "userId", "schoolId", "requestId", action, entity, module, "newValue", metadata, "userAgent" FROM "AuditLog" WHERE action = 'platform.analytics.read' AND "userAgent" = $1`, [ua])).rows;
     const one = async (text: string) => Number((await sql.query(text)).rows[0].n);
 
     before(async () => {
@@ -199,5 +199,31 @@ describe("GET /api/v1/platform/analytics/{overview,schools,users} (real app)", {
             for (const v of [r.body.data.platform.schools?.total, r.body.data.platform.snapshot?.total, r.body.data.platform.identities?.total ?? r.body.data.platform.identities?.snapshot?.total]) if (typeof v === "number" && v > 9) assert.ok(!new RegExp(`\\b${v}\\b`).test(wire), `metric value ${v} leaked into the audit event`);
             assert.doesNotMatch(wire, /@|school-|pm-full/);
         }
+    });
+
+    // D8 correlation: AuditService.log fills `requestId` from the existing RequestContext (request-context.middleware). No parallel mechanism.
+    it("D8: the audit event carries the request's correlation id: the one returned in X-Request-Id, or the caller-supplied valid one", async () => {
+        for (const route of ROUTES) {
+            const ua = `s3-${tag}-corr-${route}`;
+            const generated = await get("localhost", platformToken("pm-full"), `${BASE}/${route}`, ua);
+            assert.equal(generated.status, 200);
+            const echoed = String(generated.headers["x-request-id"]);
+            assert.match(echoed, /^[A-Za-z0-9._-]{8,64}$/);
+            const supplied = `s3req-${tag}-${route}`;
+            const second = await get("localhost", platformToken("pm-full"), `${BASE}/${route}`, ua, { "x-request-id": supplied });
+            assert.equal(second.headers["x-request-id"], supplied, "a valid caller-supplied id is kept");
+            const rows = await auditRows(ua);
+            assert.equal(rows.length, 2, route);
+            assert.deepEqual(rows.map(r => r.requestId).sort(), [echoed, supplied].sort(), `${route}: each audit row holds its own request's id`);
+            for (const r of rows) assert.ok(!JSON.stringify(r.newValue).includes(String(r.requestId)), "the id lives in the requestId column, not duplicated into the payload");
+        }
+    });
+
+    it("D8: an invalid caller-supplied id is replaced by a generated one (never stored as sent)", async () => {
+        const ua = `s3-${tag}-corr-bad`;
+        const r = await get("localhost", platformToken("pm-full"), `${BASE}/overview`, ua, { "x-request-id": "bad id with spaces!" });
+        const echoed = String(r.headers["x-request-id"]);
+        assert.notEqual(echoed, "bad id with spaces!"); assert.match(echoed, /^[A-Za-z0-9._-]{8,64}$/);
+        assert.deepEqual((await auditRows(ua)).map(x => x.requestId), [echoed]);
     });
 });
