@@ -23,17 +23,17 @@ jobs:
           fs.writeFileSync("package.json",JSON.stringify(p,null,2)+"\n");'
           npm install --package-lock-only --ignore-scripts 2>&1 | tail -3
           npm update mysql2 semver minimatch --package-lock-only --ignore-scripts 2>&1 | tail -3
-          npm update mongoose mongodb -w @schoolos/api --package-lock-only --ignore-scripts 2>&1 | tail -3
+          npm install mongoose@9.13.6 -w @schoolos/api --package-lock-only --ignore-scripts 2>&1 | tail -3
           npm ls mysql2 semver minimatch mongodb mongoose --package-lock-only --omit=dev --all 2>&1 | head -60
-          git diff --stat -- package.json package-lock.json
+          git diff --stat -- package.json package-lock.json apps/api/package.json; git diff -- apps/api/package.json
           git diff -- package.json
       - name: Persist candidate B
         run: |
           git config user.name claude-diag; git config user.email noreply@anthropic.com
           git checkout -q -b tmp-b
-          git add package.json package-lock.json
+          git add package.json package-lock.json apps/api/package.json
           git commit -q -m "diag candidate B" || true
-          git push -q origin HEAD:refs/heads/diag/candidate-b --force
+          git push -q origin HEAD:refs/heads/diag/candidate-c --force
       - name: Verify with clean install
         run: |
           npm ci 2>&1 | tail -5
