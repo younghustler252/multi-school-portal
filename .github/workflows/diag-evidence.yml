@@ -13,31 +13,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version-file: .nvmrc
-      - name: Evidence
+      - name: Production-only install check
         run: |
           set +e
-          for label in BEFORE AFTER; do
-            if [ $label = BEFORE ]; then ref=7d1ae9f063991dfffa98b3100cb115779a2e2649; else ref=dd9dc2c81ab4f3b43a2b1ef31591e9c7f8baab5e; fi
-            git checkout -q -f $ref -- package.json package-lock.json apps/api/package.json
-            rm -rf node_modules apps/*/node_modules
-            echo "##EV## $label ref=$ref node=$(node -v) npm=$(npm -v)"
-            echo "##EV## $label CMD: npm ci"; npm ci >/tmp/ci.txt 2>&1; echo "##EV## $label npm ci exit=$?"
-            echo "##EV## $label CMD: npm audit --omit=dev --audit-level=high"
-            npm audit --omit=dev --audit-level=high > /tmp/$label.txt 2>&1; echo "##EV## $label audit exit=$?"
-            echo "##EV## $label HUMAN-BEGIN"; cat /tmp/$label.txt; echo "##EV## $label HUMAN-END"
-            echo "##EV## $label CMD: npm audit --omit=dev --json"
-            npm audit --omit=dev --json > /tmp/$label.json 2>/dev/null; echo "##EV## $label json exit=$?"
-            echo "##EV## $label JSON-BEGIN"; cat /tmp/$label.json; echo; echo "##EV## $label JSON-END"
-            for p in mysql2 cron-parser; do echo "##EV## $label CMD: npm explain $p"; echo "##EV## $label EXPLAIN-BEGIN $p"; npm explain $p 2>&1; echo "##EV## $label EXPLAIN-END $p"; done
-            echo "##EV## $label CMD: npm ls mysql2 cron-parser prisma --all --omit=dev"; npm ls mysql2 cron-parser prisma --all --omit=dev 2>&1
-            echo "##EV## $label CMD: npm ls mysql2 prisma --all (full)"; npm ls mysql2 prisma --all 2>&1
-            echo "##EV## $label LOCKFLAGS"; node -e '
-              const p=require("./package-lock.json").packages;
-              for(const k of Object.keys(p).filter(k=>/node_modules\/(mysql2|prisma|@prisma\/client|@prisma\/dev|cron-parser|bullmq)$/.test(k))){const {version,dev,optional,devOptional,peer}=p[k];console.log(k,JSON.stringify({version,dev,optional,devOptional,peer}))}
-              console.log("@prisma/client peerDependencies",JSON.stringify(p["node_modules/@prisma/client"].peerDependencies),JSON.stringify(p["node_modules/@prisma/client"].peerDependenciesMeta));
-              console.log("apps/api devDeps prisma:",p["apps/api"].devDependencies.prisma,"| deps @prisma/client:",p["apps/api"].dependencies["@prisma/client"]);
-              console.log("prisma deps mysql2:",p["node_modules/prisma"].dependencies.mysql2||"(see optional)", JSON.stringify(p["node_modules/prisma"].optionalDependencies||{}));
-              '
-            echo "##EV## $label ADAPTERS"; grep -rn "adapter-pg\|adapter-mariadb\|mysql" apps/api/prisma.config.ts apps/api/prisma/schema.prisma apps/api/src/infrastructure/database 2>/dev/null | head -8
-            echo "##EV## $label MYSQL-USAGE-IN-SRC"; grep -rniE "mysql" apps/api/src apps/api/prisma --include=*.ts --include=*.prisma -l | head
-          done
+          git checkout -q -f dd9dc2c81ab4f3b43a2b1ef31591e9c7f8baab5e -- package.json package-lock.json apps/api/package.json
+          npm ci --omit=dev > /tmp/ci.txt 2>&1; echo "##EV## PRODINSTALL npm ci --omit=dev exit=$?"
+          for d in node_modules/mysql2 node_modules/prisma node_modules/@prisma/dev node_modules/cron-parser node_modules/bullmq node_modules/@prisma/adapter-pg node_modules/@prisma/client; do if [ -d $d ]; then echo "##EV## PRODINSTALL present: $d $(node -p "require('./$d/package.json').version")"; else echo "##EV## PRODINSTALL ABSENT: $d"; fi; done
+          npm ls mysql2 prisma --omit=dev --all 2>&1 | sed 's/^/##EV## PRODINSTALL ls: /'
+          npm audit --omit=dev --audit-level=high > /dev/null 2>&1; echo "##EV## PRODINSTALL audit exit=$?"
