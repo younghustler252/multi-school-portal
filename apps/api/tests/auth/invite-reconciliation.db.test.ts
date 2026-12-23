@@ -6,25 +6,15 @@
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { readdirSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Client } from "pg";
+import { createIsolatedDatabase } from "../helpers/isolated-database";
 import type { TenantAcceptanceWorld } from "../helpers/tenant-acceptance-world";
 
 const adminUrl = process.env.TEST_DATABASE_URL;
-const dbName = `invite_sweep_test_${randomBytes(4).toString("hex")}`;
-let ownUrl = "";
-if (adminUrl) {
-    const u = new URL(adminUrl); u.pathname = `/${dbName}`; ownUrl = u.toString();
-    process.env.TEST_DATABASE_URL = ownUrl;
-    process.env.DATABASE_URL = ownUrl;
-}
+let own: Awaited<ReturnType<typeof createIsolatedDatabase>> | undefined;
 process.env.PGOPTIONS = "-c timezone=Pacific/Auckland";          // a bare now() in a lease comparison would be 12 h off
 
-const sql = async (url: string, text: string) => {
-    const c = new Client({ connectionString: url }); await c.connect();
-    try { await c.query(text); } finally { await c.end(); }
-};
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 describe("R4.1.2F invitation reconciliation sweep (real PostgreSQL)", { skip: adminUrl ? false : "TEST_DATABASE_URL is not set" }, () => {
@@ -37,11 +27,8 @@ describe("R4.1.2F invitation reconciliation sweep (real PostgreSQL)", { skip: ad
     const forbidden: string[] = [];
 
     before(async () => {
-        await sql(adminUrl!, `CREATE DATABASE "${dbName}"`);
-        const dir = join(process.cwd(), "prisma", "migrations");
-        for (const m of readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort()) {
-            await sql(ownUrl, readFileSync(join(dir, m, "migration.sql"), "utf8"));
-        }
+        own = await createIsolatedDatabase(adminUrl!, "invite_sweep_test");
+        process.env.TEST_DATABASE_URL = process.env.DATABASE_URL = own.url;        // before anything imports the client
         const { buildTenantAcceptanceWorld } = await import("../helpers/tenant-acceptance-world");
         w = await buildTenantAcceptanceWorld();
         const c = await import("../../src/container");
@@ -64,7 +51,7 @@ describe("R4.1.2F invitation reconciliation sweep (real PostgreSQL)", { skip: ad
             await jobResources.closeAll({ force: true, perCloseTimeoutMs: 3000 });
             await w?.cleanup();
         } finally {
-            if (adminUrl) await sql(adminUrl, `DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
+            await own?.drop();
         }
     });
 
