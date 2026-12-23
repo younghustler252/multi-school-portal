@@ -42,6 +42,7 @@ describe("subscription and revenue metrics P-6, P-9, P-10, P-11 against independ
         await prisma.paymentAttempt.deleteMany({ where: { invoice: where } as never });
         await prisma.subscriptionInvoice.deleteMany({ where: where as never });
         await prisma.subscription.deleteMany({ where: where as never });
+        await prisma.paymentMethod.deleteMany({ where: where as never });
         await prisma.school.deleteMany({ where: { subdomain: { startsWith: `ps-${tag}` } } });
         await prisma.plan.deleteMany({ where: { id: { in: [planFree, planPro] } } });
         await sql.end();
@@ -53,10 +54,10 @@ describe("subscription and revenue metrics P-6, P-9, P-10, P-11 against independ
     const mkSub = async (schoolId: string, planId: string, status: string, createdAt: Date) =>
         (await prisma.subscription.create({ data: { schoolId, planId, status, currentPeriodStart: createdAt, currentPeriodEnd: new Date(createdAt.getTime() + 30 * 86_400_000), createdAt } as never, select: { id: true } })).id;
     let seq = 0;
-    const mkInvoice = async (s: { schoolId: string; subscriptionId: string }, o: { status: "open" | "paid" | "void" | "uncollectible"; total: number; issuedAt: Date; paidAt?: Date | null; paid?: number }) =>
+    const mkInvoice = async (s: { schoolId: string; subscriptionId: string }, o: { status: "open" | "paid" | "void" | "uncollectible"; total: number; issuedAt: Date; paidAt?: Date | null; paid?: number; periodEnd?: Date }) =>
         (await prisma.subscriptionInvoice.create({
             data: { number: `PS-${tag}-${++seq}`, subscriptionId: s.subscriptionId, schoolId: s.schoolId, planId: planPro, billingCycle: "monthly", reason: "renewal", status: o.status,
-                    periodStart: o.issuedAt, periodEnd: new Date(o.issuedAt.getTime() + 86_400_000), subtotalKobo: o.total, totalKobo: o.total,
+                    periodStart: o.issuedAt, periodEnd: o.periodEnd ?? new Date(o.issuedAt.getTime() + 86_400_000), subtotalKobo: o.total, totalKobo: o.total,
                     amountPaidKobo: o.status === "paid" ? (o.paid ?? o.total) : 0, dueDate: o.issuedAt, issuedAt: o.issuedAt, paidAt: o.status === "paid" ? (o.paidAt ?? o.issuedAt) : null } as never,
             select: { id: true },
         })).id;
@@ -163,88 +164,213 @@ describe("subscription and revenue metrics P-6, P-9, P-10, P-11 against independ
     });
 
     /* ---------------- P-9 fixtures F1..F10 ---------------- */
-    describe("P-9 cash collected: fixtures F1..F10 and invariants R1..R5", () => {
-        const inv: Record<string, string> = {};
-        const S: Record<string, { schoolId: string; subscriptionId: string }> = {};
+    /* F1-F4 and F8-F10 are produced by driving the REAL BillingEngine (startCheckout, chargeSavedCard, applyPaid, markPaidManually, voidInvoice,
+       applyWithoutPayment) against the real database, with deterministic test-only doubles for the payment provider, notifier, audit log,
+       encryption and entitlement cache. The engine stamps paidAt = now(); afterwards the engine-written invoices are moved into 2001 (one
+       day each) so counts are exact on a shared database. F5-F7 are synthetic by definition (the engine cannot produce them). */
+    describe("P-9 cash collected: fixtures F1..F10 (engine-backed where required) and invariants R1..R5", () => {
+        type Row = { id: string; schoolId: string };
         const D = (n: number) => `2001-03-${String(n).padStart(2, "0")}`;
         const T = (n: number, h = 10) => new Date(`${D(n)}T${String(h).padStart(2, "0")}:00:00Z`);
+        const S: Record<string, { schoolId: string; subscriptionId: string }> = {};
+        const inv: Record<string, Row> = {};
+        const ENGINE_WINDOW: InstantRange = { startMs: Date.parse("2001-03-01T00:00:00Z"), endMs: Date.parse("2001-04-01T00:00:00Z") };
+        const SYN_WINDOW: InstantRange = { startMs: Date.parse("2001-05-01T00:00:00Z"), endMs: Date.parse("2001-06-01T00:00:00Z") };
+        let engine: any;
+        let chargeStatus: "success" | "failed" = "success";
+        const ok = (amountKobo: number, reference: string) => ({ status: "success" as const, reference, amountKobo, currency: "NGN", paidAt: new Date(), channel: "bank", customerEmail: "payer@example.test", reusable: false, metadata: {} });
+        const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
+
+        const openInvoice = async (k: string, total: number, o: { periodEnd?: Date } = {}): Promise<Row> => {
+            const id = await mkInvoice(S[k], { status: "open", total, issuedAt: new Date(), ...(o.periodEnd ? { periodEnd: o.periodEnd } : {}) });
+            return { id, schoolId: S[k].schoolId };
+        };
+        /** startCheckout through the real engine; returns the pending checkout attempt. */
+        const checkout = async (i: Row) => {
+            const r = await engine.startCheckout({ invoiceId: i.id, schoolId: i.schoolId, payerEmail: "payer@example.test", callbackUrl: "https://app.test/cb", autoRenew: false });
+            const a = await prisma.paymentAttempt.findUniqueOrThrow({ where: { reference: r.reference }, select: { id: true, reference: true, amountKobo: true } });
+            return a;
+        };
+        const payByCheckout = async (i: Row, amount: number) => { const a = await checkout(i); return { a, outcome: await engine.applyPaid(a.id, ok(amount, a.reference)) }; };
+        const place = async (i: Row, day: number, hour = 10) => {
+            await sql.query(`UPDATE "SubscriptionInvoice" SET "issuedAt" = $2, "paidAt" = CASE WHEN "paidAt" IS NULL THEN NULL ELSE $2 END WHERE id = $1`, [i.id, T(day, hour)]);
+        };
+        const setExceptionStatus = async (i: Row, status: "applied_manually" | "dismissed" | "refunded", day: number) => {
+            await sql.query(`UPDATE "CapturedPaymentException" SET status = $2::"CapturedPaymentExceptionStatus", "resolvedAt" = $3, resolution = 'test note' WHERE "invoiceId" = $1`, [i.id, status, T(day, 12)]);
+        };
+        const qualifying = async (invoiceId: string) => Number((await q(`SELECT count(*) AS n FROM "PaymentAttempt" a WHERE a."invoiceId" = $1 AND a.status = 'success' AND NOT EXISTS (SELECT 1 FROM "CapturedPaymentException" x WHERE x."attemptId" = a.id)`, [invoiceId]))[0].n);
 
         before(async () => {
+            const { BillingEngine } = await import("../../src/modules/subscriptions/services/billing-engine.service");
+            const provider = {
+                initializeTransaction: async (p: any) => ({ authorizationUrl: `https://pay.test/${p.reference}`, accessCode: "ac", reference: p.reference }),
+                verifyTransaction: async (ref: string) => { throw new Error(`unexpected verify ${ref}`); },
+                chargeAuthorization: async (p: any) => chargeStatus === "success"
+                    ? ok(p.amountKobo, p.reference)
+                    : { status: "failed" as const, reference: p.reference, amountKobo: p.amountKobo, currency: "NGN", paidAt: null, channel: "card", customerEmail: p.customerEmail, gatewayResponse: "declined" },
+            };
+            engine = new BillingEngine({
+                prismaClient: prisma as never, paymentProvider: provider as never,
+                encryptionService: { encrypt: (x: string) => x, decrypt: (x: string) => x } as never,
+                billingNotifier: { send: async () => undefined } as never, auditService: { log: async () => undefined } as never,
+                entitlementsService: { invalidate: () => undefined },
+            });
             for (const k of ["f1", "f2", "f3", "f4a", "f4b", "f5", "f6", "f7", "f8", "f9", "f10"]) {
                 const schoolId = await mkSchool(`p9-${k}`);
                 S[k] = { schoolId, subscriptionId: await mkSub(schoolId, planPro, "active", new Date("2001-01-01T00:00:00Z")) };
             }
-            // F1 gateway: one success checkout attempt, amount = total. Cash 5000 -> checkout.
-            inv.f1 = await mkInvoice(S.f1, { status: "paid", total: 5000, issuedAt: T(1), paidAt: T(1) });
-            await mkAttempt(inv.f1, { method: "checkout", amount: 5000 });
-            // F2 retry: failed attempt then a success saved_card. Failed attempts never qualify. Cash 6000 -> savedCard.
-            inv.f2 = await mkInvoice(S.f2, { status: "paid", total: 6000, issuedAt: T(2), paidAt: T(2) });
-            await mkAttempt(inv.f2, { status: "failed", method: "saved_card", amount: 6000 });
-            await mkAttempt(inv.f2, { method: "saved_card", amount: 6000 });
-            // F3 duplicate success: the second success is a duplicate_payment exception. Qualifying = the first only. Cash 7000 once -> checkout; exception 7000 never in cash.
-            inv.f3 = await mkInvoice(S.f3, { status: "paid", total: 7000, issuedAt: T(3), paidAt: T(3) });
-            await mkAttempt(inv.f3, { method: "checkout", amount: 7000 });
-            const f3dup = await mkAttempt(inv.f3, { method: "checkout", amount: 7000 });
-            await mkException(f3dup, inv.f3, S.f3.schoolId, { kind: "duplicate_payment", amount: 7000 });
-            // F4a: exception resolved applied_manually, the invoice stays void (never paid). No cash for it at all (R4).
-            inv.f4a = await mkInvoice(S.f4a, { status: "void", total: 8000, issuedAt: T(4) });
-            const f4a = await mkAttempt(inv.f4a, { method: "checkout", amount: 8000 });
-            await mkException(f4a, inv.f4a, S.f4a.schoolId, { kind: "paid_on_void", amount: 8000, status: "applied_manually", resolvedAt: T(4, 12) });
-            // F4b: amount_mismatch exception (the captured attempt does not qualify), then markPaidManually pays the invoice with a manual success attempt. Cash 9000 -> manual.
-            inv.f4b = await mkInvoice(S.f4b, { status: "paid", total: 9000, issuedAt: T(5), paidAt: T(5, 14) });
-            const f4bx = await mkAttempt(inv.f4b, { method: "checkout", amount: 8500 });
-            await mkException(f4bx, inv.f4b, S.f4b.schoolId, { kind: "amount_mismatch", amount: 8500, status: "applied_manually", resolvedAt: T(5, 14) });
-            await mkAttempt(inv.f4b, { method: "manual", amount: 9000 });
-            // F5 synthetic: paid with NO qualifying attempt -> unattributed no_qualifying_attempt 1100
-            inv.f5 = await mkInvoice(S.f5, { status: "paid", total: 1100, issuedAt: T(6), paidAt: T(6) });
-            // F6 synthetic: two qualifying success attempts, no exception -> multiple_qualifying_attempts 1200 (never picked arbitrarily, never doubled)
-            inv.f6 = await mkInvoice(S.f6, { status: "paid", total: 1200, issuedAt: T(7), paidAt: T(7) });
-            await mkAttempt(inv.f6, { method: "checkout", amount: 1200 }); await mkAttempt(inv.f6, { method: "saved_card", amount: 1200 });
-            // F7 synthetic: one qualifying attempt whose amount differs from the invoice -> attempt_amount_differs 1300
-            inv.f7 = await mkInvoice(S.f7, { status: "paid", total: 1300, issuedAt: T(8), paidAt: T(8) });
-            await mkAttempt(inv.f7, { method: "checkout", amount: 1250 });
-            // F8: invoice voided, the late capture is a paid_on_void exception, and a superseded exception on a paid invoice. Cash only for the paid invoice (1400 -> checkout).
-            inv.f8 = await mkInvoice(S.f8, { status: "paid", total: 1400, issuedAt: T(9), paidAt: T(9) });
-            await mkAttempt(inv.f8, { method: "checkout", amount: 1400 });
-            const f8s = await mkAttempt(inv.f8, { method: "checkout", amount: 1400 });
-            await mkException(f8s, inv.f8, S.f8.schoolId, { kind: "superseded", amount: 1400 });
-            inv.f8v = await mkInvoice(S.f8, { status: "void", total: 1450, issuedAt: T(9) });
-            const f8v = await mkAttempt(inv.f8v, { method: "checkout", amount: 1450 });
-            await mkException(f8v, inv.f8v, S.f8.schoolId, { kind: "paid_on_void", amount: 1450 });
-            // F9: a manual success and a gateway success of the SAME amount on one invoice -> two qualifying attempts: unattributed, counted once (1500)
-            inv.f9 = await mkInvoice(S.f9, { status: "paid", total: 1500, issuedAt: T(10), paidAt: T(10) });
-            await mkAttempt(inv.f9, { method: "manual", amount: 1500 }); await mkAttempt(inv.f9, { method: "checkout", amount: 1500 });
-            // F10: zero-value complimentary paid invoice, plus void and open invoices with value: none of them is cash
-            inv.f10a = await mkInvoice(S.f10, { status: "paid", total: 0, issuedAt: T(11), paidAt: T(11) });
-            inv.f10v = await mkInvoice(S.f10, { status: "void", total: 1600, issuedAt: T(11) });
-            inv.f10o = await mkInvoice(S.f10, { status: "open", total: 1700, issuedAt: T(11) });
+            // a saved card for the schools that use the saved-card path (F2, F3)
+            for (const k of ["f2", "f3"]) {
+                const m = await prisma.paymentMethod.create({ data: { schoolId: S[k].schoolId, authorizationCode: "AUTH_test", checkoutEmail: "payer@example.test" } as never, select: { id: true } });
+                await prisma.subscription.update({ where: { id: S[k].subscriptionId }, data: { autoRenew: true, paymentMethodId: m.id } as never });
+            }
+
+            // F1 gateway: startCheckout -> applyPaid. checkout 5000.
+            inv.f1 = await openInvoice("f1", 5000);
+            assert.equal((await payByCheckout(inv.f1, 5000)).outcome, "paid");
+            // F2 retry: a saved-card charge is declined (failed attempt), the next charge succeeds. saved_card 6000.
+            inv.f2 = await openInvoice("f2", 6000);
+            chargeStatus = "failed"; assert.equal(await engine.chargeSavedCard(inv.f2.id), "failed");
+            chargeStatus = "success"; assert.equal(await engine.chargeSavedCard(inv.f2.id), "paid");
+            // F3 duplicate: a checkout page is open (attempt A pending) while the saved card pays the invoice (attempt B applies it); A is then confirmed by the provider
+            // and the engine records a duplicate_payment exception on A. Qualifying attempt: B (saved_card). 7000.
+            inv.f3 = await openInvoice("f3", 7000);
+            const f3a = await checkout(inv.f3);
+            assert.equal(await engine.chargeSavedCard(inv.f3.id), "paid");
+            assert.equal(await engine.applyPaid(f3a.id, ok(7000, f3a.reference)), "duplicate");
+            // F4a: a checkout is captured AFTER the invoice was voided -> paid_on_void exception, resolved applied_manually; the invoice stays void. No cash.
+            inv.f4a = await openInvoice("f4a", 8000);
+            const f4a = await checkout(inv.f4a);
+            await engine.voidInvoice(inv.f4a.id, "actor-test", "voided before payment");
+            assert.equal(await engine.applyPaid(f4a.id, ok(8000, f4a.reference)), "paid_on_void");
+            await setExceptionStatus(inv.f4a, "applied_manually", 4);
+            // F4b: provider reports a different amount -> amount_mismatch exception (attempt failed); staff then mark the invoice paid manually. manual 9000.
+            inv.f4b = await openInvoice("f4b", 9000);
+            const f4b = await checkout(inv.f4b);
+            assert.equal(await engine.applyPaid(f4b.id, ok(8500, f4b.reference)), "mismatch");
+            await engine.markPaidManually(inv.f4b.id, "actor-test", `ref-${tag}-f4b`, "bank transfer");
+            await setExceptionStatus(inv.f4b, "applied_manually", 5);
+            // F8: (a) paid_on_void on a void invoice, left open for staff; (b) superseded: older invoice X has a pending checkout, a LATER-ending invoice Y is paid first,
+            // then X's capture arrives -> the engine voids X and records `superseded`. Neither X nor the void invoice is cash; Y is an ordinary paid invoice (checkout 1600).
+            inv.f8a = await openInvoice("f8", 1450);
+            const f8a = await checkout(inv.f8a);
+            await engine.voidInvoice(inv.f8a.id, "actor-test", "voided before payment");
+            assert.equal(await engine.applyPaid(f8a.id, ok(1450, f8a.reference)), "paid_on_void");
+            inv.f8x = await openInvoice("f8", 1400, { periodEnd: new Date(Date.now() + 10 * 86_400_000) });
+            const f8x = await checkout(inv.f8x);
+            await sleep(15);
+            inv.f8y = await openInvoice("f8", 1600, { periodEnd: new Date(Date.now() + 40 * 86_400_000) });
+            assert.equal((await payByCheckout(inv.f8y, 1600)).outcome, "paid");
+            assert.equal(await engine.applyPaid(f8x.id, ok(1400, f8x.reference)), "superseded");
+            // F9: two invoices of the same amount, one paid manually, one through the gateway.
+            inv.f9m = await openInvoice("f9", 1500);
+            await engine.markPaidManually(inv.f9m.id, "actor-test", `ref-${tag}-f9`, "bank transfer");
+            inv.f9g = await openInvoice("f9", 1500);
+            assert.equal((await payByCheckout(inv.f9g, 1500)).outcome, "paid");
+            // F10: a zero-value complimentary invoice applied without payment, a voided invoice, an open invoice.
+            inv.f10z = await openInvoice("f10", 0);
+            await engine.applyWithoutPayment(inv.f10z.id, "actor-test", "complimentary change");
+            inv.f10v = await openInvoice("f10", 1600);
+            await engine.voidInvoice(inv.f10v.id, "actor-test", "not needed");
+            inv.f10o = await openInvoice("f10", 1700);
+
+            // The engine wrote now(); move each engine-written invoice into its own 2001 day (void/open ones only need an issue date).
+            const days: Array<[Row, number]> = [[inv.f1, 1], [inv.f2, 2], [inv.f3, 3], [inv.f4a, 4], [inv.f4b, 5], [inv.f8a, 9], [inv.f8x, 9], [inv.f8y, 13], [inv.f9m, 10], [inv.f9g, 12], [inv.f10z, 11], [inv.f10v, 11], [inv.f10o, 11]];
+            for (const [i, d] of days) await place(i, d);
+            await sql.query(`UPDATE "CapturedPaymentException" SET "createdAt" = '2001-01-01T00:00:00Z' WHERE "schoolId" IN (SELECT id FROM "School" WHERE subdomain LIKE $1)`, [`ps-${tag}-p9%`]);
+
+            // Synthetic fixtures (the engine cannot produce these): May 2001.
+            const syn = async (k: string, total: number, day: number) => mkInvoice(S[k], { status: "paid", total, issuedAt: new Date(`2001-05-0${day}T10:00:00Z`), paidAt: new Date(`2001-05-0${day}T10:00:00Z`) });
+            inv.f5 = { id: await syn("f5", 1100, 6), schoolId: S.f5.schoolId };                       // F5: no attempt rows
+            inv.f6 = { id: await syn("f6", 1200, 7), schoolId: S.f6.schoolId };                       // F6: two qualifying success attempts, no exception
+            await mkAttempt(inv.f6.id, { method: "checkout", amount: 1200 }); await mkAttempt(inv.f6.id, { method: "saved_card", amount: 1200 });
+            inv.f7 = { id: await syn("f7", 1300, 8), schoolId: S.f7.schoolId };                       // F7: attempt amount differs from the invoice
+            await mkAttempt(inv.f7.id, { method: "checkout", amount: 1250 });
         });
 
-        const attribution: Array<[string, string, string, string]> = [
-            ["F1", "f1", "checkout", "5000"], ["F2", "f2", "saved_card", "6000"], ["F3", "f3", "checkout", "7000"], ["F4b", "f4b", "manual", "9000"],
-            ["F5", "f5", "unattributed:no_qualifying_attempt", "1100"], ["F6", "f6", "unattributed:multiple_qualifying_attempts", "1200"],
-            ["F7", "f7", "unattributed:attempt_amount_differs", "1300"], ["F8", "f8", "checkout", "1400"], ["F9", "f9", "unattributed:multiple_qualifying_attempts", "1500"],
+        const dayRange = (d: number) => day(D(d));
+        const engineCases: Array<[string, string, number, string, string]> = [
+            ["F1 gateway", "f1", 1, "checkout", "5000"],
+            ["F2 retry (declined saved-card attempt, then success)", "f2", 2, "saved_card", "6000"],
+            ["F3 duplicate success (exception on the duplicate)", "f3", 3, "saved_card", "7000"],
+            ["F4b mismatch exception then markPaidManually", "f4b", 5, "manual", "9000"],
+            ["F8 Y: the invoice that superseded X is ordinary cash", "f8y", 13, "checkout", "1600"],
+            ["F9 manual invoice", "f9m", 10, "manual", "1500"],
+            ["F9 gateway invoice", "f9g", 12, "checkout", "1500"],
         ];
-        for (const [name, key, cat, amt] of attribution) {
-            it(`${name}: invoice cash ${amt} is attributed to ${cat}, once`, async () => {
-                const d = Number(D(({ f1: 1, f2: 2, f3: 3, f4b: 5, f5: 6, f6: 7, f7: 8, f8: 9, f9: 10 } as Record<string, number>)[key]).slice(-2));
-                const got = await assertCash(day(D(d)));
+        for (const [name, key, d, bucket, amt] of engineCases) {
+            it(`${name}: invoice cash ${amt} is attributed to ${bucket}, once, with exactly one qualifying attempt and zero unattributed (R5)`, async () => {
+                const got = await assertCash(dayRange(d));
                 assert.equal(got.total.amountKobo, amt, "the whole day's cash is exactly this invoice's amountPaidKobo");
-                const [kind, reason] = cat.split(":");
-                const bucket = reason ? got.unattributed[reason as keyof typeof got.unattributed] : got.byMethod[kind as keyof typeof got.byMethod];
-                assert.deepEqual(cell(bucket), [amt, 1]);
+                assert.deepEqual(cell(got.byMethod[bucket as keyof typeof got.byMethod]), [amt, 1]);
+                for (const u of Object.values(got.unattributed)) assert.deepEqual(cell(u), ["0", 0], "engine-produced: nothing unattributed");
+                assert.equal(await qualifying(inv[key].id), 1, "exactly one qualifying attempt");
             });
         }
-        it("F4a and F10: an exception-resolved void invoice, a zero-value paid invoice, a void invoice and an open invoice contribute NO cash", async () => {
-            for (const n of [4, 11]) { const got = await assertCash(day(D(n))); assert.deepEqual([got.total.amountKobo, got.total.count], ["0", 0], D(n)); }
+        const syntheticCases: Array<[string, string, string, string, string]> = [
+            ["F5 (synthetic): no qualifying attempt", "f5", "6", "no_qualifying_attempt", "1100"],
+            ["F6 (synthetic): ambiguous attribution", "f6", "7", "multiple_qualifying_attempts", "1200"],
+            ["F7 (synthetic): attempt amount differs", "f7", "8", "attempt_amount_differs", "1300"],
+        ];
+        for (const [name, , d, reason, amt] of syntheticCases) {
+            it(`${name}: cash ${amt} counted once at the invoice amount, in unattributed/${reason}; no method bucket moves`, async () => {
+                const got = await assertCash(day(`2001-05-0${d}`));
+                assert.equal(got.total.amountKobo, amt);
+                assert.deepEqual(cell(got.unattributed[reason as keyof typeof got.unattributed]), [amt, 1]);
+                for (const m of Object.values(got.byMethod)) assert.deepEqual(cell(m), ["0", 0]);
+            });
+        }
+
+        it("F3: the duplicate's exception exists (P-11) and its attempt does not qualify; the duplicate amount is not cash", async () => {
+            const ex = await q(`SELECT kind::text AS kind, "amountKobo" AS amt FROM "CapturedPaymentException" WHERE "invoiceId" = $1`, [inv.f3.id]);
+            assert.deepEqual(ex.map(e => [e.kind, Number(e.amt)]), [["duplicate_payment", 7000]]);
+            assert.equal((await repo.cashCollected([dayRange(3)]))[0].total.amountKobo, "7000", "once, not 14000");
+        });
+        it("F4a: a void invoice whose capture was resolved applied_manually contributes NO cash; the exception is a P-11 row only", async () => {
+            const row = (await q(`SELECT status::text AS s, "amountPaidKobo" AS paid, "paidAt" FROM "SubscriptionInvoice" WHERE id = $1`, [inv.f4a.id]))[0];
+            assert.deepEqual([row.s, Number(row.paid), row.paidAt], ["void", 0, null]);
+            const got = await assertCash(dayRange(4)); assert.deepEqual([got.total.amountKobo, got.total.count], ["0", 0]);
+            const ex = await q(`SELECT kind::text AS kind, status::text AS st FROM "CapturedPaymentException" WHERE "invoiceId" = $1`, [inv.f4a.id]);
+            assert.deepEqual(ex.map(e => [e.kind, e.st]), [["paid_on_void", "applied_manually"]]);
+        });
+        it("F4b: the failed mismatch attempt and its exception amount are not cash; the manual payment counts once at the invoice total", async () => {
+            const att = await q(`SELECT method::text AS m, status::text AS st FROM "PaymentAttempt" WHERE "invoiceId" = $1 ORDER BY method`, [inv.f4b.id]);
+            assert.deepEqual(att.map(a => [a.m, a.st]), [["checkout", "failed"], ["manual", "success"]]);
+            assert.equal((await repo.cashCollected([dayRange(5)]))[0].byMethod.manual.amountKobo, "9000");
+        });
+        it("F8: the paid_on_void invoice and the superseded invoice (both void, engine-produced) contribute no cash; both exceptions exist; only Y is cash", async () => {
+            for (const i of [inv.f8a, inv.f8x]) {
+                const row = (await q(`SELECT status::text AS s, "amountPaidKobo" AS paid, "paidAt" FROM "SubscriptionInvoice" WHERE id = $1`, [i.id]))[0];
+                assert.deepEqual([row.s, Number(row.paid), row.paidAt], ["void", 0, null]);
+            }
+            const kinds = await q(`SELECT kind::text AS kind FROM "CapturedPaymentException" WHERE "invoiceId" = ANY($1) ORDER BY kind`, [[inv.f8a.id, inv.f8x.id]]);
+            assert.deepEqual(kinds.map(k => k.kind), ["paid_on_void", "superseded"]);
+            const got = await assertCash(dayRange(9)); assert.deepEqual([got.total.amountKobo, got.total.count], ["0", 0], "day 9 holds only the two void invoices");
+        });
+        it("F10: the engine-applied zero-value invoice, the voided invoice and the open invoice are not cash", async () => {
+            const st = await q(`SELECT status::text AS s, "totalKobo" AS t FROM "SubscriptionInvoice" WHERE id = ANY($1) ORDER BY "totalKobo"`, [[inv.f10z.id, inv.f10v.id, inv.f10o.id]]);
+            assert.deepEqual(st.map(r => [r.s, Number(r.t)]), [["paid", 0], ["void", 1600], ["open", 1700]]);
+            const got = await assertCash(dayRange(11)); assert.deepEqual([got.total.amountKobo, got.total.count], ["0", 0]);
         });
 
-        it("R1: total cash = sum of methods + unattributed over the whole fixture window, and equals independent SQL", async () => {
-            const got = await assertCash(wide);
-            const parts = [...Object.values(got.byMethod), ...Object.values(got.unattributed)];
-            assert.equal(parts.reduce((n, c) => n + BigInt(c.amountKobo), 0n).toString(), got.total.amountKobo);
-            assert.equal(got.total.amountKobo, String(5000 + 6000 + 7000 + 9000 + 1100 + 1200 + 1300 + 1400 + 1500));
-            assert.equal(got.total.count, 9, "one per paid positive-value invoice");
+        it("R5: over every engine-produced fixture (F1-F4, F8-F10) the unattributed total is exactly zero and each counted invoice has exactly one qualifying attempt", async () => {
+            const got = await assertCash(ENGINE_WINDOW);
+            assert.equal(got.total.amountKobo, "31600"); assert.equal(got.total.count, 7);
+            for (const u of Object.values(got.unattributed)) assert.deepEqual(cell(u), ["0", 0]);
+            assert.deepEqual(cell(got.byMethod.checkout), ["8100", 3]); assert.deepEqual(cell(got.byMethod.saved_card), ["13000", 2]); assert.deepEqual(cell(got.byMethod.manual), ["10500", 2]);
+            const paid = await q(`SELECT id FROM "SubscriptionInvoice" WHERE status = 'paid' AND "totalKobo" > 0 AND "paidAt" >= '2001-03-01' AND "paidAt" < '2001-04-01'`);
+            assert.equal(paid.length, 7);
+            for (const r of paid) assert.equal(await qualifying(r.id), 1, `invoice ${r.id}`);
+        });
+        it("R1: total cash = sum of methods + unattributed over the fixture windows, and equals independent SQL", async () => {
+            for (const w of [ENGINE_WINDOW, SYN_WINDOW, wide]) {
+                const got = await assertCash(w);
+                const parts = [...Object.values(got.byMethod), ...Object.values(got.unattributed)];
+                assert.equal(parts.reduce((n, c) => n + BigInt(c.amountKobo), 0n).toString(), got.total.amountKobo);
+                assert.equal(parts.reduce((n, c) => n + c.count, 0), got.total.count);
+            }
+            const syn = await assertCash(SYN_WINDOW); assert.equal(syn.total.amountKobo, "3600"); assert.equal(syn.total.count, 3);
+            const w = await repo.cashCollected([wide]); assert.equal(w[0].total.amountKobo, "35200");
         });
         it("R2: every paid positive invoice is counted exactly once (no join multiplication): count equals the invoice count, not the attempt count", async () => {
             const got = await repo.cashCollected([wide]);
@@ -253,21 +379,16 @@ describe("subscription and revenue metrics P-6, P-9, P-10, P-11 against independ
             const attempts = Number((await q(`SELECT count(*) AS n FROM "PaymentAttempt" a JOIN "SubscriptionInvoice" i ON i.id = a."invoiceId" WHERE i.status = 'paid' AND i."paidAt" >= '2001-01-01' AND i."paidAt" < '2002-01-01'`))[0].n);
             assert.ok(attempts > n, "the fixtures have more attempts than invoices, so a multiplying join would be caught");
         });
-        it("R3: cash is invoice-authoritative: it equals SUM(amountPaidKobo), including invoices whose attempt amount differs (F7)", async () => {
+        it("R3: cash is invoice-authoritative: it equals SUM(amountPaidKobo), including the invoice whose attempt amount differs (F7)", async () => {
             const got = await repo.cashCollected([wide]);
             const s = (await q(`SELECT sum("amountPaidKobo")::text AS s FROM "SubscriptionInvoice" WHERE status = 'paid' AND "totalKobo" > 0 AND "paidAt" >= '2001-01-01' AND "paidAt" < '2002-01-01'`))[0].s;
             assert.equal(got[0].total.amountKobo, s);
         });
-        it("R4: exception amounts never enter cash (7000 duplicate, 8000/8500 applied_manually, 1400 superseded, 1450 paid_on_void)", async () => {
-            const got = (await repo.cashCollected([wide]))[0];
+        it("R4: exception amounts never enter cash (duplicate 7000, paid_on_void 8000 and 1450, mismatch 9000, superseded 1400)", async () => {
             const x = Number((await q(`SELECT sum("amountKobo") AS s FROM "CapturedPaymentException" WHERE "schoolId" IN (SELECT id FROM "School" WHERE subdomain LIKE $1)`, [`ps-${tag}-p9%`]))[0].s);
-            assert.equal(x, 7000 + 8000 + 8500 + 1400 + 1450);
-            assert.equal(got.total.amountKobo, "33500", "exactly the nine paid invoices, nothing from the exception rows");
-        });
-        it("R5: engine-shaped fixtures (F1-F4, F8-F10) never produce a negative remainder, and a retry (F2) does not create cash", async () => {
-            const got = (await repo.cashCollected([day(D(2))]))[0];
-            assert.equal(got.total.amountKobo, "6000");
-            for (const m of Object.values(got.byMethod)) assert.ok(BigInt(m.amountKobo) >= 0n);
+            assert.equal(x, 7000 + 8000 + 1450 + 9000 + 1400);
+            const got = (await repo.cashCollected([wide]))[0];
+            assert.equal(got.total.amountKobo, "35200", "only the ten paid invoices; no exception amount");
         });
 
         it("half-open end: an invoice paid exactly at the end instant belongs to the NEXT period, never both", async () => {
@@ -276,7 +397,7 @@ describe("subscription and revenue metrics P-6, P-9, P-10, P-11 against independ
             const id = await mkInvoice(ss, { status: "paid", total: 777, issuedAt: edge, paidAt: edge }); await mkAttempt(id, { method: "checkout", amount: 777 });
             const march = (await repo.cashCollected([{ startMs: Date.parse("2001-03-01T00:00:00Z"), endMs: edge.getTime() }]))[0];
             const april = (await repo.cashCollected([{ startMs: edge.getTime(), endMs: Date.parse("2001-05-01T00:00:00Z") }]))[0];
-            assert.equal(april.total.amountKobo, "777"); assert.equal(march.total.amountKobo, "33500");
+            assert.equal(april.total.amountKobo, "777"); assert.equal(march.total.amountKobo, "31600");
         });
 
         it("UTC / Africa-Lagos month boundary for paidAt: 22:59:59.999Z is November, 23:00:00Z is December in Lagos; released schools are included", async () => {

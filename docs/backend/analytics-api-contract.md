@@ -196,7 +196,7 @@ All take the query `from`, `to` (school-local `YYYY-MM-DD`, `to` exclusive; omit
 
 | Route | `platform` contains | Basis |
 |---|---|---|
-| `/overview` | `schools` (P-1 `total`, P-2 `byStatus`, `notProvisioned`), `identities.total` (P-5 headline), `subscriptions` (S4: with `platform.subscriptions.view`, `{ available:true, basis:"snapshot", total, byStatus }` with D11 applied; without it `{ available:false, reason:"permission_missing" }`) | snapshot |
+| `/overview` | `schools` (P-1 `total`, P-2 `byStatus`, `notProvisioned`), `identities.total` (P-5 headline), `subscriptions: { available:false, reason:"not_released" }` (unchanged by S4: the full P-6 distribution is on `/subscriptions` only) | snapshot |
 | `/schools` | `snapshot` (P-1, P-2), `registrations` (P-3: `total`, `points[]` with `created` and `stillPresent`), `verification` (P-4 `byStatus`; `conversionRate` and `timeToVerify` `available:false, deferred`) | snapshot / flow / snapshot |
 | `/users` | `identities.snapshot` (`total`, `byEmailVerification`, `byActive`, `platformMembers`, `linkedToSchool`), `identities.newIdentities` (flow: `total`, `points[]`) | snapshot / flow |
 
@@ -230,4 +230,4 @@ Every figure group carries `basis: "snapshot" | "flow"` and `limitations` codes.
 
 **Money** is integer kobo carried as a decimal string. **Privacy:** no invoice, attempt, school or payer identifier and no personal field appears in a response. **Audit (D8):** one `platform.analytics.read` event per served request, `route: "subscriptions"`, with period, timezone, outcome and the request correlation id only; never a metric value, an invoice or payment row, a payer or personal data.
 
-**Judgment calls for the owner (recorded in the PR):** (1) the overview `subscriptions` headline is gated on `platform.subscriptions.view`; (2) D11 is applied to P-6 school-count cells, not to money or exception figures; (3) P-11 `resolved` is grouped by terminal status because `resolution` is a free-text note that is never read.
+**Overview:** the `/overview` `subscriptions` headline is deliberately unchanged (`{ available:false, reason:"not_released" }` for every caller). A different headline shape or permission rule needs a separate owner decision. **Reviewed and validated by the owner (PR #171):** D11 applies to P-6 school-count cells (not to money or exception figures), and P-11 `resolved` is grouped by terminal status because `resolution` is a free-text note that is never read.

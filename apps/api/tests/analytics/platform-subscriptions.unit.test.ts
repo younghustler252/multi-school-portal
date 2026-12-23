@@ -217,24 +217,21 @@ describe("S4 audit (D8): one request-level event, no financial value, no persona
     });
 });
 
-describe("S4 overview headline (P-6 counts only; no money)", () => {
+describe("S4 leaves the overview headline unchanged", () => {
     const overviewSetup = () => {
         const { uc, calls } = setup();
         (uc as any).d.platformMetricsRepository.schoolSnapshot = async () => ({ total: 70, byStatus: { pending: 3, active: 60, suspended: 7, deactivated: 0 }, notProvisioned: 2, byVerification: { unverified: 4, under_review: 6, verified: 55, rejected: 5 } });
         (uc as any).d.platformMetricsRepository.userSnapshot = async () => ({ total: 500, emailVerified: 450, emailUnverified: 50, active: 490, inactive: 10, platformMembers: 3, linkedToSchool: 480 });
         return { uc, calls };
     };
-    it("with both permissions: a snapshot headline of counts (total and status cells, D11 applied); no money, no plan names", async () => {
-        const { uc } = overviewSetup();
-        const r = await uc.overview(FULL, {}, {}, NOW);
-        assert.deepEqual(r.platform.subscriptions, { available: true, basis: "snapshot", total: 40, byStatus: [{ key: "trialing", count: 0, suppressed: false }, { key: "active", count: 36, suppressed: false }, { key: "other", count: null, suppressed: true }] });
-        assert.doesNotMatch(JSON.stringify(r), /kobo|revenue|mrr|arr\b|churn|cash|billed|Free|Pro\b/i);
-    });
-    it("without platform.subscriptions.view: an explicit permission_missing, and the subscription data is never read", async () => {
-        const { uc, calls } = overviewSetup();
-        const r = await uc.overview(ANALYTICS_ONLY, {}, {}, NOW);
-        assert.deepEqual(r.platform.subscriptions, { available: false, reason: "permission_missing" });
-        assert.equal(calls.includes("subscriptionDistribution"), false);
+    it("the overview headline keeps its approved contract for EVERY caller: not_released, with no subscription data read", async () => {
+        for (const who of [FULL, ANALYTICS_ONLY]) {
+            const { uc, calls } = overviewSetup();
+            const r = await uc.overview(who, {}, {}, NOW);
+            assert.deepEqual(r.platform.subscriptions, { available: false, reason: "not_released" });
+            assert.equal(calls.includes("subscriptionDistribution"), false);
+            assert.doesNotMatch(JSON.stringify(r), /kobo|revenue|mrr|arr\b|churn|cash|billed/i);
+        }
     });
 });
 

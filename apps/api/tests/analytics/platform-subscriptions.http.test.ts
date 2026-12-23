@@ -170,11 +170,11 @@ describe("GET /api/v1/platform/analytics/subscriptions (real app)", { skip: dbTe
         assert.equal(pools(), p0); assert.equal(getMetrics().tenant.connections.active, 0);
     });
 
-    it("overview headline: a holder of both keys gets the subscription distribution, an analytics-only holder gets permission_missing and no figure", async () => {
-        const both = (await get("localhost", platformToken("pm-full"), `${BASE}/overview`)).body.data.platform.subscriptions;
-        assert.equal(both.available, true);
-        const only = (await get("localhost", platformToken("pm-analytics-only"), `${BASE}/overview`)).body.data.platform.subscriptions;
-        assert.deepEqual(only, { available: false, reason: "permission_missing" });
+    it("overview headline is unchanged for every caller: { available:false, reason:\"not_released\" }", async () => {
+        for (const who of ["pm-full", "pm-analytics-only"]) {
+            const sbs = (await get("localhost", platformToken(who), `${BASE}/overview`)).body.data.platform.subscriptions;
+            assert.deepEqual(sbs, { available: false, reason: "not_released" });
+        }
     });
 
     it("exactly ONE audit event per served request: route, period, timezone, outcome and correlation id only; no financial value or personal data", async () => {

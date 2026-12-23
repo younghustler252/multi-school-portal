@@ -13,7 +13,7 @@ import type { PlatformAnalyticsQueryType } from "../dtos/platform-analytics.dto"
 /*
 |--------------------------------------------------------------------------
 | PLATFORM-OWNED METRICS (R5.2.3 / S3): P-1..P-5 on /overview, /schools and /users. R5.2.4 / S4 adds P-6, P-9, P-10, P-11 on /subscriptions
-| (and the P-6 headline on /overview); P-7, P-8 and P-12 are returned as explicit `available:false`.
+| (the /overview headline keeps its approved `not_released` contract); P-7, P-8 and P-12 are returned as explicit `available:false`.
 | PUBLIC database only, one read per figure group. This file and everything it imports has NO tenant dependency: no tenant client,
 | no tenant context, no TenantAggregator (a test asserts the imports). Platform-owned sections are complete by construction: they
 | carry no coverage or `complete` flag, and no `tenant` section exists in S3 responses.
@@ -48,9 +48,6 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const money = (m: MoneyCount) => ({ amountKobo: m.amountKobo, invoiceCount: m.count });
 const camel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 
-/* The permission that, together with platform.analytics.view, opens revenue (owner decision D2). */
-export const SUBSCRIPTIONS_VIEW_KEY = "platform.subscriptions.view";
-
 /** The bases a client must show next to every money figure. Fixed strings: the label cannot be dropped by a UI. */
 export const SUBSCRIPTION_BASIS = {
     cashCollected: "cash_gross_refunds_not_modelled",
@@ -73,22 +70,10 @@ export class PlatformMetricsUseCases {
                     notProvisioned: thresholdSingle(s.notProvisioned),
                 },
                 identities: { basis: "snapshot" as const, total: u.total },
-                // S4 headline: P-6 counts only (no money). Visible to a caller who may also see revenue areas (D2); otherwise an explicit permission_missing.
-                subscriptions: access.can(SUBSCRIPTIONS_VIEW_KEY)
-                    ? await this.subscriptionHeadline()
-                    : { available: false as const, reason: "permission_missing" as const },
+                // P-6 lives on /subscriptions only. The approved contract for this headline is unchanged: an explicit unavailable state.
+                subscriptions: { available: false as const, reason: "not_released" as const },
             };
         });
-    }
-
-    private async subscriptionHeadline() {
-        const d = await this.d.platformMetricsRepository.subscriptionDistribution();
-        return {
-            available: true as const,
-            basis: "snapshot" as const,
-            total: d.total,
-            byStatus: applyCohortThreshold(LIVE_SUBSCRIPTION_STATUSES.map(k => ({ key: k, count: d.byStatus[k] }))),
-        };
     }
 
     schools(access: Access, q: PlatformAnalyticsQueryType, meta: RequestMeta = {}, nowMs: number = Date.now()) {

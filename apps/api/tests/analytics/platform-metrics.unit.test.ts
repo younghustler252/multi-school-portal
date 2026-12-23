@@ -84,11 +84,11 @@ describe("S3 use cases: envelope, timezone, snapshot-versus-flow", () => {
         assert.deepEqual(r.platform.registrations.total, { created: 10 + 11, stillPresent: 8 + 9 }, "the period total is the sum of the buckets");
     });
 
-    it("the overview is snapshot-only: no trend read at all, and no money; without platform.subscriptions.view the subscription headline is an explicit permission_missing and its data is never read", async () => {
+    it("the overview is snapshot-only: no trend read at all, and no money; the subscription headline keeps its approved not_released contract and its data is never read", async () => {
         const { uc, calls } = setup();
         const r = await uc.overview(ACCESS, { granularity: "day" }, {}, NOW);
         assert.deepEqual(calls.sort(), ["schoolSnapshot", "userSnapshot"]);
-        assert.deepEqual(r.platform.subscriptions, { available: false, reason: "permission_missing" });
+        assert.deepEqual(r.platform.subscriptions, { available: false, reason: "not_released" });
         assert.doesNotMatch(JSON.stringify(r), /kobo|revenue|mrr|arr\b|churn|cash|billed/i);
         assert.equal(r.platform.schools.total, 70);
         assert.equal(r.platform.identities.total, 500);
