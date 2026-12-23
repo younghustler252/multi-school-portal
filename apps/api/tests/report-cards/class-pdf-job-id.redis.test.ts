@@ -47,7 +47,7 @@ describe("class PDF job identity against real BullMQ and Redis", () => {
 		await enqueueClassPdf(id, dataOf(s));
 		assert.equal((await classPdfQueue.getJob(id))?.id, id, "BullMQ kept the custom id exactly");
 		const handle = await bullClassPdfQueue().find(id);
-		assert.deepEqual(handle?.data, { schoolId: s.schoolId, tenantSchema: s.tenantSchema, termId: s.termId, classId: s.classId });
+		assert.deepEqual(handle?.data, { schoolId: s.schoolId, tenantSchema: s.tenantSchema, termId: s.termId, classId: s.classId, template: undefined, include: s.include });
 		assert.equal(await handle?.state(), "queued");
 		assert.equal(await bullClassPdfQueue().find(classPdfJobId(scopeOf())), null, "an id nobody queued is simply absent");
 	});
@@ -74,7 +74,7 @@ describe("class PDF job identity against real BullMQ and Redis", () => {
 		for (let i = 0; i < variants.length; i++) { made.push(ids[i]); await enqueueClassPdf(ids[i], dataOf(variants[i])); }
 		for (let i = 0; i < variants.length; i++) {
 			const h = await bullClassPdfQueue().find(ids[i]);
-			assert.deepEqual(h?.data, { schoolId: variants[i].schoolId, tenantSchema: variants[i].tenantSchema, termId: variants[i].termId, classId: variants[i].classId }, `variant ${i} kept its own data`);
+			assert.deepEqual(h?.data, { schoolId: variants[i].schoolId, tenantSchema: variants[i].tenantSchema, termId: variants[i].termId, classId: variants[i].classId, template: undefined, include: variants[i].include }, `variant ${i} kept its own data`);
 		}
 	});
 

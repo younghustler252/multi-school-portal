@@ -1,7 +1,8 @@
 import { Worker, Job } from "bullmq";
 import * as Sentry from "@sentry/node";
 import { redisConnection } from "../connection";
-import { ClassPdfJob } from "../queues/class-pdf.queue";
+import { ClassPdfJob, classPdfQueue, cleanClassPdfJobs } from "../queues/class-pdf.queue";
+import { classPdfWorkerOptions } from "../queues/class-pdf.settings";
 import { TenantContext } from "../../database/prisma/tenant.context";
 import { container } from "../../../container";
 import type { ClassPdfJobRunner } from "../../../modules/report-cards/usecases/report-card-render.usecases";
@@ -16,6 +17,7 @@ import type { ClassPdfJobRunner } from "../../../modules/report-cards/usecases/r
 | own fresh gather produces; the route's next poll/retry sees that).
 | Concurrency 1: a class render already uses the shared browser pool (max 2 pages at once, see browser.service.ts),
 | so there is no benefit — and a real cost in memory — to several of these running at the same time.
+| Lock, stall and retention settings: queues/class-pdf.settings.ts (provisional, D6). A finished job triggers one bounded cleanup pass.
 |--------------------------------------------------------------------------
 */
 export const classPdfWorker = new Worker<ClassPdfJob>(
@@ -25,7 +27,7 @@ export const classPdfWorker = new Worker<ClassPdfJob>(
         const runner = container.createScope().resolve<ClassPdfJobRunner>("classPdfJobRunner");
         await TenantContext.run({ tenantSchema, schoolId }, () => runner.run(schoolId, termId, classId, include, template));
     },
-    { connection: redisConnection, concurrency: 1 },
+    { connection: redisConnection, ...classPdfWorkerOptions() },
 );
 
 classPdfWorker.on("failed", (job, err) => {
@@ -33,4 +35,7 @@ classPdfWorker.on("failed", (job, err) => {
     console.error(`❌ Class PDF job ${job?.id} failed (try ${job?.attemptsMade}):`, err.message);
     if (finalTry) Sentry.captureException(err, { extra: { jobId: job?.id, classId: job?.data.classId, schoolId: job?.data.schoolId } });
 });
+const tidy = () => { void cleanClassPdfJobs(classPdfQueue).catch(err => console.error("❌ Class PDF job cleanup failed:", err.message)); };
+classPdfWorker.on("completed", tidy);
+classPdfWorker.on("failed", tidy);
 classPdfWorker.on("error", err => console.error("❌ Class PDF worker error:", err.message));

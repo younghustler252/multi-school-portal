@@ -117,6 +117,7 @@ async function setup(opts: { settings?: any; plan?: boolean } = {}) {
         list: new ListTemplatesUseCase(deps), sample: new TemplatePreviewUseCase(deps),
         classPdf: new ClassPdfUseCase({ ...deps, classPdfQueue, pdfCacheService }),
         classPdfStatus: new ClassPdfStatusUseCase({ classPdfQueue, reportCardsRepository: repo }),
+        classPdfStatusChecked: new ClassPdfStatusUseCase({ classPdfQueue, reportCardsRepository: repo, reportCardRenderer: renderer, pdfCacheService }),
         classPdfJobRunner: new ClassPdfJobRunner(deps),
         keyOf: async (template?: string) => { const { items } = await loadClassPdfItems(repo, "term1", "c1", "published"); return renderer.classPdfKey("sch", "term1", "c1", items, template); },
     };
@@ -305,4 +306,49 @@ test("class PDF job: the worker renders the enqueued template even if the school
     const other = await setup({ settings: { reportCardTemplate: "minimal" } });
     const { jobId: otherId } = await queuedWith(other, undefined, "minimal");
     assert.notEqual(otherId, jobId);
+});
+
+test("class PDF recovery: a completed job is trusted only while its PDF is really cached (missing or invalid bytes mean re-request)", async () => {
+    const s = await setup();
+    s.rows[0].status = "published";
+    const queued = await classPdfRequest(s);
+    if (queued.status !== "queued") throw new Error("expected a queued job");
+    const key = await (s as any).keyOf();
+    const file = `${key.folder}/${key.hash}.pdf`;
+    s.classPdfQueue.states.set(queued.jobId, "done");
+
+    assert.equal((await s.classPdfStatusChecked.execute(queued.jobId, "sch", "schema1", admin())).status, "unknown", "completed record but no PDF: not done");
+    s.cacheStore.files.set(file, Buffer.from("<html>error page</html>"));
+    assert.equal((await s.classPdfStatusChecked.execute(queued.jobId, "sch", "schema1", admin())).status, "unknown", "completed record and a file that is not a PDF: not done");
+    s.cacheStore.files.set(file, Buffer.from("%PDF-1.7 real"));
+    assert.equal((await s.classPdfStatusChecked.execute(queued.jobId, "sch", "schema1", admin())).status, "done");
+    s.classPdfQueue.states.set(queued.jobId, "failed");
+    assert.equal((await s.classPdfStatusChecked.execute(queued.jobId, "sch", "schema1", admin())).status, "failed", "a failed job stays failed in the poll");
+});
+
+test("class PDF recovery: a cached file that is not a PDF is a miss (re-queued, never served), and a valid one is served without a job", async () => {
+    const s = await setup();
+    s.rows[0].status = "published";
+    const key = await (s as any).keyOf();
+    const file = `${key.folder}/${key.hash}.pdf`;
+    s.cacheStore.files.set(file, Buffer.from(""));
+    assert.equal((await classPdfRequest(s)).status, "queued");
+    s.cacheStore.files.set(file, Buffer.from("not a pdf"));
+    assert.equal((await classPdfRequest(s)).status, "queued");
+    assert.equal(s.classPdfQueue.jobs.length, 2);
+    s.cacheStore.files.set(file, Buffer.from("%PDF-1.7 real"));
+    const hit = await classPdfRequest(s);
+    assert.equal(hit.status, "ready");
+    assert.equal(s.classPdfQueue.jobs.length, 2, "a valid cache hit enqueues nothing");
+});
+
+test("class PDF recovery: the worker re-renders over an invalid cached file instead of trusting it", async () => {
+    const s = await setup();
+    s.rows[0].status = "published";
+    const key = await (s as any).keyOf();
+    const file = `${key.folder}/${key.hash}.pdf`;
+    s.cacheStore.files.set(file, Buffer.from("garbage"));
+    await s.classPdfJobRunner.run("sch", "term1", "c1", "published");
+    assert.equal(s.pdfCalls.length, 1, "it rendered");
+    assert.equal(s.cacheStore.files.get(file)!.toString(), "%PDF-class-fake", "and replaced the bad file");
 });

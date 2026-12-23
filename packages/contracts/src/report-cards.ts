@@ -119,6 +119,6 @@ export interface ClassPdfQueued { status: "queued"; jobId: string; filename: str
  * and take them only from the 202 response. The old 16-hex id still passes validation for one release window but is always answered 404, like any job that is
  * not available to the caller (absent, expired, another school, a class outside the caller's scope): the answer is one identical 404, so re-request the PDF.
  */
-/** GET /report-cards/class-pdf/status/:jobId. "queued" covers both waiting and actively rendering. "unknown" is no longer returned for a missing job (that is a 404, see above); a 404 means re-request the PDF. */
+/** GET /report-cards/class-pdf/status/:jobId. "queued" covers both waiting and actively rendering. "unknown" is no longer returned for a missing job (that is a 404, see above); a 404 means re-request the PDF. "done" is reported only while the PDF for the class's current content is really cached; a completed job whose PDF is missing, invalid or out of date reports "unknown": repeat the class-pdf request, which starts a fresh job. "failed" is terminal; repeating the request retries it. */
 export const ClassPdfJobStatuses = ["queued", "done", "failed", "unknown"] as const;
 export type ClassPdfJobStatus = { status: (typeof ClassPdfJobStatuses)[number] };
