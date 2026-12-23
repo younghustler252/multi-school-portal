@@ -213,3 +213,15 @@ New files (all in `apps/api/tests/analytics/`):
 Mutation check: disabling the payments-module reversal branch of the finance query fails 3 tests (reversals, the weekly series and the finance export), so the corrected model is guarded.
 
 Updated for the release of the three areas: `access.test.ts`, `capabilities.http.test.ts`, `school-analytics.http.test.ts`, `wiring.test.ts` (routes and container), and the CORS header test in `tests/infrastructure/request-context.test.ts`.
+
+---
+
+## Subscription and revenue metrics (R5.2.4 / S4)
+
+New files in `apps/api/tests/analytics/`:
+- `platform-subscriptions.unit.test.ts` (no database): envelope, basis labels, kobo strings, timezone-bucket ranges, R2/R3/R4 at the response level, P-10 semantics, D11 cells, P-7/8/12 shape, key-deny and privacy walks, audit shape, the overview headline with and without `platform.subscriptions.view`, static no-tenant and no-legacy-stats checks.
+- `platform-subscriptions.db.test.ts` (real database, independent SQL on a separate connection): P-6 (Free counted, released school excluded, two live rows counted once, same-instant tie, non-live statuses never counted); P-9 fixtures F1..F10 and invariants R1..R5 (fixtures are written as the billing engine writes them; F5..F7 are synthetic), with a per-invoice attribution check and independent-SQL parity; UTC/Africa-Lagos month boundary for `paidAt` and `issuedAt`; half-open end; empty data; P-10; P-11; a query-plan observation printed as `S4_QUERY_PLAN`. Flow fixtures live in the year 2001; global snapshots use delta-with-retry.
+- `platform-subscriptions.http.test.ts` (real Express app): 401; analytics-only, subscriptions-only and neither key each 403 independently; school sessions refused; refusals not audited; headers; basis labels; privacy and key-deny; strict query; no tenant pool; one audit event with correlation id and no financial value.
+
+Updated: `platform-metrics.unit.test.ts`, `platform-capabilities.unit.test.ts`, `platform-capabilities.http.test.ts`, `wiring.test.ts`.
+
