@@ -29,7 +29,7 @@ The one-hour completed retention applies to **BullMQ job records only**. It is n
 ## Externally visible states
 Poll `GET /report-cards/class-pdf/status/:jobId` (S1 gates and indistinguishable 404 unchanged):
 - `queued`: waiting, delayed or running.
-- `done`: the job completed **and** the PDF for the class's current content is cached and valid. A completed record alone never means done.
+- `done`: the job completed **and** the PDF for the class's current content is cached and valid. A completed record alone never means done. The status use case requires the renderer and cache service; any error while validating (storage or key computation) reports `unknown`, never `done`.
 - `unknown`: the job completed but no usable PDF is cached (deleted, invalid, or content changed since). Repeat the class-pdf request: it starts a fresh job.
 - `failed`: terminal. Repeating the class-pdf request retries it as a new job.
 - 404: absent, expired, foreign or out-of-scope (S1).

@@ -150,7 +150,7 @@ export class ClassPdfUseCase {
 |     term come from the job's own data; scope is checked now, not as it was when the job was queued.
 */
 export class ClassPdfStatusUseCase {
-    constructor(private readonly d: { classPdfQueue: ClassPdfQueuePort; reportCardsRepository: ReportCardsRepository; reportCardRenderer?: ReportCardRenderer; pdfCacheService?: PdfCacheService }) {}
+    constructor(private readonly d: { classPdfQueue: ClassPdfQueuePort; reportCardsRepository: ReportCardsRepository; reportCardRenderer: ReportCardRenderer; pdfCacheService: PdfCacheService }) {}
     async execute(jobId: string, schoolId: string, tenantSchema: string, access: Access): Promise<{ status: "queued" | "done" | "failed" | "unknown" }> {
         if (isFamily(access)) throw reportCardErrors.notAllowed("see class report card jobs");
         if (!CLASS_PDF_JOB_ID_PATTERN.test(jobId)) throw reportCardErrors.classPdfJobNotFound();
@@ -160,13 +160,13 @@ export class ClassPdfStatusUseCase {
         if (!cls || !mayViewClass(access, cls.classTeacherId, cls.branchId)) throw reportCardErrors.classPdfJobNotFound();
         const state = await job.state();
         if (state !== "done") return { status: state };
-        return { status: (await this.cacheIsUsable(job.data, schoolId)) ? "done" : "unknown" };
+        const usable = await this.cacheIsUsable(job.data, schoolId).catch(() => false);
+        return { status: usable ? "done" : "unknown" };
     }
 
-    /** A completed job record is not proof of a PDF: "done" is reported only when the PDF for the class's CURRENT content is in the cache and is a real PDF. */
+    /** A completed job record is not proof of a PDF: "done" is reported only when the PDF for the class's CURRENT content is in the cache and is a real PDF. Fails closed: any error while validating means "unknown", never "done". */
     private async cacheIsUsable(data: ClassPdfJobHandle["data"], schoolId: string): Promise<boolean> {
         const { reportCardRenderer, pdfCacheService } = this.d;
-        if (!reportCardRenderer || !pdfCacheService) return true;
         const { items } = await loadClassPdfItems(this.d.reportCardsRepository, data.termId, data.classId, data.include);
         if (!items.length) return false;
         const { hash, folder } = await reportCardRenderer.classPdfKey(schoolId, data.termId, data.classId, items, data.template);
