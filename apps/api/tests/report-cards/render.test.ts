@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { renderReportCardHtml, REPORT_CARD_TEMPLATES, esc, safeImage, safeColor, ordinal } from "../../src/infrastructure/pdf/report-card.html";
 import { ReportCardRenderer, sampleData, templateDataFor } from "../../src/modules/report-cards/services/report-card-renderer.service";
 import { PdfCacheService, PdfCacheStore } from "../../src/modules/report-cards/services/pdf-cache.service";
+import { loadClassPdfItems } from "../../src/modules/report-cards/services/class-pdf-items";
+import { classPdfJobId } from "../../src/modules/report-cards/services/class-pdf-job-id";
 import { ReportCardPreviewUseCase, ReportCardPdfUseCase, ListTemplatesUseCase, TemplatePreviewUseCase, ClassPdfUseCase, ClassPdfStatusUseCase, ClassPdfJobRunner, ClassPdfQueuePort } from "../../src/modules/report-cards/usecases/report-card-render.usecases";
 import { GenerateReportCardsUseCase } from "../../src/modules/report-cards/usecases/generate-report-cards.usecase";
 import { admin, access, fakeRepo, worldWith, pub, auditLog, generateUc, noRevisions, fakeRevisions, seedReleased } from "./helpers";
@@ -65,7 +67,10 @@ function fakeClassPdfQueue(): ClassPdfQueuePort & { jobs: Array<{ jobId: string;
     return {
         jobs, states,
         async enqueue(jobId, job) { jobs.push({ jobId, job }); if (!states.has(jobId)) states.set(jobId, "queued"); },
-        async status(jobId) { return states.get(jobId) ?? "unknown"; },
+        async find(jobId) {
+            const j = jobs.find(x => x.jobId === jobId);
+            return j ? { data: { schoolId: j.job.schoolId, tenantSchema: j.job.tenantSchema, termId: j.job.termId, classId: j.job.classId }, state: async () => states.get(jobId) ?? "unknown" } : null;
+        },
     };
 }
 
@@ -111,8 +116,11 @@ async function setup(opts: { settings?: any; plan?: boolean } = {}) {
         preview: new ReportCardPreviewUseCase(deps), pdf: new ReportCardPdfUseCase(deps),
         list: new ListTemplatesUseCase(deps), sample: new TemplatePreviewUseCase(deps),
         classPdf: new ClassPdfUseCase({ ...deps, classPdfQueue, pdfCacheService }),
-        classPdfStatus: new ClassPdfStatusUseCase({ classPdfQueue }),
+        classPdfStatus: new ClassPdfStatusUseCase({ classPdfQueue, reportCardsRepository: repo, reportCardRenderer: renderer, pdfCacheService }),
+        failingCacheStatus: new ClassPdfStatusUseCase({ classPdfQueue, reportCardsRepository: repo, reportCardRenderer: renderer, pdfCacheService: { peek: async () => { throw new Error("storage down"); } } as any }),
+        failingKeyStatus: new ClassPdfStatusUseCase({ classPdfQueue, reportCardsRepository: repo, reportCardRenderer: { classPdfKey: async () => { throw new Error("renderer down"); } } as any, pdfCacheService }),
         classPdfJobRunner: new ClassPdfJobRunner(deps),
+        keyOf: async (template?: string) => { const { items } = await loadClassPdfItems(repo, "term1", "c1", "published"); return renderer.classPdfKey("sch", "term1", "c1", items, template); },
     };
 }
 const family = () => access({ persona: "GUARDIAN", me: "g1", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } });
@@ -215,14 +223,14 @@ test("class PDF: a miss queues a background job, not an inline render; staff onl
     if (r.status !== "queued") throw new Error("unreachable");
     assert.equal(r.cardCount, 1); assert.match(r.filename, /report-cards\.pdf$/);
     assert.equal(s.classPdfQueue.jobs.length, 1);
-    assert.deepEqual(s.classPdfQueue.jobs[0].job, { schoolId: "sch", tenantSchema: "schema1", termId: "term1", classId: "c1", template: undefined, include: "published" });
-    assert.equal((await s.classPdfStatus.execute(r.jobId, admin())).status, "queued");
+    assert.deepEqual(s.classPdfQueue.jobs[0].job, { schoolId: "sch", tenantSchema: "schema1", termId: "term1", classId: "c1", template: "classic", include: "published" });
+    assert.equal((await s.classPdfStatus.execute(r.jobId, "sch", "schema1", admin())).status, "queued");
 
     // the background worker runs the job: gathers fresh and renders+caches
     await s.classPdfJobRunner.run("sch", "term1", "c1", "published");
     assert.equal(s.pdfCalls.length, 1);
     s.classPdfQueue.states.set(r.jobId, "done");
-    assert.equal((await s.classPdfStatus.execute(r.jobId, admin())).status, "done");
+    assert.equal((await s.classPdfStatus.execute(r.jobId, "sch", "schema1", admin())).status, "done");
 
     // the SAME request, repeated, is now a cache hit and returns the PDF straight away (no second job)
     const again = await s.classPdf.execute({ classId: "c1", include: "published" } as any, "sch", "schema1", admin());
@@ -231,15 +239,20 @@ test("class PDF: a miss queues a background job, not an inline render; staff onl
     assert.equal(again.buffer.toString(), "%PDF-class-fake"); assert.equal(again.cached, true);
     assert.equal(s.classPdfQueue.jobs.length, 1, "no second job for an already-cached request");
 
-    assert.equal((await s.classPdfStatus.execute("0000000000000000", admin())).status, "unknown");
+    await assert.rejects(s.classPdfStatus.execute("0000000000000000", "sch", "schema1", admin()), (e: any) => e.statusCode === 404 || e.status === 404, "an old-format or unknown id is simply not found");
 });
 
 test("class PDF job status is staff only: families are refused, staff still get the status", async () => {
 	const s = await setup();
-	s.classPdfQueue.states.set("job1", "done");
-	await assert.rejects(s.classPdfStatus.execute("job1", family()), (e: any) => e.statusCode === 403);
-	await assert.rejects(s.classPdfStatus.execute("job1", access({ persona: "STUDENT", me: "s1", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } })), (e: any) => e.statusCode === 403);
-	assert.equal((await s.classPdfStatus.execute("job1", admin())).status, "done");
+	const JOB = `rcpdf-${"a".repeat(64)}`;
+	s.classPdfQueue.jobs.push({ jobId: JOB, job: { schoolId: "sch", tenantSchema: "schema1", termId: "term1", classId: "c1", include: "published" } });
+	s.classPdfQueue.states.set(JOB, "done");
+	s.rows[0].status = "published";
+	const key = await (s as any).keyOf();
+	s.cacheStore.files.set(`${key.folder}/${key.hash}.pdf`, Buffer.from("%PDF-1.7 real"));
+	await assert.rejects(s.classPdfStatus.execute(JOB, "sch", "schema1", family()), (e: any) => e.statusCode === 403);
+	await assert.rejects(s.classPdfStatus.execute(JOB, "sch", "schema1", access({ persona: "STUDENT", me: "s1", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } })), (e: any) => e.statusCode === 403);
+	assert.equal((await s.classPdfStatus.execute(JOB, "sch", "schema1", admin())).status, "done");
 });
 
 test("class PDF: include=all also prints drafts, watermarked", async () => {
@@ -258,4 +271,111 @@ test("the print data comes only from the frozen snapshot (a changed sheet cannot
     const data = templateDataFor(snap, { teacherRemark: "t", principalRemark: null }, ctx, true);
     assert.equal(data.totalScore, snap.result.totalScore); assert.equal(data.position, snap.result.position); assert.equal(data.draft, true);
     assert.deepEqual(data.subjects.map(x => x.subjectName), snap.result.subjects.map((x: any) => x.subjectName));
+});
+
+const classPdfRequest = (s: Awaited<ReturnType<typeof setup>>, template?: string) => s.classPdf.execute({ classId: "c1", include: "published", ...(template ? { template } : {}) } as any, "sch", "schema1", admin());
+const queuedWith = async (s: Awaited<ReturnType<typeof setup>>, template: string | undefined, expected: string) => {
+    s.rows[0].status = "published";
+    const r = await classPdfRequest(s, template);
+    if (r.status !== "queued") throw new Error("expected a queued job");
+    const { job, jobId } = s.classPdfQueue.jobs[s.classPdfQueue.jobs.length - 1];
+    assert.equal(job.template, expected, "the job carries the resolved template, never the raw query value");
+    const key = await (s as any).keyOf(template);
+    assert.equal(jobId, classPdfJobId({ schoolId: "sch", tenantSchema: "schema1", termId: "term1", classId: "c1", template: expected, include: "published", contentHash: key.hash }));
+    return { r, job, jobId };
+};
+
+test("class PDF job: an omitted template with a non-classic school default enqueues the resolved template, matching the job id", async () => {
+    const s = await setup({ settings: { reportCardTemplate: "modern" } });
+    const { job } = await queuedWith(s, undefined, "modern");
+    assert.equal(job.template, "modern");
+});
+
+test("class PDF job: an explicit template, and the plan fall-back, enqueue the same resolved value used for the id", async () => {
+    const explicit = await setup({ settings: { reportCardTemplate: "modern" } });
+    await queuedWith(explicit, "minimal", "minimal");
+    const fallback = await setup({ settings: { reportCardTemplate: "custom_letterhead", reportCardLetterheadUrl: "https://files.example.test/lh.png" }, plan: false });
+    await queuedWith(fallback, undefined, "classic");
+    const classicDefault = await setup();
+    await queuedWith(classicDefault, undefined, "classic");
+});
+
+test("class PDF job: the worker renders the enqueued template even if the school default changes before it runs, and ids differ per effective template", async () => {
+    const settings = { reportCardTemplate: "modern", primaryColor: "#1f6f43" };
+    const s = await setup({ settings });
+    const { job, jobId } = await queuedWith(s, undefined, "modern");
+    settings.reportCardTemplate = "minimal";
+    await s.classPdfJobRunner.run(job.schoolId, job.termId, job.classId, job.include, job.template);
+    assert.equal(s.pdfCalls[s.pdfCalls.length - 1].t, "modern", "the worker used the identity's template, not the changed setting");
+    const other = await setup({ settings: { reportCardTemplate: "minimal" } });
+    const { jobId: otherId } = await queuedWith(other, undefined, "minimal");
+    assert.notEqual(otherId, jobId);
+});
+
+test("class PDF recovery: a completed job is trusted only while its PDF is really cached (missing or invalid bytes mean re-request)", async () => {
+    const s = await setup();
+    s.rows[0].status = "published";
+    const queued = await classPdfRequest(s);
+    if (queued.status !== "queued") throw new Error("expected a queued job");
+    const key = await (s as any).keyOf();
+    const file = `${key.folder}/${key.hash}.pdf`;
+    s.classPdfQueue.states.set(queued.jobId, "done");
+
+    assert.equal((await s.classPdfStatus.execute(queued.jobId, "sch", "schema1", admin())).status, "unknown", "completed record but no PDF: not done");
+    s.cacheStore.files.set(file, Buffer.from("<html>error page</html>"));
+    assert.equal((await s.classPdfStatus.execute(queued.jobId, "sch", "schema1", admin())).status, "unknown", "completed record and a file that is not a PDF: not done");
+    s.cacheStore.files.set(file, Buffer.from("%PDF-1.7 real"));
+    assert.equal((await s.classPdfStatus.execute(queued.jobId, "sch", "schema1", admin())).status, "done");
+    s.classPdfQueue.states.set(queued.jobId, "failed");
+    assert.equal((await s.classPdfStatus.execute(queued.jobId, "sch", "schema1", admin())).status, "failed", "a failed job stays failed in the poll");
+});
+
+test("class PDF recovery: a cached file that is not a PDF is a miss (re-queued, never served), and a valid one is served without a job", async () => {
+    const s = await setup();
+    s.rows[0].status = "published";
+    const key = await (s as any).keyOf();
+    const file = `${key.folder}/${key.hash}.pdf`;
+    s.cacheStore.files.set(file, Buffer.from(""));
+    assert.equal((await classPdfRequest(s)).status, "queued");
+    s.cacheStore.files.set(file, Buffer.from("not a pdf"));
+    assert.equal((await classPdfRequest(s)).status, "queued");
+    assert.equal(s.classPdfQueue.jobs.length, 2);
+    s.cacheStore.files.set(file, Buffer.from("%PDF-1.7 real"));
+    const hit = await classPdfRequest(s);
+    assert.equal(hit.status, "ready");
+    assert.equal(s.classPdfQueue.jobs.length, 2, "a valid cache hit enqueues nothing");
+});
+
+test("class PDF recovery: the worker re-renders over an invalid cached file instead of trusting it", async () => {
+    const s = await setup();
+    s.rows[0].status = "published";
+    const key = await (s as any).keyOf();
+    const file = `${key.folder}/${key.hash}.pdf`;
+    s.cacheStore.files.set(file, Buffer.from("garbage"));
+    await s.classPdfJobRunner.run("sch", "term1", "c1", "published");
+    assert.equal(s.pdfCalls.length, 1, "it rendered");
+    assert.equal(s.cacheStore.files.get(file)!.toString(), "%PDF-class-fake", "and replaced the bad file");
+});
+
+test("class PDF status fails closed: a completed job is never done when the cache cannot be read or validated", async () => {
+    const s = await setup();
+    s.rows[0].status = "published";
+    const queued = await classPdfRequest(s);
+    if (queued.status !== "queued") throw new Error("expected a queued job");
+    s.classPdfQueue.states.set(queued.jobId, "done");
+    const key = await (s as any).keyOf();
+    s.cacheStore.files.set(`${key.folder}/${key.hash}.pdf`, Buffer.from("%PDF-1.7 real"));
+    assert.equal((await s.classPdfStatus.execute(queued.jobId, "sch", "schema1", admin())).status, "done", "control: a valid cache hit is done");
+    assert.equal((await s.failingCacheStatus.execute(queued.jobId, "sch", "schema1", admin())).status, "unknown", "a storage error is not done");
+    assert.equal((await s.failingKeyStatus.execute(queued.jobId, "sch", "schema1", admin())).status, "unknown", "a validation error is not done");
+    s.cacheStore.files.clear();
+    assert.equal((await s.classPdfStatus.execute(queued.jobId, "sch", "schema1", admin())).status, "unknown", "no cached file is not done");
+});
+
+test("class PDF status cannot be built without its cache dependencies", () => {
+    const deps = { classPdfQueue: fakeClassPdfQueue(), reportCardsRepository: {} as any };
+    // @ts-expect-error the renderer and cache service are required
+    void new ClassPdfStatusUseCase(deps);
+    // @ts-expect-error the cache service is required
+    void new ClassPdfStatusUseCase({ ...deps, reportCardRenderer: {} as any });
 });

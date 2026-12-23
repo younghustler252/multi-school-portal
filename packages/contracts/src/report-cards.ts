@@ -103,7 +103,7 @@ export interface ReportCardPreview { template: ReportCardTemplateKey; fellBack: 
  *   `GET /report-cards/class-pdf/status/:jobId` (`ClassPdfJobStatus`) until `status: "done"`, then repeat the
  *   SAME `GET /report-cards/class-pdf` call: it is now a cache hit (200, the PDF).
  */
-export const ClassPdfJobParamsRequest = z.object({ jobId: z.string().regex(/^[0-9a-f]{16}$/, "Not a report card job id") });
+export const ClassPdfJobParamsRequest = z.object({ jobId: z.string().regex(/^rcpdf-[0-9a-f]{64}$|^[0-9a-f]{16}$/, "Not a report card job id") });
 export type ClassPdfJobParamsRequest = z.infer<typeof ClassPdfJobParamsRequest>;
 
 export const ClassPdfQueryRequest = z.object({
@@ -114,6 +114,11 @@ export type ClassPdfQueryRequest = z.infer<typeof ClassPdfQueryRequest>;
 
 export interface ClassPdfQueued { status: "queued"; jobId: string; filename: string; cardCount: number; pollUrl: string }
 
-/** GET /report-cards/class-pdf/status/:jobId. "queued" covers both waiting and actively rendering. "unknown" = no such job (expired, or never existed) — treat it as still not ready and fall back to re-requesting the PDF. */
+/**
+ * Job ids are "rcpdf-" + 64 hex, derived on the server from the complete job scope (school, term, class, template, inclusion, content); treat them as opaque
+ * and take them only from the 202 response. The old 16-hex id still passes validation for one release window but is always answered 404, like any job that is
+ * not available to the caller (absent, expired, another school, a class outside the caller's scope): the answer is one identical 404, so re-request the PDF.
+ */
+/** GET /report-cards/class-pdf/status/:jobId. "queued" covers both waiting and actively rendering. "unknown" is no longer returned for a missing job (that is a 404, see above); a 404 means re-request the PDF. "done" is reported only while the PDF for the class's current content is really cached; a completed job whose PDF is missing, invalid or out of date reports "unknown": repeat the class-pdf request, which starts a fresh job. "failed" is terminal; repeating the request retries it. */
 export const ClassPdfJobStatuses = ["queued", "done", "failed", "unknown"] as const;
 export type ClassPdfJobStatus = { status: (typeof ClassPdfJobStatuses)[number] };

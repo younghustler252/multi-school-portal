@@ -75,6 +75,9 @@ export function pdfHash(templateName: string, data: unknown, branding: BrandingV
     return createHash("sha256").update(payload).digest("hex").slice(0, 16);
 }
 
+/** A cached object counts as a PDF only when it is non-empty and starts with the PDF header; anything else is treated as a miss and rewritten. */
+export const isUsablePdf = (buf: Buffer | null | undefined): buf is Buffer => !!buf && buf.length >= 5 && buf.subarray(0, 5).toString("latin1") === "%PDF-";
+
 export class PdfCacheService {
     /** { key → pending render promise } — avoids redundant concurrent renders for the same card/class. */
     private readonly inflight = new Map<string, Promise<Buffer>>();
@@ -122,7 +125,7 @@ export class PdfCacheService {
     ): Promise<{ buffer: Buffer; cached: boolean }> {
         const path = `${folder}/${hash}.pdf`;
         const hit = await this.store.get(path).catch(() => null);
-        if (hit) return { buffer: hit, cached: true };
+        if (isUsablePdf(hit)) return { buffer: hit, cached: true };
         return this.dedupe(`class:${path}`, async () => {
             const buffer = await render();
             await this.writeAndEvict(folder, path, buffer);

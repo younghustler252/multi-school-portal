@@ -5,6 +5,8 @@ export const reportCardErrors = {
     notFound:         () => new NotFoundError("Report card"),
     filterNotFound:   (what: string) => new NotFoundError(what),
     classNotFound:    () => new NotFoundError("Class"),
+    /** One answer for every reason a class PDF job is not available to the caller (absent, expired, another school, class out of scope, old id format). */
+    classPdfJobNotFound: () => new NotFoundError("Class PDF job"),
     termNotFound:     () => new AppError("There is no current term. Pick a term", 409, true, "REPORT_CARDS_NO_TERM"),
     cannotSee:        () => new ForbiddenError("You cannot see this class"),
     notAllowed:       (what: string) => new ForbiddenError(`You are not allowed to ${what}`),
