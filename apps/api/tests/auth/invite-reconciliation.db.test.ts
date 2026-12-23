@@ -50,7 +50,7 @@ describe("R4.1.2F invitation reconciliation sweep (real PostgreSQL)", { skip: ad
         // Anything that could issue a session or send mail explodes (and is recorded) if the sweep so much as resolves and calls it.
         const { asValue } = await import("awilix");
         const trap = (name: string) => new Proxy({}, { get: (_t, p) => (p === "then" || typeof p === "symbol") ? undefined : () => { forbidden.push(`${name}.${String(p)}`); throw new Error("forbidden"); } });
-        for (const name of ["authSessionService", "inviteSessionIssuanceService", "authMessageService", "mailService"]) container.register({ [name]: asValue(trap(name)) });
+        for (const name of ["authSessionService", "inviteSessionIssuanceService", "authMessageService", "mailService", "welcomeQueue"]) container.register({ [name]: asValue(trap(name)) });
 
         ({ InviteReconciliationService: Service } = await import("../../src/modules/auth/services/invite-reconciliation.service"));
         ({ SweepGate } = await import("../../src/infrastructure/jobs/sweep/sweep-gate"));
@@ -157,6 +157,62 @@ describe("R4.1.2F invitation reconciliation sweep (real PostgreSQL)", { skip: ad
         assert.deepEqual(forbidden, []);
         const again = await run();
         assert.deepEqual([again.completed, again.alreadyCompleted, again.takeoverSkipped], [0, 0, 0]);
+    });
+
+    /** The metadata of the one `auth.invite_accepted` event P3 put in the tenant outbox for this invite. */
+    const auditMetadata = async (inviteId: string) => {
+        const { auditEventId } = await import("../../src/modules/audit/services/audit.service");
+        const { inviteAcceptedAuditKey } = await import("../../src/modules/auth/domain/invite-recovery.ids");
+        const row = await w.run(() => w.tdb().auditOutbox.findUniqueOrThrow({ where: { id: auditEventId(inviteAcceptedAuditKey(inviteId)) } }));
+        return (row.payload as any).metadata;
+    };
+
+    it("audit: a sweep that does not know the account's origin omits newAccount instead of claiming false", async () => {
+        await reset();
+        const s = await ready();
+        assert.equal((await run()).completed, 1);
+        const metadata = await auditMetadata(s.invite.id);
+        assert.deepEqual(metadata, { persona: "STAFF" });
+        assert.equal("newAccount" in metadata, false);
+    });
+
+    it("audit: an interactive P3 that knows the value records it, true or false, and a later sweep keeps it", async () => {
+        for (const newAccount of [true, false]) {
+            await reset();
+            const s = await ready({ expire: false });
+            await w.run(() => w.p3.execute(w.input(s.claim, s.invite, w.seed.staffRole, { newAccount })));
+            await w.expireLease(s.invite.id);
+            assert.equal((await run()).completed, 1);
+            assert.deepEqual(await auditMetadata(s.invite.id), { persona: "STAFF", newAccount });
+        }
+    });
+
+    it("P6 isolation: a successful sweep enqueues nothing on any queue, including the welcome queue", async () => {
+        await reset();
+        const s = await ready();
+        const { Queue } = await import("bullmq");
+        const { redisConnection } = await import("../../src/infrastructure/jobs/connection");
+        const { processInviteReconciliation } = await import("../../src/infrastructure/jobs/sweep/invite-reconciliation-processor");
+        const enqueued: string[] = [];
+        const { add, addBulk } = Queue.prototype;
+        const welcome = new Queue("auth-welcome", { connection: redisConnection });           // the R4.1.2E queue name
+        const control = new Queue(`p6-control-${randomBytes(4).toString("hex")}`, { connection: redisConnection });
+        Queue.prototype.add = function (this: any, ...a: any[]) { enqueued.push(this.name); return (add as any).apply(this, a); } as any;
+        Queue.prototype.addBulk = function (this: any, ...a: any[]) { enqueued.push(this.name); return (addBulk as any).apply(this, a); } as any;
+        try {
+            const report = await processInviteReconciliation();
+            assert.deepEqual([report.completed, report.failed], [1, 0], JSON.stringify(report));
+            assert.equal((await inviteRow(s.invite.id)).phase, "COMPLETED");
+            assert.deepEqual(enqueued, [], "the sweep enqueued a job");
+            assert.equal(await welcome.getJob(`welcome_${s.invite.id}`), undefined);
+            assert.deepEqual(forbidden, []);
+            await control.add("probe", {});                                                   // proves the recorder does see enqueues
+            assert.deepEqual(enqueued, [control.name]);
+        } finally {
+            Queue.prototype.add = add; Queue.prototype.addBulk = addBulk;
+            await control.obliterate({ force: true });
+            await control.close(); await welcome.close();
+        }
     });
 
     it("resumes an invite whose P3 already committed, even when its role was deleted afterwards", async () => {
