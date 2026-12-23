@@ -193,10 +193,10 @@ describe("subscription and revenue metrics P-6, P-9, P-10, P-11 against independ
         };
         const payByCheckout = async (i: Row, amount: number) => { const a = await checkout(i); return { a, outcome: await engine.applyPaid(a.id, ok(amount, a.reference)) }; };
         const place = async (i: Row, day: number, hour = 10) => {
-            await sql.query(`UPDATE "SubscriptionInvoice" SET "issuedAt" = $2, "paidAt" = CASE WHEN "paidAt" IS NULL THEN NULL ELSE $2 END WHERE id = $1`, [i.id, T(day, hour)]);
+            await sql.query(`UPDATE "SubscriptionInvoice" SET "issuedAt" = $2::timestamptz, "paidAt" = CASE WHEN "paidAt" IS NULL THEN NULL ELSE $2::timestamptz END WHERE id = $1`, [i.id, T(day, hour).toISOString()]);
         };
         const setExceptionStatus = async (i: Row, status: "applied_manually" | "dismissed" | "refunded", day: number) => {
-            await sql.query(`UPDATE "CapturedPaymentException" SET status = $2::"CapturedPaymentExceptionStatus", "resolvedAt" = $3, resolution = 'test note' WHERE "invoiceId" = $1`, [i.id, status, T(day, 12)]);
+            await sql.query(`UPDATE "CapturedPaymentException" SET status = $2::"CapturedPaymentExceptionStatus", "resolvedAt" = $3::timestamptz, resolution = 'test note' WHERE "invoiceId" = $1`, [i.id, status, T(day, 12).toISOString()]);
         };
         const qualifying = async (invoiceId: string) => Number((await q(`SELECT count(*) AS n FROM "PaymentAttempt" a WHERE a."invoiceId" = $1 AND a.status = 'success' AND NOT EXISTS (SELECT 1 FROM "CapturedPaymentException" x WHERE x."attemptId" = a.id)`, [invoiceId]))[0].n);
 
