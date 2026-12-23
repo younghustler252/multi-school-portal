@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 export interface WorkerEntry { file: string; concurrency: number; isSweep: boolean; /** Provisioning builds schemas through its own plain pools (R0.5 extraConnections), not the managed tenant pools. */ usesManagedTenantPools: boolean }
 
-const SWEEP_FILES = ["automation.worker.ts", "audit-outbox.worker.ts", "ledger-integrity.worker.ts"];
+const SWEEP_FILES = ["automation.worker.ts", "audit-outbox.worker.ts", "ledger-integrity.worker.ts", "invite-reconciliation.worker.ts"];
 
 export function workerInventory(root = process.cwd()): WorkerEntry[] {
     const dir = join(root, "src/infrastructure/jobs/workers");
