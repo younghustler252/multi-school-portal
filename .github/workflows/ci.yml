@@ -66,7 +66,14 @@ jobs:
       - name: Deployment connection budget (manifest fits max_connections, including rolling-deploy overlap)
         run: npm run check:db-budget -w apps/api
       - name: API tests (including PostgreSQL-backed suites)
-        run: npm test -w apps/api
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! npm test -w apps/api 2>&1 | tee /tmp/test.log; then
+            body=$( (grep -E "^ℹ (tests|pass|fail|cancelled)" /tmp/test.log; sed -n '/failing tests:/,$p' /tmp/test.log | head -c 3500) | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=failing tests::$body"
+            exit 1
+          fi
 
   web:
     runs-on: ubuntu-latest
