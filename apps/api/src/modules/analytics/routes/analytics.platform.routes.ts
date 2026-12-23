@@ -10,7 +10,8 @@ import { requirePermission } from "../../../infrastructure/middleware/rbac.middl
 |   GET /overview       P-1, P-2, P-5 headline (snapshots)
 |   GET /schools        P-2, P-3 registration trend, P-4 verification snapshot
 |   GET /users         P-5 global identity metrics
-| Every route needs platform.analytics.view and reads the PUBLIC database only. There is deliberately no subscriptions route yet (S4). The guard is authenticate -> requirePermission: a school
+| R5.2.4 / S4 adds GET /subscriptions (P-6, P-9, P-10, P-11): it needs BOTH platform.analytics.view AND platform.subscriptions.view (D2).
+| Every route needs platform.analytics.view and reads the PUBLIC database only. The guard is authenticate -> requirePermission: a school
 | session can never hold a "platform." key (Access.can), and a platform session on a school host is refused by ensureAccess.
 | D3 (Issue #140 OD-2): no build containing this route may be deployed to an environment with platform roles until the owner has
 | approved the first-deployment role/member inventory and the effective-access impact.
@@ -21,5 +22,8 @@ const ctrl   = () => container.resolve<PlatformAnalyticsController>("platformAna
 router.get("/capabilities", authenticate, requirePermission("platform.analytics.view"), (q, s, n) => ctrl().capabilities(q, s, n));
 for (const route of ["overview", "schools", "users"] as const)
     router.get(`/${route}`, authenticate, requirePermission("platform.analytics.view"), (q, s, n) => ctrl()[route](q, s, n));
+
+// Revenue (S4). Two independent permission checks, in this order; each missing key is its own 403.
+router.get("/subscriptions", authenticate, requirePermission("platform.analytics.view"), requirePermission("platform.subscriptions.view"), (q, s, n) => ctrl().subscriptions(q, s, n));
 
 export default router;
