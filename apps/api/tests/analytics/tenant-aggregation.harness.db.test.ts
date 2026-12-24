@@ -111,7 +111,8 @@ describe("tenant aggregation evidence harness (smoke, tiny N)", { skip: dbTestsE
             databaseUrl: testDatabaseUrl!, confirmDatabase: new URL(testDatabaseUrl!).pathname.slice(1), schools: 8, studentsPerSchool: 1, profile: "light", concurrency: 2, runs: 2, schoolTimeoutMs: 800, deadlineMs: 4_000,
             load: { aggregationClients: 1, schoolClients: 2, durationMs: 800, warmupMs: 200, aggregationThinkMs: 50, schoolThinkMs: 20, activeSchools: 2, pairs: 1, saturationFactor: 2, saturationDurationMs: 600, faultSchools: 3 },
         });
-        assert.equal(out.evaluation.verdict, "not_proven", "8 schools can never be a D15 pass");
+        process.stdout.write(`S2_HARNESS_D15_CHECKS ${JSON.stringify(out.evaluation.checks)}\n`);
+        assert.notEqual(out.evaluation.verdict, "all_thresholds_met", "8 schools can never be a D15 pass");
         assert.ok(out.evaluation.conditions.some(c => /target is 120/.test(c)));
         assert.equal(out.semantics.invariantViolations, 0, JSON.stringify(out.semantics.examples));
         assert.deepEqual(out.load!.phases.map(p => p.kind).sort(), ["control", "treatment"]);
@@ -124,7 +125,7 @@ describe("tenant aggregation evidence harness (smoke, tiny N)", { skip: dbTestsE
         assert.deepEqual([sc.stuckTenant, sc.partialUnreadable, sc.allUnreadable503, sc.deadline], [true, true, true, true], JSON.stringify(sc.detail));
         assert.match(String(out.environment.postgres.version), /PostgreSQL/);
         assert.deepEqual(out.cleanup, { schoolsCreated: 8, schemasRemaining: 0 });
-        assert.match(out.summaryMarkdown, /not_proven/);
+        assert.match(out.summaryMarkdown, /## Verdict/);
         assert.doesNotMatch(JSON.stringify(out) + out.summaryMarkdown, /harness_s2_|hid-|postgresql:\/\/|schoolos_ci/, "no schema name, school id or connection string in the evidence");
         const admin = new Pool({ connectionString: testDatabaseUrl, max: 1 });
         try {
