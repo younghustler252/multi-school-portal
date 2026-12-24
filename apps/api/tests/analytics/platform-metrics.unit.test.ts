@@ -27,6 +27,11 @@ const setup = (opts: { schools?: SchoolSnapshotCounts; zone?: { effective: strin
         async schoolRegistrations(r) { calls.push("schoolRegistrations"); seenRanges.regs.push([...r]); return r.map((_, i) => ({ created: i + 10, stillPresent: i + 8 })); },
         async userSnapshot() { calls.push("userSnapshot"); return userCounts; },
         async newIdentities(r) { calls.push("newIdentities"); seenRanges.users.push([...r]); return r.map((_, i) => i + 1); },
+        // S4 methods are not used by the S3 routes below: reaching one from an S3 route is a failure.
+        async subscriptionDistribution() { calls.push("subscriptionDistribution"); throw new Error("S3 route reached an S4 read"); },
+        async cashCollected() { throw new Error("S3 route reached an S4 read"); },
+        async billed() { throw new Error("S3 route reached an S4 read"); },
+        async exceptions() { throw new Error("S3 route reached an S4 read"); },
     };
     const uc = new PlatformMetricsUseCases({
         platformAnalyticsSettingsService: { reportingTimeZone: async () => opts.zone ?? { effective: "Africa/Lagos", source: "fallback" } },
@@ -79,7 +84,7 @@ describe("S3 use cases: envelope, timezone, snapshot-versus-flow", () => {
         assert.deepEqual(r.platform.registrations.total, { created: 10 + 11, stillPresent: 8 + 9 }, "the period total is the sum of the buckets");
     });
 
-    it("the overview is snapshot-only: no trend read at all, and no money, no subscription figure (P-6 belongs to S4)", async () => {
+    it("the overview is snapshot-only: no trend read at all, and no money; the subscription headline keeps its approved not_released contract and its data is never read", async () => {
         const { uc, calls } = setup();
         const r = await uc.overview(ACCESS, { granularity: "day" }, {}, NOW);
         assert.deepEqual(calls.sort(), ["schoolSnapshot", "userSnapshot"]);
@@ -192,7 +197,7 @@ describe("S3 has no tenant dependency (static)", () => {
     const root = join(__dirname, "../../src/modules/analytics");
     const files = [
         "usecases/platform-metrics.usecases.ts", "repositories/platform-metrics.repository.ts", "repositories/platform-metrics.repository.impl.ts",
-        "domain/platform-period.ts", "domain/cohort-privacy.ts", "dtos/platform-analytics.dto.ts", "controllers/platform-analytics.controller.ts", "routes/analytics.platform.routes.ts",
+        "domain/platform-period.ts", "domain/cohort-privacy.ts", "domain/kobo-sum.ts", "dtos/platform-analytics.dto.ts", "controllers/platform-analytics.controller.ts", "routes/analytics.platform.routes.ts",
     ];
     it("no S3 file imports the TenantAggregator, a tenant client, a tenant context, tenant pools or the tenant Prisma client", () => {
         for (const f of files) {

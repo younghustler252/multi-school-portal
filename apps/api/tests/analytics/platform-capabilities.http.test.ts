@@ -101,9 +101,9 @@ describe("GET /api/v1/platform/analytics/capabilities (real app)", { skip: dbTes
         assert.equal(typeof d.timezone.effective, "string");
         assert.deepEqual(d.permissions, { view: "ALL", subscriptionsView: "ALL" });
         assert.equal(Object.keys(d.areas).length, 11);
-        for (const [k, a] of Object.entries<any>(d.areas)) { assert.equal(a.available, ["overview", "schools", "users"].includes(k), k); assert.deepEqual(Object.keys(a).sort(), ["available", "reason"]); }
+        for (const [k, a] of Object.entries<any>(d.areas)) { assert.equal(a.available, ["overview", "schools", "users", "subscriptions", "revenue"].includes(k), k); assert.deepEqual(Object.keys(a).sort(), ["available", "reason"]); }
         assert.equal(d.areas.overview.reason, null);
-        assert.equal(d.areas.subscriptions.reason, "not_released");
+        assert.deepEqual(d.areas.subscriptions, { available: true, reason: null });
         assert.equal(d.areas.trials.reason, "no_source_data");
         assert.equal(d.areas.mrrArrChurn.reason, "deferred");
     });
@@ -145,11 +145,11 @@ describe("GET /api/v1/platform/analytics/capabilities (real app)", { skip: dbTes
         assert.ok(["TENANT_MISMATCH", "PLATFORM_SESSION_IN_SCHOOL"].includes(r.body.code), `unexpected code ${r.body.code}`);
     });
 
-    it("only the S3 metric routes exist besides /capabilities: subscriptions (S4), the root and every other path answer 404", async () => {
+    it("only the S3 and S4 metric routes exist besides /capabilities: revenue, tenant, the root and every other path answer 404", async () => {
         const token = platformToken("pm-full");
-        for (const p of ["subscriptions", "revenue", "tenant", "", "stats"]) {
+        for (const p of ["revenue", "tenant", "", "stats"]) {
             const r = await get("localhost", token, `/api/v1/platform/analytics${p ? `/${p}` : ""}`);
-            assert.equal(r.status, 404, `/platform/analytics${p ? `/${p}` : ""} must not exist before its slice (got ${r.status})`);
+            assert.equal(r.status, 404, `/platform/analytics${p ? `/${p}` : ""} must not exist (no such route) (got ${r.status})`);
         }
     });
 });

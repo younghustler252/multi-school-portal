@@ -20,6 +20,7 @@ export class PlatformAnalyticsController {
 
     overview = (req: Request, res: Response, next: NextFunction) => this.metrics(req, res, next, "Platform analytics overview retrieved successfully", (a, q, m) => this.d.platformMetricsUseCases.overview(a, q, m));
     schools  = (req: Request, res: Response, next: NextFunction) => this.metrics(req, res, next, "Platform school analytics retrieved successfully",   (a, q, m) => this.d.platformMetricsUseCases.schools(a, q, m));
+    subscriptions = (req: Request, res: Response, next: NextFunction) => this.metrics(req, res, next, "Platform subscription and revenue analytics retrieved successfully", (a, q, m) => this.d.platformMetricsUseCases.subscriptions(a, q, m));
     users    = (req: Request, res: Response, next: NextFunction) => this.metrics(req, res, next, "Platform user analytics retrieved successfully",     (a, q, m) => this.d.platformMetricsUseCases.users(a, q, m));
 
     private async metrics<T extends { generatedAt: string; period: { timezone: string } }>(

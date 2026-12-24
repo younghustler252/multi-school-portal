@@ -63,3 +63,8 @@ Measured on PostgreSQL 16 with `EXPLAIN (ANALYZE, BUFFERS)` on a local fixture: 
 | attendance by branch, previous form (per branch) | about 126 ms per branch, so about 500 ms for 4 branches | the same scan repeated once per branch |
 
 **Decisions.** No index was added: nothing measured is slow enough at this size to justify the write cost. The two candidates, `FeeInvoice(issueDate)` and `Grade(termId)`, should be revisited only if a larger fixture shows them dominating. The by-branch attendance form added in review is faster in total than the per-branch form and uses two connections' worth of work instead of one query per branch; the figures in the section above were measured before that change.
+
+## S4 subscription and revenue queries (R5.2.4)
+
+No index, migration or schema change is made in S4. The statements read `Subscription`, `School`, `Plan`, `SubscriptionInvoice`, `PaymentAttempt` and `CapturedPaymentException` once per request. Existing indexes that apply: `Subscription(schoolId, status)`, `SubscriptionInvoice(schoolId, createdAt)`, `(status, dueDate)`, `PaymentAttempt(invoiceId)`, `CapturedPaymentException(status, createdAt)`. `SubscriptionInvoice.paidAt` and `issuedAt` have no index, so P-9 and P-10 filter the invoice table by status and range with a scan; that is acceptable at pre-production volumes. The CI database run prints the first plan line of each statement as `S4_QUERY_PLAN`; those are tiny-table observations and say nothing about production scale. **If a larger fixture shows P-9/P-10 dominating, an index on `SubscriptionInvoice(status, paidAt)` / `(issuedAt)` is a candidate for a separate follow-up issue; none is added here.**
+

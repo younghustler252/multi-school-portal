@@ -37,10 +37,10 @@ describe("analytics container wiring", () => {
         const e = scope().resolve("analyticsEntitlementsService");
         assert.equal(e.d.entitlementsService, scope().resolve("entitlementsService"));
     });
-    it("the platform analytics router has exactly the S1 and S3 routes (no subscriptions route yet)", () => {
+    it("the platform analytics router has exactly the S1, S3 and S4 routes", () => {
         const router = require("../../src/modules/analytics/routes/analytics.platform.routes").default;
         const paths = router.stack.filter((l: any) => l.route).map((l: any) => `${Object.keys(l.route.methods)[0].toUpperCase()} ${l.route.path}`).sort();
-        assert.deepEqual(paths, ["GET /capabilities", "GET /overview", "GET /schools", "GET /users"]);
+        assert.deepEqual(paths, ["GET /capabilities", "GET /overview", "GET /schools", "GET /subscriptions", "GET /users"]);
     });
     it("the routes module loads (every guard and handler is importable)", () => {
         const router = require("../../src/modules/analytics/routes/analytics.routes").default;
