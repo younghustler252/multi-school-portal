@@ -1,7 +1,7 @@
 import { PrismaClient } from "../../../generated/public/client";
 import { TenantContext } from "../../../infrastructure/database/prisma/tenant.context";
 import { SweepGate } from "../../../infrastructure/jobs/sweep/sweep-gate";
-import { PressureProbe, poolPressure, waitForRelief } from "../../../infrastructure/jobs/sweep/sweep-pressure";
+import { PressureProbe, poolPressure, waitForRelief, isSqueezed } from "../../../infrastructure/jobs/sweep/sweep-pressure";
 import { AppError } from "../../../shared/errors/domain.errors";
 import { AbandonedInvite, IInviteRepository } from "../repositories/invite.repository";
 import { InviteClaimService } from "./invite-claim.service";
@@ -43,6 +43,9 @@ export interface InviteReconciliationOptions {
     shouldStop?: () => boolean;
     pressure?:   PressureProbe;
     /** Test seams only. */
+    pressureMaxWaitMs?: number;
+    sleep?: (ms: number) => Promise<void>;
+    now?: () => number;
     afterDiscovery?: (claimed: AbandonedInvite[], userReady: AbandonedInvite[]) => Promise<void>;
     afterTakeover?:  (inviteId: string) => Promise<void>;
 }
@@ -74,32 +77,55 @@ export class InviteReconciliationService {
         };
         const stopping = () => { if (o.shouldStop?.()) report.interrupted = true; return report.interrupted; };
         const fail = (err: unknown) => { report.failed++; const c = category(err); report.failures[c] = (report.failures[c] ?? 0) + 1; };
+        const pressure = o.pressure ?? poolPressure;
+        const pressureMaxWaitMs = o.pressureMaxWaitMs ?? 2_000;
+        const fallbackOwner = {};
+        let fallbackActive = false;
 
-        const claimed   = await this.invites.findAbandonedClaimed(limit);
-        const userReady = await this.invites.findAbandonedUserReady(limit);
-        await o.afterDiscovery?.(claimed, userReady);
+        const beforeDispatch = async (): Promise<void> => {
+            if (fallbackActive) {
+                if (!isSqueezed(pressure())) {
+                    o.gate.leaveFallback(fallbackOwner);
+                    fallbackActive = false;
+                }
+                return;
+            }
+            const relief = await waitForRelief(pressure, pressureMaxWaitMs, o.sleep, o.now);
+            if (relief.timedOut && o.gate.enterFallback(fallbackOwner)) fallbackActive = true;
+        };
 
-        // Public database only.
-        for (const c of claimed) {
-            if (stopping()) return report;
-            try {
-                if (await this.invites.releaseAbandonedClaim(c.id, c.claimToken)) report.released++;
-                else report.releaseSkipped++;
-            } catch (err) { fail(err); }
+        try {
+            const claimed   = await this.invites.findAbandonedClaimed(limit);
+            const userReady = await this.invites.findAbandonedUserReady(limit);
+            await o.afterDiscovery?.(claimed, userReady);
+
+            // Public database only.
+            for (const c of claimed) {
+                if (stopping()) return report;
+                try {
+                    if (await this.invites.releaseAbandonedClaim(c.id, c.claimToken)) report.released++;
+                    else report.releaseSkipped++;
+                } catch (err) { fail(err); }
+            }
+
+            // One at a time, each through the gate shared with the all-school sweeps. The lease is taken only once a slot is held.
+            for (const c of userReady) {
+                if (stopping()) return report;
+                try {
+                    await beforeDispatch();
+                    await o.gate.run(async () => {
+                        // Shutdown may begin while this candidate is waiting for a shared sweep slot.
+                        if (stopping()) return;
+                        const outcome = await this.rollForward(c, o);
+                        report[outcome]++;
+                    });
+                } catch (err) { fail(err); }
+            }
+            return report;
+        } finally {
+            // This run must never leave the process-wide sweep gate in one-at-a-time fallback mode.
+            o.gate.leaveFallback(fallbackOwner);
         }
-
-        // One at a time, each through the gate shared with the all-school sweeps. The lease is taken only once a slot is held.
-        for (const c of userReady) {
-            if (stopping()) return report;
-            try {
-                await waitForRelief(o.pressure ?? poolPressure, 2_000);
-                await o.gate.run(async () => {
-                    const outcome = await this.rollForward(c, o);
-                    report[outcome]++;
-                });
-            } catch (err) { fail(err); }
-        }
-        return report;
     }
 
     private async rollForward(c: AbandonedInvite, o: InviteReconciliationOptions): Promise<"completed" | "alreadyCompleted" | "takeoverSkipped"> {
