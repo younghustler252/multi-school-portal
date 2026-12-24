@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { dbTestsEnabled, skipReason } from "../helpers/test-database";
 import { reconWorld, Recon, d, PERM } from "../helpers/bank-recon-fixture";
 import { BANK_RECONCILIATION_PERMISSIONS } from "../../src/modules/bank-reconciliation/bank-reconciliation.permissions";
+import { dedupeKeyFor } from "../../src/modules/bank-reconciliation/domain/bank-lines";
 
 if (process.env.CI && !dbTestsEnabled) throw new Error("CI must provide TEST_DATABASE_URL: the bank reconciliation tests must not be skipped there");
 
@@ -277,6 +278,42 @@ describe("bank reconciliation over HTTP on PostgreSQL (REM-058)", { skip: dbTest
             const more = await r.importCsv(a, [fee(d(3, 5)), fee(d(3, 5))], { withBalance: false }); assert.deepEqual([more.status, r.code(more)], [409, "STATEMENT_DUPLICATES_AMBIGUOUS"]);
             const agree = r.j(r.ok(await r.importCsv(a, [fee(d(3, 5)), { date: d(3, 8), desc: "New", amount: "1.00" }], { withBalance: false }))); assert.deepEqual([agree.imported, agree.skippedDuplicates], [1, 1]);
         });
+        describe("counts, not positions: deleting a statement leaves gaps in the stored occurrence numbers", () => {
+            const X = { date: d(3, 5), amountKobo: -5000n, reference: null as string | null, description: "POS fee" };
+            const storedKeys = async (a: string) => (await r.sql(`SELECT "dedupeKey" AS k FROM "BankStatementLine" WHERE "ledgerAccountId" = $1`, a)).map((x: any) => x.k as string).sort();
+            const keys = (...n: number[]) => n.map(i => dedupeKeyFor(X, i)).sort();
+            const upload = (a: string, copies: number, confirm = false) => r.importCsv(a, Array.from({ length: copies }, () => fee(d(3, 5))), { withBalance: false, extra: confirm ? { confirmAmbiguousDuplicates: true } : {} });
+
+            it("the review's sequence: one X stored, two X confirmed (surplus stored as X#2), the first statement deleted while unmatched, then a one-row statement: it is a repeat and the stored count stays ONE", async () => {
+                const a = await r.newAccount();
+                const s1 = r.j(r.ok(await upload(a, 1)));                                                         // X#1
+                assert.deepEqual(await storedKeys(a), keys(1));
+                const refused = await upload(a, 2); assert.deepEqual([refused.status, r.code(refused)], [409, "STATEMENT_DUPLICATES_AMBIGUOUS"]);
+                const s2 = r.j(r.ok(await upload(a, 2, true))); assert.deepEqual([s2.imported, s2.skippedDuplicates], [1, 1]);   // only the surplus, as X#2
+                assert.deepEqual(await storedKeys(a), keys(1, 2));
+                r.ok(await r.req("DELETE", `/statements/${s1.statement.id}`, r.P.admin));                      // unmatched: allowed; removes X#1
+                assert.deepEqual(await storedKeys(a), keys(2), "the remaining transaction carries only X#2: a gap at 1");
+                const again = await upload(a, 1);                                                                 // one X row: equal to the stored count (1)
+                assert.deepEqual([again.status, r.code(again)], [409, "STATEMENT_ALREADY_IMPORTED"], again.raw.slice(0, 200));
+                assert.deepEqual(await r.counts(a), { statements: 1, lines: 1, groups: 0, journalClaims: 0, reconciliations: 0 }, "still exactly one stored transaction");
+                assert.deepEqual(await storedKeys(a), keys(2));
+            });
+
+            it("confirmed surplus with a gap: only the surplus is imported, under occurrence numbers that do not collide (stored X#3 alone, a two-row file: ONE new row, as X#1)", async () => {
+                const a = await r.newAccount();
+                const s1 = r.j(r.ok(await upload(a, 1))), s2 = r.j(r.ok(await upload(a, 2, true))); r.ok(await upload(a, 3, true));      // X#1, then X#2, then X#3
+                assert.deepEqual(await storedKeys(a), keys(1, 2, 3));
+                r.ok(await r.req("DELETE", `/statements/${s1.statement.id}`, r.P.admin)); r.ok(await r.req("DELETE", `/statements/${s2.statement.id}`, r.P.admin));
+                assert.deepEqual(await storedKeys(a), keys(3), "only X#3 remains");
+                const refused = await upload(a, 2); assert.deepEqual([refused.status, r.code(refused)], [409, "STATEMENT_DUPLICATES_AMBIGUOUS"]);
+                assert.deepEqual(refused.body.details.groups.map((g: any) => [g.inFile, g.alreadyStored]), [[2, 1]]);
+                const ok = r.j(r.ok(await upload(a, 2, true))); assert.deepEqual([ok.imported, ok.skippedDuplicates], [1, 1], "exactly the surplus");
+                assert.deepEqual(await storedKeys(a), keys(1, 3), "the new row took the free number 1, nothing collided");
+                assert.equal((await r.bankLines(a)).length, 2);
+                const same = await upload(a, 2); assert.deepEqual([same.status, r.code(same)], [409, "STATEMENT_ALREADY_IMPORTED"], "now the stored count equals the file's: a plain repeat");
+            });
+        });
+
         it("transactions that carry distinct bank references are never confused, even if everything else is identical", async () => {
             const a = await r.newAccount(); r.ok(await r.importCsv(a, [fee(d(3, 5), "TX-1")], { withBalance: false }));
             const later = r.j(r.ok(await r.importCsv(a, [fee(d(3, 5), "TX-2")], { withBalance: false }))); assert.deepEqual([later.imported, later.skippedDuplicates], [1, 0]);

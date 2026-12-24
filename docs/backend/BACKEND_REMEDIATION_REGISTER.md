@@ -681,7 +681,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Prefer a stable bank transaction identifier/reference or bank-provided sequence. If identical rows have no stable identifier, detect overlap ambiguity and require manual confirmation rather than silently deduping by local occurrence order.
 - **Owner/workstream:** Bank Reconciliation developer
 - **Acceptance criteria:** Tests cover two identical transactions in one file and an overlapping later file containing only one of them; neither genuine transaction is lost.
-- **Resolution (R3.2 Part 2, Issue #151):** identical rows are compared by count across files; a disagreement is refused (`STATEMENT_DUPLICATES_AMBIGUOUS`) until explicitly confirmed. Single identical rows in two files remain treated as one transaction (documented limitation).
+- **Resolution (R3.2 Part 2, Issue #151):** identical rows are compared by count across files (read exactly from the stored rows, independent of which occurrence numbers remain after deletions); a disagreement is refused (`STATEMENT_DUPLICATES_AMBIGUOUS`) until explicitly confirmed, and a confirmed import adds exactly the surplus under free occurrence numbers. Single identical rows in two files remain treated as one transaction (documented limitation).
 
 ### REM-057 — Greedy auto-match can produce a suboptimal global assignment
 

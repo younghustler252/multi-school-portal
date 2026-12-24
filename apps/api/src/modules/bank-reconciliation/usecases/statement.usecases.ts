@@ -4,7 +4,7 @@ import { ILedgerAccountRepository } from "../../ledger/repositories/ledger-accou
 import { ReconciliationMapper } from "../mappers/reconciliation.mapper";
 import { AuditService } from "../../audit/services/audit.service";
 import { parseBankCsv, ParsedBankLine, CsvProblem } from "../domain/bank-csv";
-import { withDedupeKeys, statementFingerprint, probeKeys, resolveDuplicates } from "../domain/bank-lines";
+import { withDedupeKeys, statementFingerprint, storedKeysByIdentity, datesOf, resolveDuplicates } from "../domain/bank-lines";
 import { reconciliationErrors } from "../domain/reconciliation.errors";
 import { parseDay } from "../../ledger/domain/ledger.dates";
 import { koboOut } from "../../ledger/mappers/kobo";
@@ -58,8 +58,8 @@ export class ImportStatementUseCase {
         if (await d.bankStatementRepository.findByFileHash(account.id, fileHash)) throw reconciliationErrors.statementDuplicate();
 
         // REM-056: identical rows are compared by COUNT against what is stored; a disagreement is refused (listing the groups) unless the person confirms
-        const existing = await d.bankStatementRepository.existingDedupeKeys(account.id, probeKeys(keyed));
-        const { fresh, ambiguous } = resolveDuplicates(keyed, existing, dto.confirmAmbiguousDuplicates === true);
+        const stored = storedKeysByIdentity(await d.bankStatementRepository.storedLinesOnDays(account.id, datesOf(keyed)));
+        const { fresh, ambiguous } = resolveDuplicates(keyed, stored, dto.confirmAmbiguousDuplicates === true);
         if (ambiguous.length > 0 && dto.confirmAmbiguousDuplicates !== true) throw reconciliationErrors.statementDuplicatesAmbiguous(ambiguous);
         if (fresh.length === 0) throw reconciliationErrors.statementDuplicate();
         await assertUnlocked(d.reconciliationRepository, account.id, fresh.map(l => l.date));

@@ -11,7 +11,8 @@ export interface Page<T> { rows: T[]; total: number }
 
 export interface IBankStatementRepository {
     /** Which of these keys already exist for the account (an overlapping upload). */
-    existingDedupeKeys(accountId: string, keys: string[]): Promise<Set<string>>;
+    /** REM-056: every stored line of the account dated on one of `days` (the fields the identity is built from, and the key it is stored under), so identical rows can be COUNTED exactly. */
+    storedLinesOnDays(accountId: string, days: string[]): Promise<{ date: string; amountKobo: bigint; reference: string | null; description: string; dedupeKey: string }[]>;
     findByFileHash(accountId: string, fileHash: string): Promise<BankStatementEntity | null>;
     /** Saves the statement and its lines together (call inside a transaction). */
     insert(statement: NewBankStatement, lines: NewBankLine[]): Promise<void>;

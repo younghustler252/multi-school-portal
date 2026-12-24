@@ -33,34 +33,55 @@ export function withDedupeKeys<T extends KeyedLineInput>(lines: T[]): (T & { ded
 
 export interface AmbiguousGroup { date: string; amountKobo: string; reference: string | null; description: string; inFile: number; alreadyStored: number }
 
-/**
- * Splits the lines of a new file into those to import and those already stored, group by group of identical lines.
- * `storedKeys` holds which of the probe keys (n = 1 .. inFile + PROBE) exist already. Equal counts: the file repeats what is stored (skip). None stored: all new.
- * Different counts: AMBIGUOUS. With `confirmed` the stored count is trusted (import only the surplus, which is what the old behaviour did silently).
- */
-export const PROBE = 20;
-export function probeKeys<T extends KeyedLineInput>(keyed: (T & { identity: string })[]): string[] {
-    const groups = new Map<string, (T & { identity: string })[]>();
-    for (const l of keyed) (groups.get(l.identity) ?? groups.set(l.identity, []).get(l.identity)!).push(l);
-    const keys: string[] = [];
-    for (const g of groups.values()) for (let n = 1; n <= g.length + PROBE; n++) keys.push(dedupeKeyFor(g[0], n));
-    return keys;
-}
-export function resolveDuplicates<T extends KeyedLineInput & { dedupeKey: string; identity: string; occurrence: number }>(keyed: T[], existing: Set<string>, confirmed: boolean): { fresh: T[]; skipped: number; ambiguous: AmbiguousGroup[] } {
+/*
+| REM-056 (review correction): duplicate handling is COUNT-based, end to end. Identical rows are fungible, so the only facts that matter are HOW MANY identical rows are stored and
+| HOW MANY the file holds. WHICH occurrence numbers are stored does not matter: deleting a statement leaves gaps (only X#2 may remain, or only X#65), and a row must never be imported
+| because "its own" positional key happens to be absent. The stored count is read EXACTLY, from the stored rows' own fields (date, amount, reference, description) grouped by the same
+| identity the keys are built from, so it does not depend on probing hashes and has no search window. The decision then uses only the two counts:
+|   none stored ........... every row of the file is new (own keys 1..n, which are free);
+|   stored == in the file ... the whole group is a repeat, whichever numbers remain;
+|   anything else ......... ambiguous; refused unless confirmed, and when confirmed exactly (in file - stored) rows are imported under the FIRST FREE occurrence numbers (a number whose
+|                           key is not stored), so nothing is imported "by position" and the unique index on (account, dedupeKey) cannot be hit.
+*/
+type Keyed<T> = T & { dedupeKey: string; identity: string; occurrence: number };
+const groupByIdentity = <T extends { identity: string }>(lines: T[]): Map<string, T[]> => {
     const groups = new Map<string, T[]>();
-    for (const l of keyed) (groups.get(l.identity) ?? groups.set(l.identity, []).get(l.identity)!).push(l);
-    const ambiguous: AmbiguousGroup[] = [], fresh: T[] = [];
-    for (const g of groups.values()) {
-        let stored = 0;
-        for (let n = 1; n <= g.length + PROBE; n++) if (existing.has(dedupeKeyFor(g[0], n))) stored++;
-        if (stored > 0 && stored !== g.length) {
-            ambiguous.push({ date: g[0].date, amountKobo: g[0].amountKobo.toString(), reference: g[0].reference, description: g[0].description, inFile: g.length, alreadyStored: stored });
-            if (!confirmed) continue;
+    for (const l of lines) (groups.get(l.identity) ?? groups.set(l.identity, []).get(l.identity)!).push(l);
+    return groups;
+};
+
+/** A line that is already stored: its fields and the key it was stored under. */
+export interface StoredLine extends KeyedLineInput { dedupeKey: string }
+/** The same identity `withDedupeKeys` gives every identical line. */
+export const identityOf = (l: KeyedLineInput): string => sha(baseOf(l));
+/** The stored keys of every group of identical stored lines: its size is the stored count, whatever the occurrence numbers. */
+export function storedKeysByIdentity(stored: StoredLine[]): Map<string, Set<string>> {
+    const out = new Map<string, Set<string>>();
+    for (const l of stored) { const id = identityOf(l); (out.get(id) ?? out.set(id, new Set()).get(id)!).add(l.dedupeKey); }
+    return out;
+}
+/** The distinct dates of a file, which is all the importer needs to read back from the database. */
+export const datesOf = (keyed: { date: string }[]): string[] => [...new Set(keyed.map(l => l.date))].sort();
+
+/** Splits the lines of a new file into those to import and those already stored, by COUNT per group of identical lines (see above). */
+export function resolveDuplicates<T extends KeyedLineInput & { dedupeKey: string; identity: string; occurrence: number }>(keyed: T[], storedKeys: Map<string, Set<string>>, confirmed: boolean): { fresh: Keyed<T>[]; skipped: number; ambiguous: AmbiguousGroup[] } {
+    const ambiguous: AmbiguousGroup[] = [], chosen: { index: number; line: Keyed<T> }[] = [];
+    const indexOf = new Map(keyed.map((l, i) => [l, i]));
+    for (const g of groupByIdentity(keyed).values()) {
+        const taken = storedKeys.get(g[0].identity) ?? new Set<string>(), stored = taken.size;
+        if (stored === g.length) continue;                                                       // the same number of identical rows is already stored: a repeat, whichever numbers remain
+        if (stored === 0) { for (const l of g) chosen.push({ index: indexOf.get(l)!, line: l }); continue; }
+        ambiguous.push({ date: g[0].date, amountKobo: g[0].amountKobo.toString(), reference: g[0].reference, description: g[0].description, inFile: g.length, alreadyStored: stored });
+        if (!confirmed) continue;
+        const surplus = g.length - stored; if (surplus <= 0) continue;                           // the file holds fewer than are stored: nothing new
+        let n = 0;
+        for (const l of g.slice(g.length - surplus)) {                                           // exactly the surplus, under the first free numbers
+            let key: string; do key = dedupeKeyFor(l, ++n); while (taken.has(key));
+            chosen.push({ index: indexOf.get(l)!, line: { ...l, dedupeKey: key, occurrence: n } });
         }
-        for (const l of g) if (!existing.has(l.dedupeKey)) fresh.push(l);
     }
-    fresh.sort((a, b) => keyed.indexOf(a) - keyed.indexOf(b));
-    return { fresh, skipped: keyed.length - fresh.length, ambiguous };
+    chosen.sort((x, y) => x.index - y.index);
+    return { fresh: chosen.map(c => c.line), skipped: keyed.length - chosen.length, ambiguous };
 }
 
 /** One value for a whole file, so importing the very same file again is recognised at once. */

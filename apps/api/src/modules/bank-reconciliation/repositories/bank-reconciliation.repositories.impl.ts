@@ -37,11 +37,11 @@ const bankLineOf = (r: any): BankLineEntity => ({
 const BANK_LINE_COLUMNS = `l.id, l."statementId", l."ledgerAccountId", l."lineNumber", l."txnDate", l.description, l.reference, l."amountKobo", l."balanceKobo", l."matchGroupId"`;
 
 export class BankStatementRepositoryImpl extends Sql implements IBankStatementRepository {
-    async existingDedupeKeys(accountId: string, keys: string[]): Promise<Set<string>> {
-        if (keys.length === 0) return new Set();
-        const rows = await this.db.$queryRawUnsafe<{ dedupeKey: string }[]>(
-            `SELECT "dedupeKey" FROM "BankStatementLine" WHERE "ledgerAccountId" = $1 AND "dedupeKey" = ANY($2::text[])`, accountId, keys);
-        return new Set(rows.map(r => r.dedupeKey));
+    async storedLinesOnDays(accountId: string, days: string[]) {
+        if (days.length === 0) return [];
+        const rows = await this.db.$queryRawUnsafe<{ date: string; amountKobo: unknown; reference: string | null; description: string; dedupeKey: string }[]>(
+            `SELECT to_char("txnDate", 'YYYY-MM-DD') AS date, "amountKobo", reference, description, "dedupeKey" FROM "BankStatementLine" WHERE "ledgerAccountId" = $1 AND "txnDate" = ANY($2::date[])`, accountId, days);
+        return rows.map(r => ({ date: r.date, amountKobo: big(r.amountKobo), reference: r.reference, description: r.description, dedupeKey: r.dedupeKey }));
     }
 
     async findByFileHash(accountId: string, fileHash: string): Promise<BankStatementEntity | null> {
