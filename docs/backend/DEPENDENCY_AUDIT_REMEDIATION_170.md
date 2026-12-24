@@ -45,7 +45,7 @@ Local runs and GitHub Actions results are kept separate.
 
 **Previously verified documentation-only head:** `b8f206514dd674319bf82e21a41170c129cfc47e`. That commit changed this evidence document only; it did not change manifests, the lockfile, or application code. GitHub Actions pull-request run **#601** on that exact SHA completed with `api`, `web`, and `audit` all successful. The API job passed Prisma generation, disposable-database migrations, typecheck, connection-budget validation, and PostgreSQL-backed tests; the Web job passed tests, typecheck, lint, and build; the Audit job passed `npm audit --omit=dev --audit-level=high`. The detailed run #598 evidence above remains the CI evidence for the last code-changing head (`62f8694...`). The audit threshold does not imply zero vulnerabilities.
 
-**Latest documentation correction:** the current commit `a6e21ce409fe12e75c3ca58c11be2b1f29041ab4` updates this section to distinguish the code-changing head from the documentation-only verification head. CI for this latest commit must be confirmed separately before approval.
+**Documentation correction history:** follow-up documentation-only commits after `b8f2065` clarify that `62f8694` is the last code-changing head and that run #601 verifies the earlier documentation-only head. For approval, use the current PR head and its own GitHub Actions result; do not treat an earlier SHA's CI as verification of a later commit.
 
 ## Full-tree audit (`npm audit`, dev dependencies included)
 
