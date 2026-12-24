@@ -446,15 +446,16 @@ describe("limits are derived from the R0.5 connection budget", () => {
         assert.throws(() => resolveSweepSettings({ tenantConcurrency: 2, pageSize: 501, maxTenantPools: 16 }), /PAGE_SIZE/);
         assert.equal(maxSweepConcurrency(1), 1, "a one-pool process still gets one slot");
     });
-    it("the arithmetic in the design document is what the worker files declare: 19 jobs can run at once, 4 are the sweeps, 15 are not, and 13 of those 15 use the managed tenant pools (provisioning's 2 use their own plain pools)", () => {
+    it("the arithmetic in the design document is what the worker files declare: 20 jobs can run at once, 4 are the sweeps, 16 are not, and 13 of those 16 use the managed tenant pools (provisioning's 2 use their own plain pools, auth-welcome's 1 uses only the public database)", () => {
         const a = workerArithmetic();
-        assert.equal(a.totalAtOnce, 19, "5 notification + 2 provisioning + 12 others at 1");
+        assert.equal(a.totalAtOnce, 20, "5 notification + 2 provisioning + 1 public-only (auth-welcome) + 12 others at 1");
         assert.equal(a.sweepsAtOnce, 4, "automation, audit-outbox, ledger-integrity and invite-reconciliation, one job each");
-        assert.equal(a.nonSweepAtOnce, 15, "19 - 4");
+        assert.equal(a.nonSweepAtOnce, 16, "20 - 4");
         assert.equal(a.provisioningAtOnce, 2);
-        assert.equal(a.competingAtOnce, 13, "15 - 2: the most non-sweep jobs that can want a managed tenant pool at the same moment");
+        assert.equal(a.publicOnlyAtOnce, 1, "auth-welcome: public database only, no tenant pool, so it is NOT one of the competing jobs");
+        assert.equal(a.competingAtOnce, 13, "16 - 2 - 1: the most non-sweep jobs that can want a managed tenant pool at the same moment");
         assert.deepEqual(a.competing.map(e => e.concurrency).sort(), [1, 1, 1, 1, 1, 1, 1, 1, 5], "notification at 5 and eight queues at 1");
-        assert.ok(a.all.every(e => e.concurrency >= 1) && a.all.length === 14, "14 workers");
+        assert.ok(a.all.every(e => e.concurrency >= 1) && a.all.length === 15, "15 workers");
     });
     it("the sweeps add NO workers, queues or concurrency: the worker inventory in the manifest and the worker code are unchanged by R0.6", () => {
         const wk = (n: string) => readFileSync(join(process.cwd(), "src/infrastructure/jobs/workers", n), "utf8");

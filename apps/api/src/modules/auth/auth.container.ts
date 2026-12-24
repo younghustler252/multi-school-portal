@@ -1,4 +1,4 @@
-import { asClass }          from "awilix";
+import { asClass, asFunction } from "awilix";
 import type { AwilixContainer } from "awilix";
 
 import { UserMapper }                   from "./mappers/user.mapper";
@@ -16,6 +16,8 @@ import { InviteTenantAcceptanceService } from "./services/invite-tenant-acceptan
 import { InvitePublicFinalizationService } from "./services/invite-public-finalization.service";
 import { InviteSessionIssuanceService } from "./services/invite-session-issuance.service";
 import { InviteReconciliationService }     from "./services/invite-reconciliation.service";
+import { InviteWelcomeDispatchService, WelcomeQueuePort } from "./services/invite-welcome-dispatch.service";
+import { InviteWelcomeDeliveryService } from "./services/invite-welcome-delivery.service";
 import { AuthPolicyService }   from "./services/auth-policy.service";
 import { AuthAuditService }    from "./services/auth-audit.service";
 import { AuthMessageService }  from "./services/auth-message.service";
@@ -83,6 +85,13 @@ export const registerAuth = (container: AwilixContainer): void => {
         invitePublicFinalizationService: asClass(InvitePublicFinalizationService).scoped(),
         // R4.1.2D: P5 winner-only session issuance. Registered but not yet called by the accept endpoint.
         inviteSessionIssuanceService: asClass(InviteSessionIssuanceService).scoped(),
+        // R4.1.2E: P6 winner-only welcome email. The queue is imported on first use (like the notification queue), so building the container opens no Redis
+        // connection. Registered but not yet called by the accept endpoint.
+        welcomeQueue: asFunction((): WelcomeQueuePort => ({
+            add: async (name, data, opts) => (await import("../../infrastructure/jobs/queues/auth-welcome.queue")).authWelcomeQueue.add(name, data, opts),
+        })).singleton(),
+        inviteWelcomeDispatchService: asClass(InviteWelcomeDispatchService).scoped(),
+        inviteWelcomeDeliveryService: asClass(InviteWelcomeDeliveryService).scoped(),
 
         // R4.1.2F: scheduled recovery of abandoned acceptances (worker only). Has no session or mail dependency, on purpose.
         inviteReconciliationService: asClass(InviteReconciliationService).scoped(),
