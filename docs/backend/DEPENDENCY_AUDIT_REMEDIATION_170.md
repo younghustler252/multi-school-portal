@@ -12,7 +12,7 @@ Base: `feature/report-cards` @ `a05fcd9`. Command of record (CI Audit job): `npm
 | GHSA-c5cf-gf4q-92vj (moderate) | mongodb 7.8.0 | mongoose@9.12.3 -> mongodb ~7.8; flagged mongoose | mongodb >=7.9 (mongoose >=9.13) | declared but not imported on any executed API path (see Mongo exposure below); OIDC auth not configured |
 | GHSA-3924-r96c-gp9w (low) | minimatch 11.0.9 | swagger-jsdoc -> glob (override) -> minimatch | >=11.0.10 | build/docs tooling |
 
-## Changes (no force, no major upgrade)
+## Changes (no force; major transitive updates documented below)
 - `apps/api/package.json`: `axios ^1.18.1 -> ^1.21.0`, `mongoose ^9.12.3 -> ^9.13.0`.
 - `apps/web/package.json`: `axios ^1.18.1 -> ^1.21.0`.
 - Root `package.json` overrides: `glob.minimatch ">=11.0.1" -> ">=11.0.10"`; new `mysql2: "3.25.0"` (prisma pins 3.24.4 exactly); new `bullmq.semver: "^7.8.6"` (bullmq pins 7.8.5 exactly).
