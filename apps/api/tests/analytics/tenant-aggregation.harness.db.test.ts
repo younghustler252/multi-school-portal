@@ -104,4 +104,34 @@ describe("tenant aggregation evidence harness (smoke, tiny N)", { skip: dbTestsE
             assert.ok(await exists(admin, victim), "the colliding pre-existing schema was never touched");
         } finally { await dropOwnedBy(admin, runId); await admin.end(); }
     });
+
+    it("D15 extension on a tiny population: control/treatment, saturation, fault scenarios, JSON + summary, cleanup proof", async () => {
+        const { runHarness } = await import("../../scripts/tenant-aggregation-harness");
+        const out = await runHarness({
+            databaseUrl: testDatabaseUrl!, confirmDatabase: new URL(testDatabaseUrl!).pathname.slice(1), schools: 8, studentsPerSchool: 1, profile: "light", concurrency: 2, runs: 2, schoolTimeoutMs: 800, deadlineMs: 4_000,
+            load: { aggregationClients: 1, schoolClients: 2, durationMs: 800, warmupMs: 200, aggregationThinkMs: 50, schoolThinkMs: 20, activeSchools: 2, pairs: 1, saturationFactor: 2, saturationDurationMs: 600, faultSchools: 3 },
+        });
+        process.stdout.write(`S2_HARNESS_D15_CHECKS ${JSON.stringify(out.evaluation.checks)}\n`);
+        assert.notEqual(out.evaluation.verdict, "all_thresholds_met", "8 schools can never be a D15 pass");
+        assert.ok(out.evaluation.conditions.some(c => /target is 120/.test(c)));
+        assert.equal(out.semantics.invariantViolations, 0, JSON.stringify(out.semantics.examples));
+        assert.deepEqual(out.load!.phases.map(p => p.kind).sort(), ["control", "treatment"]);
+        const control = out.load!.phases.find(p => p.kind === "control")!, treatment = out.load!.phases.find(p => p.kind === "treatment")!;
+        assert.ok(control.schoolRequests.requests > 0 && treatment.schoolRequests.requests > 0);
+        assert.equal(control.aggregation.requests, 0, "the control arm makes no aggregation requests");
+        assert.ok(treatment.aggregation.requests > 0);
+        assert.notEqual(out.load!.errorRate.deltaPp, null);
+        const sc = (out.semantics as any).scenarios;
+        assert.deepEqual([sc.stuckTenant, sc.partialUnreadable, sc.allUnreadable503, sc.deadline], [true, true, true, true], JSON.stringify(sc.detail));
+        assert.match(String(out.environment.postgres.version), /PostgreSQL/);
+        assert.deepEqual(out.cleanup, { schoolsCreated: 8, schemasRemaining: 0 });
+        assert.match(out.summaryMarkdown, /## Verdict/);
+        assert.doesNotMatch(JSON.stringify(out) + out.summaryMarkdown, /harness_s2_|hid-|postgresql:\/\/|schoolos_ci/, "no schema name, school id or connection string in the evidence");
+        const admin = new Pool({ connectionString: testDatabaseUrl, max: 1 });
+        try {
+            assert.equal((await admin.query(`SELECT count(*)::int AS n FROM pg_namespace WHERE nspname LIKE $1`, [`harness_s2_${out.runId}_%`])).rows[0].n, 0);
+            assert.equal((await admin.query(`SELECT count(*)::int AS n FROM pg_locks l JOIN pg_class c ON c.oid = l.relation JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname LIKE $1`, [`harness_s2_${out.runId}_%`])).rows[0].n, 0);
+        } finally { await admin.end(); }
+        process.stdout.write(`S2_HARNESS_D15_SMOKE ${JSON.stringify({ verdict: out.evaluation.verdict, errorRate: out.load!.errorRate, scenarios: sc })}\n`);
+    });
 });

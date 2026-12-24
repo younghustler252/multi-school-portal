@@ -225,3 +225,25 @@ New files in `apps/api/tests/analytics/`:
 
 Updated: `platform-metrics.unit.test.ts`, `platform-capabilities.unit.test.ts`, `platform-capabilities.http.test.ts`, `wiring.test.ts`.
 
+
+## D15 measurement harness (R5.2 / Issue #178)
+
+The S2 evidence harness (`apps/api/scripts/tenant-aggregation-harness.ts`, npm script `harness:tenant-aggregation`) was extended in place; there is no second harness. Its disposable-database guard and cleanup guarantees are unchanged. The pure arithmetic lives in `apps/api/scripts/lib/harness-stats.ts` (no database; unit-tested in `tenant-aggregation.harness.stats.unit.test.ts`).
+
+What `--load` adds:
+
+| Need (Issue #178) | How the harness covers it |
+|---|---|
+| 120 synthetic schemas, documented row sizes | `--schools 120 --profile light\|medium\|heavy`. Profiles fill `Student` (padded `address`) and `AuditOutbox`; every other tenant table is empty. Profiles are planning assumptions, not customer data. Table bytes, table count and row counts are in the output. |
+| Concurrent load | Closed-loop school clients (one small read-only request on one school) plus closed-loop aggregation clients; explicit duration, warm-up and pool-sampling interval. |
+| Control vs treatment | Same database, seed, client counts and active schools. Control = school traffic only. Treatment = school traffic plus aggregation. Pairs alternate order. The error-rate increase is treatment minus control in percentage points, with a one-sided 95% upper bound. |
+| Latency | Aggregation p50/p95/p99/max over all treatment requests (503s included) and deadline violations (wall time above the configured deadline). |
+| Pool pressure | `capacityWaiters`, connections waiting/active and pool count sampled during the measured window: peak, steady state (second half), growth (last quarter peak above first quarter peak) and slope. |
+| Saturation and faults | Saturation phase (client counts multiplied). Stuck tenant (a held lock; read must end as `timeout`). Partial unreadability (a renamed table; `schema_error`). All schools unreadable (must be the 503 `TENANT_AGGREGATION_UNAVAILABLE`). Very short request deadline. Every response of every phase is checked for the coverage and null-total rules. |
+| Evidence | Raw JSON (`--out`), Markdown summary (`--summary-out`), PostgreSQL version and settings, runtime and hardware, pool env overrides, cleanup proof (a post-drop catalog query for this run id). No credentials, connection strings, schema names or school ids are written. |
+
+The `evaluation` block applies the owner thresholds without relaxing them: p95 <= 3 s, p99 <= 5 s, no request above the configured deadline, `capacityWaiters` zero at steady state and not growing, error-rate increase <= 0.1 pp versus control, and correct coverage/timeout semantics under saturation. Each is `met`, `failed`, `inconclusive` (sample too small: fewer than 20 requests for p95, 100 for p99, or an error-rate upper bound above 0.1 pp). The minimum-sample rule is applied before the limit comparison, so a percentile over too few requests is `inconclusive` even when its observed value is above the limit; the value stays visible in the `measured` text or `not_evaluated`. The verdict is `all_thresholds_met` only if every check is `met` and at least 120 schools were provisioned; otherwise `threshold_failed` or `not_proven`.
+
+Pool limits are the application's own settings (`DB_TENANT_POOL_MAX_TENANTS`, `DB_TENANT_POOL_CONNECTIONS`, ...); set them in the environment of the run. The harness records them and does not change defaults.
+
+Tests: `tenant-aggregation.harness.stats.unit.test.ts` (pure), and a tiny-N control/treatment/fault smoke case in `tenant-aggregation.harness.db.test.ts`. The 120-school run is not part of the normal test suite; it needs an approved disposable database (CI service `schoolos_test`) and several minutes.
