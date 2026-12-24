@@ -1,0 +1,60 @@
+name: diag-d15-120
+on:
+  push:
+    branches: [diag/d15-120-run]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: schoolos_ci
+          POSTGRES_PASSWORD: schoolos_ci
+          POSTGRES_DB: schoolos_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U schoolos_ci -d schoolos_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      TEST_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      PUBLIC_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      TENANT_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate -w apps/api
+      - run: npm run prisma:migrate:deploy:public -w apps/api
+      - name: 120-school D15 measurement (synthetic data, disposable CI database)
+        run: |
+          cd apps/api
+          npm run harness:tenant-aggregation -- --confirm-database schoolos_test --schools 120 --profile medium --load \
+            --concurrency 5 --runs 10 --school-timeout-ms 2000 --deadline-ms 5000 \
+            --aggregation-clients 2 --school-clients 20 --duration-s 60 --warmup-s 10 --pairs 2 \
+            --saturation-factor 4 --saturation-duration-s 30 --active-schools 6 \
+            --out /tmp/d15-raw.json --summary-out /tmp/d15-summary.md
+          echo "=====SUMMARY====="; cat /tmp/d15-summary.md
+          echo "=====RAW-JSON====="; node -e "const r=require('/tmp/d15-raw.json'); for (const p of r.load.phases) delete p.poolSamples; console.log(JSON.stringify(r))"
+          echo "=====END====="
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d15-120
+          path: /tmp/d15-*
+      - name: Leftover check (must print 0)
+        if: always()
+        run: psql "$TEST_DATABASE_URL" -tAc "select count(*) from pg_namespace where nspname like 'harness\_s2\_%'"
