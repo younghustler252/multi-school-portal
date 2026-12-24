@@ -142,7 +142,7 @@ export function checkUnavailableError(error: unknown): string[] {
     const v: string[] = [];
     if (!e || e.code !== "TENANT_AGGREGATION_UNAVAILABLE") v.push("error is not TENANT_AGGREGATION_UNAVAILABLE");
     const status = e && (e.statusCode ?? e.status);
-    if (e && status !== undefined && status !== 503) v.push("error status is not 503");
+    if (e && status !== 503) v.push("error status is not an explicit 503");           // a missing status is NOT accepted: the 503 is part of the contract
     if (e && typeof e.retryAfterSeconds !== "number") v.push("error carries no Retry-After");
     return v;
 }

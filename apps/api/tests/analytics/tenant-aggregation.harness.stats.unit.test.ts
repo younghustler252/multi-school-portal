@@ -72,6 +72,13 @@ describe("harness stats: coverage and 503 semantics", () => {
         assert.deepEqual(checkUnavailableError({ code: "TENANT_AGGREGATION_UNAVAILABLE", statusCode: 503, retryAfterSeconds: 5 }), []);
         assert.ok(checkUnavailableError(new Error("boom")).length > 0);
         assert.ok(checkUnavailableError({ code: "TENANT_AGGREGATION_UNAVAILABLE", statusCode: 500, retryAfterSeconds: 5 }).length > 0);
+        assert.deepEqual(checkUnavailableError({ code: "TENANT_AGGREGATION_UNAVAILABLE", status: 503, retryAfterSeconds: 5 }), [], "`status` is accepted as well as `statusCode`");
+    });
+    it("a missing HTTP status is rejected, even when the code and Retry-After are right", () => {
+        const v = checkUnavailableError({ code: "TENANT_AGGREGATION_UNAVAILABLE", retryAfterSeconds: 5 });
+        assert.ok(v.some(m => /503/.test(m)), JSON.stringify(v));
+        assert.ok(checkUnavailableError({ code: "TENANT_AGGREGATION_UNAVAILABLE", statusCode: undefined, status: null, retryAfterSeconds: 5 }).length > 0);
+        assert.ok(checkUnavailableError({ code: "TENANT_AGGREGATION_UNAVAILABLE", statusCode: "503", retryAfterSeconds: 5 }).length > 0, "a string is not an HTTP status");
     });
 });
 
