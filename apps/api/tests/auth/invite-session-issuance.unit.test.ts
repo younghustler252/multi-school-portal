@@ -81,8 +81,8 @@ describe("P5 stays inside its slice", () => {
         assert.equal([...src.matchAll(/this\.sessions\.issue\(/g)].length, 1);
         assert.doesNotMatch(src, /refreshToken\.create|refreshTokenRepository/);
     });
-    it("is dormant: no use case, controller or route references P5; the container registers it", () => {
-        assert.doesNotMatch(read("src/modules/auth/usecases/accept-invite.usecase.ts"), /session-issuance|inviteSessionIssuance/i);
+    it("is called by the accept use case (R4.1.2G); the container registers it", () => {
+        assert.match(read("src/modules/auth/usecases/accept-invite.usecase.ts"), /inviteSessionIssuanceService\.execute/);
         assert.match(read("src/modules/auth/auth.container.ts"), /inviteSessionIssuanceService:\s*asClass\(InviteSessionIssuanceService\)/);
     });
     it("P2, P3 and P4 never import the session service (they cannot mint sessions)", () => {

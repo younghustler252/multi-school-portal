@@ -56,8 +56,8 @@ describe("P3 stays inside its slice", () => {
         ["sessions / tokens (P5)", /RefreshToken|authSessionService|sign(Access|Refresh)|jwt/i], ["welcome mail (P6)", /sendEmail|authMessageService|mailService/],
         ["deleting users", /user\.delete|deleteById/], ["a public transaction", /prisma\.\$transaction/],
     ] as const) it(`does not touch ${what}`, () => assert.doesNotMatch(src, re));
-    it("is not wired to the accept endpoint (dormant): no use case imports it", () => {
+    it("is wired to the accept use case (R4.1.2G)", () => {
         const uc = readFileSync(new URL("../../src/modules/auth/usecases/accept-invite.usecase.ts", import.meta.url), "utf8");
-        assert.doesNotMatch(uc, /tenant-acceptance|inviteTenantAcceptance/i);
+        assert.match(uc, /inviteTenantAcceptanceService\.execute/);
     });
 });

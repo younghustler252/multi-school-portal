@@ -1,45 +1,44 @@
-import { IInviteRepository } from "../repositories/invite.repository";
 import { IUserRepository }   from "../repositories/user.repository";
 import { PasswordService }   from "../../../shared/services/password.service";
+import { AppError }          from "../../../shared/errors/domain.errors";
 import { UserMapper }        from "../mappers/user.mapper";
 import { InviteService }     from "../services/invite.service";
 import { MembershipService } from "../services/membership.service";
 import { AuthPolicyService } from "../services/auth-policy.service";
-import { AuthSessionService } from "../services/auth-session.service";
-import { LoginAttemptService } from "../services/login-attempt.service";
-import { AuthMessageService } from "../services/auth-message.service";
-import { AuthAuditService }  from "../services/auth-audit.service";
-import { UrlService }        from "../../../shared/services/url.service";
+import { InviteClaim, InviteClaimService } from "../services/invite-claim.service";
+import { InviteUserResolutionService, NewAccountInput } from "../services/invite-user-resolution.service";
+import { InviteTenantAcceptanceService }   from "../services/invite-tenant-acceptance.service";
+import { InvitePublicFinalizationService } from "../services/invite-public-finalization.service";
+import { InviteSessionIssuanceService }    from "../services/invite-session-issuance.service";
+import { InviteWelcomeDispatchService }    from "../services/invite-welcome-dispatch.service";
 import { authErrors }        from "../domain/auth.errors";
 import { AcceptInviteDtoType } from "../dtos/invite.dto";
 import { AuthenticatedResult, RequestMeta } from "../types/auth.types";
 
 interface Dependencies {
-    inviteRepository:    IInviteRepository;
-    userRepository:      IUserRepository;
-    passwordService:     PasswordService;
-    userMapper:          UserMapper;
-    inviteService:       InviteService;
-    membershipService:   MembershipService;
-    authPolicyService:   AuthPolicyService;
-    authSessionService:  AuthSessionService;
-    loginAttemptService: LoginAttemptService;
-    authMessageService:  AuthMessageService;
-    authAuditService:    AuthAuditService;
-    urlService:          UrlService;
+    userRepository:                  IUserRepository;
+    passwordService:                 PasswordService;
+    userMapper:                      UserMapper;
+    inviteService:                   InviteService;
+    membershipService:               MembershipService;
+    authPolicyService:               AuthPolicyService;
+    inviteClaimService:              InviteClaimService;
+    inviteUserResolutionService:     InviteUserResolutionService;
+    inviteTenantAcceptanceService:   InviteTenantAcceptanceService;
+    invitePublicFinalizationService: InvitePublicFinalizationService;
+    inviteSessionIssuanceService:    InviteSessionIssuanceService;
+    inviteWelcomeDispatchService:    InviteWelcomeDispatchService;
 }
 
 /*
 |--------------------------------------------------------------------------
-| ACCEPT INVITE
-| Works for NEW people (create the account) and EXISTING accounts (add a
-| membership after confirming their current password), so one login can hold
-| several schools and personas.
+| ACCEPT INVITE (R4.1.2G): orchestration only. Every rule lives in the step it calls (R4.1.1 design 6.3).
+|   P0 checks that need no state -> P1 claim -> P2 user + USER_READY -> P3 tenant -> P4 public -> P5 session -> P6 welcome
 |
-| Safe against double use: the invite is claimed atomically first. The steps span
-| two databases (public + tenant) so a failure after the claim compensates:
-| the claim is released and a freshly created user is removed.
-| Must run on the school's own host (tenant context active).
+| Nothing is compensated. P2 releases its own claim when it fails; after P2 the invite only rolls forward (the person retries
+| once the lease ends, or the reconciliation sweep completes it). A created user is never deleted.
+| Only the call P4 reports as the winner gets a session and dispatches the welcome mail.
+| Must run on the school's own host (tenant context active). No transaction is opened here.
 |--------------------------------------------------------------------------
 */
 export class AcceptInviteUseCase {
@@ -47,26 +46,21 @@ export class AcceptInviteUseCase {
 
     async execute(dto: AcceptInviteDtoType, hostSchoolId: string, meta: RequestMeta): Promise<AuthenticatedResult> {
         const d      = this.d;
+        // ── P0: read-only checks ──
         const invite = await d.inviteService.loadUsable(dto.token, hostSchoolId);
-
         const role = invite.roleId
             ? await d.membershipService.getRole(invite.roleId)
             : await d.membershipService.getDefaultRoleForPersona(invite.persona);
         if (!role) throw authErrors.badRequest("The role for this invitation no longer exists. Ask for a new invite");
 
-        const existing = await d.userRepository.findByEmail(invite.email);
+        const ip = meta.ip ?? "";
+        let newAccount: NewAccountInput | undefined;
+        let existing = undefined as Awaited<ReturnType<InviteUserResolutionService["proveExistingAccount"]>> | undefined;
 
-        // ── Existing account: prove ownership, never create a duplicate ──
-        if (existing) {
-            await d.loginAttemptService.assertNotBlocked(invite.email, meta.ip);
-            const full = await d.userRepository.findByEmailWithPassword(invite.email);
-            if (!full || !(await d.passwordService.compare(dto.password, full.passwordHash))) {
-                await d.loginAttemptService.recordFailure(invite.email, meta.ip);
-                throw authErrors.invalidCredentials();
-            }
-            await d.loginAttemptService.clear(invite.email, meta.ip);
-            if (!existing.isActive) throw authErrors.accountInactive();
-            if (await d.membershipService.findByUserPersona(existing.id, invite.persona)) throw authErrors.alreadyMember();
+        if (await d.userRepository.findByEmail(invite.email)) {
+            // Existing account: the password proves ownership. An email match alone never does.
+            existing = await d.inviteUserResolutionService.proveExistingAccount(invite.email, dto.password, ip);
+            if (!existing) throw authErrors.invalidCredentials();
         } else {
             // A staff member invited from an existing staff record can skip typing their name: it comes from that record
             if ((!dto.firstName || !dto.lastName) && invite.persona === "STAFF" && invite.personaEntityId) {
@@ -76,66 +70,52 @@ export class AcceptInviteUseCase {
             if (!dto.firstName || !dto.lastName) throw authErrors.badRequest("First name and last name are required");
             if (dto.password !== dto.confirmPassword) throw authErrors.badRequest("Passwords do not match");
             await d.authPolicyService.assertPasswordAllowed(dto.password, true);
+            // Hashed before the claim so that the slow step does not use up the lease.
+            newAccount = { passwordHash: await d.passwordService.hash(dto.password), firstName: dto.firstName, lastName: dto.lastName, phone: dto.phone };
         }
 
-        // ── Claim (single winner) ────────────────────────────────────────
-        if (!(await d.inviteRepository.claim(invite.id))) throw authErrors.inviteUsed();
+        // ── P1: claim ──
+        const claim = await d.inviteClaimService.claim(invite.id);
+        if (!claim) throw authErrors.acceptInProgress();
 
-        let createdUserId: string | null = null;
+        // ── P2: decide the user (skipped by P2 itself when an earlier attempt already recorded one) ──
+        const resolved = await d.inviteUserResolutionService.resolveUser({
+            claim, inviteEmail: invite.email, password: dto.password, ip, newAccount,
+            existing: existing ?? undefined,
+            beforeBind: async account => {
+                if (await d.membershipService.findByUserPersona(account.id, invite.persona)) throw authErrors.alreadyMember();
+            },
+        });
+        // The P1 handle predates P2. This is the same claim, now naming the recorded user; P3 and P4 re-check it in the database.
+        const ready = new InviteClaim(claim.inviteId, claim.claimToken, "USER_READY", claim.claimExpiresAt, claim.claimAttempts, resolved.userId);
+        const facts = { id: invite.id, schoolId: invite.schoolId, persona: invite.persona, personaEntityId: invite.personaEntityId ?? null };
+
+        // ── P3 (tenant transaction), then P4 (public transaction) ──
+        const receipt = await d.inviteTenantAcceptanceService.execute({
+            claim: ready, invite: { ...facts, sentById: invite.sentById }, role,
+            ...(resolved.resumed ? {} : { newAccount: Boolean(newAccount) }),
+            meta: { ip: meta.ip ?? undefined, userAgent: meta.userAgent ?? undefined },
+        });
+        const finalization = await d.invitePublicFinalizationService.execute({ claim: ready, invite: facts, receipt });
+
+        // The account is ready from here on: every failure means "sign in normally", never a rollback.
+        if (!finalization.completedByThisCall) throw authErrors.sessionAuthorityLost();
         try {
-            const user = existing ?? await d.userRepository.create({
-                email:           invite.email,
-                passwordHash:    await d.passwordService.hash(dto.password),
-                firstName:       dto.firstName,
-                lastName:        dto.lastName,
-                phone:           dto.phone,
-                isActive:        true,
-                isEmailVerified: true,                 // the invite reached this inbox
-                emailVerifiedAt: new Date(),
-            });
-            if (!existing) createdUserId = user.id;
-            else if (!existing.isEmailVerified) {
-                await d.userRepository.update(existing.id, { isEmailVerified: true, emailVerifiedAt: new Date() });
-            }
-
-            const entityId = await d.membershipService.linkPersonaEntity(
-                invite.persona, invite.personaEntityId, user.id, role.sourceTemplateKey,
-            );
-            const membership = await d.membershipService.createMembership({
-                userId: user.id, persona: invite.persona, personaEntityId: entityId,
-                roleId: role.id, assignedById: invite.sentById,
-            });
-            await d.membershipService.ensureUserSchool(user.id, invite.schoolId);
-
-            const tokens = await d.authSessionService.issue({
-                userId: user.id, schoolId: invite.schoolId, membershipId: membership.id,
-                mustChangePassword: user.mustChangePassword, ip: meta.ip, userAgent: meta.userAgent,
-            });
-
-            const school = await d.inviteService.getSchool(invite.schoolId);
-            d.authMessageService.sendEmailSafely("auth.welcome", user.email, {
-                "recipient.firstName": user.firstName ?? dto.firstName,
-                "school.name":         school.name,
-                "school.url":          d.urlService.schoolUrl(school),
-            });
-
-            await d.authAuditService.record({
-                action: "auth.invite_accepted", userId: user.id, schoolId: invite.schoolId,
-                actorMembershipId: membership.id, entity: "Invite", entityId: invite.id,
-                ip: meta.ip, userAgent: meta.userAgent,
-                metadata: { persona: invite.persona, newAccount: !existing },
-            });
-
+            const tokens = await d.inviteSessionIssuanceService.execute({ finalization, meta: { ip, userAgent: meta.userAgent ?? null } });
+            const user = await d.userRepository.findById(finalization.userId);
+            if (!user) throw authErrors.acceptStateInconsistent();
             return {
                 status:  "AUTHENTICATED",
                 user:    d.userMapper.toResponse(user),
-                session: { kind: "school", schoolId: invite.schoolId, membershipId: membership.id, persona: invite.persona },
+                session: { kind: "school", schoolId: invite.schoolId, membershipId: finalization.membershipId, persona: invite.persona },
                 tokens,
             };
         } catch (err) {
-            await d.inviteRepository.unclaim(invite.id).catch(() => undefined);
-            if (createdUserId) await d.userRepository.deleteById(createdUserId).catch(() => undefined);
-            throw err;
+            console.error(`[invite-accept] completed without a session (invite ${invite.id}): ${err instanceof AppError ? err.code : "UNEXPECTED"}`);
+            throw authErrors.sessionAuthorityLost();
+        } finally {
+            // P6: winner only, after P4 committed. It never throws.
+            await d.inviteWelcomeDispatchService.dispatch(finalization);
         }
     }
 }

@@ -250,7 +250,7 @@ describe("R4.1.2E P6 worker side: payload validation happens before any database
     });
 });
 
-describe("R4.1.2E P6 boundaries (static): dormant, no schema change, authority stays private, P1 to P5 untouched", () => {
+describe("R4.1.2E P6 boundaries (static): no schema change, authority stays private, P1 to P5 untouched", () => {
     const files = walk(SRC);
     it("finalization-authority is imported only by P4, P5 and the P6 dispatcher: no sweep, controller, use case or worker can reach winner authority", () => {
         const importers = files.filter(f => /from\s+["'][^"']*finalization-authority["']/.test(strip(readFileSync(f, "utf8")))).map(f => relative(SRC, f).replace(/\\/g, "/")).sort();
@@ -260,7 +260,7 @@ describe("R4.1.2E P6 boundaries (static): dormant, no schema change, authority s
             "modules/auth/services/invite-welcome-dispatch.service.ts",
         ]);
     });
-    it("only the container, the queue file and the worker side reference the P6 services; the endpoint, controller, use cases, routes and sweep do not", () => {
+    it("only the container, the queue file, the worker side and the accept use case reference P6; controller, routes and sweep do not", () => {
         const users = files.filter(f => /invite-welcome|InviteWelcome|auth-welcome|authWelcome|inviteWelcome/.test(strip(readFileSync(f, "utf8")))).map(f => relative(SRC, f).replace(/\\/g, "/")).sort();
         assert.deepEqual(users, [
             "infrastructure/jobs/index.ts",
@@ -271,11 +271,12 @@ describe("R4.1.2E P6 boundaries (static): dormant, no schema change, authority s
             "modules/auth/domain/invite-welcome.constants.ts",
             "modules/auth/services/invite-welcome-delivery.service.ts",
             "modules/auth/services/invite-welcome-dispatch.service.ts",
+            "modules/auth/usecases/accept-invite.usecase.ts",
         ]);
-        for (const dormant of ["modules/auth/usecases/accept-invite.usecase.ts", "modules/auth/controllers/auth.controller.ts", "modules/auth/routes/auth.routes.ts"])
+        for (const dormant of ["modules/auth/controllers/auth.controller.ts", "modules/auth/routes/auth.routes.ts"])
             assert.doesNotMatch(read(dormant), /welcome-dispatch|InviteWelcome|inviteWelcome/i, `${dormant} must stay unwired`);
     });
-    it("P1 to P5 sources do not import or mention the P6 modules (P6 is called by the future endpoint orchestrator, never from inside P1 to P5)", () => {
+    it("P1 to P5 sources do not import or mention the P6 modules (P6 is called by the endpoint orchestrator, never from inside P1 to P5)", () => {
         for (const p of ["invite-claim.service.ts", "invite-user-resolution.service.ts", "invite-tenant-acceptance.service.ts", "invite-public-finalization.service.ts", "invite-session-issuance.service.ts", "finalization-authority.ts"])
             assert.doesNotMatch(strip(read(`modules/auth/services/${p}`)), /welcome/i, p);
     });
