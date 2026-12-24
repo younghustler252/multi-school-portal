@@ -35,13 +35,15 @@ The dormant module read `DB_URI` and called `mongoose.connect`, but it was not w
 
 The removal is intentionally limited to the unused Mongoose/MongoDB path. No MongoDB server, authentication/OIDC, replica-set, or data-operation support is claimed or retained. Any future request to reintroduce MongoDB must be treated as a separately scoped architecture decision and reviewed implementation.
 
-## Evidence for the current head (62f8694a1236de9c0081165f93806aa7635412ff)
+## Evidence for the last code-changing head (62f8694a1236de9c0081165f93806aa7635412ff)
 
 Local runs and GitHub Actions results are kept separate.
 
 **CI (GitHub Actions, PR #176, pull_request run #598 on SHA `62f8694a1236de9c0081165f93806aa7635412ff`):** jobs `api`, `web` and `audit` all concluded `success`. The audit job runs `npm ci` then `npm audit --omit=dev --audit-level=high`; its log reports **5 moderate severity vulnerabilities** (instances), all from the single `cron-parser` advisory GHSA-r9w7-75q6-r884 (`cron-parser` -> `bullmq` -> `@bull-board/api`, `/express`, `/ui`), **0 high**, and the command exits successfully. This is not "zero vulnerabilities" and not a clean full dependency tree (see next section). Earlier run #595 (head `22d6422`, before the MongoDB removal) was also green and is not evidence for this head. Runs #596 and #597 were superseded (cancelled) by newer pushes.
 
 **Local (not CI):** at the head before removal the local production audit reported 0 high / 5 moderate with the MongoDB advisory among them; the CI result above for the current head is the authoritative post-removal count.
+
+**Current PR head (documentation-only):** `b8f206514dd674319bf82e21a41170c129cfc47e`. This commit changes this evidence document only; it does not change manifests, the lockfile, or application code. GitHub Actions pull-request run **#601** on this exact SHA completed with all three jobs successful: `api`, `web`, and `audit`. The API job passed Prisma generation, disposable-database migrations, typecheck, connection-budget validation, and PostgreSQL-backed tests; the Web job passed tests, typecheck, lint, and build; the Audit job passed `npm audit --omit=dev --audit-level=high`. The detailed run #598 evidence above remains the CI evidence for the last code-changing head (`62f8694...`); run #601 verifies the documentation-only head. The audit threshold still does not imply zero vulnerabilities.
 
 ## Full-tree audit (`npm audit`, dev dependencies included)
 
