@@ -89,7 +89,7 @@ describe("cron-parser exposure boundary (BullMQ 5 / cron-parser 4.9.0)", () => {
         const offenders: string[] = [];
         for (const f of FILES) {
             const src = code(f);
-            if (!/from\s*["']bullmq["']/.test(src)) continue;
+            if (!/from\s*["']bullmq["']|\bcreateQueue\s*\(/.test(src)) continue;      // producers build queues with createQueue()
             for (const m of src.matchAll(/\.(add|addBulk)\s*\(/g)) {
                 if (/\b(repeat|pattern|cron|every)\s*:/.test(callArgs(src, m.index! + m[0].length - 1))) offenders.push(`${rel(f)}: ${m[1]} sets a schedule option`);
             }
