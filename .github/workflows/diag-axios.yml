@@ -1,14 +1,14 @@
 name: diag-axios-evidence
 on:
   push:
-    branches: ["diag/axios-evidence"]
+    branches: ["diag/axios-evidence-2"]
 jobs:
   evidence:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        ref: ["2d0dc594acc58f55bbbf13f603a29e971b5b7078", "9bde12d9161741b44fbd766760d66285489ceddb"]
+        ref: ["2d0dc594acc58f55bbbf13f603a29e971b5b7078", "01107ad503bd525739e4b91860b44285fdfe7e23"]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -20,6 +20,8 @@ jobs:
       - run: node --version && npm --version && git rev-parse HEAD
       - run: npm ci
       - run: npm ls axios --all || true
+      - run: npm ls proxy-from-env --all || true
+      - run: npm ci --dry-run && npm ls --all --omit=dev > /dev/null; echo "LSEXIT=$?"
       - run: npm audit --omit=dev --json > audit.json || true
       - run: cat audit.json
       - run: npm audit --omit=dev --audit-level=high; echo "EXIT=$?"
