@@ -200,6 +200,49 @@ describe("bank reconciliation over HTTP on PostgreSQL (REM-058)", { skip: dbTest
         });
     });
 
+    describe("REM-054 (review correction): the LATEST applicable statement decides, never an older header", () => {
+        const stmt = async (a: string) => (await r.sql(`SELECT to_char("startDate", 'YYYY-MM-DD') AS s, to_char("endDate", 'YYYY-MM-DD') AS e, "lineCount" AS n FROM "BankStatement" WHERE "ledgerAccountId" = $1 ORDER BY "importedAt" DESC, id DESC`, a)) as { s: string; e: string; n: number }[];
+
+        it("two statements end on the same day and the later-imported one has NO closing balance: the older header is not used, the summary needs a typed balance, and the sign-off asks for it", async () => {
+            const a = await r.newAccount(), pid = await r.period(3), b = await r.book(a, d(3, 9), 70_000n, "In");
+            r.ok(await r.importLines(a, [{ date: d(3, 9), description: "In", amountKobo: 70000 }], { extra: { closingBalanceKobo: 70000 } }));
+            assert.equal(r.j(r.ok(await r.summary(a, pid))).statementBalanceSource, "statement_closing", "before the newer upload the header is the evidence");
+            r.ok(await r.importLines(a, [{ date: d(3, 9), description: "Second same-day row", amountKobo: 500 }]));        // same end date, imported later, no closing balance
+            const s = r.j(r.ok(await r.summary(a, pid))); assert.deepEqual([s.needsStatementBalance, s.statementBalanceSource, s.statementBalanceKobo], [true, null, null]);
+            const [line] = (await r.bankLines(a)).filter((l: any) => l.description === "In"); r.ok(await r.match(a, [line.id], [b.lineId]));
+            const second = (await r.bankLines(a, "unmatched"))[0]; r.ok(await r.req("POST", `/bank-lines/${second.id}/entry`, r.P.admin, { counterAccountId: r.w.accounts.generalLiability, description: "Second row" }));
+            const asked = await r.complete(a, pid); assert.deepEqual([asked.status, r.code(asked)], [400, "STATEMENT_BALANCE_REQUIRED"], "the stale 70000 header must not be used");
+            assert.equal((await r.reconciliations(a)).length, 0);
+            const done = r.j(r.ok(await r.complete(a, pid, { statementBalanceKobo: 70500 })));
+            const audit = await r.prisma.auditLog.findMany({ where: { action: "finance.bank_reconciliation.completed", entityId: done.id } }); assert.equal((audit[0].newValue as any).balanceSource, "typed");
+        });
+
+        it("a later same-day statement that DOES carry a closing balance still wins (the documented tie rule), and an earlier-imported header-less one never overrides a later header", async () => {
+            const a = await r.newAccount(), pid = await r.period(3);
+            r.ok(await r.importLines(a, [{ date: d(3, 9), description: "A", amountKobo: 1000 }]));                                                   // no closing
+            r.ok(await r.importLines(a, [{ date: d(3, 9), description: "B", amountKobo: 1000 }], { extra: { closingBalanceKobo: 2000 } }));           // later, with closing
+            const s = r.j(r.ok(await r.summary(a, pid))); assert.deepEqual([s.statementBalanceSource, s.statementBalanceKobo], ["statement_closing", 2000]);
+        });
+
+        it("an overlapping newer upload whose last rows are already stored: its period ends where its LAST ROW is (rows already present count), so the older header is not authoritative and a typed balance is required", async () => {
+            const a = await r.newAccount(), pid = await r.period(3);
+            r.ok(await r.importLines(a, [{ date: d(3, 5), description: "Early", amountKobo: 1000 }, { date: d(3, 28), description: "Late", amountKobo: 2000 }], { extra: { closingBalanceKobo: 3000 } }));
+            assert.equal(r.j(r.ok(await r.summary(a, pid))).statementBalanceSource, "statement_closing");
+            // a re-export (no closing balance) that repeats both rows and adds one the first file lacked
+            const re = r.j(r.ok(await r.importLines(a, [{ date: d(3, 5), description: "Early", amountKobo: 1000 }, { date: d(3, 15), description: "Backfilled", amountKobo: 500 }, { date: d(3, 28), description: "Late", amountKobo: 2000 }])));
+            assert.deepEqual([re.imported, re.skippedDuplicates], [1, 2]);
+            const [latest] = await stmt(a); assert.deepEqual([latest.e, latest.n], [d(3, 28), 1], "end date follows the file (its last row, already stored), line count is only what was new");
+            const s = r.j(r.ok(await r.summary(a, pid))); assert.deepEqual([s.needsStatementBalance, s.statementBalanceSource], [true, null]);
+        });
+
+        it("control: an overlapping newer upload that stops EARLIER than the header's statement leaves that header authoritative (it is still the latest word at the month end)", async () => {
+            const a = await r.newAccount(), pid = await r.period(3);
+            r.ok(await r.importLines(a, [{ date: d(3, 5), description: "Early", amountKobo: 1000 }, { date: d(3, 28), description: "Late", amountKobo: 2000 }], { extra: { closingBalanceKobo: 3000 } }));
+            r.ok(await r.importLines(a, [{ date: d(3, 5), description: "Early", amountKobo: 1000 }, { date: d(3, 10), description: "Mid", amountKobo: 700 }]));
+            const s = r.j(r.ok(await r.summary(a, pid))); assert.deepEqual([s.statementBalanceSource, s.statementBalanceKobo], ["statement_closing", 3000]);
+        });
+    });
+
     describe("REM-055: malformed transactions are never silently discarded", () => {
         it("a transaction with an unreadable date and 'balance'/'total' in its narration is reported (422, with its row) unless the person confirms; genuine summary rows are still ignored", async () => {
             const a = await r.newAccount();

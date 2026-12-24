@@ -657,7 +657,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Resolve the closing balance from the latest applicable statement header when no line running balance exists, with deterministic overlap/statement-period rules. Avoid asking the caller to retype a value already stored.
 - **Owner/workstream:** Bank Reconciliation developer
 - **Acceptance criteria:** Importing lines without running balances plus a closingBalanceKobo makes summary/completion use that exact stored value.
-- **Resolution (R3.2 Part 2, Issue #151):** the stored closing balance is now a deterministic source (latest statement up to month end, tie to the latest import), reported as `statement_closing` and audited.
+- **Resolution (R3.2 Part 2, Issue #151):** the stored closing balance is now a deterministic source: the latest applicable statement is selected first (tie to the latest import) and its closing balance is used only if present, never an older statement's header; a statement's period ends where its uploaded file ends. Reported as `statement_closing` and audited.
 
 ### REM-055 — CSV parser can silently skip malformed transactions whose narration contains summary keywords
 

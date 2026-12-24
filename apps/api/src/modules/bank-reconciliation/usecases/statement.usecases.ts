@@ -71,7 +71,7 @@ export class ImportStatementUseCase {
                 await lockAccountAndCheck(d.reconciliationRepository, account.id, fresh.map(l => l.date));
                 await d.bankStatementRepository.insert({
                 id, ledgerAccountId: account.id, fileName: dto.fileName ?? null, fileHash,
-                startDate: fresh[0].date, endDate: fresh[fresh.length - 1].date,
+                startDate: fresh[0].date, endDate: keyed.reduce((m, l) => (l.date > m ? l.date : m), fresh[0].date),     // REM-054: the period end is where the FILE ends, rows already stored included, so an older header cannot stay authoritative past a newer upload
                 openingBalanceKobo: opening, closingBalanceKobo, lineCount: fresh.length, importedById: actorUserId,
             }, fresh.map(l => ({
                 id: randomUUID(), lineNumber: l.row, date: l.date, description: l.description, reference: l.reference,

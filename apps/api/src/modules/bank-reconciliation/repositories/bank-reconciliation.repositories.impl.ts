@@ -127,12 +127,14 @@ export class BankStatementRepositoryImpl extends Sql implements IBankStatementRe
     }
 
     async closingBalanceAsOf(accountId: string, asOf: string) {
+        // The LATEST applicable statement is chosen first (it ends on the latest bank line dated on or before asOf; the most recently imported wins a tie), and only THEN is its closing
+        // balance looked at. A newer statement without a closing balance therefore means "no header evidence", never "fall back to an older statement's header".
         const [r] = await this.db.$queryRawUnsafe<any[]>(
             `SELECT s.id, s."endDate", s."closingBalanceKobo" FROM "BankStatement" s
-              WHERE s."ledgerAccountId" = $1 AND s."closingBalanceKobo" IS NOT NULL AND s."endDate" <= $2::date
+              WHERE s."ledgerAccountId" = $1 AND s."endDate" <= $2::date
                 AND s."endDate" = (SELECT MAX(l."txnDate") FROM "BankStatementLine" l WHERE l."ledgerAccountId" = $1 AND l."txnDate" <= $2::date)
               ORDER BY s."importedAt" DESC, s.id DESC LIMIT 1`, accountId, asOf);
-        return r ? { statementId: r.id as string, endDate: day(r.endDate), balanceKobo: big(r.closingBalanceKobo) } : null;
+        return r && r.closingBalanceKobo !== null ? { statementId: r.id as string, endDate: day(r.endDate), balanceKobo: big(r.closingBalanceKobo) } : null;
     }
 
     async balancesUpTo(accountId: string, toDay: string): Promise<{ date: string; balanceKobo: bigint | null }[]> {
