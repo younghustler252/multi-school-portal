@@ -4,7 +4,9 @@ Status: **implemented; review corrections applied (PR #112, third pass: the two 
 
 Nothing here claims load readiness. Sections 6 and 8 say exactly what will be measured and what has been.
 
-## 1. Current state (verified on `refactor/modules` @ cb57f30)
+## 1. R0.6 baseline state (verified on `refactor/modules` @ cb57f30)
+
+This section records the three all-school sweeps and worker inventory measured for the R0.6 baseline. It is historical baseline context, not a description of the post-R4.1.2F worker inventory.
 
 The source finding (PR #98) is **confirmed by reading the code**, not by load testing.
 
@@ -26,11 +28,11 @@ Current metrics: one `console.log`/Sentry message at the end with counts; no per
 
 1. **R0.5 already bounds database connections**: at most `maxTenantPools = 16` pools x 5 connections per worker process (manifest: worker `processBudget` 104). Fan-out cannot exceed that; excess work waits in the pool manager's FIFO and fails with the retryable `TENANT_POOL_CAPACITY` after 5 s. So the question for R0.6 is **fairness and starvation**, not connection safety: how many pools may the three sweeps hold at once so the other tenant jobs are not squeezed out.
 
-   **Update (R4.1.2F):** the invitation reconciliation worker (concurrency 1) shares the sweep gate, so the current figures are 19 jobs, 4 sweeps, 15 non-sweeps, 13 of them on managed tenant pools. The R0.6 text and measurements below describe the three all-school sweeps.
+   **Post-R4.1.2F inventory:** the dedicated invitation-reconciliation queue and worker add one sweep job at concurrency 1. The current worker inventory is **19 jobs: 4 sweeps and 15 non-sweep jobs**; of the 15 non-sweep jobs, **13 can request managed tenant pools** (notification 5 + eight other queues at 1), while provisioning's 2 jobs use their own plain pools through R0.5 `extraConnections`.
 
-   **The worker can run 18 jobs at once**: notification 5, provisioning 2, and eleven queues at 1 (5 + 2 + 11). **Three of those eleven are the sweeps themselves**, so **15 are not sweeps**. Provisioning's 2 build schemas through their own plain pools (R0.5 `extraConnections`), outside the managed tenant pools, so at most **13 non-sweep jobs** (notification 5 + eight queues at 1) can want a managed tenant pool at the same moment. This is the number the fairness question is about (an earlier draft said 15 in section 4 and 18 here: 18 counts every job, 15 every non-sweep job, 13 the non-sweep jobs that use managed pools). `school-sweep.test.ts` ("the arithmetic in the design document ...") reads these numbers from the worker files, so they cannot drift from the code.
+   **Historical R0.6 inventory (the snapshot measured for this design):** the worker could run 18 jobs at once: notification 5, provisioning 2, and eleven queues at 1 (5 + 2 + 11). Three of those eleven were the three all-school sweeps, leaving 15 non-sweep jobs. Of those 15, 13 could request managed tenant pools; provisioning's 2 jobs used their own plain pools. These **18 / 3 / 15 / 13** figures and the eleven-queue inventory describe only the R0.6 snapshot. The R0.6 pool-pressure, fairness and concurrency calculations below remain scoped to those **three all-school sweeps**; the separate R4.1.2F invite-reconciliation recovery sweep was not part of those measurements. `school-sweep.test.ts` ("the arithmetic in the design document ...") reads the applicable inventory from the worker files, so the code-derived checks remain aligned with the implementation.
 2. **Each unit of per-school work is already replay-safe** (section 3), except the ledger audit entry, which needs a deterministic id.
-3. **No sweep enqueues per-school jobs today**, and the roadmap forbids more workers, higher concurrency, or a new queue system without evidence.
+3. **The three R0.6 all-school sweeps do not enqueue per-school jobs.** The R0.6 design did not add queues or workers for those sweeps. The separately approved R4.1.2F invitation-reconciliation recovery process adds its own dedicated queue and worker; that later addition does not alter the historical R0.6 measurements.
 
 ## 3. Recovery model (why no checkpoint table or migration)
 
@@ -91,7 +93,7 @@ scheduler tick (unchanged cadence)  ->  one BullMQ job = one sweep OCCURRENCE (j
 
 ## 5. Out of scope (stated so the PR stays focused)
 
-No new queues or workers, no change to any concurrency, pool size, cadence, retry policy (`attempts`) or business rule (giving automation or audit-outbox a retry is a possible follow-up needing its own approval), no migration, no checkpoint table, no change to the other sweeps listed in section 1.
+For the R0.6 implementation, no new queues or workers were added for the three all-school sweeps, and no change was made to their concurrency, pool size, cadence, retry policy (`attempts`) or business rules (giving automation or audit-outbox a retry is a possible follow-up needing its own approval). This is a historical R0.6 scope statement, not a current claim that the repository has no later queue/worker additions: R4.1.2F separately adds the dedicated invite-reconciliation queue and worker. R0.6 added no migration or checkpoint table and did not change the other sweeps listed in section 1.
 
 ## 6. Acceptance criteria and evidence
 
@@ -109,7 +111,7 @@ Run: `cd apps/api && TEST_DATABASE_URL=postgresql://.../<name containing "test">
 | tenant isolation | db: the sweeps read only their own schema (audit-outbox rows stay with their school), and 30 concurrent school runs always see their own `current_schema()` with no context left behind |
 | backpressure, including the documented fallback | unit, `school-sweep.test.ts` suite "backpressure fallback: one school at a time while the pressure lasts" (7 tests) and the `SweepGate` fallback test. **Pressure kept active beyond the timeout: peak concurrent schools is 1 with a gate of 4** and every school still completes; the waiting is bounded (no second wait per school); full capacity returns when the pressure ends (schools started during it ran alone, schools after it ran up to K); the gate is shared (two sweeps together run at most 1 while one holds the fallback); released after an unexpected error and after a shutdown interrupt; no fallback when the pressure clears inside the wait. Mutation checks: never entering the fallback fails 5 tests, not releasing it fails 4. **Limit of this evidence:** the fallback is driven by a controllable pressure probe. No real PostgreSQL run in this PR built a sustained pool squeeze (the sweeps reported 0 fallbacks in every run in section 8), so it is not shown end to end against a genuinely squeezed pool |
 | **other jobs are not starved (re-review point 2)** | `tests/infrastructure/school-sweep.competing.db.test.ts` (2 tests, real PostgreSQL 16 + Redis 7, the worker manifest's 16 tenant pools x 5 connections, K = 4): the 13 non-sweep jobs that can want a managed pool run concurrently with all three real sweep processors overlapping, then with K sweep schools stuck for 6 s. Every job finishes in its own tenant, no capacity or acquisition timeout, no job waits as long as the 5 s give-up time, sweeps stay at <= K, pools and connections stay inside R0.5. Measured in section 8.2. Scope and limits there |
-| config tied to the budget | unit: manifest-derived K and page-size checks; the 18 / 3 / 15 / 13 worker arithmetic read from the worker files; `npm run check:db-budget` unchanged and passing |
+| config tied to the budget | unit: manifest-derived K and page-size checks; the R0.6 historical 18 / 3 / 15 / 13 worker arithmetic and the current 19 / 4 / 15 inventory read from the worker files; `npm run check:db-budget` unchanged and passing |
 
 ## 7. Load test
 
