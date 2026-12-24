@@ -15,6 +15,7 @@ import { InviteUserResolutionService } from "./services/invite-user-resolution.s
 import { InviteTenantAcceptanceService } from "./services/invite-tenant-acceptance.service";
 import { InvitePublicFinalizationService } from "./services/invite-public-finalization.service";
 import { InviteSessionIssuanceService } from "./services/invite-session-issuance.service";
+import { InviteReconciliationService }     from "./services/invite-reconciliation.service";
 import { AuthPolicyService }   from "./services/auth-policy.service";
 import { AuthAuditService }    from "./services/auth-audit.service";
 import { AuthMessageService }  from "./services/auth-message.service";
@@ -82,6 +83,9 @@ export const registerAuth = (container: AwilixContainer): void => {
         invitePublicFinalizationService: asClass(InvitePublicFinalizationService).scoped(),
         // R4.1.2D: P5 winner-only session issuance. Registered but not yet called by the accept endpoint.
         inviteSessionIssuanceService: asClass(InviteSessionIssuanceService).scoped(),
+
+        // R4.1.2F: scheduled recovery of abandoned acceptances (worker only). Has no session or mail dependency, on purpose.
+        inviteReconciliationService: asClass(InviteReconciliationService).scoped(),
 
         // Use cases
         registerUseCase:       asClass(RegisterUseCase).scoped(),

@@ -14,5 +14,6 @@ export const initWorkers = (): void => {
     require("./workers/class-pdf.worker")
     require("./workers/audit-outbox.worker")
     require("./workers/webhook-retry.worker")
+    require("./workers/invite-reconciliation.worker")
     console.log("✅ Background workers created");
 };

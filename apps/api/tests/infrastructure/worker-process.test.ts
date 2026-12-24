@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
 import { join } from "node:path";
 import { Redis } from "ioredis";
+import { createIsolatedDatabase } from "../helpers/isolated-database";
 
 const HOST = process.env.REDIS_HOST ?? "localhost";
 const PORT = process.env.REDIS_PORT ?? "6379";
@@ -14,6 +15,10 @@ const ROOT = process.cwd();                                    // npm test runs 
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 let redis: Redis; let redisUp = false;
+// The real worker runs real recurring jobs, some of which change whole tables. It gets its own database so it cannot alter other suites' rows.
+let ownDb: { url: string; drop: () => Promise<void> } | null = null;
+before(async () => { if (process.env.TEST_DATABASE_URL) ownDb = await createIsolatedDatabase(process.env.TEST_DATABASE_URL, "worker_process_test"); });
+after(async () => { await ownDb?.drop(); });
 before(async () => {
     redis = new Redis({ host: HOST, port: Number(PORT), maxRetriesPerRequest: null, lazyConnect: true, retryStrategy: () => null });
     redis.on("error", () => {});
@@ -26,7 +31,7 @@ interface Run { child: ChildProcess; out: () => string; exited: Promise<{ code: 
 function run(env: Record<string, string> = {}, preload: string[] = []): Run {
     let out = "";
     const child = spawn(process.execPath, ["--import", "tsx", "--import", "./tests/setup/env.ts", ...preload.flatMap(p => ["--require", p]), "src/worker.ts"], {
-        cwd: ROOT, env: { ...process.env, REDIS_HOST: HOST, REDIS_PORT: PORT, ...env }, stdio: ["ignore", "pipe", "pipe"],
+        cwd: ROOT, env: { ...process.env, ...(ownDb ? { TEST_DATABASE_URL: ownDb.url, DATABASE_URL: ownDb.url, PUBLIC_DATABASE_URL: ownDb.url, TENANT_DATABASE_URL: ownDb.url } : {}), REDIS_HOST: HOST, REDIS_PORT: PORT, ...env }, stdio: ["ignore", "pipe", "pipe"],
     });
     child.stdout!.on("data", d => { out += d; }); child.stderr!.on("data", d => { out += d; });
     const startedAt = Date.now();

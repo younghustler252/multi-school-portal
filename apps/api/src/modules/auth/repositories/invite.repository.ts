@@ -12,6 +12,13 @@ export interface InviteClaimRow {
     acceptedUserId: string | null;
 }
 
+/** A sweep candidate. `claimToken` is the observed fence: a server-side secret that must never be logged or queued. */
+export interface AbandonedInvite {
+    id:         string;
+    schoolId:   string;
+    claimToken: string;
+}
+
 export interface IInviteRepository {
     create(data: Prisma.InviteUncheckedCreateInput): Promise<InviteEntity>;
     findByTokenHash(hash: string): Promise<InviteEntity | null>;
@@ -54,6 +61,19 @@ export interface IInviteRepository {
      * changes nothing else (the phase, user and lease stay), so it can never release or reset a resolved user. Returns whether a row was updated.
      */
     recordClaimError(id: string, claimToken: string, code: string): Promise<boolean>;
+
+    // ── R4.1.2F: reconciliation sweep. Expiry is judged with clock_timestamp(), the advancing database clock. ──
+    /** Expired CLAIMED rows with no decided user, oldest lease first. Read-only: a candidate is only a hint and is re-fenced by the write. */
+    findAbandonedClaimed(limit: number): Promise<AbandonedInvite[]>;
+    /**
+     * Expired USER_READY rows whose school can currently be served (active and provisioned), oldest lease first. Rows that keep failing wait
+     * longer after each attempt (from `claimAttempts`), so they cannot fill every batch. The stored lease is not changed by this wait.
+     */
+    findAbandonedUserReady(limit: number): Promise<AbandonedInvite[]>;
+    /** CLAIMED -> PENDING, only while the observed token still owns it, no user is decided, it is not revoked and the lease is STILL expired. */
+    releaseAbandonedClaim(id: string, observedToken: string): Promise<boolean>;
+    /** Takes an expired USER_READY lease, fenced on the observed token. Never claims a PENDING invite. Phase and user are kept. */
+    takeOverAbandonedUserReady(id: string, observedToken: string, claimToken: string, leaseSeconds: number): Promise<InviteClaimRow | null>;
 
     /** Conditional: false when the invite is no longer a plain pending one (accepted, revoked or in flight). */
     replaceToken(id: string, tokenHash: string, expiresAt: Date): Promise<boolean>;
