@@ -48,24 +48,48 @@ const REVIEWED: Record<string, { pattern?: string; every?: string }> = {
     "src/infrastructure/jobs/queues/audit-outbox.queue.ts":        { every: "60_000" },
     "src/infrastructure/jobs/queues/webhook-retry.queue.ts":       { every: "60_000" },
     "src/infrastructure/jobs/schedulers/payment-reconciliation.scheduler.ts": { every: "60 * 1000" },
+    "src/infrastructure/jobs/queues/invite-reconciliation.queue.ts": { every: "60_000" },
 };
+
+/** Reviewed ahead of the branch that adds them (#150). Absent is allowed; present must match the entry above exactly. Empty this once merged. */
+const MAY_BE_ABSENT = new Set(["src/infrastructure/jobs/queues/invite-reconciliation.queue.ts"]);
+
+type Schedule = { pattern?: string; every?: string };
+
+/** Every upsertJobScheduler call site in the given sources, each required to carry one literal pattern or numeric interval. */
+function schedulerSites(sources: [string, string][]): Record<string, Schedule> {
+    const found: Record<string, Schedule> = {};
+    for (const [file, src] of sources) {
+        for (const m of src.matchAll(/\.upsertJobScheduler\s*\(/g)) {
+            const args = callArgs(src, m.index! + m[0].length - 1);
+            const pattern = args.match(/\bpattern\s*:\s*(["'`])([^"'`$]*)\1\s*[,}]/)?.[2];   // a plain literal, no ${}
+            const every = args.match(/\bevery\s*:\s*([0-9_ *]+?)\s*[,}]/)?.[1];              // digits, _ and * only
+            const bad = args.match(/\b(pattern|every)\s*:/g) ?? [];
+            assert.equal(bad.length, 1, `${file}: expected exactly one of pattern/every in the schedule, got ${bad.length}`);
+            assert.ok(pattern !== undefined || every !== undefined, `${file}: pattern/every is not a literal`);
+            found[file] = pattern !== undefined ? { pattern } : { every };
+        }
+    }
+    return found;
+}
+
+function assertReviewed(found: Record<string, Schedule>): void {
+    const expected = Object.fromEntries(Object.entries(REVIEWED).filter(([file]) => file in found || !MAY_BE_ABSENT.has(file)));
+    assert.deepEqual(found, expected);
+}
+
+const sourceFiles = (): [string, string][] => FILES.map(f => [rel(f), code(f)]);
 
 describe("cron-parser exposure boundary (BullMQ 5 / cron-parser 4.9.0)", () => {
     it("the only job-scheduler call sites are the reviewed files, each with a literal pattern or numeric interval", () => {
-        const found: Record<string, { pattern?: string; every?: string }> = {};
-        for (const f of FILES) {
-            const src = code(f);
-            for (const m of src.matchAll(/\.upsertJobScheduler\s*\(/g)) {
-                const args = callArgs(src, m.index! + m[0].length - 1);
-                const pattern = args.match(/\bpattern\s*:\s*(["'`])([^"'`$]*)\1\s*[,}]/)?.[2];   // a plain literal, no ${}
-                const every = args.match(/\bevery\s*:\s*([0-9_ *]+?)\s*[,}]/)?.[1];              // digits, _ and * only
-                const bad = args.match(/\b(pattern|every)\s*:/g) ?? [];
-                assert.equal(bad.length, 1, `${rel(f)}: expected exactly one of pattern/every in the schedule, got ${bad.length}`);
-                assert.ok(pattern !== undefined || every !== undefined, `${rel(f)}: pattern/every is not a literal`);
-                found[rel(f)] = pattern !== undefined ? { pattern } : { every };
-            }
-        }
-        assert.deepEqual(found, REVIEWED);
+        assertReviewed(schedulerSites(sourceFiles()));
+    });
+
+    it("detects a new scheduler site, and a changed schedule in the not-yet-merged one", () => {
+        const added: [string, string] = ["src/new.queue.ts", `q.upsertJobScheduler("n", { every: 1000 }, {});`];
+        assert.throws(() => assertReviewed(schedulerSites([...sourceFiles(), added])), assert.AssertionError);
+        const changed: [string, string] = [[...MAY_BE_ABSENT][0], `q.upsertJobScheduler("n", { every: 1 }, {});`];
+        assert.throws(() => assertReviewed(schedulerSites([...sourceFiles().filter(([f]) => f !== changed[0]), changed])), assert.AssertionError);
     });
 
     it("every literal cron pattern is a plain 5-field expression", () => {
