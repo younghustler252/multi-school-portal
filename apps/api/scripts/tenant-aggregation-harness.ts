@@ -451,16 +451,20 @@ export async function runHarness(o: HarnessOptions) {
                 }
 
                 // 4. request deadline far below what 120 schools need: the result must stay honest (partial => null total) or be the 503
-                const tight = mkAggregator(candidates, 25, o.schoolTimeoutMs);
+                // The deadline is lowered step by step until the aggregator really hits it (a small population can finish within 25 ms).
                 let ok = true; let exercised = false; const seenD: unknown[] = [];
                 for (let i = 0; i < repeat; i++) {
-                    const s = Date.now();
-                    try {
-                        const res = await tight.aggregate(spec); const ms = Date.now() - s; const v = checkAggregationSemantics(res, candidates.length, expectedPerSchool); noteViolations(v);
-                        if (res.diagnostics.deadlineReached) exercised = true;
-                        const good = v.length === 0 && (!res.diagnostics.deadlineReached || (!res.coverage.complete && res.total === null));
-                        ok = ok && good; seenD.push({ ms, deadlineReached: res.diagnostics.deadlineReached, read: res.coverage.readSchools, complete: res.coverage.complete, totalNull: res.total === null, ok: good });
-                    } catch (e) { const v = checkUnavailableError(e); noteViolations(v); exercised = true; ok = ok && v.length === 0; seenD.push({ code: (e as { code?: string }).code ?? "error", ok: v.length === 0 }); }
+                    for (const deadline of [25, 10, 5, 2, 1]) {
+                        const tight = mkAggregator(candidates, deadline, o.schoolTimeoutMs);
+                        const s = Date.now(); let hit = false;
+                        try {
+                            const res = await tight.aggregate(spec); const ms = Date.now() - s; const v = checkAggregationSemantics(res, candidates.length, expectedPerSchool); noteViolations(v);
+                            hit = res.diagnostics.deadlineReached;
+                            const good = v.length === 0 && (!hit || (!res.coverage.complete && res.total === null));
+                            ok = ok && good; seenD.push({ deadlineMs: deadline, ms, deadlineReached: hit, read: res.coverage.readSchools, complete: res.coverage.complete, totalNull: res.total === null, ok: good });
+                        } catch (e) { const v = checkUnavailableError(e); noteViolations(v); hit = true; ok = ok && v.length === 0; seenD.push({ deadlineMs: deadline, code: (e as { code?: string }).code ?? "error", ok: v.length === 0 }); }
+                        if (hit) { exercised = true; break; }
+                    }
                 }
                 scenarios.deadline = ok && exercised; scenarioDetail.deadline = seenD;
             }
