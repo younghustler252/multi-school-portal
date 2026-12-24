@@ -177,7 +177,7 @@ export function evaluateD15(m: D15Measurements): { verdict: "all_thresholds_met"
     const a = m.aggregation;
     const latency = (id: string, label: string, limit: number, value: number | null | undefined, minN: number) => {
         let status: CheckStatus = "not_evaluated";
-        if (a && value !== null && value !== undefined) status = value > limit ? "failed" : a.n < minN ? "inconclusive" : "met";
+        if (a && value !== null && value !== undefined) status = a.n < minN ? "inconclusive" : value > limit ? "failed" : "met";   // too few samples: never a conclusive pass OR fail; the value stays visible in `measured`
         checks.push({ id, requirement: label, threshold: `<= ${limit} ms`, measured: fmt(value, " ms") + (a ? ` over ${a.n} requests` : ""), status,
                       note: status === "inconclusive" ? `needs at least ${minN} requests` : undefined });
     };

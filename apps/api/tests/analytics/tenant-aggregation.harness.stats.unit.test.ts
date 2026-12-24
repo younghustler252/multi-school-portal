@@ -97,6 +97,11 @@ describe("harness stats: D15 verdict never claims more than was measured", () =>
         m = good(); m.aggregation!.p99 = 5_001; assert.equal(status(m, "p99"), "failed");
     });
     it("too few requests make p99 inconclusive, not met", () => { const m = good(); m.aggregation!.n = 50; assert.equal(status(m, "p99"), "inconclusive"); assert.equal(evaluateD15(m).verdict, "not_proven"); });
+    it("an observed value over the limit with too few samples is inconclusive, not failed (p95 below 20 and p99 below 100 requests)", () => {
+        let m = good(); m.aggregation!.n = 44; m.aggregation!.p99 = 5_124; assert.equal(status(m, "p99"), "inconclusive"); assert.match(evaluateD15(m).checks.find(c => c.id === "p99")!.measured, /5124 ms over 44 requests/);
+        m = good(); m.aggregation!.n = 10; m.aggregation!.p95 = 4_000; assert.equal(status(m, "p95"), "inconclusive");
+        m = good(); m.aggregation!.n = 44; m.aggregation!.p95 = 5_063; assert.equal(status(m, "p95"), "failed", "44 requests meet the p95 minimum of 20");
+    });
     it("one request over the deadline fails", () => { const m = good(); m.aggregation!.deadlineViolations = 1; assert.equal(status(m, "deadline"), "failed"); });
     it("steady-state waiters or growth fail", () => {
         let m = good(); m.pool!.steadyStateMaxCapacityWaiters = 1; assert.equal(status(m, "capacityWaiters"), "failed");
