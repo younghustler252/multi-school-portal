@@ -69,11 +69,11 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          if ! npm test -w apps/api 2>&1 | tee /tmp/test.log; then
-            body=$( (grep -E "^ℹ (tests|pass|fail|cancelled)" /tmp/test.log; sed -n '/failing tests:/,$p' /tmp/test.log | head -c 3500) | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
-            echo "::error title=failing tests::$body"
-            exit 1
-          fi
+          npm test -w apps/api 2>&1 | tee "$RUNNER_TEMP/api-test.log" || {
+            status=$?
+            bash .github/scripts/report-test-failures.sh "$RUNNER_TEMP/api-test.log" || true
+            exit "$status"
+          }
 
   web:
     runs-on: ubuntu-latest
