@@ -14,6 +14,7 @@ import { resolveTenant, validateTenantOwnership }    from "./infrastructure/midd
 import { requirePermission } from "./infrastructure/middleware/rbac.middleware";
 import { optionalAuthenticate, authenticate }                      from "./infrastructure/middleware/auth.middleware";
 import { createBullBoardRouter } from "./infrastructure/jobs/bull-board";
+import { blockDashboardJobAdd } from "./infrastructure/jobs/block-dashboard-job-add";
 import { webhookEntryRouter } from "./modules/webhooks/routes/webhook.routes";
 import routes                                        from "./routes";
 import { join } from "node:path";
@@ -109,6 +110,7 @@ app.use(
     "/admin/queues",
     authenticate,
     requirePermission("platform.queues.view"),
+    blockDashboardJobAdd,
     createBullBoardRouter(),
 );
 
