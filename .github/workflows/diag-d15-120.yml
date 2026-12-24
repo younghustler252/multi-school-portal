@@ -39,7 +39,10 @@ jobs:
       - run: npm ci
       - run: npm run prisma:generate -w apps/api
       - run: npm run prisma:migrate:deploy:public -w apps/api
-      - name: 120-school D15 measurement (synthetic data, disposable CI database)
+      - name: 120-school D15 measurement (EXPLORATORY pool variant, synthetic data, disposable CI database)
+        env:
+          DB_TENANT_POOL_MAX_TENANTS: "24"
+          DB_TENANT_POOL_CONNECTIONS: "2"
         run: |
           cd apps/api
           npm run harness:tenant-aggregation -- --confirm-database schoolos_test --schools 120 --profile medium --load \
