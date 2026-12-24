@@ -251,6 +251,46 @@ describe("R4.1.2F invitation reconciliation sweep (real PostgreSQL)", { skip: ad
         } finally { await w.prisma.school.update({ where: { id: schoolId }, data: { isActive: true } }); }
     });
 
+    it("uses the shared one-at-a-time fallback while database pressure persists, then releases it", async () => {
+        await reset();
+        const s = await ready();
+        const gate = new SweepGate(3);
+        const report = await service().run({
+            gate,
+            pressure: () => ({ capacityWaiters: 1, connectionsWaiting: 0 }),
+            pressureMaxWaitMs: 0,
+            afterTakeover: async () => assert.equal(gate.inFallback, true),
+        });
+        assert.equal(report.completed, 1);
+        assert.equal(gate.inFallback, false);
+        assert.deepEqual(await effects(s.user.id), ONCE);
+    });
+
+    it("does not start a candidate when shutdown begins while it waits for a shared sweep slot", async () => {
+        await reset();
+        const s = await ready();
+        const gate = new SweepGate(1);
+        let releaseGate!: () => void;
+        const occupied = new Promise<void>(resolve => { releaseGate = resolve; });
+        const occupying = gate.run(async () => occupied);
+        let signalProbe!: () => void;
+        const probeSeen = new Promise<void>(resolve => { signalProbe = resolve; });
+        let stop = false;
+        const running = service().run({
+            gate,
+            shouldStop: () => stop,
+            pressure: () => { signalProbe(); return { capacityWaiters: 0, connectionsWaiting: 0 }; },
+        });
+        await probeSeen;
+        stop = true;
+        releaseGate();
+        await occupying;
+        const report = await running;
+        assert.equal(report.interrupted, true);
+        assert.deepEqual(await effects(s.user.id), NONE);
+        assert.equal((await inviteRow(s.invite.id)).phase, "USER_READY");
+    });
+
     it("a repeatedly failing row waits longer, so it cannot fill every batch", async () => {
         await reset();
         const stuck = await ready(), fresh = await ready();
