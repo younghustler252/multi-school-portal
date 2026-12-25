@@ -1,7 +1,7 @@
-name: diag-d15-r2
+name: diag-d15-r3
 on:
   push:
-    branches: [diag/d15-diagnostic-r2]
+    branches: [diag/d15-diagnostic-r3]
 jobs:
   arm:
     runs-on: ubuntu-latest
@@ -10,10 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: T3a,    schools: 120, profile: medium, shape: students, tenants: 48, conns: 1, conc: 12, clients: 2 }
-          - { id: T3b,    schools: 120, profile: medium, shape: students, tenants: 48, conns: 1, conc: 24, clients: 2 }
-          - { id: T2-c1,  schools: 120, profile: medium, shape: students, tenants: 24, conns: 2, conc: 12, clients: 1 }
-          - { id: T2-c4,  schools: 120, profile: medium, shape: students, tenants: 24, conns: 2, conc: 12, clients: 4 }
+          - { id: T3a-c1, schools: 120, profile: medium, shape: students, tenants: 48, conns: 1, conc: 12, clients: 1 }
+          - { id: T3a-c4, schools: 120, profile: medium, shape: students, tenants: 48, conns: 1, conc: 12, clients: 4 }
+          - { id: T3b-c1, schools: 120, profile: medium, shape: students, tenants: 48, conns: 1, conc: 24, clients: 1 }
+          - { id: T3b-c4, schools: 120, profile: medium, shape: students, tenants: 48, conns: 1, conc: 24, clients: 4 }
     services:
       postgres:
         image: postgres:16
@@ -63,7 +63,7 @@ jobs:
             --schools ${{ matrix.schools }} --profile ${{ matrix.profile }} --read-shape ${{ matrix.shape }} --load \
             --concurrency ${{ matrix.conc }} --runs 10 --school-timeout-ms 2000 --deadline-ms 5000 \
             --aggregation-clients ${{ matrix.clients }} --school-clients 20 --duration-s 60 --warmup-s 10 --pairs 3 \
-            --min-agg-requests 100 --max-duration-s 600 --control-duration-s 60 \
+            --min-agg-requests 100 --max-duration-s 900 --control-duration-s 60 \
             --saturation-factor 4 --saturation-duration-s 30 --active-schools 6 \
             --out /tmp/arm-raw.json --trimmed-out /tmp/arm-trimmed.json --summary-out /tmp/arm-summary.md
           echo "EXIT=$?" 
