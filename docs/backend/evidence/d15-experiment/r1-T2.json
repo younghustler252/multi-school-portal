@@ -1,0 +1,1392 @@
+{
+  "label": "SYNTHETIC MEASUREMENT. Not production data. Measured on a disposable test database; not a production-capacity claim.",
+  "runId": "d15e0001",
+  "generatedAt": "2026-12-25T17:15:14.347Z",
+  "inputs": {
+    "schools": 120,
+    "profile": "medium",
+    "studentsPerSchool": 1000,
+    "concurrencyRequested": 12,
+    "runs": 10,
+    "schoolTimeoutMs": 2000,
+    "deadlineMs": 5000,
+    "load": {
+      "aggregationClients": 2,
+      "schoolClients": 20,
+      "durationMs": 60000,
+      "warmupMs": 10000,
+      "aggregationThinkMs": 500,
+      "schoolThinkMs": 50,
+      "schoolRequestTimeoutMs": 2000,
+      "activeSchools": 6,
+      "pairs": 3,
+      "saturationFactor": 4,
+      "saturationDurationMs": 30000,
+      "faultScenarios": true,
+      "faultSchools": 3,
+      "readShape": "students",
+      "minAggregationRequests": 100,
+      "maxDurationMs": 600000,
+      "controlDurationMs": 60000
+    },
+    "thresholds": {
+      "targetSchools": 120,
+      "aggregationP95Ms": 3000,
+      "aggregationP99Ms": 5000,
+      "errorRateIncreasePp": 0.1
+    }
+  },
+  "environment": {
+    "node": "v22.24.0",
+    "platform": "linux x64",
+    "cpus": 4,
+    "cpuModel": "AMD EPYC 9V45 96-Core Processor",
+    "totalMemGb": 16.8,
+    "ci": true,
+    "runnerNote": "load generator, application pools and PostgreSQL share this host unless stated otherwise",
+    "postgres": {
+      "version": "PostgreSQL 16.16 (Debian 16.16-1.pgdg13+1) on x86_64-pc-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit",
+      "maxConnections": 100,
+      "sharedBuffers": "128MB",
+      "workMem": "4MB"
+    },
+    "pool": {
+      "maxTenantPools": 24,
+      "maxConnectionsPerPool": 2,
+      "maxCachedClients": 100
+    },
+    "poolEnvOverrides": {
+      "DB_PUBLIC_POOL_MAX": "default",
+      "DB_TENANT_POOL_CONNECTIONS": "2",
+      "DB_TENANT_POOL_MAX_TENANTS": "24",
+      "DB_TENANT_CLIENT_CACHE_MAX": "default",
+      "DB_TENANT_POOL_IDLE_TTL_MS": "default",
+      "DB_TENANT_POOL_SWEEP_MS": "default",
+      "DB_TENANT_POOL_CAPACITY_WAIT_MS": "default",
+      "DB_POOL_CONNECTION_TIMEOUT_MS": "default"
+    },
+    "aggregator": {
+      "maxConcurrencyRequested": 12,
+      "perSchoolTimeoutMs": 2000,
+      "requestDeadlineMs": 5000
+    },
+    "budgetPreflight": {
+      "accepted": true,
+      "candidate": {
+        "publicPoolMax": 20,
+        "maxTenantPools": 24,
+        "tenantPoolMax": 2
+      },
+      "processWorstCase": 68,
+      "processBudget": 70,
+      "committed": 448,
+      "available": 472,
+      "headroom": 24,
+      "errors": [],
+      "committedManifestOk": true,
+      "live": {
+        "maxConnections": 100,
+        "harnessAdminConnections": 2,
+        "needed": 70,
+        "reservedForSuperuser": 3,
+        "fits": true
+      }
+    },
+    "database": "disposable test database (name withheld)"
+  },
+  "data": {
+    "provisionMs": 54638,
+    "studentRowsPerSchool": 1000,
+    "auditOutboxRowsPerSchool": 1000,
+    "studentPadBytes": 300,
+    "auditPayloadBytes": 500,
+    "studentTableBytes": 647168,
+    "auditOutboxTableBytes": 827392,
+    "schemaBytesPerSchool": 4751360,
+    "tablesTotal": 10320,
+    "databaseBytesAfterProvisioning": 806263831,
+    "rowCountsPerSchool": {
+      "student": 1000,
+      "staff": 0,
+      "membership": 0,
+      "payment": 0,
+      "auditOutbox": 1000
+    },
+    "staffTableBytes": 65536,
+    "membershipTableBytes": 49152,
+    "paymentTableBytes": 81920,
+    "note": "Student and AuditOutbox scaled per profile; other tenant tables empty"
+  },
+  "latencyMs": {
+    "n": 10,
+    "min": 3476,
+    "p50": 3700,
+    "p95": 5047,
+    "p99": 5047,
+    "max": 5047,
+    "coldFirstRunMs": 5047,
+    "warmRunsMs": [
+      4418,
+      3733,
+      3700,
+      3671,
+      3663,
+      4305,
+      3476,
+      3496,
+      3956
+    ]
+  },
+  "unavailableRuns": 0,
+  "semantics": {
+    "responsesChecked": 373,
+    "invariantViolations": 0,
+    "examples": [],
+    "scenarios": {
+      "stuckTenant": false,
+      "partialUnreadable": true,
+      "allUnreadable503": true,
+      "deadline": true,
+      "detail": {
+        "stuckTenant": [
+          {
+            "ms": 5004,
+            "read": 119,
+            "timeout": 1,
+            "complete": false,
+            "totalNull": true,
+            "ok": false
+          },
+          {
+            "ms": 5003,
+            "read": 119,
+            "timeout": 1,
+            "complete": false,
+            "totalNull": true,
+            "ok": false
+          },
+          {
+            "ms": 5003,
+            "read": 119,
+            "timeout": 1,
+            "complete": false,
+            "totalNull": true,
+            "ok": false
+          }
+        ],
+        "partialUnreadable": [
+          {
+            "read": 118,
+            "schemaError": 2,
+            "complete": false,
+            "totalNull": true,
+            "ok": true
+          },
+          {
+            "read": 118,
+            "schemaError": 2,
+            "complete": false,
+            "totalNull": true,
+            "ok": true
+          },
+          {
+            "read": 118,
+            "schemaError": 2,
+            "complete": false,
+            "totalNull": true,
+            "ok": true
+          }
+        ],
+        "allUnreadable503": [
+          {
+            "code": "TENANT_AGGREGATION_UNAVAILABLE",
+            "ok": true
+          },
+          {
+            "code": "TENANT_AGGREGATION_UNAVAILABLE",
+            "ok": true
+          },
+          {
+            "code": "TENANT_AGGREGATION_UNAVAILABLE",
+            "ok": true
+          }
+        ],
+        "deadline": [
+          {
+            "deadlineMs": 25,
+            "code": "TENANT_AGGREGATION_UNAVAILABLE",
+            "ok": true
+          },
+          {
+            "deadlineMs": 25,
+            "code": "TENANT_AGGREGATION_UNAVAILABLE",
+            "ok": true
+          },
+          {
+            "deadlineMs": 25,
+            "code": "TENANT_AGGREGATION_UNAVAILABLE",
+            "ok": true
+          }
+        ]
+      }
+    },
+    "saturation": {
+      "factor": 4,
+      "schoolClients": 80,
+      "aggregationClients": 8,
+      "windowMs": 30154,
+      "aggregation": {
+        "n": 48,
+        "min": 3038,
+        "p50": 5003,
+        "p95": 5039,
+        "p99": 5154,
+        "max": 5154,
+        "requests": 48,
+        "complete": 8,
+        "incomplete": 40,
+        "unavailable503": 0,
+        "deadlineViolations": 37
+      },
+      "schoolRequests": {
+        "requests": 22859,
+        "errors": 0,
+        "byReason": {}
+      },
+      "pool": {
+        "samples": 289,
+        "peakCapacityWaiters": 0,
+        "peakConnectionsWaiting": 97,
+        "peakConnectionsActive": 24,
+        "peakPools": 24,
+        "steadyStateMaxCapacityWaiters": 0,
+        "steadyStateMaxConnectionsWaiting": 97,
+        "steadyStateMaxConnectionsActive": 24,
+        "capacityWaitersGrows": false,
+        "connectionsWaitingGrows": true,
+        "capacityWaitersSlopePerMin": 0
+      }
+    }
+  },
+  "load": {
+    "pairs": 3,
+    "repetitions": [
+      {
+        "repetition": 1,
+        "order": [
+          "control",
+          "treatment"
+        ],
+        "treatment": {
+          "n": 101,
+          "min": 1814,
+          "p50": 3875,
+          "p95": 5041,
+          "p99": 5121,
+          "max": 5167,
+          "requests": 101,
+          "complete": 89,
+          "incomplete": 12,
+          "unavailable503": 0,
+          "deadlineViolations": 12,
+          "maxOvershootMs": 167,
+          "windowMs": 229585
+        },
+        "schoolRequestsControl": {
+          "requests": 22665,
+          "errors": 0,
+          "n": 22665,
+          "p50": 2,
+          "p95": 8,
+          "p99": 11,
+          "max": 301
+        },
+        "schoolRequestsTreatment": {
+          "requests": 21950,
+          "errors": 0,
+          "n": 21950,
+          "p50": 33,
+          "p95": 264,
+          "p99": 386,
+          "max": 765
+        },
+        "errorRate": {
+          "controlRequests": 22665,
+          "controlErrors": 0,
+          "treatmentRequests": 21950,
+          "treatmentErrors": 0,
+          "controlRatePct": 0,
+          "treatmentRatePct": 0,
+          "deltaPp": 0,
+          "upperBound95Pp": 0.0074
+        },
+        "pool": {
+          "samples": 1216,
+          "peakCapacityWaiters": 6,
+          "peakConnectionsWaiting": 16,
+          "peakConnectionsActive": 36,
+          "peakPools": 24,
+          "steadyStateMaxCapacityWaiters": 6,
+          "steadyStateMaxConnectionsWaiting": 16,
+          "steadyStateMaxConnectionsActive": 34,
+          "capacityWaitersGrows": false,
+          "connectionsWaitingGrows": false,
+          "capacityWaitersSlopePerMin": 0.0079
+        },
+        "verdict": "threshold_failed",
+        "checks": [
+          {
+            "id": "p95",
+            "status": "failed",
+            "measured": "5041 ms over 101 requests"
+          },
+          {
+            "id": "p99",
+            "status": "failed",
+            "measured": "5121 ms over 101 requests"
+          },
+          {
+            "id": "deadline",
+            "status": "failed",
+            "measured": "12 violations, max 5167 ms"
+          },
+          {
+            "id": "capacityWaiters",
+            "status": "failed",
+            "measured": "steady-state max 6, grows false, peak 6, 1216 samples"
+          },
+          {
+            "id": "errorRate",
+            "status": "met",
+            "measured": "control 0% (22665 req), treatment 0% (21950 req), delta 0 pp, 95% upper bound 0.0074 pp"
+          },
+          {
+            "id": "semantics",
+            "status": "failed",
+            "measured": "373 responses checked, 0 invariant violations; saturation ran, 37 deadline violations; stuck tenant false, partial unreadable true, all unreadable 503 true, deadline true"
+          }
+        ]
+      },
+      {
+        "repetition": 2,
+        "order": [
+          "treatment",
+          "control"
+        ],
+        "treatment": {
+          "n": 101,
+          "min": 1929,
+          "p50": 3769,
+          "p95": 5059,
+          "p99": 5247,
+          "max": 5257,
+          "requests": 101,
+          "complete": 91,
+          "incomplete": 10,
+          "unavailable503": 0,
+          "deadlineViolations": 10,
+          "maxOvershootMs": 257,
+          "windowMs": 222306
+        },
+        "schoolRequestsControl": {
+          "requests": 22812,
+          "errors": 0,
+          "n": 22812,
+          "p50": 2,
+          "p95": 8,
+          "p99": 10,
+          "max": 18
+        },
+        "schoolRequestsTreatment": {
+          "requests": 21923,
+          "errors": 0,
+          "n": 21923,
+          "p50": 30,
+          "p95": 230,
+          "p99": 382,
+          "max": 757
+        },
+        "errorRate": {
+          "controlRequests": 22812,
+          "controlErrors": 0,
+          "treatmentRequests": 21923,
+          "treatmentErrors": 0,
+          "controlRatePct": 0,
+          "treatmentRatePct": 0,
+          "deltaPp": 0,
+          "upperBound95Pp": 0.0074
+        },
+        "pool": {
+          "samples": 1167,
+          "peakCapacityWaiters": 6,
+          "peakConnectionsWaiting": 20,
+          "peakConnectionsActive": 36,
+          "peakPools": 24,
+          "steadyStateMaxCapacityWaiters": 6,
+          "steadyStateMaxConnectionsWaiting": 15,
+          "steadyStateMaxConnectionsActive": 36,
+          "capacityWaitersGrows": false,
+          "connectionsWaitingGrows": false,
+          "capacityWaitersSlopePerMin": 0.008
+        },
+        "verdict": "threshold_failed",
+        "checks": [
+          {
+            "id": "p95",
+            "status": "failed",
+            "measured": "5059 ms over 101 requests"
+          },
+          {
+            "id": "p99",
+            "status": "failed",
+            "measured": "5247 ms over 101 requests"
+          },
+          {
+            "id": "deadline",
+            "status": "failed",
+            "measured": "10 violations, max 5257 ms"
+          },
+          {
+            "id": "capacityWaiters",
+            "status": "failed",
+            "measured": "steady-state max 6, grows false, peak 6, 1167 samples"
+          },
+          {
+            "id": "errorRate",
+            "status": "met",
+            "measured": "control 0% (22812 req), treatment 0% (21923 req), delta 0 pp, 95% upper bound 0.0074 pp"
+          },
+          {
+            "id": "semantics",
+            "status": "failed",
+            "measured": "373 responses checked, 0 invariant violations; saturation ran, 37 deadline violations; stuck tenant false, partial unreadable true, all unreadable 503 true, deadline true"
+          }
+        ]
+      },
+      {
+        "repetition": 3,
+        "order": [
+          "control",
+          "treatment"
+        ],
+        "treatment": {
+          "n": 101,
+          "min": 2328,
+          "p50": 3893,
+          "p95": 5070,
+          "p99": 5213,
+          "max": 5217,
+          "requests": 101,
+          "complete": 92,
+          "incomplete": 9,
+          "unavailable503": 0,
+          "deadlineViolations": 8,
+          "maxOvershootMs": 217,
+          "windowMs": 226765
+        },
+        "schoolRequestsControl": {
+          "requests": 22628,
+          "errors": 0,
+          "n": 22628,
+          "p50": 3,
+          "p95": 6,
+          "p99": 11,
+          "max": 328
+        },
+        "schoolRequestsTreatment": {
+          "requests": 22600,
+          "errors": 0,
+          "n": 22600,
+          "p50": 29,
+          "p95": 256,
+          "p99": 376,
+          "max": 876
+        },
+        "errorRate": {
+          "controlRequests": 22628,
+          "controlErrors": 0,
+          "treatmentRequests": 22600,
+          "treatmentErrors": 0,
+          "controlRatePct": 0,
+          "treatmentRatePct": 0,
+          "deltaPp": 0,
+          "upperBound95Pp": 0.0073
+        },
+        "pool": {
+          "samples": 1211,
+          "peakCapacityWaiters": 6,
+          "peakConnectionsWaiting": 20,
+          "peakConnectionsActive": 36,
+          "peakPools": 24,
+          "steadyStateMaxCapacityWaiters": 6,
+          "steadyStateMaxConnectionsWaiting": 20,
+          "steadyStateMaxConnectionsActive": 36,
+          "capacityWaitersGrows": false,
+          "connectionsWaitingGrows": true,
+          "capacityWaitersSlopePerMin": -0.0429
+        },
+        "verdict": "threshold_failed",
+        "checks": [
+          {
+            "id": "p95",
+            "status": "failed",
+            "measured": "5070 ms over 101 requests"
+          },
+          {
+            "id": "p99",
+            "status": "failed",
+            "measured": "5213 ms over 101 requests"
+          },
+          {
+            "id": "deadline",
+            "status": "failed",
+            "measured": "8 violations, max 5217 ms"
+          },
+          {
+            "id": "capacityWaiters",
+            "status": "failed",
+            "measured": "steady-state max 6, grows false, peak 6, 1211 samples"
+          },
+          {
+            "id": "errorRate",
+            "status": "met",
+            "measured": "control 0% (22628 req), treatment 0% (22600 req), delta 0 pp, 95% upper bound 0.0073 pp"
+          },
+          {
+            "id": "semantics",
+            "status": "failed",
+            "measured": "373 responses checked, 0 invariant violations; saturation ran, 37 deadline violations; stuck tenant false, partial unreadable true, all unreadable 503 true, deadline true"
+          }
+        ]
+      }
+    ],
+    "effectiveConcurrency": 12,
+    "phases": [
+      {
+        "kind": "control",
+        "pair": 0,
+        "windowMs": 60093,
+        "schoolRequests": {
+          "requests": 22665,
+          "errors": 0,
+          "byReason": {},
+          "latencyMs": {
+            "n": 22665,
+            "min": 1,
+            "p50": 2,
+            "p95": 8,
+            "p99": 11,
+            "max": 301
+          }
+        },
+        "aggregation": {
+          "n": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "max": null,
+          "requests": 0,
+          "complete": 0,
+          "incomplete": 0,
+          "unavailable503": 0,
+          "deadlineViolations": 0
+        },
+        "pool": {
+          "samples": 598,
+          "peakCapacityWaiters": 0,
+          "peakConnectionsWaiting": 9,
+          "peakConnectionsActive": 12,
+          "peakPools": 19,
+          "steadyStateMaxCapacityWaiters": 0,
+          "steadyStateMaxConnectionsWaiting": 9,
+          "steadyStateMaxConnectionsActive": 12,
+          "capacityWaitersGrows": false,
+          "connectionsWaitingGrows": false,
+          "capacityWaitersSlopePerMin": 0
+        },
+        "diagnostics": {
+          "windowMs": 60093,
+          "peakConcurrentSchools": 0,
+          "poolCounterDelta": {
+            "poolsOpened": 0,
+            "poolsClosed": 13,
+            "idleEvictions": 13,
+            "capacityEvictions": 0,
+            "capacityWaits": 0,
+            "capacityWaitMsTotal": 0,
+            "capacityTimeouts": 0,
+            "acquisitions": 22671,
+            "acquisitionMsTotal": 4508.48,
+            "acquisitionTimeouts": 0,
+            "connectionErrors": 0,
+            "closeTimeouts": 0,
+            "closeFailures": 0,
+            "capacityWaitMsMax": 14,
+            "acquisitionMsMax": 791.5305850000004
+          },
+          "eventLoopDelayMs": {
+            "mean": 10.43,
+            "p50": 10.21,
+            "p99": 14.98,
+            "max": 62
+          },
+          "processCpu": {
+            "userMs": 16706.94,
+            "systemMs": 2341.47,
+            "coresUsed": 0.32
+          },
+          "hostCpuBusyPct": 15.82,
+          "postgres": {
+            "sessionsOpened": 12,
+            "sessionsAbandoned": 0,
+            "sessionsFatal": 0,
+            "xactCommit": 22737,
+            "blocksRead": 34,
+            "blocksHit": 1768654,
+            "numbackendsStart": 13,
+            "numbackendsEnd": 13
+          },
+          "pgActivity": {
+            "samples": 60,
+            "maxBackends": 13,
+            "maxActive": 3,
+            "maxLockWaiting": 0,
+            "maxTenantBackends": 12
+          },
+          "aggregationPerSchoolMs": null,
+          "callerWallVsAggregatorElapsedMs": null
+        },
+        "poolSampleCount": 598
+      },
+      {
+        "kind": "treatment",
+        "pair": 0,
+        "windowMs": 229585,
+        "schoolRequests": {
+          "requests": 21950,
+          "errors": 0,
+          "byReason": {},
+          "latencyMs": {
+            "n": 21950,
+            "min": 1,
+            "p50": 33,
+            "p95": 264,
+            "p99": 386,
+            "max": 765
+          }
+        },
+        "aggregation": {
+          "n": 101,
+          "min": 1814,
+          "p50": 3875,
+          "p95": 5041,
+          "p99": 5121,
+          "max": 5167,
+          "requests": 101,
+          "complete": 89,
+          "incomplete": 12,
+          "unavailable503": 0,
+          "deadlineViolations": 12
+        },
+        "pool": {
+          "samples": 1216,
+          "peakCapacityWaiters": 6,
+          "peakConnectionsWaiting": 16,
+          "peakConnectionsActive": 36,
+          "peakPools": 24,
+          "steadyStateMaxCapacityWaiters": 6,
+          "steadyStateMaxConnectionsWaiting": 16,
+          "steadyStateMaxConnectionsActive": 34,
+          "capacityWaitersGrows": false,
+          "connectionsWaitingGrows": false,
+          "capacityWaitersSlopePerMin": 0.0079
+        },
+        "diagnostics": {
+          "windowMs": 229585,
+          "peakConcurrentSchools": 12,
+          "poolCounterDelta": {
+            "poolsOpened": 12865,
+            "poolsClosed": 12859,
+            "idleEvictions": 0,
+            "capacityEvictions": 12859,
+            "capacityWaits": 7909,
+            "capacityWaitMsTotal": 39717,
+            "capacityTimeouts": 0,
+            "acquisitions": 33958,
+            "acquisitionMsTotal": 1434221.25,
+            "acquisitionTimeouts": 0,
+            "connectionErrors": 0,
+            "closeTimeouts": 0,
+            "closeFailures": 0,
+            "capacityWaitMsMax": 391,
+            "acquisitionMsMax": 791.5305850000004
+          },
+          "eventLoopDelayMs": {
+            "mean": 31.58,
+            "p50": 10.62,
+            "p99": 296.75,
+            "max": 618.14
+          },
+          "processCpu": {
+            "userMs": 344224.59,
+            "systemMs": 8615.63,
+            "coresUsed": 1.54
+          },
+          "hostCpuBusyPct": 56.54,
+          "postgres": {
+            "sessionsOpened": 15373,
+            "sessionsAbandoned": 0,
+            "sessionsFatal": 0,
+            "xactCommit": 49453,
+            "blocksRead": 0,
+            "blocksHit": 9629538,
+            "numbackendsStart": 25,
+            "numbackendsEnd": 30
+          },
+          "pgActivity": {
+            "samples": 212,
+            "maxBackends": 32,
+            "maxActive": 4,
+            "maxLockWaiting": 0,
+            "maxTenantBackends": 31
+          },
+          "aggregationPerSchoolMs": {
+            "schoolsTimed": 11972,
+            "failedBeforeStart": 12,
+            "startAcquireAndBegin": {
+              "n": 11972,
+              "p50": 137.78,
+              "p95": 339.22,
+              "max": 805.64,
+              "sum": 1860021.99
+            },
+            "body": {
+              "n": 11972,
+              "p50": 18.6,
+              "p95": 199.46,
+              "max": 704.68,
+              "sum": 485191.39
+            },
+            "statements": {
+              "n": 11931,
+              "p50": 15.43,
+              "p95": 186.61,
+              "max": 696.83,
+              "sum": 428442.3
+            },
+            "endCommitAndRelease": {
+              "n": 11972,
+              "p50": 1.83,
+              "p95": 12.69,
+              "max": 600.01,
+              "sum": 83724.06
+            },
+            "total": {
+              "n": 11972,
+              "p50": 188.52,
+              "p95": 431.43,
+              "max": 940.44,
+              "sum": 2428937.44
+            }
+          },
+          "callerWallVsAggregatorElapsedMs": {
+            "n": 101,
+            "aggregatorElapsedP50": 3875,
+            "aggregatorElapsedP95": 5041,
+            "aggregatorElapsedMax": 5167,
+            "callerMinusElapsedMax": 1,
+            "callerMinusElapsedP50": 0
+          }
+        },
+        "poolSampleCount": 1216
+      },
+      {
+        "kind": "treatment",
+        "pair": 1,
+        "windowMs": 222306,
+        "schoolRequests": {
+          "requests": 21923,
+          "errors": 0,
+          "byReason": {},
+          "latencyMs": {
+            "n": 21923,
+            "min": 1,
+            "p50": 30,
+            "p95": 230,
+            "p99": 382,
+            "max": 757
+          }
+        },
+        "aggregation": {
+          "n": 101,
+          "min": 1929,
+          "p50": 3769,
+          "p95": 5059,
+          "p99": 5247,
+          "max": 5257,
+          "requests": 101,
+          "complete": 91,
+          "incomplete": 10,
+          "unavailable503": 0,
+          "deadlineViolations": 10
+        },
+        "pool": {
+          "samples": 1167,
+          "peakCapacityWaiters": 6,
+          "peakConnectionsWaiting": 20,
+          "peakConnectionsActive": 36,
+          "peakPools": 24,
+          "steadyStateMaxCapacityWaiters": 6,
+          "steadyStateMaxConnectionsWaiting": 15,
+          "steadyStateMaxConnectionsActive": 36,
+          "capacityWaitersGrows": false,
+          "connectionsWaitingGrows": false,
+          "capacityWaitersSlopePerMin": 0.008
+        },
+        "diagnostics": {
+          "windowMs": 222306,
+          "peakConcurrentSchools": 12,
+          "poolCounterDelta": {
+            "poolsOpened": 12776,
+            "poolsClosed": 12778,
+            "idleEvictions": 0,
+            "capacityEvictions": 12778,
+            "capacityWaits": 7730,
+            "capacityWaitMsTotal": 30624,
+            "capacityTimeouts": 0,
+            "acquisitions": 33934,
+            "acquisitionMsTotal": 1361723.26,
+            "acquisitionTimeouts": 0,
+            "connectionErrors": 0,
+            "closeTimeouts": 0,
+            "closeFailures": 0,
+            "capacityWaitMsMax": 391,
+            "acquisitionMsMax": 791.5305850000004
+          },
+          "eventLoopDelayMs": {
+            "mean": 31.35,
+            "p50": 10.56,
+            "p99": 285.21,
+            "max": 613.42
+          },
+          "processCpu": {
+            "userMs": 327651.28,
+            "systemMs": 8506.84,
+            "coresUsed": 1.51
+          },
+          "hostCpuBusyPct": 55.68,
+          "postgres": {
+            "sessionsOpened": 15315,
+            "sessionsAbandoned": 0,
+            "sessionsFatal": 0,
+            "xactCommit": 49375,
+            "blocksRead": 0,
+            "blocksHit": 9610200,
+            "numbackendsStart": 31,
+            "numbackendsEnd": 33
+          },
+          "pgActivity": {
+            "samples": 204,
+            "maxBackends": 36,
+            "maxActive": 4,
+            "maxLockWaiting": 0,
+            "maxTenantBackends": 35
+          },
+          "aggregationPerSchoolMs": {
+            "schoolsTimed": 11983,
+            "failedBeforeStart": 18,
+            "startAcquireAndBegin": {
+              "n": 11983,
+              "p50": 133.61,
+              "p95": 322.01,
+              "max": 686.44,
+              "sum": 1781914.25
+            },
+            "body": {
+              "n": 11983,
+              "p50": 17.8,
+              "p95": 198.01,
+              "max": 661.04,
+              "sum": 482517.55
+            },
+            "statements": {
+              "n": 11963,
+              "p50": 14.59,
+              "p95": 183.1,
+              "max": 660.58,
+              "sum": 419999.29
+            },
+            "endCommitAndRelease": {
+              "n": 11983,
+              "p50": 1.74,
+              "p95": 12.22,
+              "max": 606.26,
+              "sum": 84180.01
+            },
+            "total": {
+              "n": 11983,
+              "p50": 183.22,
+              "p95": 420.12,
+              "max": 893.16,
+              "sum": 2348611.8
+            }
+          },
+          "callerWallVsAggregatorElapsedMs": {
+            "n": 101,
+            "aggregatorElapsedP50": 3769,
+            "aggregatorElapsedP95": 5059,
+            "aggregatorElapsedMax": 5257,
+            "callerMinusElapsedMax": 4,
+            "callerMinusElapsedP50": 0
+          }
+        },
+        "poolSampleCount": 1167
+      },
+      {
+        "kind": "control",
+        "pair": 1,
+        "windowMs": 60055,
+        "schoolRequests": {
+          "requests": 22812,
+          "errors": 0,
+          "byReason": {},
+          "latencyMs": {
+            "n": 22812,
+            "min": 1,
+            "p50": 2,
+            "p95": 8,
+            "p99": 10,
+            "max": 18
+          }
+        },
+        "aggregation": {
+          "n": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "max": null,
+          "requests": 0,
+          "complete": 0,
+          "incomplete": 0,
+          "unavailable503": 0,
+          "deadlineViolations": 0
+        },
+        "pool": {
+          "samples": 599,
+          "peakCapacityWaiters": 0,
+          "peakConnectionsWaiting": 3,
+          "peakConnectionsActive": 9,
+          "peakPools": 21,
+          "steadyStateMaxCapacityWaiters": 0,
+          "steadyStateMaxConnectionsWaiting": 3,
+          "steadyStateMaxConnectionsActive": 8,
+          "capacityWaitersGrows": false,
+          "connectionsWaitingGrows": true,
+          "capacityWaitersSlopePerMin": 0
+        },
+        "diagnostics": {
+          "windowMs": 60055,
+          "peakConcurrentSchools": 0,
+          "poolCounterDelta": {
+            "poolsOpened": 0,
+            "poolsClosed": 15,
+            "idleEvictions": 15,
+            "capacityEvictions": 0,
+            "capacityWaits": 0,
+            "capacityWaitMsTotal": 0,
+            "capacityTimeouts": 0,
+            "acquisitions": 22812,
+            "acquisitionMsTotal": 2575.67,
+            "acquisitionTimeouts": 0,
+            "connectionErrors": 0,
+            "closeTimeouts": 0,
+            "closeFailures": 0,
+            "capacityWaitMsMax": 391,
+            "acquisitionMsMax": 791.5305850000004
+          },
+          "eventLoopDelayMs": {
+            "mean": 10.33,
+            "p50": 10.22,
+            "p99": 13.57,
+            "max": 15.7
+          },
+          "processCpu": {
+            "userMs": 15549.05,
+            "systemMs": 2112.28,
+            "coresUsed": 0.29
+          },
+          "hostCpuBusyPct": 15.56,
+          "postgres": {
+            "sessionsOpened": 12,
+            "sessionsAbandoned": 0,
+            "sessionsFatal": 0,
+            "xactCommit": 22962,
+            "blocksRead": 0,
+            "blocksHit": 1783956,
+            "numbackendsStart": 13,
+            "numbackendsEnd": 13
+          },
+          "pgActivity": {
+            "samples": 60,
+            "maxBackends": 13,
+            "maxActive": 2,
+            "maxLockWaiting": 0,
+            "maxTenantBackends": 12
+          },
+          "aggregationPerSchoolMs": null,
+          "callerWallVsAggregatorElapsedMs": null
+        },
+        "poolSampleCount": 599
+      },
+      {
+        "kind": "control",
+        "pair": 2,
+        "windowMs": 60143,
+        "schoolRequests": {
+          "requests": 22628,
+          "errors": 0,
+          "byReason": {},
+          "latencyMs": {
+            "n": 22628,
+            "min": 1,
+            "p50": 3,
+            "p95": 6,
+            "p99": 11,
+            "max": 328
+          }
+        },
+        "aggregation": {
+          "n": 0,
+          "min": null,
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "max": null,
+          "requests": 0,
+          "complete": 0,
+          "incomplete": 0,
+          "unavailable503": 0,
+          "deadlineViolations": 0
+        },
+        "pool": {
+          "samples": 598,
+          "peakCapacityWaiters": 0,
+          "peakConnectionsWaiting": 9,
+          "peakConnectionsActive": 11,
+          "peakPools": 6,
+          "steadyStateMaxCapacityWaiters": 0,
+          "steadyStateMaxConnectionsWaiting": 2,
+          "steadyStateMaxConnectionsActive": 8,
+          "capacityWaitersGrows": false,
+          "connectionsWaitingGrows": false,
+          "capacityWaitersSlopePerMin": 0
+        },
+        "diagnostics": {
+          "windowMs": 60143,
+          "peakConcurrentSchools": 0,
+          "poolCounterDelta": {
+            "poolsOpened": 0,
+            "poolsClosed": 0,
+            "idleEvictions": 0,
+            "capacityEvictions": 0,
+            "capacityWaits": 0,
+            "capacityWaitMsTotal": 0,
+            "capacityTimeouts": 0,
+            "acquisitions": 22637,
+            "acquisitionMsTotal": 4791.83,
+            "acquisitionTimeouts": 0,
+            "connectionErrors": 0,
+            "closeTimeouts": 0,
+            "closeFailures": 0,
+            "capacityWaitMsMax": 391,
+            "acquisitionMsMax": 791.5305850000004
+          },
+          "eventLoopDelayMs": {
+            "mean": 10.32,
+            "p50": 10.13,
+            "p99": 13.71,
+            "max": 255.07
+          },
+          "processCpu": {
+            "userMs": 16182.38,
+            "systemMs": 2437.78,
+            "coresUsed": 0.31
+          },
+          "hostCpuBusyPct": 15.51,
+          "postgres": {
+            "sessionsOpened": 12,
+            "sessionsAbandoned": 0,
+            "sessionsFatal": 0,
+            "xactCommit": 22749,
+            "blocksRead": 0,
+            "blocksHit": 1767412,
+            "numbackendsStart": 13,
+            "numbackendsEnd": 13
+          },
+          "pgActivity": {
+            "samples": 60,
+            "maxBackends": 13,
+            "maxActive": 2,
+            "maxLockWaiting": 0,
+            "maxTenantBackends": 12
+          },
+          "aggregationPerSchoolMs": null,
+          "callerWallVsAggregatorElapsedMs": null
+        },
+        "poolSampleCount": 598
+      },
+      {
+        "kind": "treatment",
+        "pair": 2,
+        "windowMs": 226765,
+        "schoolRequests": {
+          "requests": 22600,
+          "errors": 0,
+          "byReason": {},
+          "latencyMs": {
+            "n": 22600,
+            "min": 1,
+            "p50": 29,
+            "p95": 256,
+            "p99": 376,
+            "max": 876
+          }
+        },
+        "aggregation": {
+          "n": 101,
+          "min": 2328,
+          "p50": 3893,
+          "p95": 5070,
+          "p99": 5213,
+          "max": 5217,
+          "requests": 101,
+          "complete": 92,
+          "incomplete": 9,
+          "unavailable503": 0,
+          "deadlineViolations": 8
+        },
+        "pool": {
+          "samples": 1211,
+          "peakCapacityWaiters": 6,
+          "peakConnectionsWaiting": 20,
+          "peakConnectionsActive": 36,
+          "peakPools": 24,
+          "steadyStateMaxCapacityWaiters": 6,
+          "steadyStateMaxConnectionsWaiting": 20,
+          "steadyStateMaxConnectionsActive": 36,
+          "capacityWaitersGrows": false,
+          "connectionsWaitingGrows": true,
+          "capacityWaitersSlopePerMin": -0.0429
+        },
+        "diagnostics": {
+          "windowMs": 226765,
+          "peakConcurrentSchools": 12,
+          "poolCounterDelta": {
+            "poolsOpened": 12730,
+            "poolsClosed": 12727,
+            "idleEvictions": 0,
+            "capacityEvictions": 12727,
+            "capacityWaits": 7753,
+            "capacityWaitMsTotal": 31368,
+            "capacityTimeouts": 0,
+            "acquisitions": 34553,
+            "acquisitionMsTotal": 1396960.08,
+            "acquisitionTimeouts": 0,
+            "connectionErrors": 0,
+            "closeTimeouts": 0,
+            "closeFailures": 0,
+            "capacityWaitMsMax": 391,
+            "acquisitionMsMax": 804.6393549999921
+          },
+          "eventLoopDelayMs": {
+            "mean": 31.08,
+            "p50": 10.55,
+            "p99": 296.75,
+            "max": 656.93
+          },
+          "processCpu": {
+            "userMs": 335409.52,
+            "systemMs": 8748.42,
+            "coresUsed": 1.52
+          },
+          "hostCpuBusyPct": 56.07,
+          "postgres": {
+            "sessionsOpened": 15319,
+            "sessionsAbandoned": 0,
+            "sessionsFatal": 0,
+            "xactCommit": 50087,
+            "blocksRead": 0,
+            "blocksHit": 9662702,
+            "numbackendsStart": 29,
+            "numbackendsEnd": 24
+          },
+          "pgActivity": {
+            "samples": 211,
+            "maxBackends": 32,
+            "maxActive": 5,
+            "maxLockWaiting": 0,
+            "maxTenantBackends": 31
+          },
+          "aggregationPerSchoolMs": {
+            "schoolsTimed": 11933,
+            "failedBeforeStart": 33,
+            "startAcquireAndBegin": {
+              "n": 11933,
+              "p50": 135.45,
+              "p95": 333.91,
+              "max": 827.25,
+              "sum": 1788446.46
+            },
+            "body": {
+              "n": 11933,
+              "p50": 18.25,
+              "p95": 200.83,
+              "max": 706.35,
+              "sum": 500745.35
+            },
+            "statements": {
+              "n": 11907,
+              "p50": 15.27,
+              "p95": 188.61,
+              "max": 699.29,
+              "sum": 447505.08
+            },
+            "endCommitAndRelease": {
+              "n": 11933,
+              "p50": 1.84,
+              "p95": 12.83,
+              "max": 581.3,
+              "sum": 88057.46
+            },
+            "total": {
+              "n": 11933,
+              "p50": 187.5,
+              "p95": 398.59,
+              "max": 893.86,
+              "sum": 2377249.27
+            }
+          },
+          "callerWallVsAggregatorElapsedMs": {
+            "n": 101,
+            "aggregatorElapsedP50": 3893,
+            "aggregatorElapsedP95": 5070,
+            "aggregatorElapsedMax": 5217,
+            "callerMinusElapsedMax": 0,
+            "callerMinusElapsedP50": 0
+          }
+        },
+        "poolSampleCount": 1211
+      }
+    ],
+    "errorRate": {
+      "controlRequests": 68105,
+      "controlErrors": 0,
+      "treatmentRequests": 66473,
+      "treatmentErrors": 0,
+      "controlRatePct": 0,
+      "treatmentRatePct": 0,
+      "deltaPp": 0,
+      "upperBound95Pp": 0.0024
+    },
+    "treatmentAggregation": {
+      "n": 303,
+      "min": 1814,
+      "p50": 3847,
+      "p95": 5054,
+      "p99": 5213,
+      "max": 5257,
+      "deadlineViolations": 30,
+      "maxOvershootMs": 257
+    },
+    "treatmentPool": {
+      "samples": 3594,
+      "peakCapacityWaiters": 6,
+      "peakConnectionsWaiting": 20,
+      "peakConnectionsActive": 36,
+      "peakPools": 24,
+      "steadyStateMaxCapacityWaiters": 6,
+      "steadyStateMaxConnectionsWaiting": 20,
+      "steadyStateMaxConnectionsActive": 36,
+      "capacityWaitersGrows": false,
+      "connectionsWaitingGrows": true,
+      "capacityWaitersSlopePerMin": 0.008
+    },
+    "controlPool": {
+      "samples": 1795,
+      "peakCapacityWaiters": 0,
+      "peakConnectionsWaiting": 9,
+      "peakConnectionsActive": 12,
+      "peakPools": 21,
+      "steadyStateMaxCapacityWaiters": 0,
+      "steadyStateMaxConnectionsWaiting": 9,
+      "steadyStateMaxConnectionsActive": 12,
+      "capacityWaitersGrows": false,
+      "connectionsWaitingGrows": true,
+      "capacityWaitersSlopePerMin": 0
+    }
+  },
+  "evaluation": {
+    "verdict": "threshold_failed",
+    "checks": [
+      {
+        "id": "p95",
+        "requirement": "Aggregation p95",
+        "threshold": "<= 3000 ms",
+        "measured": "5054 ms over 303 requests",
+        "status": "failed"
+      },
+      {
+        "id": "p99",
+        "requirement": "Aggregation p99",
+        "threshold": "<= 5000 ms",
+        "measured": "5213 ms over 303 requests",
+        "status": "failed"
+      },
+      {
+        "id": "deadline",
+        "requirement": "No request exceeds the configured hard deadline",
+        "threshold": "0 requests above 5000 ms",
+        "measured": "30 violations, max 5257 ms",
+        "status": "failed"
+      },
+      {
+        "id": "capacityWaiters",
+        "requirement": "capacityWaiters is zero at steady state and does not grow",
+        "threshold": "steady-state max = 0 and last-quarter peak <= first-quarter peak",
+        "measured": "steady-state max 6, grows false, peak 6, 3594 samples",
+        "status": "failed"
+      },
+      {
+        "id": "errorRate",
+        "requirement": "Aggregator-attributable school-request error-rate increase vs control",
+        "threshold": "<= 0.1 percentage points (and its 95% upper bound)",
+        "measured": "control 0% (68105 req), treatment 0% (66473 req), delta 0 pp, 95% upper bound 0.0024 pp",
+        "status": "met"
+      },
+      {
+        "id": "semantics",
+        "requirement": "Coverage, null-total, 503 and timeout semantics stay correct under saturation",
+        "threshold": "0 violations; every scenario passes; no deadline violation under saturation",
+        "measured": "373 responses checked, 0 invariant violations; saturation ran, 37 deadline violations; stuck tenant false, partial unreadable true, all unreadable 503 true, deadline true",
+        "status": "failed"
+      }
+    ],
+    "conditions": []
+  },
+  "limitations": [
+    "Single process, one PostgreSQL host (a CI service container on the same runner as the load generator), default server settings unless listed above. Results describe THIS environment and say nothing about production capacity.",
+    "Synthetic data only. Row sizes come from the documented \"medium\" profile (a planning assumption, not a customer measurement); only Student and AuditOutbox are populated, all other tenant tables are empty.",
+    "School traffic is a closed-loop simulation of small read-only requests on a fixed set of active schools; real traffic mixes differ.",
+    "Control and treatment use the same database, seed, client counts and active schools; 3 pair(s), order alternating. Error rates are counted over requests started inside the measured window.",
+    "The 120-school target is the owner's planning figure, not a customer count. Schools provisioned in this run: 120.",
+    "A latency percentile over fewer requests than the thresholds table requires is reported as inconclusive, never as met."
+  ],
+  "confidence": "10 sequential runs plus 3 control/treatment pair(s). See limitations; p99 needs at least 100 requests to count.",
+  "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+  },
+  "trimmed": "raw latency arrays and pool samples removed; the full file is attached to the CI run as an artifact"
+}
