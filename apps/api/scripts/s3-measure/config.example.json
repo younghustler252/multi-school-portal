@@ -1,0 +1,13 @@
+{
+	"_example": true,
+	"targetLabel": "staging-REPLACE-ME",
+	"expectedHosts": { "redis": "REPLACE-staging-redis-host", "postgres": "REPLACE-staging-postgres-host", "storage": "REPLACE-staging-supabase-host" },
+	"forbiddenHosts": ["REPLACE-production-redis-host", "REPLACE-production-postgres-host", "REPLACE-production-supabase-host"],
+	"targets": [
+		{ "id": "c20-none", "cards": 20, "imageMode": "none", "schoolId": "REPLACE", "tenantSchema": "REPLACE", "termId": "REPLACE", "classId": "REPLACE", "include": "published" },
+		{ "id": "c60-photos", "cards": 60, "imageMode": "branding_photos", "schoolId": "REPLACE", "tenantSchema": "REPLACE", "termId": "REPLACE", "classId": "REPLACE", "include": "published" }
+	],
+	"plan": { "coldRuns": 10, "warmupRuns": 3, "warmRuns": 30, "soakMinutes": 30, "soakCards": 60, "killCaseRuns": 3, "includeHeadroom": false },
+	"abort": { "maxRssMb": 0, "maxEventLoopLagP99Ms": 0, "maxConsecutiveFailures": 0, "maxTotalMinutes": 0, "maxDbConnections": 0, "maxRedisUsedMb": 0 },
+	"limits": { "workerMemoryLimitMb": 0 }
+}
