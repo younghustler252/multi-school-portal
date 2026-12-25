@@ -622,7 +622,7 @@ export async function runHarness(o: HarnessOptions) {
 /** Drops the bulky raw arrays (every latency, every pool sample); percentiles, counts and verdicts stay. */
 export function trimEvidence<T extends Record<string, unknown>>(raw: T): Record<string, unknown> {
     const out: Record<string, unknown> = { ...raw, trimmed: "raw latency arrays and pool samples removed; the full file is attached to the CI run as an artifact" };
-    if (out.latencyMs && typeof out.latencyMs === "object") { const { all: _all, ...rest } = out.latencyMs as Record<string, unknown>; out.latencyMs = rest; }
+    if (out.latencyMs && typeof out.latencyMs === "object") { const { all, ...rest } = out.latencyMs as Record<string, unknown>; const a = Array.isArray(all) ? all as number[] : []; out.latencyMs = { ...rest, coldFirstRunMs: a[0] ?? null, warmRunsMs: a.slice(1) }; }
     delete out.poolPressure; delete out.perRun;
     const load = out.load as { phases?: Record<string, unknown>[] } | null | undefined;
     if (load?.phases) out.load = { ...load, phases: load.phases.map(({ poolSamples, ...rest }) => ({ ...rest, poolSampleCount: Array.isArray(poolSamples) ? poolSamples.length : 0 })) };
@@ -649,7 +649,7 @@ if (require.main === module) {
     } : undefined;
     if (load && load.readShape !== "students" && load.readShape !== "s5shape") { console.error("--read-shape must be students or s5shape"); process.exit(2); }
     const profile = str("profile") as RowProfile | undefined;
-    runHarness({ databaseUrl: url, confirmDatabase: ci > -1 ? String(process.argv[ci + 1] ?? "") : "", schools, studentsPerSchool: arg("students", 500), concurrency: arg("concurrency", 2), runs: arg("runs", 10), schoolTimeoutMs: arg("school-timeout-ms", 2_000), deadlineMs: arg("deadline-ms", 5_000), profile, load })
+    runHarness({ databaseUrl: url, confirmDatabase: ci > -1 ? String(process.argv[ci + 1] ?? "") : "", schools, studentsPerSchool: arg("students", 500), concurrency: arg("concurrency", 2), runs: arg("runs", 10), schoolTimeoutMs: arg("school-timeout-ms", 2_000), deadlineMs: arg("deadline-ms", 5_000), profile, load, runId: str("run-id") })
         .then(out => {
             const { summaryMarkdown, ...raw } = out;
             const json = JSON.stringify(raw, null, 2); const f = str("out"); if (f) writeFileSync(f, json); else console.log(json);
