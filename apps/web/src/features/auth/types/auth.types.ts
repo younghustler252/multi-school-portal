@@ -104,11 +104,25 @@ export interface RegisterDto {
 }
 
 
+/** New accounts send names and confirmPassword; existing accounts send only their current password. */
 export interface AcceptInviteDto {
 	token: string;
-	firstName: string;
-	lastName: string;
 	password: string;
-	confirmPassword: string;
+	firstName?: string;
+	lastName?: string;
+	confirmPassword?: string;
 	phone?: string;
+}
+
+/*
+| POST /auth/invite/validate. A successful answer IS the eligibility decision: `expiresAt` may be in the past for an
+| acceptance that was already started, so it must never be used on its own to refuse the invitation.
+*/
+export interface InvitePreview {
+	email: string;
+	persona: "STAFF" | "STUDENT" | "GUARDIAN";
+	roleName: string;
+	schoolName: string;
+	accountExists: boolean;
+	expiresAt: string;
 }
