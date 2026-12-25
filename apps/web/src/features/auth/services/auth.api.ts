@@ -11,6 +11,7 @@ import {
 	ForgotPasswordDto,
 	ResetPasswordDto,
 	AcceptInviteDto,
+	InvitePreview,
 } from "../types/auth.types";
 
 /*
@@ -63,6 +64,10 @@ export const authApi = {
 
 	resetPassword: (data: ResetPasswordDto): Promise<ApiResponse<null>> =>
 		API.post("/auth/reset-password", data),
+
+	// Read-only: claims nothing and signs nobody in.
+	validateInvite: (token: string): Promise<ApiResponse<InvitePreview>> =>
+		API.post("/auth/invite/validate", { token }),
 
 	acceptInvite: (data: AcceptInviteDto): Promise<ApiResponse<LoginResult>> =>
 		API.post("/auth/invite/accept", data),
