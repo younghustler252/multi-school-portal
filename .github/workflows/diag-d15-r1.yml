@@ -1,0 +1,86 @@
+name: diag-d15-r1
+on:
+  push:
+    branches: [diag/d15-diagnostic-r1]
+jobs:
+  arm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: T0,      schools: 120, profile: medium, shape: students, tenants: 10, conns: 5, conc: 5,  clients: 2 }
+          - { id: T1,      schools: 120, profile: medium, shape: students, tenants: 24, conns: 2, conc: 5,  clients: 2 }
+          - { id: T2,      schools: 120, profile: medium, shape: students, tenants: 24, conns: 2, conc: 12, clients: 2 }
+          - { id: C30-T0,  schools: 30,  profile: medium, shape: students, tenants: 10, conns: 5, conc: 5,  clients: 2 }
+          - { id: C30-T2,  schools: 30,  profile: medium, shape: students, tenants: 24, conns: 2, conc: 12, clients: 2 }
+          - { id: W120-T0, schools: 120, profile: wide,   shape: s5shape,  tenants: 10, conns: 5, conc: 5,  clients: 2 }
+          - { id: W120-T2, schools: 120, profile: wide,   shape: s5shape,  tenants: 24, conns: 2, conc: 12, clients: 2 }
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: schoolos_ci
+          POSTGRES_PASSWORD: schoolos_ci
+          POSTGRES_DB: schoolos_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U schoolos_ci -d schoolos_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      TEST_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      PUBLIC_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      TENANT_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      REDIS_HOST: localhost
+      REDIS_PORT: 6379
+      DB_TENANT_POOL_MAX_TENANTS: ${{ matrix.tenants }}
+      DB_TENANT_POOL_CONNECTIONS: ${{ matrix.conns }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/analytics-d15-diagnostic-experiment
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run prisma:generate -w apps/api
+      - run: npm run prisma:migrate:deploy:public -w apps/api
+      - name: Committed manifest budget gate (unchanged checker)
+        run: |
+          echo "SHA $(git rev-parse HEAD)"; psql "$TEST_DATABASE_URL" -tAc "show max_connections"
+          npm run check:db-budget -w apps/api
+      - name: Arm ${{ matrix.id }}
+        id: arm
+        continue-on-error: true
+        run: |
+          cd apps/api
+          set +e
+          npm run harness:tenant-aggregation -- --confirm-database schoolos_test --run-id d15e0001 \
+            --schools ${{ matrix.schools }} --profile ${{ matrix.profile }} --read-shape ${{ matrix.shape }} --load \
+            --concurrency ${{ matrix.conc }} --runs 10 --school-timeout-ms 2000 --deadline-ms 5000 \
+            --aggregation-clients ${{ matrix.clients }} --school-clients 20 --duration-s 60 --warmup-s 10 --pairs 3 \
+            --min-agg-requests 100 --max-duration-s 600 --control-duration-s 60 \
+            --saturation-factor 4 --saturation-duration-s 30 --active-schools 6 \
+            --out /tmp/arm-raw.json --trimmed-out /tmp/arm-trimmed.json --summary-out /tmp/arm-summary.md
+          echo "EXIT=$?" 
+      - name: Print evidence
+        if: always()
+        run: |
+          echo "=====SUMMARY====="; cat /tmp/arm-summary.md || true
+          echo "=====RAW-JSON====="; cat /tmp/arm-trimmed.json || true
+          echo; echo "=====END====="
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arm-${{ matrix.id }}
+          path: /tmp/arm-*
+      - name: Leftover check (must print 0)
+        if: always()
+        run: psql "$TEST_DATABASE_URL" -tAc "select count(*) from pg_namespace where nspname like 'harness\_s2\_%'"
