@@ -613,7 +613,7 @@ export async function runHarness(o: HarnessOptions) {
                 };
             });
             return { pairs, phases: done.map(d => ({ kind: d.ph.kind, pair: d.ph.pair, windowMs: d.windowMs, schoolRequests: { requests: d.school.requests, errors: d.school.errors, byReason: d.school.byReason, latencyMs: latencyStats(d.school.latencies) },
-                         aggregation: { ...latencyStats(d.agg.latencies), requests: d.agg.requests, complete: d.agg.complete, incomplete: d.agg.incomplete, unavailable503: d.agg.unavailable, deadlineViolations: d.agg.deadlineViolations }, pool: d.poolAnalysis, poolSamples: d.poolSamples })),
+                         aggregation: { ...latencyStats(d.agg.latencies), requests: d.agg.requests, complete: d.agg.complete, incomplete: d.agg.incomplete, unavailable503: d.agg.unavailable, deadlineViolations: d.agg.deadlineViolations }, pool: d.poolAnalysis, diagnostics: d.diagnostics, poolSamples: d.poolSamples })),
                      repetitions, effectiveConcurrency: full.concurrencyLimit ?? null, activeSchools: active.length, control, treatment, errorRate, saturation, saturationDetail, scenarios: { ...scenarios, detail: scenarioDetail } as typeof scenarios & { detail: Record<string, unknown> } };
         }
     }
