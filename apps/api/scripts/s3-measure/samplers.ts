@@ -1,4 +1,28 @@
-import type { Probes } from "./proc-metrics";
+import type { InfraMetrics } from "./types";
+
+export interface Probes { redisUsedMb: () => number | null; redisPingMs: () => number | null; dbConnections: () => number | null; dbActive: () => number | null }
+
+/** Peaks of the shared services over one measured window. Sampled by the controller, so it adds nothing to the worker's figures. */
+export class InfraWindow {
+	private timer: NodeJS.Timeout | null = null;
+	private redis: number | null = null; private db: number | null = null; private active: number | null = null; private pings: number[] = [];
+	constructor(private readonly probes: Probes, private readonly everyMs = 250) {}
+
+	private tick = () => {
+		const max = (a: number | null, b: number | null) => (b === null ? a : Math.max(a ?? 0, b));
+		this.redis = max(this.redis, this.probes.redisUsedMb()); this.db = max(this.db, this.probes.dbConnections()); this.active = max(this.active, this.probes.dbActive());
+		const p = this.probes.redisPingMs(); if (p !== null) this.pings.push(p);
+	};
+
+	begin(): void { this.redis = this.db = this.active = null; this.pings = []; this.tick(); this.timer = setInterval(this.tick, this.everyMs); this.timer.unref(); }
+
+	end(): InfraMetrics {
+		if (this.timer) clearInterval(this.timer);
+		this.timer = null; this.tick();
+		const sorted = [...this.pings].sort((a, b) => a - b);
+		return { redisUsedPeakMb: this.redis, redisPingP99Ms: sorted.length ? sorted[Math.max(0, Math.ceil(0.99 * sorted.length) - 1)] : null, dbConnectionsPeak: this.db, dbActivePeak: this.active };
+	}
+}
 
 export interface RedisMemory { usedMb: number; peakMb: number; maxMemoryMb: number }
 

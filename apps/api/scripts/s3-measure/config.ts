@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { SERVICES, parseTrustedPolicy, type TargetIdentity } from "./target";
 import type { AbortSpec, HarnessConfig, PlanSpec, TargetSpec } from "./types";
 
 /*
@@ -61,23 +62,34 @@ export function validateConfig(raw: unknown): { config: HarnessConfig; plan: Pla
 	return { config: c as HarnessConfig, plan };
 }
 
-export interface ActualTarget { redisHost: string; postgresHost: string; storageHost: string; nodeEnv: string | undefined; stagingOnlyAck: string | undefined }
+export interface ActualTarget { redis: TargetIdentity; postgres: TargetIdentity; storage: TargetIdentity; nodeEnv: string | undefined; stagingOnlyAck: string | undefined }
+export interface TrustedInput { allowlist: string | undefined; denylist: string | undefined }
 
 /**
- * The target-environment gate. Every reason is collected so the operator sees all of them. Passing means: the operator named the environment,
- * acknowledged it is staging, and the hosts this process would actually connect to are exactly the declared staging hosts and none of the declared production hosts.
+ * The target-environment gate. Every reason is collected so the operator sees all of them. The run config only DECLARES the target; it is
+ * checked against it, but permission comes from the trusted allowlist and denylist, which the run config cannot change.
  */
-export function evaluateGate(config: HarnessConfig, actual: ActualTarget, confirmLabel: string | undefined): string[] {
+export function evaluateGate(config: HarnessConfig, actual: ActualTarget, confirmLabel: string | undefined, trusted: TrustedInput): string[] {
 	const why: string[] = [];
 	const lower = (s: string) => s.trim().toLowerCase();
-	if (actual.nodeEnv === "production") why.push("NODE_ENV is production");
+	const nodeEnv = lower(actual.nodeEnv ?? "");
+	if (!nodeEnv) why.push("NODE_ENV is not set, so the environment cannot be identified");
+	else if (nodeEnv === "production") why.push("NODE_ENV is production");
 	if (actual.stagingOnlyAck !== "1") why.push("S3H_STAGING_ONLY=1 is not set (explicit operator acknowledgement that the target is staging)");
 	if (!confirmLabel || confirmLabel !== config.targetLabel) why.push(`--confirm-target must equal the config targetLabel "${config.targetLabel}"`);
-	const pairs: Array<[string, string, string]> = [["Redis", actual.redisHost, config.expectedHosts.redis], ["PostgreSQL", actual.postgresHost, config.expectedHosts.postgres], ["storage", actual.storageHost, config.expectedHosts.storage]];
+
+	const { policy, problems } = parseTrustedPolicy(trusted.allowlist, trusted.denylist);
+	why.push(...problems);
 	const forbidden = new Set(config.forbiddenHosts.map(lower));
-	for (const [what, got, want] of pairs) {
-		if (lower(got) !== lower(want)) why.push(`${what} host is "${got}" but the config declares "${want}"`);
-		if (forbidden.has(lower(got))) why.push(`${what} host "${got}" is listed as a production host`);
+	const denied = new Set((policy?.deny ?? []).map(lower));
+	const names = { redis: "Redis", postgres: "PostgreSQL", storage: "storage" } as const;
+	for (const service of SERVICES) {
+		const what = names[service], got = actual[service], want = config.expectedHosts[service];
+		if (!got.id) { why.push(`${what} target cannot be identified from the environment`); continue; }
+		if (got.host !== lower(want)) why.push(`${what} host is "${got.host}" but the config declares "${want}"`);
+		if (forbidden.has(got.host)) why.push(`${what} host "${got.host}" is listed as a production host`);
+		if (denied.has(got.host) || denied.has(lower(got.id))) why.push(`${what} target "${got.id}" is on the trusted production denylist`);
+		if (policy && !policy.allow[service].includes(got.id)) why.push(`${what} target "${got.id}" is not on the trusted staging allowlist`);
 	}
 	return why;
 }

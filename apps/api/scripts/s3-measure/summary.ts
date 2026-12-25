@@ -22,11 +22,12 @@ export function summarizeRuns(records: RunRecord[]): { cells: Record<string, Cel
 			gatherPlanMs: summarize(rs.map(r => r.phases?.gatherPlanMs)), cacheReadMs: summarize(rs.map(r => r.phases?.cacheReadMs)),
 			renderMs: summarize(rs.map(r => r.phases?.renderMs)), cacheWriteMs: summarize(rs.map(r => r.phases?.cacheWriteMs)), cacheEvictMs: summarize(rs.map(r => r.phases?.cacheEvictMs)),
 			pdfBytes: summarize(rs.map(r => r.phases?.pdfBytes)),
-			workerRssPeakMb: summarize(rs.map(r => r.metrics.workerRssPeakMb)), chromiumRssPeakMb: summarize(rs.map(r => r.metrics.chromiumRssPeakMb)), rssPeakMb: summarize(rs.map(r => r.metrics.rssPeakMb)),
-			cpuUserMs: summarize(rs.map(r => r.metrics.cpuUserMs)), cpuSystemMs: summarize(rs.map(r => r.metrics.cpuSystemMs)),
-			cgroupThrottledMs: summarize(rs.map(r => r.metrics.cgroupThrottledMs)), eventLoopP99Ms: summarize(rs.map(r => r.metrics.eventLoopP99Ms)),
-			redisUsedPeakMb: summarize(rs.map(r => r.metrics.redisUsedPeakMb)), redisPingP99Ms: summarize(rs.map(r => r.metrics.redisPingP99Ms)),
-			dbConnectionsPeak: summarize(rs.map(r => r.metrics.dbConnectionsPeak)),
+			workerRssPeakMb: summarize(rs.map(r => r.metrics?.workerRssPeakMb)), chromiumRssPeakMb: summarize(rs.map(r => r.metrics?.chromiumRssPeakMb)), rssPeakMb: summarize(rs.map(r => r.metrics?.rssPeakMb)),
+			otherChildRssPeakMb: summarize(rs.map(r => r.metrics?.otherChildRssPeakMb)),
+			workerCpuUserMs: summarize(rs.map(r => r.metrics?.workerCpuUserMs)), workerCpuSystemMs: summarize(rs.map(r => r.metrics?.workerCpuSystemMs)),
+			cgroupThrottledMs: summarize(rs.map(r => r.metrics?.cgroupThrottledMs)), workerEventLoopP99Ms: summarize(rs.map(r => r.metrics?.workerEventLoopP99Ms)),
+			redisUsedPeakMb: summarize(rs.map(r => r.metrics?.redisUsedPeakMb)), redisPingP99Ms: summarize(rs.map(r => r.metrics?.redisPingP99Ms)),
+			dbConnectionsPeak: summarize(rs.map(r => r.metrics?.dbConnectionsPeak)),
 		};
 	}
 	return { cells, failures };

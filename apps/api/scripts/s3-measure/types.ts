@@ -61,22 +61,30 @@ export interface JobResult {
 	phases: PhaseTimings;
 }
 
-export interface RunMetrics {
+/** Measured inside the render worker process. cgroup figures cover the whole container; CPU figures exclude Chromium. */
+export interface ProcessMetrics {
+	workerPid: number;
 	workerRssPeakMb: number;
 	chromiumRssPeakMb: number;
+	otherChildRssPeakMb: number;
 	rssPeakMb: number;
-	cpuUserMs: number;
-	cpuSystemMs: number;
+	workerCpuUserMs: number;
+	workerCpuSystemMs: number;
 	cgroupThrottledMs: number | null;
 	cgroupThrottledPeriods: number | null;
-	eventLoopP50Ms: number;
-	eventLoopP99Ms: number;
-	eventLoopMaxMs: number;
+	workerEventLoopP50Ms: number;
+	workerEventLoopP99Ms: number;
+	workerEventLoopMaxMs: number;
+}
+
+export interface InfraMetrics {
 	redisUsedPeakMb: number | null;
 	redisPingP99Ms: number | null;
 	dbConnectionsPeak: number | null;
 	dbActivePeak: number | null;
 }
+
+export type RunMetrics = ProcessMetrics & InfraMetrics;
 
 export interface RunRecord {
 	kind: "cold" | "warm" | "warmup" | "soak";
@@ -93,14 +101,23 @@ export interface RunRecord {
 	queueWaitMs: number | null;
 	jobMs: number | null;
 	phases: PhaseTimings | null;
-	metrics: RunMetrics;
+	/** null when the worker process could not report. */
+	metrics: RunMetrics | null;
 }
+
+export interface KillTransition { atMs: number; event: string; pid: number | null }
 
 export interface KillCaseRecord {
 	kind: "kill";
 	targetId: string;
 	index: number;
-	killedAtMs: number;
+	/** true only when the kill was proven to hit an actively processing job and the reclaim was observed. */
+	ok: boolean;
+	problems: string[];
+	victimPid: number | null;
+	replacementPid: number | null;
+	transitions: KillTransition[];
+	killedAtMs: number | null;
 	recoveredAtMs: number | null;
 	recoveryMs: number | null;
 	finalState: string;

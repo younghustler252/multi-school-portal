@@ -24,9 +24,10 @@ export function createHarnessQueue(name: string, connection: unknown): Queue<Dat
 	return new Queue<Data>(name, { connection: connection as never });
 }
 
-export function createHarnessWorker(name: string, connection: unknown, runJob: RunJob, settings?: ClassPdfQueueSettings): Worker<Data, JobResult> {
+export function createHarnessWorker(name: string, connection: unknown, runJob: RunJob, settings?: ClassPdfQueueSettings, onActive?: (jobId: string) => void): Worker<Data, JobResult> {
 	if (!name.startsWith(HARNESS_QUEUE_PREFIX) || name === REAL_CLASS_PDF_QUEUE_NAME) throw new Error(`refusing queue "${name}": harness queues must start with ${HARNESS_QUEUE_PREFIX}`);
 	const worker = new Worker<Data, JobResult>(name, async (job: Job<Data>) => {
+		onActive?.(String(job.id));
 		const startedAtMs = Date.now();
 		const phases = await runJob(job.data);
 		return { startedAtMs, finishedAtMs: Date.now(), attemptsMade: job.attemptsMade, phases };
