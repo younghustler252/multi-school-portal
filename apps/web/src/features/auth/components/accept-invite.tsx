@@ -23,7 +23,7 @@ import { useAuthStore } from "@/stores/auth.store";
 type Ended = Extract<InviteProblem, { kind: "closed" | "sign-in" }>;
 type View =
 	| { name: "loading" }
-	| { name: "form"; preview: InvitePreview }
+	| { name: "form"; preview: InvitePreview; resuming: boolean }
 	| { name: "ended"; problem: Ended }
 	| { name: "unavailable"; message: string }
 	| { name: "done" };
@@ -35,7 +35,8 @@ const existingSchema = z.object({ password: z.string().min(1, "Enter your passwo
 /** Where the preview stands. Never decides from `expiresAt`: the API answering at all means the invite is usable. */
 async function loadPreview(token: string): Promise<View | { name: "problem"; problem: InviteProblem }> {
 	const res = await authApi.validateInvite(token);
-	if (res.success) return { name: "form", preview: res.data };
+	// "resuming" only picks the wording: a past date on a usable preview means this account already started accepting.
+	if (res.success) return { name: "form", preview: res.data, resuming: res.data.accountExists && Date.parse(res.data.expiresAt) < Date.now() };
 	return { name: "problem", problem: describeInviteProblem(res.code ?? "UNKNOWN", res.message) };
 }
 
@@ -118,9 +119,7 @@ export function AcceptInvite() {
 		);
 	}
 
-	const { preview } = view;
-	// Informational only. A past date on a usable preview means an acceptance already started for this account.
-	const resuming = preview.accountExists && Date.parse(preview.expiresAt) < Date.now();
+	const { preview, resuming } = view;
 	return (
 		<Shell title={`Join ${preview.schoolName}`} subtitle={`You're invited as ${preview.roleName}, using ${preview.email}.`}>
 			{resuming && (
