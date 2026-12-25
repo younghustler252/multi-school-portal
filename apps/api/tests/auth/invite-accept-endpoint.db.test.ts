@@ -58,9 +58,9 @@ describe("R4.1.2G accept endpoint (real app, PostgreSQL, Redis)", { skip: url ? 
 
     beforeEach(async () => { await m.limiter.resetKey("127.0.0.1"); });
 
-    const post = (body: object, host = `${sub}.localhost`) => new Promise<{ status: number; body: any; raw: string }>((resolve, reject) => {
+    const post = (body: object, host = `${sub}.localhost`, action = "accept") => new Promise<{ status: number; body: any; raw: string }>((resolve, reject) => {
         const data = JSON.stringify(body);
-        const req = request({ host: "127.0.0.1", port, method: "POST", path: "/api/v1/auth/invite/accept",
+        const req = request({ host: "127.0.0.1", port, method: "POST", path: `/api/v1/auth/invite/${action}`,
             headers: { host, "content-type": "application/json", "content-length": Buffer.byteLength(data) } }, res => {
             let raw = ""; res.on("data", c => raw += c);
             res.on("end", () => resolve({ status: res.statusCode!, body: raw ? JSON.parse(raw) : null, raw: raw + String(res.headers["set-cookie"] ?? "") }));
@@ -216,6 +216,51 @@ describe("R4.1.2G accept endpoint (real app, PostgreSQL, Redis)", { skip: url ? 
         assert.equal(r.body.code, "INVITE_REVOKED", r.raw);
         const s = await state(i);
         assert.deepEqual([s.phase, s.memberships, s.sessions, s.mail], ["USER_READY", 0, 0, false]);
+    });
+
+    const preview = (i: { body: { token: string } }) => post({ token: i.body.token }, `${sub}.localhost`, "validate");
+
+    it("preview: an expired USER_READY invite is shown, changes nothing and authorizes nothing", async () => {
+        const i = await invite();
+        await failOnce(m.P3, i.body);
+        await expire(i.id); await w.expireLease(i.id);
+        const before = await w.invite(i.id);
+        const r = await preview(i);
+        assert.equal(r.status, 200, r.raw);
+        assert.ok(r.raw.includes('"accountExists":true'), r.raw);
+        for (const secret of [before.claimToken!, before.acceptedUserId!, "claimToken", "acceptedUserId", "accessToken", "refreshToken"]) assert.ok(!r.raw.includes(secret), "leaked");
+        assert.deepEqual(await w.invite(i.id), before);
+        let s = await state(i);
+        assert.deepEqual([s.phase, s.memberships, s.sessions, s.mail], ["USER_READY", 0, 0, false]);
+
+        const noPassword = await post({ token: i.body.token });
+        assert.equal(noPassword.status >= 400 && noPassword.status < 500, true, noPassword.raw);
+        const wrong = await post({ ...i.body, password: `${PW}-wrong` });
+        assert.equal(wrong.status, 401, wrong.raw);
+        assert.deepEqual(await w.invite(i.id), before);
+        const ok = await post(i.body);
+        assert.equal(ok.status, 201, ok.raw);
+        s = await state(i);
+        assert.deepEqual([s.phase, s.memberships, s.sessions, s.mail], ["COMPLETED", 1, 1, true]);
+        assert.equal((await preview(i)).body.code, "INVITE_ALREADY_USED");
+    });
+
+    it("preview: every other expired or closed invite stays refused", async () => {
+        const pending = await invite(), claimed = await invite(), existingPending = await invite({ existing: true });
+        assert.ok(await w.claims.claim(claimed.id)); await w.expireLease(claimed.id);
+        for (const i of [pending, claimed, existingPending]) {
+            await expire(i.id);
+            assert.equal((await preview(i)).body.code, "INVITE_EXPIRED");
+        }
+        const revoked = await invite(), moved = await invite();
+        await failOnce(m.P3, revoked.body); await failOnce(m.P3, moved.body);
+        await expire(revoked.id); await expire(moved.id);
+        await w.prisma.invite.update({ where: { id: revoked.id }, data: { revokedAt: new Date() } });
+        assert.equal((await preview(revoked)).body.code, "INVITE_REVOKED");
+        // The email no longer belongs to the recorded user: accept could not finish it, so it is not offered.
+        await w.prisma.user.update({ where: { email: moved.email }, data: { email: `moved-${moved.email}` } });
+        await w.makeUser(`ep-taker-${n}`, { password: PW }).then(u => w.prisma.user.update({ where: { id: u.id }, data: { email: moved.email } }));
+        assert.equal((await preview(moved)).body.code, "INVITE_EXPIRED");
     });
 
     it("P4 fails: nothing is issued; while the lease lives a retry waits, afterwards it resumes and completes once", async () => {
