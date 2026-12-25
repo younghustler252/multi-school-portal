@@ -1,7 +1,7 @@
-name: diag-d15-r1
+name: diag-d15-r2
 on:
   push:
-    branches: [diag/d15-diagnostic-r1]
+    branches: [diag/d15-diagnostic-r2]
 jobs:
   arm:
     runs-on: ubuntu-latest
@@ -10,13 +10,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { id: T0,      schools: 120, profile: medium, shape: students, tenants: 10, conns: 5, conc: 5,  clients: 2 }
-          - { id: T1,      schools: 120, profile: medium, shape: students, tenants: 24, conns: 2, conc: 5,  clients: 2 }
-          - { id: T2,      schools: 120, profile: medium, shape: students, tenants: 24, conns: 2, conc: 12, clients: 2 }
-          - { id: C30-T0,  schools: 30,  profile: medium, shape: students, tenants: 10, conns: 5, conc: 5,  clients: 2 }
-          - { id: C30-T2,  schools: 30,  profile: medium, shape: students, tenants: 24, conns: 2, conc: 12, clients: 2 }
-          - { id: W120-T0, schools: 120, profile: wide,   shape: s5shape,  tenants: 10, conns: 5, conc: 5,  clients: 2 }
-          - { id: W120-T2, schools: 120, profile: wide,   shape: s5shape,  tenants: 24, conns: 2, conc: 12, clients: 2 }
+          - { id: T3a,    schools: 120, profile: medium, shape: students, tenants: 48, conns: 1, conc: 12, clients: 2 }
+          - { id: T3b,    schools: 120, profile: medium, shape: students, tenants: 48, conns: 1, conc: 24, clients: 2 }
+          - { id: T2-c1,  schools: 120, profile: medium, shape: students, tenants: 24, conns: 2, conc: 12, clients: 1 }
+          - { id: T2-c4,  schools: 120, profile: medium, shape: students, tenants: 24, conns: 2, conc: 12, clients: 4 }
     services:
       postgres:
         image: postgres:16
