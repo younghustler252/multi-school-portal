@@ -47,7 +47,7 @@ export class AcceptInviteUseCase {
     async execute(dto: AcceptInviteDtoType, hostSchoolId: string, meta: RequestMeta): Promise<AuthenticatedResult> {
         const d      = this.d;
         // ── P0: read-only checks ──
-        const invite = await d.inviteService.loadUsable(dto.token, hostSchoolId);
+        const invite = await d.inviteService.loadUsable(dto.token, hostSchoolId, { allowStartedAfterExpiry: true });
         const role = invite.roleId
             ? await d.membershipService.getRole(invite.roleId)
             : await d.membershipService.getDefaultRoleForPersona(invite.persona);
@@ -62,6 +62,8 @@ export class AcceptInviteUseCase {
             existing = await d.inviteUserResolutionService.proveExistingAccount(invite.email, dto.password, ip);
             if (!existing) throw authErrors.invalidCredentials();
         } else {
+            // Past expiry only a proven existing account may continue (a started acceptance); never a new one.
+            if (invite.expiresAt < new Date()) throw authErrors.inviteExpired();
             // A staff member invited from an existing staff record can skip typing their name: it comes from that record
             if ((!dto.firstName || !dto.lastName) && invite.persona === "STAFF" && invite.personaEntityId) {
                 const c = await d.membershipService.getStaffContact(invite.personaEntityId);

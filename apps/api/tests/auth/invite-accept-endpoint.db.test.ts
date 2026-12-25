@@ -29,6 +29,7 @@ describe("R4.1.2G accept endpoint (real app, PostgreSQL, Redis)", { skip: url ? 
             container,
             app:     (await import("../../src/app")).default,
             limiter: (await import("../../src/infrastructure/middleware/rate-limit.middleware")).authLimiter,
+            P3:      (await import("../../src/modules/auth/services/invite-tenant-acceptance.service")).InviteTenantAcceptanceService.prototype,
             P4:      (await import("../../src/modules/auth/services/invite-public-finalization.service")).InvitePublicFinalizationService.prototype,
             P5:      (await import("../../src/modules/auth/services/invite-session-issuance.service")).InviteSessionIssuanceService.prototype,
             queue:   (await import("../../src/infrastructure/jobs/queues/auth-welcome.queue")).authWelcomeQueue,
@@ -155,6 +156,64 @@ describe("R4.1.2G accept endpoint (real app, PostgreSQL, Redis)", { skip: url ? 
         await w.run(() => w.tdb().staff.update({ where: { id: i.entityId }, data: { userId: other.id } }));
         const r = await post(i.body);
         assert.equal(r.status, 409, r.raw);
+        const s = await state(i);
+        assert.deepEqual([s.phase, s.memberships, s.sessions, s.mail], ["USER_READY", 0, 0, false]);
+    });
+
+    const expire = (id: string) => w.prisma.invite.update({ where: { id }, data: { expiresAt: new Date(Date.now() - 60_000) } });
+    const failOnce = async (service: any, body: object) => {
+        const r = await withStub(service, "execute", () => async () => { throw new Error("boom"); }, () => post(body));
+        assert.equal(r.status, 500, r.raw);
+    };
+
+    for (const [step, committed] of [["P3", 0], ["P4", 1]] as const) {
+        it(`expiry: ${step} failed after P2, the invite then expired: a retry after lease takeover completes with one session and welcome mail`, async () => {
+            const i = await invite();
+            await failOnce(step === "P3" ? m.P3 : m.P4, i.body);
+            let s = await state(i);
+            assert.deepEqual([s.phase, s.memberships, s.sessions, s.mail], ["USER_READY", committed, 0, false]);
+            const userId = s.user!.id;
+            await expire(i.id);
+
+            const live = await post(i.body);
+            assert.equal(live.body.code, "ACCEPT_IN_PROGRESS", live.raw);
+            await w.expireLease(i.id);
+            const before = await w.invite(i.id);
+            const wrong = await post({ ...i.body, password: `${PW}-wrong` });
+            assert.equal(wrong.status, 401, wrong.raw);
+            assert.deepEqual(await w.invite(i.id), before, "a wrong password must not take over the claim");
+
+            const ok = await post(i.body);
+            assert.equal(ok.status, 201, ok.raw);
+            s = await state(i);
+            assert.deepEqual([s.phase, s.user?.id, s.memberships, s.sessions, s.mail], ["COMPLETED", userId, 1, 1, true]);
+            assert.equal((await w.invite(i.id)).claimAttempts, before.claimAttempts + 1);
+
+            const again = await post(i.body);
+            assert.equal(again.body.code, "INVITE_ALREADY_USED", again.raw);
+            assert.equal((await state(i)).sessions, 1);
+        });
+    }
+
+    it("expiry: an expired PENDING invite and an expired abandoned CLAIMED invite are refused", async () => {
+        for (const abandoned of [false, true]) {
+            const i = await invite();
+            if (abandoned) { assert.ok(await w.claims.claim(i.id)); await w.expireLease(i.id); }
+            await expire(i.id);
+            const r = await post(i.body);
+            assert.equal(r.body.code, "INVITE_EXPIRED", r.raw);
+            const s = await state(i);
+            assert.deepEqual([s.phase, s.user, s.sessions, s.mail], [abandoned ? "CLAIMED" : "PENDING", null, 0, false]);
+        }
+    });
+
+    it("expiry: a revoked USER_READY invite stays refused", async () => {
+        const i = await invite();
+        await failOnce(m.P3, i.body);
+        await expire(i.id); await w.expireLease(i.id);
+        await w.prisma.invite.update({ where: { id: i.id }, data: { revokedAt: new Date() } });
+        const r = await post(i.body);
+        assert.equal(r.body.code, "INVITE_REVOKED", r.raw);
         const s = await state(i);
         assert.deepEqual([s.phase, s.memberships, s.sessions, s.mail], ["USER_READY", 0, 0, false]);
     });

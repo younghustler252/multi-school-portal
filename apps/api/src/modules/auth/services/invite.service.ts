@@ -55,12 +55,16 @@ export class InviteService {
     }
 
     /** Finds a usable invite for a raw token; the invite must belong to the school on the request host. */
-    async loadUsable(rawToken: string, hostSchoolId: string): Promise<InviteEntity> {
+    async loadUsable(rawToken: string, hostSchoolId: string, opts: {
+        /** Accept only: an acceptance whose user is already recorded (USER_READY) rolls forward after expiry. The caller must prove that account. */
+        allowStartedAfterExpiry?: boolean;
+    } = {}): Promise<InviteEntity> {
         const invite = await this.invites.findByTokenHash(this.hash(rawToken));
         if (!invite || invite.schoolId !== hostSchoolId) throw authErrors.inviteInvalid();
         if (invite.revokedAt)             throw authErrors.inviteRevoked();
         if (invite.accepted || invite.phase === "COMPLETED") throw authErrors.inviteUsed();
-        if (invite.expiresAt < new Date()) throw authErrors.inviteExpired();
+        const started = opts.allowStartedAfterExpiry === true && invite.phase === "USER_READY" && Boolean(invite.acceptedUserId);
+        if (invite.expiresAt < new Date() && !started) throw authErrors.inviteExpired();
         return invite;
     }
 
