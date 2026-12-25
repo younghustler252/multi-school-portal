@@ -37,11 +37,11 @@ const bankLineOf = (r: any): BankLineEntity => ({
 const BANK_LINE_COLUMNS = `l.id, l."statementId", l."ledgerAccountId", l."lineNumber", l."txnDate", l.description, l.reference, l."amountKobo", l."balanceKobo", l."matchGroupId"`;
 
 export class BankStatementRepositoryImpl extends Sql implements IBankStatementRepository {
-    async existingDedupeKeys(accountId: string, keys: string[]): Promise<Set<string>> {
-        if (keys.length === 0) return new Set();
-        const rows = await this.db.$queryRawUnsafe<{ dedupeKey: string }[]>(
-            `SELECT "dedupeKey" FROM "BankStatementLine" WHERE "ledgerAccountId" = $1 AND "dedupeKey" = ANY($2::text[])`, accountId, keys);
-        return new Set(rows.map(r => r.dedupeKey));
+    async storedLinesOnDays(accountId: string, days: string[]) {
+        if (days.length === 0) return [];
+        const rows = await this.db.$queryRawUnsafe<{ date: string; amountKobo: unknown; reference: string | null; description: string; dedupeKey: string }[]>(
+            `SELECT to_char("txnDate", 'YYYY-MM-DD') AS date, "amountKobo", reference, description, "dedupeKey" FROM "BankStatementLine" WHERE "ledgerAccountId" = $1 AND "txnDate" = ANY($2::date[])`, accountId, days);
+        return rows.map(r => ({ date: r.date, amountKobo: big(r.amountKobo), reference: r.reference, description: r.description, dedupeKey: r.dedupeKey }));
     }
 
     async findByFileHash(accountId: string, fileHash: string): Promise<BankStatementEntity | null> {
@@ -124,6 +124,17 @@ export class BankStatementRepositoryImpl extends Sql implements IBankStatementRe
               WHERE l."ledgerAccountId" = $1 AND l."txnDate" <= $2::date AND l."matchGroupId" IS NULL
               ORDER BY l."txnDate", l."createdAt", l."lineNumber"`, accountId, toDay);
         return rows.map(bankLineOf);
+    }
+
+    async closingBalanceAsOf(accountId: string, asOf: string) {
+        // The LATEST applicable statement is chosen first (it ends on the latest bank line dated on or before asOf; the most recently imported wins a tie), and only THEN is its closing
+        // balance looked at. A newer statement without a closing balance therefore means "no header evidence", never "fall back to an older statement's header".
+        const [r] = await this.db.$queryRawUnsafe<any[]>(
+            `SELECT s.id, s."endDate", s."closingBalanceKobo" FROM "BankStatement" s
+              WHERE s."ledgerAccountId" = $1 AND s."endDate" <= $2::date
+                AND s."endDate" = (SELECT MAX(l."txnDate") FROM "BankStatementLine" l WHERE l."ledgerAccountId" = $1 AND l."txnDate" <= $2::date)
+              ORDER BY s."importedAt" DESC, s.id DESC LIMIT 1`, accountId, asOf);
+        return r && r.closingBalanceKobo !== null ? { statementId: r.id as string, endDate: day(r.endDate), balanceKobo: big(r.closingBalanceKobo) } : null;
     }
 
     async balancesUpTo(accountId: string, toDay: string): Promise<{ date: string; balanceKobo: bigint | null }[]> {

@@ -28,6 +28,7 @@ export const ImportStatementDto = z.object({
     lines:              z.array(StatementLineDto).min(1).max(5000).optional(),
     closingBalanceKobo: kobo.optional(),               // what the bank shows at the end of the statement, when the file has no running balance
     skipUnreadableRows: z.boolean().optional(),        // load the rows that can be read and report the rest (default: refuse the file)
+    confirmAmbiguousDuplicates: z.boolean().optional(), // identical rows whose count differs from what is already stored: trust the stored count (default: refuse and list them)
 }).strict().refine(d => (d.csv !== undefined) !== (d.lines !== undefined), { message: "Send either csv or lines, not both" });
 
 export const MatchDto = z.object({

@@ -32,9 +32,12 @@ async function loadPeriod(d: Dependencies, id: string): Promise<FinancePeriodEnt
 async function position(d: Dependencies, accountId: string, asOf: string, typedBalance: bigint | null | undefined) {
     // The imported statement is the evidence (REM-052). A typed balance is accepted ONLY when the statement carries no running balance as of the
     // month end (a statement without that column); a typed value that disagrees with an imported one is refused, never allowed to win.
-    const imported = statementBalanceAt(await d.bankStatementRepository.balancesUpTo(accountId, asOf), asOf);
+    const running = statementBalanceAt(await d.bankStatementRepository.balancesUpTo(accountId, asOf), asOf);
+    // REM-054: with no running balance, the closing balance stored with the statement is the evidence, provided that statement is the latest word on the account up to the month end
+    const header = running === null ? await d.bankStatementRepository.closingBalanceAsOf(accountId, asOf) : null;
+    const imported = running ?? header?.balanceKobo ?? null;
     if (imported !== null && typedBalance !== null && typedBalance !== undefined && typedBalance !== imported) throw reconciliationErrors.statementBalanceConflict(imported, typedBalance, asOf);
-    const balanceSource: "imported" | "typed" | null = imported !== null ? "imported" : typedBalance !== null && typedBalance !== undefined ? "typed" : null;
+    const balanceSource: "imported" | "statement_closing" | "typed" | null = running !== null ? "imported" : header ? "statement_closing" : typedBalance !== null && typedBalance !== undefined ? "typed" : null;
 
     const bookBalanceKobo = await d.bookLineRepository.balanceAsOf(accountId, asOf);
     const outstanding = dropReversalPairs(await d.bookLineRepository.unmatchedUpTo(accountId, asOf));
@@ -154,7 +157,8 @@ export class ReopenReconciliationUseCase {
         await this.transaction(async () => {
             await d.reconciliationRepository.lockAccount(r.ledgerAccountId, "exclusive");
             const latestNow = await d.reconciliationRepository.latest(r.ledgerAccountId);
-            if (latestNow && latestNow.id !== r.id) throw reconciliationErrors.onlyLatestReopens(latestNow.periodName);
+            if (!latestNow) throw reconciliationErrors.reconciliationNotFound();            // a simultaneous reopen already removed it: report that, do not "reopen" (and audit) it a second time
+            if (latestNow.id !== r.id) throw reconciliationErrors.onlyLatestReopens(latestNow.periodName);
             await d.reconciliationRepository.delete(id);
         });
         await d.auditService.log({

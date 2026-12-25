@@ -11,7 +11,8 @@ export interface Page<T> { rows: T[]; total: number }
 
 export interface IBankStatementRepository {
     /** Which of these keys already exist for the account (an overlapping upload). */
-    existingDedupeKeys(accountId: string, keys: string[]): Promise<Set<string>>;
+    /** REM-056: every stored line of the account dated on one of `days` (the fields the identity is built from, and the key it is stored under), so identical rows can be COUNTED exactly. */
+    storedLinesOnDays(accountId: string, days: string[]): Promise<{ date: string; amountKobo: bigint; reference: string | null; description: string; dedupeKey: string }[]>;
     findByFileHash(accountId: string, fileHash: string): Promise<BankStatementEntity | null>;
     /** Saves the statement and its lines together (call inside a transaction). */
     insert(statement: NewBankStatement, lines: NewBankLine[]): Promise<void>;
@@ -24,6 +25,10 @@ export interface IBankStatementRepository {
     /** Unmatched lines dated on or before the day, oldest first. */
     unmatchedUpTo(accountId: string, toDay: string): Promise<BankLineEntity[]>;
     /** Running balances printed by the bank, oldest first, up to the day. */
+    /** REM-054: the closing balance printed in a statement header, usable as the balance at `asOf` only when that statement is the latest word on the account up to that day:
+     *  its end date is the latest bank line date on or before `asOf` (no later line from another statement). The latest such statement is selected FIRST (ties: most recently imported); if it has no
+     *  closing balance the answer is null, never an older statement's header. A statement's end date is the latest date in its uploaded file, including rows that were already stored. */
+    closingBalanceAsOf(accountId: string, asOf: string): Promise<{ statementId: string; endDate: string; balanceKobo: bigint } | null>;
     balancesUpTo(accountId: string, toDay: string): Promise<{ date: string; balanceKobo: bigint | null }[]>;
 }
 

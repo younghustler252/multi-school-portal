@@ -60,7 +60,7 @@ export function reconciliationWorld() {
     const filt = (status: string, matched: boolean) => status === "all" || (status === "matched") === matched;
 
     const bankStatementRepository: any = {
-        async existingDedupeKeys(a: string, keys: string[]) { return new Set(bankLines.filter(l => l.ledgerAccountId === a && keys.includes(l.dedupeKey)).map(l => l.dedupeKey)); },
+        async storedLinesOnDays(a: string, days: string[]) { return bankLines.filter(l => l.ledgerAccountId === a && days.includes(l.date)).map(l => ({ date: l.date, amountKobo: l.amountKobo, reference: l.reference ?? null, description: l.description, dedupeKey: l.dedupeKey })); },
         async findByFileHash(a: string, h: string) { const id = hashes.get(`${a}:${h}`); return id ? statements.find(s => s.id === id) ?? null : null; },
         async insert(s: any, lines: any[]) {
             if (hashes.has(`${s.ledgerAccountId}:${s.fileHash}`)) throw Object.assign(new Error("unique"), { code: "P2002" });
@@ -79,6 +79,11 @@ export function reconciliationWorld() {
         async listLines(f: any) { return page(bankLines.filter(l => l.ledgerAccountId === f.accountId && filt(f.status, !!l.matchGroupId)), f.page, f.limit); },
         async findLines(ids: string[]) { return bankLines.filter(l => ids.includes(l.id)); },
         async unmatchedUpTo(a: string, day: string) { return bankLines.filter(l => l.ledgerAccountId === a && !l.matchGroupId && l.date <= day).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.lineNumber - y.lineNumber)); },
+        async closingBalanceAsOf(a: string, asOf: string) {
+            const latest = bankLines.filter(l => l.ledgerAccountId === a && l.date <= asOf).map(l => l.date).sort().pop();
+            const s = statements.filter(x => x.ledgerAccountId === a && x.endDate <= asOf && x.endDate === latest).sort((x, y) => +y.importedAt - +x.importedAt)[0];
+            return s && s.closingBalanceKobo !== null ? { statementId: s.id, endDate: s.endDate, balanceKobo: s.closingBalanceKobo } : null;
+        },
         async balancesUpTo(a: string, day: string) { return bankLines.filter(l => l.ledgerAccountId === a && l.date <= day).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : x.lineNumber - y.lineNumber)).map(l => ({ date: l.date, balanceKobo: l.balanceKobo })); },
     };
     const bookLineRepository: any = {

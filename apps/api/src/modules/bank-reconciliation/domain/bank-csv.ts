@@ -146,6 +146,18 @@ function locateHeader(rows: string[][]): { index: number; cols: Columns } | null
 
 const cap = (s: string, n: number) => (s.length > n ? s.slice(0, n) : s);
 
+/*
+| REM-055. A row with no readable date is a summary row (opening / closing balance, totals, brought / carried forward) only when a WHOLE cell of it is one of
+| those labels. The old test looked for the words anywhere in the row, so a real transaction with a malformed date and the narration "Balance transfer to
+| savings" was silently thrown away. A row that is not clearly a summary is reported as a problem (and the file is refused unless the person confirms).
+*/
+const SUMMARY_LABEL = new RegExp("^(?:"
+    + "(?:opening|closing|available|ledger|running)?\\s*balance(?:\\s*(?:b/f|c/f|b\\.f\\.?|c\\.f\\.?|brought forward|carried forward|forward))?"
+    + "|(?:brought|carried) forward|(?:total|totals|sub-?total|grand total)(?:\\s+(?:debits?|credits?|withdrawals?|deposits?|money in|money out|paid in|paid out|for (?:the )?(?:period|month)))?"
+    + "|summary|statement summary|opening|closing"
+    + ")\\s*:?$", "i");
+export const isSummaryRow = (cells: string[]): boolean => cells.some(c => SUMMARY_LABEL.test(c.trim().replace(/\s+/g, " ")));
+
 export function parseBankCsv(text: string): ParsedStatement {
     const empty: ParsedStatement = {
         lines: [], problems: [], missingColumns: ["date", "amount (or debit and credit)"], openingBalanceKobo: null, closingBalanceKobo: null,
@@ -169,8 +181,8 @@ export function parseBankCsv(text: string): ParsedStatement {
         if (r.every(x => x.trim() === "")) continue;
 
         const dateRaw = cell(r, cols.date);
-        // A row with no readable date that is labelled like a summary (totals at the foot of the file) is not a transaction
-        if (parseBankDate(dateRaw) === null && /total|brought forward|carried forward|opening|closing|summary|balance/i.test(r.join(" "))) continue;
+        // A row with no readable date whose label is a summary label (totals at the foot of the file) is not a transaction (REM-055: whole-cell labels only)
+        if (parseBankDate(dateRaw) === null && isSummaryRow(r)) continue;
         const balance = cols.balance >= 0 ? parseNairaToKobo(cell(r, cols.balance)) : null;
 
         let amount: bigint | null = null;

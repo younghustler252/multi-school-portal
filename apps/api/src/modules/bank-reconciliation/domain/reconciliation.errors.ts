@@ -16,6 +16,9 @@ export const reconciliationErrors = {
         `A statement can have at most ${max} transactions (this one has ${got}). Upload it in parts`, 400, true, "STATEMENT_TOO_LARGE", { max, got }),
     statementDuplicate: () => new AppError(
         "Every transaction in this statement was already imported", 409, true, "STATEMENT_ALREADY_IMPORTED"),
+    statementDuplicatesAmbiguous: (groups: unknown[]) => new AppError(
+        `${groups.length} group(s) of identical transactions appear a different number of times here than in statements already imported, so it cannot be told which are repeats. Check them, then confirm to treat the stored ones as already imported`,
+        409, true, "STATEMENT_DUPLICATES_AMBIGUOUS", { count: groups.length, groups: groups.slice(0, 20) }),
     statementNotFound: () => new NotFoundError("Bank statement"),
     statementHasMatches: (count: number) => new AppError(
         `${count} line(s) of this statement are already matched. Undo those matches before deleting it`, 409, true, "STATEMENT_HAS_MATCHES", { count }),

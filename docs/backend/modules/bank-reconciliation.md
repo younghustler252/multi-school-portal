@@ -154,18 +154,11 @@ Test source inspected:
 
 Coverage includes CSV import/overlap, malformed rows, account eligibility, automatic matching/ambiguity, manual one-to-many matching, creating bank-charge journals, sign-off arithmetic, typed balance when line balances are absent, locked-month behavior and reopen. Tests use an in-memory reconciliation world and the real PostingService. No HTTP route tests or populated PostgreSQL migration/concurrency tests were found in the inspected suite.
 
-**Not executed in this review:** tests, typecheck, build, migration, real PostgreSQL, CSV upload through HTTP, concurrent sign-off/mutation or live API requests.
+**Verification added by R3.2 Part 2 (Issue #151)** is in the next-but-one section: real PostgreSQL + Express tests (`bank-reconciliation-http.db.test.ts`, `-concurrency.db.test.ts`, `-migration.db.test.ts`) and pure regressions (`bank-reconciliation-regressions.test.ts`). The in-memory suite above remains as fast logic coverage and is **not** counted as database proof.
 
 ## Open implementation and verification items
 
-1. **Typed statement balance can override an imported running balance.** `position` uses the caller-supplied `typedBalance` whenever present and does not check whether imported bank lines already contain a running balance. A caller with complete permission can therefore provide a value that makes the adjusted balances agree even when the imported statement shows a different balance. Server-side validation must only accept typed balance when the period has no usable imported balance, and should compare against stored statement closing balance where present.
-2. **Sign-off and lock checks have time-of-check/time-of-use races.** `CompleteReconciliationUseCase` computes balances and unmatched lines before its insert transaction; mutations call `assertUnlocked` before their own transaction. A concurrent import/match/unmatch/clear/delete can occur between the check and write, leaving a completed month changed after sign-off or signing off stale data. Serialize by account/period and recheck under the same lock/transaction for completion and every mutation.
-3. **Imported statement closingBalanceKobo is stored but not used in summary fallback.** `BankStatementRepositoryImpl.balancesUpTo` reads only per-line `BankStatementLine.balanceKobo`; it does not use `BankStatement.closingBalanceKobo`. A closing balance supplied at import is therefore not automatically used when lines have no running balances; the user must submit it again in summary/complete.
-4. **CSV summary-row detection can silently discard a malformed real transaction.** When a row date is unreadable, `parseBankCsv` skips it if any text in the row contains words such as `balance`, `total`, `opening` or `closing`. A real transaction with narration such as “balance transfer” and a malformed date can be silently skipped even when `skipUnreadableRows` is false. Restrict summary detection to recognized summary row shapes and report ambiguous rows as problems.
-5. **Dedupe occurrence index can misidentify overlapping identical transactions.** Identical rows are distinguished by occurrence order within each imported file. If an overlapping statement contains only the second of two identical same-day transactions, it is renumbered as occurrence 1 and can collide with the first transaction from the earlier statement. Use a stable bank transaction reference/sequence where available, or mark ambiguous duplicate rows for manual resolution.
-6. **Greedy auto-match can choose a locally best pair that blocks a better global assignment.** The algorithm marks ties as ambiguous but does not optimize the full bipartite matching. Construct tests where two bank lines compete for book lines with unequal local scores; consider maximum-weight matching or flag conflict graphs for manual review.
-7. **No route/real-Postgres tests were found.** Add HTTP tests for permissions/feature gate/body validation and PostgreSQL tests for concurrent completion vs import/match/unmatch/reopen, line-claim uniqueness, statement deletion and typed-balance validation.
-8. **Run bank reconciliation tests, typecheck/build and migration checks** against a disposable tenant schema before production rollout.
+All eight items raised in the original review are closed by R3.2 Part 2 (see the disposition table below), except the limitations listed there under "Remaining limitations". Run the three `.db.test.ts` files and the migration check against a disposable tenant schema before production rollout.
 
 ## Source paths reviewed
 
@@ -189,5 +182,78 @@ Coverage includes CSV import/overlap, malformed rows, account eligibility, autom
 ## Statement authority and locking (REM-052/053)
 
 - A statement with a running balance is authoritative: sign-off and the summary use the imported balance at month end, and a different typed value is refused (`STATEMENT_BALANCE_CONFLICT`). A typed balance is accepted only for statements without a running balance and is audited as `balanceSource: typed`.
-- All changes to a bank account's statements and matches take `FOR SHARE` on its `LedgerAccount` row and re-check the lock date inside the transaction. Sign-off and reopen take `FOR NO KEY UPDATE` and do everything in one transaction, so a sign-off never commits over state it did not read.
-- Limits: the statement header closing balance is not yet a source (REM-054); book postings into a signed-off month are guarded by the period/posting rules, not this lock.
+- All changes to a bank account's statements and matches take `FOR SHARE` (deleting a statement takes the exclusive lock, see below) on its `LedgerAccount` row and re-check the lock date inside the transaction. Sign-off and reopen take `FOR NO KEY UPDATE` and do everything in one transaction, so a sign-off never commits over state it did not read.
+- Limits: book postings into a signed-off month are guarded by the period/posting rules, not by this module.
+
+## R3.2 Part 2 verification and fixes (Issue #151, REM-052 to 058)
+
+Base: `refactor/modules` at `23dd76c741f8146cdd5eeecba12ceaa5e0bb7301`. Every item was checked against that source and against real PostgreSQL before any change.
+
+| REM | Disposition on the base | What was done |
+|---|---|---|
+| 052 | Already fixed on the base (imported running balance authoritative, a different typed value refused `409 STATEMENT_BALANCE_CONFLICT`, source audited) but proven only in memory | Proven over HTTP on PostgreSQL (summary, sign-off, audit `balanceSource`); no code change |
+| 053 | Lock design present and **correct** (shared `FOR SHARE` for mutations, exclusive `FOR NO KEY UPDATE` for sign-off/reopen, re-check under the lock) but proven only with an in-memory lock fake and a source-string assertion | Proven on PostgreSQL with independent connections: sign-off against import, match, unmatch, clear (both orders), entry and delete (mutation first), duplicate sign-offs, reopen against a change. Three adjacent defects found by those tests and fixed (below) |
+| 054 | Confirmed: the stored statement closing balance was never used | Fixed: deterministic header rule (below) |
+| 055 | Confirmed: an unreadable date plus a summary keyword anywhere in the row discarded a real transaction | Fixed: only whole-cell summary labels are skipped, anything else is reported |
+| 056 | Confirmed: per-file occurrence numbering could silently collapse a genuine transaction across files | Fixed: identical rows are compared by count, a disagreement is refused until confirmed |
+| 057 | Confirmed: greedy matching could take the only candidate of another line | Fixed: exact global assignment per group, conflicts flagged for review, never auto-applied |
+| 058 | Confirmed: no HTTP and no real-PostgreSQL tests | Added (counts in the PR) |
+
+**REM-054 rule (statement header closing balance).** When no running balance exists up to the month end, the closing balance stored with a statement is the evidence, provided that statement is the latest word on the account up to that day: its end date is on or before the month end **and** equals the latest bank line dated on or before the month end (so no later statement has lines in between). The **latest applicable statement is selected first** (ties on the same end date go to the most recently imported one) and only then is its closing balance looked at: if that statement has none, there is no header evidence and the typed balance is required. An older statement's header is never used in its place, including when the newer statement ends on the very same day. A statement's end date is the latest date in its uploaded file, **including rows that were already stored** (its line count is only what was new), so an overlapping re-export that stops later than an older header supersedes it. A statement that ends after the month end is not used. The source is reported as `statement_closing` and audited; a different typed value is refused like for a running balance.
+
+**REM-055.** A row whose date cannot be read is skipped as a summary row only when a whole cell is a summary label (opening/closing/available balance, balance b/f or c/f or brought/carried forward, totals, sub-total, summary). Everything else is a problem: the file is refused (`422 STATEMENT_ROWS_UNREADABLE`, row numbers listed) unless `skipUnreadableRows` is sent.
+
+**REM-056.** Duplicate handling is count-based, end to end. Identical rows (date, amount, reference, description) are fungible, so only two numbers matter: how many identical rows are stored and how many the file holds. The occurrence number in `dedupeKey` is kept (existing stored keys stay valid) but is only a way to give each stored copy a distinct key; **which numbers are stored is irrelevant**, because deleting a statement can leave gaps (only `X#2`, or only `X#65`, may remain). The stored count is read exactly from the stored rows' own fields on the file's dates, grouped by the same identity the keys are built from, so it needs no hash probing and has no search window. Per group: none stored means every row is new; **equal counts mean the whole group is a repeat, whichever numbers remain**; any other combination is ambiguous and is refused with `409 STATEMENT_DUPLICATES_AMBIGUOUS` listing the groups and writing nothing. Sending `confirmAmbiguousDuplicates: true` trusts the stored rows and imports **exactly (rows in the file minus rows stored)** rows, under the first free occurrence numbers (a number whose key is not stored), so nothing is imported because "its own" positional key is missing and the unique index cannot be hit; a file holding fewer rows than are stored imports nothing. A bank-provided reference is part of the identity, so rows with distinct references never collide.
+
+**REM-057.** Candidates are grouped into connected components. Each component is solved exactly (most pairs, then highest total score, ties broken by ids, so the result never depends on input order) up to 12 lines on the smaller side; a larger component is left entirely for review. A pair is `ambiguous` (suggested, never applied automatically) if it is not the best candidate of its own bank or book line, if another assignment is equally good, or if the component was too large.
+
+**Defects found by the real-PostgreSQL tests and fixed.**
+1. Deleting a statement took the shared lock, so it could run at the same moment as a match: the match claimed a line, the delete (blind to the uncommitted claim) removed it, and the match committed with no bank line (reproduced: match 201 and delete 200). Delete now takes the exclusive lock, waits for in-flight matches and then re-counts matched lines.
+2. Two identical uploads at once made the loser answer `500`: the inserts use raw SQL, whose unique violation reaches the code as `P2010` with the code in `meta.driverAdapterError.cause`, and `isUniqueViolation` only knew `P2002` (the in-memory fake emulated `P2002`, which is why this was invisible). It now recognises both and answers `409 STATEMENT_ALREADY_IMPORTED`.
+3. A second simultaneous reopen answered success and wrote a second "reopened" audit entry. It now answers `404` after finding the sign-off already gone.
+
+**Concurrency matrix proven on PostgreSQL** (a side connection holds a table lock so one request stops at its write; the other is then observed waiting on the account row lock in `pg_stat_activity`; no sleeps):
+
+| First request (stopped at its write) | Second request | Outcome |
+|---|---|---|
+| sign-off | import, match, unmatch, clear | waits, then `409 RECONCILIATION_LOCKED`, nothing changed |
+| import, match, unmatch, clear | sign-off | waits, then decides on the committed state: `UNMATCHED_BANK_LINES` or `RECONCILIATION_DIFFERENCE` |
+| entry, delete statement | sign-off | waits, then succeeds on the final data |
+| sign-off | sign-off | one `201`, one `ALREADY_RECONCILED`, one row |
+| reopen | reopen | one `200`, one `404`, one audit entry |
+| reopen (uncommitted) | change to the signed-off month | refused as locked while the reopen is uncommitted, succeeds after it commits |
+| match / match, same bank line or same journal line | | one `201`, one `409`; the loser's already-claimed lines are rolled back |
+| import / import, same file | | one `201`, one `409 STATEMENT_ALREADY_IMPORTED`, one statement |
+| entry / entry, same bank line | | one `201`, one `409`, one journal |
+| match / delete statement | | never a match group without its bank line |
+
+Entry and delete against a sign-off already in progress cannot be tested in that order: after a sign-off there are by definition no unmatched bank lines left in the locked months to turn into entries, and a delete there is refused as `STATEMENT_HAS_MATCHES`.
+
+**Routes.** `bank-reconciliation-http.db.test.ts` runs the real Express app: authentication, tenant resolution (a token of one school on another school's host is `403 TENANT_MISMATCH`), the `finance.bank_reconciliation` plan feature (`403` for everyone while off, including the admin), each of the five permissions against every route, strict validation (`400`), stable error codes, and the full import, match, entry, clear, summary, sign-off, locked, reopen flow. `requirePermission` is "holds this permission at any scope"; the catalog gives these five to STAFF at ALL scope only, so no OWN grant can be created through role editing.
+
+### Migration safety (`20261027090000_bank_reconciliation`)
+
+Verified by `bank-reconciliation-migration.db.test.ts` on PostgreSQL:
+- **Empty tenant schema:** adds exactly one enum (`BankMatchKind`), five tables, 10 indexes and 8 foreign keys, and changes nothing that existed (catalog snapshots compared).
+- **Populated tenant schema** (real journals, a statement and a match): the rollback below leaves every ledger account, journal and line untouched (counts, totals and an id checksum compared); the migration then re-applies; the foreign key to `JournalLine` is enforced; the module works end to end on the existing journals.
+- **Atomic:** a failure part-way (the last table pre-existing) leaves none of its earlier objects behind. Running it twice fails with "already exists" and changes nothing.
+
+**Rollback** (only for an unreleased deployment: it discards all statements, lines, matches, clears and sign-offs; ledger data is untouched):
+
+```sql
+DROP TABLE "BankMatchedJournalLine";
+DROP TABLE "BankReconciliation";
+DROP TABLE "BankStatementLine";
+DROP TABLE "BankMatchGroup";
+DROP TABLE "BankStatement";
+DROP TYPE "BankMatchKind";
+```
+
+Recovery after a rollback: re-run the migration, then re-import the statements and match again (no reconciliation data is recoverable from the ledger). Removing or marking the migration in the tenant migration history is done by the tenant migration tooling and is **not** exercised by this test, which covers the SQL only. There is no data migration and no backfill; the fixes above add no schema change.
+
+### Remaining limitations
+- A single identical row present in two files is treated as the same transaction (the ordinary overlap; this also holds after statements were deleted, because only the counts are compared). Two real, identical, same-day transactions that each appear in only one of two statements are indistinguishable without a bank identifier or running balance; the importer cannot detect that case.
+- Matching is not time-boxed for components above 12 lines on the smaller side: they are always flagged for review.
+- The header closing-balance rule trusts the last date in a statement's file as its coverage; a statement that ends before the month end with no later lines anywhere is treated as covering it. An upload whose rows are all already stored is refused as already imported, so its own closing balance is not recorded.
+- No live bank or provider was used; everything is the real application against a real PostgreSQL schema.
+- Book postings into a signed-off month remain governed by the period rules, outside this module.
