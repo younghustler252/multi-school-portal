@@ -652,7 +652,7 @@ This PR adds one file, `docs/audit/analytics-r5.2-platform-preparation.md`. It c
 | Staging evidence | **Unavailable.** No staging environment is known to exist or to be approved for read-only inspection. | Staging |
 | D3 | Reframed as a **pre-deployment authorization gate** (11.3). | n/a |
 | Data-volume baseline | Reframed as a **pre-launch capacity baseline**, **pending** (11.4). | n/a |
-| Proposed inventory and count queries | Provided (11.5), **proposed and not executed anywhere**. | n/a |
+| Proposed inventory and count queries | Provided (11.5). Their syntax and logic were checked on a **throwaway local database with synthetic rows** (11.5); they have **never been run against any real, development, test, staging or production database**. | n/a |
 
 No count, role assignment, member number or capacity statement in this report comes from a real or test environment. Nothing was estimated or invented, and this report makes no claim about live users, data volume or capacity.
 
@@ -666,6 +666,8 @@ No count, role assignment, member number or capacity statement in this report co
 | **Production** | None. | **Not applicable.** SchoolOS has never been deployed. |
 
 **How the access check was made (2026-12-19, about 09:39 UTC).** No database-related environment variable (names matching database, postgres, `PG*`, prisma, staging or prod) was set in the task environment. A `psql` client binary is installed but no connection target was configured, and **no connection to any database was attempted**. The GitHub token supplied for this work is a source-control credential, not a database credential, and was used only for GitHub REST calls and git operations. `docs/GO_LIVE_CHECKLIST.md` describes running migrations on "a copy of production data first (a staging database)"; that is an intention for a future deployment, not evidence that such a database exists. If no usable non-production database is available, this report says so plainly rather than substituting counts.
+
+**Query verification database (2026-12-20).** To check the SQL in 11.5, this task created a throwaway PostgreSQL 16.15 instance on the task machine, built its schema from the repository migrations, loaded a handful of synthetic rows, and then stopped and deleted it. It is **not** a development, test or staging environment, it held no real or representative data, and nothing it returned is evidence about any population, volume or access impact (details and limits in 11.5). Production remains not applicable, staging remains unavailable, and no existing development/test database was inspected.
 
 ### 11.3 D3: pre-deployment authorization gate
 
@@ -681,7 +683,7 @@ Repository role templates and local test seeds are **not** proof of what will ex
 
 - Models (`API/prisma/public.prisma`): `PlatformRole` (`name` unique, `systemKey?`, `kind` enum `PlatformRoleKind { LOCKED, CUSTOM }`, `grantsAll`, `isActive`), `PlatformMember` (`userId` unique, `status` enum `MemberStatus { active, suspended, removed }`), `PlatformMemberRole` (`memberId`, `roleId`; composite key), `PlatformRolePermission` (`roleId`, `permissionKey`).
 - Effect of `grantsAll`: `Access.can(key)` in `API/src/foundation/access.service.ts` returns true when the realm matches and the actor's role set is `grantsAll` or holds the key (the expression `this.grantsAll || this.permissions.has(key)`), evaluated against the live registry (section 5.3). A newly registered key is therefore held by every member of an applied `grantsAll` role, with no grant step.
-- Platform effective access is resolved in `Access`'s `loadPlatform` (`API/src/foundation/access.service.ts`, about lines 220–240): the member must be `status = active`; roles with `isActive = false` are skipped; `grantsAll` is true if **any** applied role has it; explicit permissions are the union over applied roles; each platform permission is `ALL` scope. `PlatformRolePermission.permissionKey` references `PermissionDefinition.key`, so while `platform.analytics.view` is unregistered no role can explicitly hold it. Not verified at runtime, and the code path does not show any other gate (for example the state of the linked `User`) that could further restrict a session.
+- Platform effective access is resolved in `Access`'s `loadPlatform` (`API/src/foundation/access.service.ts`, about lines 220–240): the member must be `status = active`; roles with `isActive = false` are skipped; `grantsAll` is true if **any** applied role has it; explicit permissions are the union over applied roles; each platform permission is `ALL` scope. `PlatformRolePermission.permissionKey` references `PermissionDefinition.key`, so while `platform.analytics.view` is not synced into `PermissionDefinition` (it is declared in code since `4c34241`, and the sync is a separate step: see 11.7) no role can explicitly hold it. Not verified at runtime, and the code path does not show any other gate (for example the state of the linked `User`) that could further restrict a session.
 - The only `grantsAll: true` platform role created in code is the local test seed (`API/scripts/seed-test-data.ts`, `ROLE_NAME = "Local Test Platform Admin"`, `grantsAll: true`, lines about 35 and 133–134). It is a local test artifact and says nothing about the first-deployment environment.
 
 **Implication.** Before deployment there are no live users to affect. What the gate prevents is first-deployment surprise: registering the key in an environment whose broad `grantsAll` roles would receive analytics and revenue access without any grant. How many people that would be cannot be determined now, because the first-deployment environment's platform roles have not been inventoried. This report makes no claim that the eventual impact is small, nil or acceptable.
@@ -705,9 +707,9 @@ The volume baseline is **pending** and is part of **pre-launch readiness**. Ther
 
 ### 11.5 Proposed pre-deployment inventory and baseline queries
 
-These are **proposed operator queries**. They are **not executed queries, and they are not verified results of any environment.** They are for the owner or whoever prepares the first-deployment environment, to run **only against an approved environment** (an approved non-production copy, or the first-deployment environment before launch) through an approved **read-only** path. Nothing here may be run against any environment without that approval. Everything requested is **aggregate-only**: no names, emails, user ids, member ids, school ids or row data. Each statement is run in a read-only transaction against the platform (public) database, with a statement timeout so a slow query cannot hold the database; if one times out, report that rather than retrying without a limit.
+These are **proposed operator queries**. They are **not results of any environment: none of them has been run against any real, development, test, staging or production database.** They are for the owner or whoever prepares the first-deployment environment, to run **only against an approved environment** (an approved non-production copy, or the first-deployment environment before launch) through an approved **read-only** path. Nothing here may be run against any environment without that approval. Everything requested is **aggregate-only**: no names, emails, user ids, member ids, school ids or row data. Each statement is run in a read-only transaction against the platform (public) database, with a statement timeout so a slow query cannot hold the database; if one times out, report that rather than retrying without a limit.
 
-The SQL below is **proposed and has not been executed against any database**; it was written from the Prisma models in 11.3 and 11.4 and should be checked by whoever runs it. Table names are the Prisma model names because the models have no `@@map`; add a schema qualifier if the platform database does not use the default schema.
+**Verification of the SQL (2026-12-20, syntax and logic only).** The SQL in this section was written from the Prisma models in 11.3 and 11.4 and then run **verbatim** against a throwaway local PostgreSQL 16.15 instance created for this check and deleted afterwards. Its schema was built by applying the 27 `migration.sql` files under `apps/api/prisma/migrations` at `analytics-module` `4c34241` (37 public tables). Queries A–F, and G added below, ran without error on the empty schema. They were then run on a few synthetic rows (4 roles, 6 members in the three member statuses, 4 schools, 2 invoices, 2 audit rows, and a paid-invoice/attempt/exception set for G), and the outputs matched the results worked out by hand from the inserted rows: A counted each role's members by status, B counted one member (a suspended member, a removed member and a member whose only `grantsAll` role was inactive were excluded), C counted two (an inactive role was excluded), D separated active, unprovisioned and soft-deleted schools, and G returned 1 / 2 / 1 for none / one / multiple qualifying attempts. **Limits:** this confirms table and column names, enum values, joins and filters against the real schema, and nothing else. The scratch database is not an environment of SchoolOS; it had no real data, no representative sizes, no planner statistics, no production roles or replicas, and it says nothing about run time, the effect of `statement_timeout` on a large table, counts, capacity or access impact. Table names are the Prisma model names because the models have no `@@map` (confirmed by the run); add a schema qualifier if the platform database does not use the default schema.
 
 ```sql
 BEGIN READ ONLY;
@@ -735,7 +737,7 @@ WHERE r."grantsAll" AND r."isActive" AND m."status" = 'active';
 
 -- C. D2, EXISTING explicit subscription-permission inventory only: distinct active members who already hold
 --    platform.subscriptions.view through an active role's explicit permission rows. This is NOT a count of
---    actual or new revenue-access holders: D2 also requires platform.analytics.view, which is not registered,
+--    actual or new revenue-access holders: D2 also requires platform.analytics.view, which is not synced to any environment,
 --    so nobody holds it explicitly today and this query does not test the combined condition.
 SELECT COUNT(DISTINCT m."id") AS existing_explicit_subscriptions_view_holders_not_revenue_access
 FROM "PlatformRolePermission" p
@@ -759,14 +761,30 @@ FROM "SubscriptionInvoice" GROUP BY 1 ORDER BY 1;
 --    first-deployment environment before launch, as a read-only session.
 SELECT COUNT(*) AS audit_rows, MIN("createdAt") AS first_created, MAX("createdAt") AS last_created FROM "AuditLog";
 SELECT reltuples::bigint AS estimated_audit_rows FROM pg_class WHERE oid = to_regclass('"AuditLog"');
+--    F2 returns -1 for a table that has never been analyzed (observed on the throwaway database; PostgreSQL 14 and later).
+--    Report -1 as "no estimate available" and use F1 instead; it is not a row count.
+
+-- G. P-9 attribution evidence (6.1): paid invoices with total > 0, by the number of qualifying attempts
+--    (a success attempt with no CapturedPaymentException row). Counts only; no ids or amounts.
+SELECT COUNT(*) FILTER (WHERE q.n = 0) AS paid_no_qualifying_attempt,
+       COUNT(*) FILTER (WHERE q.n = 1) AS paid_one_qualifying_attempt,
+       COUNT(*) FILTER (WHERE q.n > 1) AS paid_multiple_qualifying_attempts
+FROM "SubscriptionInvoice" i
+CROSS JOIN LATERAL (
+  SELECT COUNT(*) AS n FROM "PaymentAttempt" a
+  WHERE a."invoiceId" = i."id" AND a."status" = 'success'
+    AND NOT EXISTS (SELECT 1 FROM "CapturedPaymentException" e WHERE e."attemptId" = a."id")) q
+WHERE i."status" = 'paid' AND i."totalKobo" > 0;
 
 COMMIT;
 ```
 
+**What query G is for.** G is the measurement path for the open P-9 point listed in 10.3 (the share of paid invoices that lack exactly one qualifying attempt). In any pre-launch environment it describes that environment only, and where invoices were created through the billing engine the expected result is zero in the first and third columns (6.1).
+
 **What queries B and C do and do not establish (D2).**
 
 - **B** is the *potential `grantsAll` exposure count*. Its filters (active member, active role, `grantsAll`) mirror `loadPlatform`, so, if the code path in 11.3 is accurate, every member it counts would hold every newly registered platform key, including `platform.analytics.view` and the existing `platform.subscriptions.view`, on registration day with no grant.
-- **C** is only the *existing explicit subscription-permission inventory*. It says who can already see subscription data by explicit role permission. It is **not** a count of actual or new revenue-access holders, because D2 requires both keys and the analytics key is unregistered (no member can hold it explicitly).
+- **C** is only the *existing explicit subscription-permission inventory*. It says who can already see subscription data by explicit role permission. It is **not** a count of actual or new revenue-access holders, because D2 requires both keys and the analytics key is not synced into any environment (no member can hold it explicitly in a database where it is absent from `PermissionDefinition`).
 - **Combined D2 effective-access count: not yet determinable.** It has not been obtained, because the first-deployment environment has not been inventoried (11.3), and no query here claims to produce a confirmed figure. Under the repository facts in 11.3, and only before any grant of the analytics key, the set that would hold both keys is the set B counts (a member reaches both keys only through `grantsAll`, because the analytics key cannot be held explicitly). That is a code-derived expectation, not a measured result. It would stop being true after any grant of `platform.analytics.view`, and it does not account for restrictions outside the role/member tables (for example the state of the linked `User`, which `loadPlatform` does not examine). The confirmed combined figure therefore needs the first-deployment inventory plus owner review of B's result and of those other gates.
 
 Please also record with any results: the environment class (development, test, staging, or the first-deployment pre-launch environment) and whether its data is synthetic or real; the capture time and timezone; the database role used and that it is read-only; whether each count is exact (A–E, F1) or an estimate (F2); and the schema-version or migration head of the database. Results from a development or test copy describe that copy only and are labelled that way in the evidence matrix; they do not stand in for the first-deployment environment.
@@ -780,9 +798,9 @@ Please also record with any results: the environment class (development, test, s
 | Staging evidence | **Unavailable.** No staging environment known to exist or approved for read-only inspection. |
 | Production evidence | **Not applicable.** SchoolOS has never been deployed. No production query was run or is required. |
 | Pending (pre-launch / pre-deployment) | First-deployment platform role/member inventory and D2 effective-access review (D3 gate, 11.3); pre-launch capacity baseline and D15 load test on representative data (11.4). |
-| Proposals | The read-only queries and metadata list in 11.5, not executed. B is a potential-exposure count and C an existing-permission inventory; neither is a confirmed D2 effective-access count. |
-| Commands and tests not run | Every query in 11.5; any connection to any database; `npm` install/test/typecheck, `prisma` commands, `npm run check:db-budget` and `npm run load:sweep` (as in 10.4). No load test or tenant fan-out was run against any environment. |
-| What was run | `git fetch`, `git show`, `git grep` and file reads on the repository; read-only GitHub REST calls for Issue #130 and its comments and for pull-request and branch information; an inspection of environment-variable **names** (not values) and of installed client binaries. |
+| Proposals | The read-only queries (A–G) and metadata list in 11.5: syntax and logic checked on a throwaway local database with synthetic rows (not an environment, no evidence), never run against any real, development, test, staging or production database. B is a potential-exposure count and C an existing-permission inventory; neither is a confirmed D2 effective-access count. |
+| Commands and tests not run | Every query in 11.5 against any real, development, test, staging or production database; any connection to such a database; `npm` install/test/typecheck, `prisma` commands, `npm run check:db-budget` and `npm run load:sweep` (as in 10.4). No load test or tenant fan-out was run against any environment. |
+| What was run | `git fetch`, `git show`, `git grep` and file reads on the repository; read-only GitHub REST calls for Issue #130 and its comments and for pull-request and branch information; an inspection of environment-variable **names** (not values) and of installed client binaries; and, on 2026-12-20, a throwaway local PostgreSQL 16.15 created from the repository migrations to check the 11.5 SQL on synthetic rows, then stopped and deleted (11.5). |
 
 ### 11.7 Risk and rollout implications
 
@@ -791,3 +809,4 @@ Please also record with any results: the environment class (development, test, s
 3. **Capacity and index questions are a pre-launch readiness item.** RK-15, RK-16 and RK-21 stand until a representative dataset exists. The D15 thresholds are validated later by the S2 harness; nothing here changes them.
 4. **No change to the design.** None of the section 1–10 conclusions or the owner decisions D1–D16 depend on production data. They change what must be done before first deployment and launch, not what is proposed.
 5. **No unsupported claims.** This report makes no statement about live users, real data volume, capacity or production readiness.
+6. **The key is now declared in code, but is not synced anywhere.** At `analytics-module` `4c34241` (R5.2.1 / S1, merged after owner review with the note that D3 remains a hard gate and that the merge does not authorize deployment or registry synchronization), `platform.analytics.view` is declared in `apps/api/src/modules/analytics/analytics.permissions.ts` (line 31) and the platform capabilities route requires it (`analytics.platform.routes.ts`, line 18). Wherever this report says the key is "unregistered" or that nothing is registered, read: **not synced into any environment's `PermissionDefinition` table**. Sections 5.2 and 5.3 and the original PR description describe the report as first written, before S1. The sync is an explicit command, `npm run sync:registries` (`apps/api/package.json`, line 15; `src/foundation/sync-registries.ts`), and nothing in `apps/api/src` imports it at API startup. Code comments describe it as run "on every deploy" (`auth.templates.ts`, line 9; `ledger.templates.ts`, line 163). The practical consequence for D3: **in the first-deployment environment the inventory in 11.3 and the owner's review must be completed before the first `sync:registries` run**, because that run is the moment active `grantsAll` platform roles gain the key.
