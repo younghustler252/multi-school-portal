@@ -121,7 +121,7 @@ export interface GeneralLedger { from: string; to: string; sections: GeneralLedg
 /** `opening` is each account's totals up to the day before `from`. Accounts with no opening balance and no movement are left out. */
 export function buildGeneralLedger(opening: AccountBalanceRow[], moves: LedgerMovement[], from: string, to: string): GeneralLedger {
     const byAccount = new Map<string, LedgerMovement[]>();
-    for (const m of moves) byAccount.set(m.accountId, [...(byAccount.get(m.accountId) ?? []), m]);
+    for (const m of moves) { const own = byAccount.get(m.accountId); if (own) own.push(m); else byAccount.set(m.accountId, [m]); }       // append, never copy (the copy made this quadratic in the lines of one account)
     const sections: GeneralLedgerSection[] = [];
     for (const a of [...opening].sort(byCode)) {
         const own = byAccount.get(a.accountId) ?? [];

@@ -38,13 +38,23 @@ export class StatementRepositoryImpl implements IStatementRepository {
         return rows.map(r => ({ sourceType: r.sourceType, debitKobo: big(r.debit), creditKobo: big(r.credit) }));
     }
 
-    async movements(from: string, to: string, accountId?: string): Promise<LedgerMovement[]> {
+    async movementCounts(from: string, to: string, accountId?: string) {
+        const rows = await this.db.$queryRawUnsafe<{ accountId: string; lines: unknown }[]>(
+            `SELECT l."ledgerAccountId" AS "accountId", COUNT(*) AS lines
+               FROM "JournalLine" l JOIN "JournalEntry" e ON e.id = l."journalId"
+              WHERE e."entryDate" BETWEEN $1::date AND $2::date ${accountId ? 'AND l."ledgerAccountId" = $3' : ""}
+              GROUP BY l."ledgerAccountId"`,
+            ...(accountId ? [from, to, accountId] : [from, to]));
+        return rows.map(r => ({ accountId: r.accountId, lines: Number(big(r.lines)) }));
+    }
+
+    async movements(from: string, to: string, accountId?: string, limit?: number): Promise<LedgerMovement[]> {
         const rows = await this.db.$queryRawUnsafe<any[]>(
             `SELECT l."ledgerAccountId" AS "accountId", e."entryDate" AS date, e.id AS "journalId", e.number, e.description, e."sourceType"::text AS "sourceType",
                     l."debitKobo", l."creditKobo"
                FROM "JournalLine" l JOIN "JournalEntry" e ON e.id = l."journalId"
               WHERE e."entryDate" BETWEEN $1::date AND $2::date ${accountId ? 'AND l."ledgerAccountId" = $3' : ""}
-              ORDER BY e."entryDate", e."postedAt", e.number, l."lineNumber"`,
+              ORDER BY e."entryDate", e."postedAt", e.number, l."lineNumber"${limit !== undefined ? ` LIMIT ${Math.max(0, Math.floor(limit))}` : ""}`,
             ...(accountId ? [from, to, accountId] : [from, to]));
         return rows.map(m => ({ ...m, date: day(m.date), debitKobo: big(m.debitKobo), creditKobo: big(m.creditKobo) }));
     }

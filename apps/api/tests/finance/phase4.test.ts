@@ -53,9 +53,15 @@ function reportsWorld() {
             }
             return [...m].map(([sourceType, v]) => ({ sourceType, ...v }));
         },
-        async movements(from: string, to: string, accountId?: string) {
-            return w.books.journals.filter(j => iso(j.entryDate) >= from && iso(j.entryDate) <= to).flatMap(j => j.lines.filter(l => !accountId || l.accountId === accountId)
+        async movements(from: string, to: string, accountId?: string, limit?: number) {
+            const rows = w.books.journals.filter(j => iso(j.entryDate) >= from && iso(j.entryDate) <= to).flatMap(j => j.lines.filter(l => !accountId || l.accountId === accountId)
                 .map(l => ({ accountId: l.accountId, date: iso(j.entryDate), journalId: j.id, number: j.number, description: j.description, sourceType: j.sourceType, debitKobo: l.debitKobo, creditKobo: l.creditKobo })));
+            return limit === undefined ? rows : rows.slice(0, limit);
+        },
+        async movementCounts(from: string, to: string, accountId?: string) {
+            const m = new Map<string, number>();
+            for (const j of w.books.journals.filter(j => iso(j.entryDate) >= from && iso(j.entryDate) <= to)) for (const l of j.lines) if (!accountId || l.accountId === accountId) m.set(l.accountId, (m.get(l.accountId) ?? 0) + 1);
+            return [...m].map(([accountId, lines]) => ({ accountId, lines }));
         },
     };
 
