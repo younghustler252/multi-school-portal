@@ -10,6 +10,8 @@
     "start": "node dist/server.js",
     "dev:worker": "nodemon --exec ts-node src/worker.ts",
     "start:worker": "node dist/worker.js",
+    "s3:measure": "tsx scripts/s3-measure/run.ts",
+    "s3:derive": "tsx scripts/s3-measure/derive.ts",
     "db:backup": "ts-node scripts/backup-database.ts",
     "db:restore": "ts-node scripts/restore-database.ts",
     "sync:registries": "tsx src/foundation/sync-registries.ts",
