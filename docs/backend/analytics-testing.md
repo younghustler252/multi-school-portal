@@ -247,3 +247,19 @@ The `evaluation` block applies the owner thresholds without relaxing them: p95 <
 Pool limits are the application's own settings (`DB_TENANT_POOL_MAX_TENANTS`, `DB_TENANT_POOL_CONNECTIONS`, ...); set them in the environment of the run. The harness records them and does not change defaults.
 
 Tests: `tenant-aggregation.harness.stats.unit.test.ts` (pure), and a tiny-N control/treatment/fault smoke case in `tenant-aggregation.harness.db.test.ts`. The 120-school run is not part of the normal test suite; it needs an approved disposable database (CI service `schoolos_test`) and several minutes.
+
+## D15 diagnostic and treatment experiment (R5.2 / Issue #184)
+
+Harness-only extension of the same script. No application runtime, schema, migration, permission, API-contract or D15-threshold change.
+
+New measurements, recorded per measured phase under `load.phases[].diagnostics`:
+
+- tenant pool counter deltas over the measured window (pools opened/closed, capacity evictions, capacity waits and wait time, acquisitions and acquisition latency totals/max);
+- per-school timing observed from outside the runtime (connection admission and BEGIN, statements, COMMIT and release) with p50/p95/max and shares;
+- caller wall time next to the aggregator's own `diagnostics.elapsedMs`, and the peak number of schools read at once;
+- Node event-loop delay, process CPU and host CPU;
+- PostgreSQL `pg_stat_activity` samples (about 1 s) and `pg_stat_database` deltas, on the disposable database only.
+
+New options: `--profile wide` (synthetic Student, Staff, Membership, Payment tables; row counts reported in `data.rowCountsPerSchool`), `--read-shape s5shape`, `--min-agg-requests`, `--max-duration-s` (treatment windows run until the minimum request count is reached, capped), `--control-duration-s`, `--trimmed-out` (committed evidence without raw arrays). Each control/treatment pair is evaluated on its own under `load.repetitions`.
+
+Budget preflight: before any schema is created, the pool settings in the environment (`DB_PUBLIC_POOL_MAX`, `DB_TENANT_POOL_MAX_TENANTS`, `DB_TENANT_POOL_CONNECTIONS`) are judged with `evaluateDeploymentBudget` against an in-memory copy of `config/db-connection-budget.json` with the api group replaced, and against the live `max_connections`. A rejected configuration exits with code 3, writes the rejection as the result and runs nothing. `npm run check:db-budget` is unchanged and still runs on the committed manifest. The disposable-database guard was not widened.

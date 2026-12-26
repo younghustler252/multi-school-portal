@@ -134,4 +134,28 @@ describe("tenant aggregation evidence harness (smoke, tiny N)", { skip: dbTestsE
         } finally { await admin.end(); }
         process.stdout.write(`S2_HARNESS_D15_SMOKE ${JSON.stringify({ verdict: out.evaluation.verdict, errorRate: out.load!.errorRate, scenarios: sc })}\n`);
     });
+    it("wide profile + S5-shaped read + diagnostics on a tiny population: row counts, per-school timing, repetitions, cleanup", async () => {
+        const { runHarness, ROW_PROFILES } = await import("../../scripts/tenant-aggregation-harness");
+        const out = await runHarness({
+            databaseUrl: testDatabaseUrl!, confirmDatabase: new URL(testDatabaseUrl!).pathname.slice(1), schools: 4, studentsPerSchool: 1, profile: "wide", concurrency: 2, runs: 1, schoolTimeoutMs: 3_000, deadlineMs: 10_000,
+            load: { aggregationClients: 1, schoolClients: 2, durationMs: 600, warmupMs: 200, aggregationThinkMs: 50, schoolThinkMs: 20, activeSchools: 2, pairs: 2, saturationFactor: 0, faultSchools: 1, faultScenarios: false, readShape: "s5shape", minAggregationRequests: 3, maxDurationMs: 4_000 },
+        });
+        const w = ROW_PROFILES.wide;
+        assert.deepEqual((out.data as any).rowCountsPerSchool, { student: w.students, staff: w.staff, membership: w.memberships, payment: w.payments, auditOutbox: 0 });
+        assert.equal(out.semantics.invariantViolations, 0, JSON.stringify(out.semantics.examples));
+        const reps = (out.load as any).repetitions as any[];
+        assert.equal(reps.length, 2);
+        assert.deepEqual(reps.map(r => r.order[0]), ["control", "treatment"], "order alternates between repetitions");
+        const t = out.load!.phases.filter(p => p.kind === "treatment") as any[];
+        for (const ph of t) {
+            assert.ok(ph.aggregation.requests >= 3, "the window was extended until the minimum request count");
+            assert.ok(ph.diagnostics.aggregationPerSchoolMs.schoolsTimed > 0);
+            assert.ok(ph.diagnostics.poolCounterDelta.acquisitions >= 0);
+            assert.ok(ph.diagnostics.eventLoopDelayMs.max >= 0);
+            assert.ok(ph.diagnostics.callerWallVsAggregatorElapsedMs.n > 0);
+        }
+        assert.equal((out.environment as any).budgetPreflight.accepted, true);
+        assert.deepEqual(out.cleanup, { schoolsCreated: 4, schemasRemaining: 0 });
+        assert.doesNotMatch(JSON.stringify(out), /harness_s2_|hid-|postgresql:\/\//);
+    });
 });

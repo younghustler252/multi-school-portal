@@ -38,21 +38,28 @@
 */
 import { Pool } from "pg";
 import os from "os";
+import { monitorEventLoopDelay, performance } from "perf_hooks";
 import { randomBytes } from "crypto";
 import { readdirSync, readFileSync, writeFileSync } from "fs";
 import { join } from "path";
 import { assertDisposableTarget, assertSameDisposableTarget } from "./lib/disposable-database";
 import {
     D15_THRESHOLDS, analysePoolPressure, checkAggregationSemantics, checkUnavailableError, errorRateDelta, evaluateD15, latencyStats, percentile, renderSummary, seededRandom,
-    type PoolSample,
+    type PoolSample, type D15Measurements,
 } from "./lib/harness-stats";
+import type { DeploymentManifest } from "../src/infrastructure/database/prisma/pool/connection-budget";
+import { candidateFromEnv, evaluateCandidateBudget, type BudgetVerdict } from "./lib/budget-preflight";
+import { DEFAULT_POOL_SETTINGS } from "../src/infrastructure/database/prisma/pool/pool.settings";
 
 /** Documented SYNTHETIC row-size profiles. They are planning assumptions chosen by this harness, not customer measurements. */
-export const ROW_PROFILES = {
+export interface RowProfileDef { students: number; studentPadBytes: number; auditOutboxRows: number; auditPayloadBytes: number; staff?: number; memberships?: number; payments?: number }
+export const ROW_PROFILES: Record<"light" | "medium" | "heavy" | "wide", RowProfileDef> = {
     light:  { students: 300,  studentPadBytes: 100, auditOutboxRows: 200,  auditPayloadBytes: 200 },
     medium: { students: 1000, studentPadBytes: 300, auditOutboxRows: 1000, auditPayloadBytes: 500 },
     heavy:  { students: 3000, studentPadBytes: 500, auditOutboxRows: 5000, auditPayloadBytes: 1000 },
-} as const;
+    /** The tables the S5 metrics T-1..T-4 would read (Student, Staff, Membership, Payment), all synthetic. Assumed per-school cardinalities: 1,000 students, 60 staff, one membership per student and staff member (every 10th suspended), 3 payments per student. */
+    wide:   { students: 1000, studentPadBytes: 300, auditOutboxRows: 0,    auditPayloadBytes: 0, staff: 60, memberships: 1060, payments: 3000 },
+};
 export type RowProfile = keyof typeof ROW_PROFILES;
 
 export interface LoadOptions {
@@ -71,9 +78,18 @@ export interface LoadOptions {
     /** Run the fault scenarios (stuck tenant, partial unreadability, all-unreadable 503, request deadline). Default true. */
     faultScenarios?: boolean; faultSchools?: number;
     poolSampleEveryMs?: number;
+    /** Treatment windows continue past `durationMs` until this many aggregation requests were counted (capped by `maxDurationMs`). Needed for p99 (100). */
+    minAggregationRequests?: number; maxDurationMs?: number;
+    /** Control windows use this length (default `durationMs`). */
+    controlDurationMs?: number;
+    /** What each school read touches. `students` (default, the S2 read) or `s5shape` (Student, Staff, Membership, Payment counts modelled on T-1..T-4; measurement only, not an S5 implementation). */
+    readShape?: "students" | "s5shape";
 }
 
 export interface HarnessOptions {
+    /** Judge the pool settings in the environment against the committed budget manifest before anything is created (default: on whenever --load is used). */
+    budgetPreflight?: boolean;
+    budgetManifestPath?: string;
     schools: number; studentsPerSchool: number; concurrency: number; runs: number;
     schoolTimeoutMs: number; deadlineMs: number; sampleEveryMs?: number; databaseUrl: string;
     /** Must equal the database name in `databaseUrl`. */
@@ -88,6 +104,11 @@ export interface HarnessOptions {
 }
 
 /** Thrown when the run itself succeeded but an owned schema (or the pool) could not be cleaned up. Never silently a success. */
+/** The candidate pool configuration does not fit the committed connection budget. Raised BEFORE any schema is created; the arm is not run. */
+export class HarnessBudgetRejectedError extends Error {
+    constructor(public readonly verdict: BudgetVerdict) { super(`Pool configuration rejected by the connection budget: ${verdict.errors.join("; ")}`); this.name = "HarnessBudgetRejectedError"; }
+}
+
 export class HarnessCleanupError extends Error {
     readonly code = "HARNESS_CLEANUP_FAILED";
     constructor(readonly failures: { target: string; message: string }[]) {
@@ -155,6 +176,14 @@ export async function runHarness(o: HarnessOptions) {
     async function measure() {
         const confirmed = (await admin.query("SELECT current_database() AS db")).rows[0].db;     // a read-only identity check before any schema operation
         if (confirmed !== target.database) throw new Error("Refusing to continue: the connected database is not the confirmed one.");
+        // Budget preflight: judged BEFORE any schema exists. A rejected configuration stops here and is reported, never worked around.
+        let budget: BudgetVerdict | null = null;
+        if (o.budgetPreflight ?? Boolean(o.load)) {
+            const manifest = JSON.parse(readFileSync(o.budgetManifestPath ?? join(process.cwd(), "config", "db-connection-budget.json"), "utf8")) as DeploymentManifest;
+            const liveMax = Number((await admin.query("SELECT current_setting('max_connections') AS m")).rows[0].m);
+            budget = evaluateCandidateBudget(manifest, candidateFromEnv(process.env, { publicPoolMax: DEFAULT_POOL_SETTINGS.publicPoolMax, maxTenantPools: DEFAULT_POOL_SETTINGS.maxTenantPools, tenantPoolMax: DEFAULT_POOL_SETTINGS.tenantPoolMax }), { liveMaxConnections: liveMax, harnessAdminConnections: 2 });
+            if (!budget.accepted) throw new HarnessBudgetRejectedError(budget);
+        }
         const migrationsDir = o.migrationsDir ?? join(process.cwd(), "prisma", "tenant-migrations");
         const migrations = readdirSync(migrationsDir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort().map(n => readFileSync(join(migrationsDir, n, "migration.sql"), "utf8"));
         const { getDatabasePoolMetrics, withTenantTransaction } = await import("../src/infrastructure/database/prisma/prisma.client");
@@ -179,7 +208,18 @@ export async function runHarness(o: HarnessOptions) {
                                SELECT gen_random_uuid()::text, 'Synthetic', 'S' || g, repeat('x', $2::int), 'b-${schema}', (g % 10 <> 0), CASE WHEN g % 20 = 0 THEN now() END, CASE WHEN g % 20 = 0 THEN 'synthetic-term' END, now()
                                FROM generate_series(1, $1) g`, [studentsPerSchool, prof?.studentPadBytes ?? 0]);
                 await c.query(`ANALYZE "${schema}"."Student"`);
-                if (prof) {
+                if (prof?.staff) {
+                    await c.query(`INSERT INTO "LedgerAccount"(id, code, name, type, "updatedAt") VALUES ('la-${schema}', 'SYN-1000', 'Synthetic cash', 'ASSET', now())`);
+                    await c.query(`INSERT INTO "Staff"(id, "userId", "firstName", "lastName", "isActive", "updatedAt") SELECT 'st-' || g, 'u-staff-' || g, 'Synthetic', 'T' || g, (g % 10 <> 0), now() FROM generate_series(1, $1) g`, [prof.staff]);
+                    await c.query(`INSERT INTO "Membership"(id, "userId", persona, "personaEntityId", status, "updatedAt")
+                                   SELECT 'm-s-' || g, 'u-stu-' || g, 'STUDENT', 'pe-stu-' || g, CASE WHEN g % 10 = 0 THEN 'suspended'::"MembershipStatus" ELSE 'active'::"MembershipStatus" END, now() FROM generate_series(1, $1) g`, [prof.students]);
+                    await c.query(`INSERT INTO "Membership"(id, "userId", persona, "personaEntityId", status, "updatedAt")
+                                   SELECT 'm-t-' || g, 'u-staff-' || g, 'STAFF', 'pe-staff-' || g, CASE WHEN g % 10 = 0 THEN 'suspended'::"MembershipStatus" ELSE 'active'::"MembershipStatus" END, now() FROM generate_series(1, $1) g`, [prof.staff]);
+                    await c.query(`INSERT INTO "Payment"(id, method, "amountKobo", "unallocatedKobo", "accountId", status, "paidAt", "updatedAt")
+                                   SELECT 'p-' || g, 'cash', 500000, 0, 'la-${schema}', 'CONFIRMED', now(), now() FROM generate_series(1, $1) g`, [prof.payments]);
+                    for (const t of ["Staff", "Membership", "Payment"]) await c.query(`ANALYZE "${schema}"."${t}"`);
+                }
+                if (prof && prof.auditOutboxRows > 0) {
                     await c.query(`INSERT INTO "AuditOutbox"(id, payload) SELECT gen_random_uuid()::text, jsonb_build_object('synthetic', true, 'n', g, 'pad', repeat('x', $2::int)) FROM generate_series(1, $1) g`, [prof.auditOutboxRows, prof.auditPayloadBytes]);
                     await c.query(`ANALYZE "${schema}"."AuditOutbox"`);
                 }                    // this table only: a bare ANALYZE would scan every schema in the database
@@ -190,20 +230,58 @@ export async function runHarness(o: HarnessOptions) {
         const sizes = (await admin.query(
             `SELECT pg_total_relation_size(format('%I.%I', $1::text, 'Student')::regclass)::float8 AS student_bytes,
                     pg_total_relation_size(format('%I.%I', $1::text, 'AuditOutbox')::regclass)::float8 AS outbox_bytes,
+                    pg_total_relation_size(format('%I.%I', $1::text, 'Staff')::regclass)::float8 AS staff_bytes,
+                    pg_total_relation_size(format('%I.%I', $1::text, 'Membership')::regclass)::float8 AS membership_bytes,
+                    pg_total_relation_size(format('%I.%I', $1::text, 'Payment')::regclass)::float8 AS payment_bytes,
                     (SELECT count(*) FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname ~ ('^harness_s2_' || $2::text || '_[0-9]{4}$') AND c.relkind = 'r')::int AS tables_total,
                     pg_database_size(current_database())::float8 AS database_bytes,
                     (SELECT sum(pg_total_relation_size(c.oid))::float8 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $1 AND c.relkind = 'r') AS schema_bytes`, [owned[0], runId])).rows[0];
 
+        // Actual row counts of the first school (what was really inserted, not what the profile asked for); every school gets the same counts.
+        const rowCounts = (await admin.query(`SELECT (SELECT count(*)::int FROM "${owned[0]}"."Student") AS students, (SELECT count(*)::int FROM "${owned[0]}"."Staff") AS staff,
+                    (SELECT count(*)::int FROM "${owned[0]}"."Membership") AS memberships, (SELECT count(*)::int FROM "${owned[0]}"."Payment") AS payments, (SELECT count(*)::int FROM "${owned[0]}"."AuditOutbox") AS audit_outbox`)).rows[0] as Record<string, number>;
         const candidates = owned.map(schema => ({ id: schema.replace("harness_s2_", "hid-"), schemaName: schema, provisioned: true }));
+        // Per-school timing, observed from OUTSIDE the runtime: the transaction wrapper below only measures when the callback starts and ends
+        // (start = pool admission + connection + BEGIN, body = the school's statements incl. the runner's control statements, end = COMMIT + release).
+        interface TimingSink { start: number[]; body: number[]; end: number[]; total: number[]; statements: number[]; failedBeforeStart: number }
+        const newSink = (): TimingSink => ({ start: [], body: [], end: [], total: [], statements: [], failedBeforeStart: 0 });
+        let sink: TimingSink | null = null;
+        const timedTx = <T>(fn: (tx: any) => Promise<T>, options: { maxWait: number; timeout: number }): Promise<T> => {
+            const t0 = performance.now(); let bodyStart = 0, bodyEnd = 0;
+            return withTenantTransaction(async (tx) => { bodyStart = performance.now(); try { return await fn(tx); } finally { bodyEnd = performance.now(); } }, options)
+                .finally(() => {
+                    const t3 = performance.now(); const sk = sink; if (!sk) return;
+                    if (!bodyStart) { sk.failedBeforeStart++; return; }
+                    sk.start.push(bodyStart - t0); sk.body.push(bodyEnd - bodyStart); sk.end.push(t3 - bodyEnd); sk.total.push(t3 - t0);
+                });
+        };
+        const shape = o.load?.readShape ?? "students";
+        const metricKeys = (shape === "s5shape" ? ["students", "staff", "memberships", "payments", "branches"] : ["students", "branches"]) as readonly string[];
+        const mkRunner = () => new PrismaTenantReadRunner((fn, options) => timedTx(fn, options));
         const aggregator = new TenantAggregator({
             population: { listCandidates: async () => candidates, stillUnchanged: async cs => new Set(cs.map(c => c.id)) },
-            runner: new PrismaTenantReadRunner((fn, options) => withTenantTransaction(fn, options)),
+            runner: mkRunner(),
             pressure: tenantPoolPressureProbe,
             log: { schoolUnreadable: () => undefined, summary: () => undefined },
             config: { maxConcurrency: o.concurrency, perSchoolTimeoutMs: o.schoolTimeoutMs, requestDeadlineMs: o.deadlineMs },
         });
-        const spec = { metricKeys: ["students", "branches"] as const, read: async (s: { run<T>(f: (db: any) => Promise<T>): Promise<T> }) =>
-            ({ students: await s.run(db => db.student.count({ where: ACTIVE_STUDENT_WHERE })), branches: await s.run(db => db.branch.count()) }) };
+        const spec = { metricKeys, read: async (s: { run<T>(f: (db: any) => Promise<T>): Promise<T> }) => {
+            let stmtMs = 0;
+            const run = <T>(f: (db: any) => Promise<T>) => { const t = performance.now(); return s.run(f).finally(() => { stmtMs += performance.now() - t; }); };
+            const out: Record<string, number> = { students: await run(db => db.student.count({ where: ACTIVE_STUDENT_WHERE })) };
+            if (shape === "s5shape") {
+                out.staff = await run(db => db.staff.count({ where: { isActive: true, deletedAt: null } }));
+                out.memberships = await run(db => db.membership.count({ where: { status: "active" } }));
+                out.payments = await run(db => db.payment.count());
+            }
+            out.branches = await run(db => db.branch.count());
+            sink?.statements.push(stmtMs);
+            return out;
+        } };
+        const activeOf = (n: number) => n - Math.floor(n / 10);
+        const expectedPerSchool: Record<string, number> = shape === "s5shape"
+            ? { students: activeOf(studentsPerSchool), staff: activeOf(prof?.staff ?? 0), memberships: activeOf(prof?.students ?? 0) + activeOf(prof?.staff ?? 0), payments: prof?.payments ?? 0, branches: 1 }
+            : { students: activeOf(studentsPerSchool), branches: 1 };
 
         const samples = { maxCapacityWaiters: 0, maxConnectionsWaiting: 0, maxPools: 0, maxActiveConnections: 0 };
         const sampler = setInterval(() => {
@@ -217,7 +295,6 @@ export async function runHarness(o: HarnessOptions) {
         }, o.sampleEveryMs ?? 10);
 
         const perRun: Record<string, unknown>[] = []; const latencies: number[] = []; let unavailable = 0;
-        const expectedPerSchool = { students: studentsPerSchool - Math.floor(studentsPerSchool / 10), branches: 1 };
         const sem = { responsesChecked: 0, invariantViolations: 0, examples: [] as string[] };
         const noteViolations = (v: string[]) => { sem.responsesChecked++; sem.invariantViolations += v.length; for (const m of v) if (sem.examples.length < 10 && !sem.examples.includes(m)) sem.examples.push(m); };
         try {
@@ -247,6 +324,7 @@ export async function runHarness(o: HarnessOptions) {
             pool: { maxTenantPools: poolSettings.maxPools, maxConnectionsPerPool: poolSettings.connections.maxPerPool, maxCachedClients: poolSettings.maxCachedClients },
             poolEnvOverrides: Object.fromEntries(POOL_ENV_KEYS.map(k => [k, process.env[k] ?? "default"])),
             aggregator: { maxConcurrencyRequested: o.concurrency, perSchoolTimeoutMs: o.schoolTimeoutMs, requestDeadlineMs: o.deadlineMs },
+            budgetPreflight: budget,
             database: "disposable test database (name withheld)",
         };
         const treatment = load?.treatment;
@@ -259,7 +337,7 @@ export async function runHarness(o: HarnessOptions) {
         });
         const limitations = [
             `Single process, one PostgreSQL host${environment.ci ? " (a CI service container on the same runner as the load generator)" : ""}, default server settings unless listed above. Results describe THIS environment and say nothing about production capacity.`,
-            `Synthetic data only. Row sizes come from the documented "${o.profile ?? "legacy"}" profile (a planning assumption, not a customer measurement); only Student and AuditOutbox are populated, all other tenant tables are empty.`,
+            `Synthetic data only. Row sizes come from the documented "${o.profile ?? "legacy"}" profile (a planning assumption, not a customer measurement); ${prof?.staff ? "Student, Staff, Membership, Payment (and one LedgerAccount) are populated" : "only Student and AuditOutbox are populated"}, all other tenant tables are empty.`,
             "School traffic is a closed-loop simulation of small read-only requests on a fixed set of active schools; real traffic mixes differ.",
             o.load ? `Control and treatment use the same database, seed, client counts and active schools; ${load!.pairs} pair(s), order alternating. Error rates are counted over requests started inside the measured window.` : "No load phases were run (no --load): only sequential measurements exist, so no D15 threshold can be evaluated.",
             `The 120-school target is the owner's planning figure, not a customer count. Schools provisioned in this run: ${o.schools}.`,
@@ -273,11 +351,13 @@ export async function runHarness(o: HarnessOptions) {
             environment,
             data: { provisionMs, studentRowsPerSchool: studentsPerSchool, auditOutboxRowsPerSchool: prof?.auditOutboxRows ?? 0, studentPadBytes: prof?.studentPadBytes ?? 0, auditPayloadBytes: prof?.auditPayloadBytes ?? 0,
                     studentTableBytes: sizes.student_bytes, auditOutboxTableBytes: sizes.outbox_bytes, schemaBytesPerSchool: sizes.schema_bytes, tablesTotal: sizes.tables_total, databaseBytesAfterProvisioning: sizes.database_bytes,
-                    note: prof ? "Student and AuditOutbox scaled per profile; other tenant tables empty" : "one table scaled; other tenant tables empty" },
+                    rowCountsPerSchool: { student: rowCounts.students, staff: rowCounts.staff, membership: rowCounts.memberships, payment: rowCounts.payments, auditOutbox: rowCounts.audit_outbox },
+                    staffTableBytes: sizes.staff_bytes, membershipTableBytes: sizes.membership_bytes, paymentTableBytes: sizes.payment_bytes,
+                    note: prof ? (prof.staff ? "synthetic wide profile: Student, Staff, Membership, Payment (+ one LedgerAccount) populated; other tenant tables empty" : "Student and AuditOutbox scaled per profile; other tenant tables empty") : "one table scaled; other tenant tables empty" },
             latencyMs: { n: sorted.length, min: sorted[0] ?? null, p50: percentile(sorted, 0.5), p95: percentile(sorted, 0.95), p99: percentile(sorted, 0.99), max: sorted[sorted.length - 1] ?? null, all: latencies },
             poolPressure: samples, unavailableRuns: unavailable, perRun,
             semantics: { ...sem, ...(load ? { scenarios: load.scenarios, saturation: load.saturationDetail } : {}) },
-            load: load ? { pairs: load.pairs, phases: load.phases, errorRate: load.errorRate, treatmentAggregation: { ...latencyStats(load.treatment.latencies), deadlineViolations: load.treatment.deadlineViolations, maxOvershootMs: load.treatment.maxOvershootMs }, treatmentPool: load.treatment.poolAnalysis, controlPool: load.control.poolAnalysis } : null,
+            load: load ? { pairs: load.pairs, repetitions: load.repetitions, effectiveConcurrency: load.effectiveConcurrency, phases: load.phases, errorRate: load.errorRate, treatmentAggregation: { ...latencyStats(load.treatment.latencies), deadlineViolations: load.treatment.deadlineViolations, maxOvershootMs: load.treatment.maxOvershootMs }, treatmentPool: load.treatment.poolAnalysis, controlPool: load.control.poolAnalysis } : null,
             evaluation, limitations,
             confidence: `${o.runs} sequential runs plus ${load ? `${load.pairs} control/treatment pair(s)` : "no load phases"}. See limitations; p99 needs at least 100 requests to count.`,
         };
@@ -293,7 +373,7 @@ export async function runHarness(o: HarnessOptions) {
             const schoolTimeout = l.schoolRequestTimeoutMs ?? 2_000;
             const mkAggregator = (cands: typeof candidates, deadlineMs: number, perSchoolMs: number) => new TenantAggregator({
                 population: { listCandidates: async () => cands, stillUnchanged: async cs => new Set(cs.map(c => c.id)) },
-                runner: new PrismaTenantReadRunner((fn, options) => withTenantTransaction(fn, options)), pressure: tenantPoolPressureProbe,
+                runner: mkRunner(), pressure: tenantPoolPressureProbe,
                 log: { schoolUnreadable: () => undefined, summary: () => undefined },
                 config: { maxConcurrency: o.concurrency, perSchoolTimeoutMs: perSchoolMs, requestDeadlineMs: deadlineMs },
             });
@@ -309,17 +389,34 @@ export async function runHarness(o: HarnessOptions) {
                     return n + rows.length;
                 }, { maxWait: schoolTimeout, timeout: schoolTimeout + 1_000 }));
 
-            interface Phase { kind: "control" | "treatment" | "saturation"; pair: number | null; schoolClients: number; aggregationClients: number; durationMs: number }
+            interface Phase { kind: "control" | "treatment" | "saturation"; pair: number | null; schoolClients: number; aggregationClients: number; durationMs: number; minRequests?: number; maxDurationMs?: number }
+            const CTR = ["poolsOpened", "poolsClosed", "idleEvictions", "capacityEvictions", "capacityWaits", "capacityWaitMsTotal", "capacityTimeouts", "acquisitions", "acquisitionMsTotal", "acquisitionTimeouts", "connectionErrors", "closeTimeouts", "closeFailures"] as const;
+            const counters = () => { const c = getDatabasePoolMetrics().tenant.counters as unknown as Record<string, number>; return { ...Object.fromEntries(CTR.map(k => [k, c[k] ?? 0])), capacityWaitMsMax: c.capacityWaitMsMax ?? 0, acquisitionMsMax: c.acquisitionMsMax ?? 0 } as Record<string, number>; };
+            const pgSnap = async () => { try { return (await admin.query(`SELECT sessions::float8 AS sessions, sessions_abandoned::float8 AS abandoned, sessions_fatal::float8 AS fatal, numbackends::int AS numbackends, xact_commit::float8 AS xact_commit, blks_read::float8 AS blks_read, blks_hit::float8 AS blks_hit FROM pg_stat_database WHERE datname = current_database()`)).rows[0] as Record<string, number>; } catch { return null; } };
+            const summ = (xs: number[]) => { const st = latencyStats(xs); return { n: st.n, p50: st.p50 === null ? null : r2(st.p50), p95: st.p95 === null ? null : r2(st.p95), max: st.max === null ? null : r2(st.max), sum: r2(xs.reduce((a, b) => a + b, 0)) }; };
+            const r2 = (x: number) => Math.round(x * 100) / 100;
+            const pick = (st: ReturnType<typeof latencyStats>) => ({ n: st.n, p50: st.p50, p95: st.p95, p99: st.p99, max: st.max });
+            const cpuTimes = () => os.cpus().reduce((a, c) => ({ busy: a.busy + c.times.user + c.times.nice + c.times.sys + c.times.irq, idle: a.idle + c.times.idle }), { busy: 0, idle: 0 });
             const runPhase = async (ph: Phase) => {
                 let recording = false, stop = false, t0 = 0;
                 const school = { requests: 0, errors: 0, byReason: {} as Record<string, number>, latencies: [] as number[] };
-                const agg = { requests: 0, unavailable: 0, complete: 0, incomplete: 0, latencies: [] as number[], deadlineViolations: 0, maxOvershootMs: 0 as number };
+                const agg = { requests: 0, unavailable: 0, complete: 0, incomplete: 0, latencies: [] as number[], elapsed: [] as number[], deadlineViolations: 0, maxOvershootMs: 0 as number, peakConcurrent: 0 };
                 const poolSamples: PoolSample[] = [];
+                const pgSamples: { total: number; active: number; lockWait: number; tenantBackends: number }[] = [];
                 const sampler2 = setInterval(() => {
                     if (!recording) return;
                     try { const t = getDatabasePoolMetrics().tenant; poolSamples.push({ tMs: Date.now() - t0, capacityWaiters: t.capacityWaiters, connectionsWaiting: t.connections.waiting, connectionsActive: t.connections.active, pools: t.pools }); } catch { /* skipped sample */ }
                 }, l.poolSampleEveryMs ?? 100);
+                const pgSampler = setInterval(() => {
+                    if (!recording) return;
+                    admin.query(`SELECT count(*)::int AS total, (count(*) FILTER (WHERE state = 'active'))::int AS active, (count(*) FILTER (WHERE wait_event_type = 'Lock'))::int AS lock_wait,
+                                        (count(*) FILTER (WHERE application_name LIKE '%:tenant'))::int AS tenant_backends FROM pg_stat_activity WHERE datname = current_database()`)
+                        .then(r => { const x = r.rows[0]; pgSamples.push({ total: x.total, active: x.active, lockWait: x.lock_wait, tenantBackends: x.tenant_backends }); }, () => undefined);
+                }, 1_000);
                 const clients: Promise<void>[] = [];
+                const phaseSink = newSink();
+                const loopDelay = monitorEventLoopDelay({ resolution: 10 });
+                let c0: Record<string, number> | null = null, pg0: Record<string, number> | null = null, cpu0 = process.cpuUsage(), host0 = cpuTimes();
                 try {
                     for (let i = 0; i < ph.schoolClients; i++) clients.push((async () => {
                         const rnd = seededRandom(runId, i + 1);                                   // same sequence in every arm of every pair
@@ -336,7 +433,7 @@ export async function runHarness(o: HarnessOptions) {
                             try {
                                 const res = await full.aggregate(spec); const ms = Date.now() - s;
                                 if (counted) {
-                                    agg.requests++; agg.latencies.push(ms); res.coverage.complete ? agg.complete++ : agg.incomplete++;
+                                    agg.requests++; agg.latencies.push(ms); agg.elapsed.push(res.diagnostics.elapsedMs); agg.peakConcurrent = Math.max(agg.peakConcurrent, res.diagnostics.peakConcurrent); res.coverage.complete ? agg.complete++ : agg.incomplete++;
                                     if (ms > o.deadlineMs) { agg.deadlineViolations++; agg.maxOvershootMs = Math.max(agg.maxOvershootMs, ms - o.deadlineMs); }
                                     noteViolations(checkAggregationSemantics(res, candidates.length, expectedPerSchool));
                                 }
@@ -352,28 +449,54 @@ export async function runHarness(o: HarnessOptions) {
                         }
                     })());
                     await sleep(l.warmupMs);
-                    t0 = Date.now(); recording = true;
-                    await sleep(ph.durationMs);
+                    // measured window starts here: counters, CPU, event loop and PostgreSQL session counters are all taken at this instant
+                    c0 = counters(); pg0 = await pgSnap(); cpu0 = process.cpuUsage(); host0 = cpuTimes(); loopDelay.enable();
+                    t0 = Date.now(); recording = true; sink = phaseSink;
+                    for (;;) {                                                                    // fixed window, or longer until the minimum request count is reached (capped)
+                        await sleep(250);
+                        const elapsed = Date.now() - t0;
+                        if (elapsed >= ph.durationMs && (!ph.minRequests || agg.requests >= ph.minRequests)) break;
+                        if (elapsed >= (ph.maxDurationMs ?? ph.durationMs)) break;
+                    }
                     const windowMs = Date.now() - t0;
-                    recording = false; stop = true;
+                    recording = false; stop = true; sink = null; loopDelay.disable();
+                    const c1 = counters(); const pg1 = await pgSnap(); const cpu = process.cpuUsage(cpu0); const host1 = cpuTimes();
                     await Promise.all(clients);
-                    return { ph, windowMs, school, agg, poolSamples, poolAnalysis: analysePoolPressure(poolSamples, windowMs) };
-                } finally { stop = true; clearInterval(sampler2); await Promise.allSettled(clients); }
+                    const delta = Object.fromEntries(Object.keys(c1).map(k => [k, /Max$/.test(k) ? c1[k] : r2(c1[k] - (c0![k] ?? 0))]));
+                    const hostBusy = host1.busy - host0.busy, hostIdle = host1.idle - host0.idle;
+                    const wall = agg.latencies.length === agg.elapsed.length ? agg.latencies : null;
+                    const diagnostics = {
+                        windowMs, peakConcurrentSchools: agg.peakConcurrent,
+                        poolCounterDelta: delta,
+                        eventLoopDelayMs: { mean: r2(loopDelay.mean / 1e6), p50: r2(loopDelay.percentile(50) / 1e6), p99: r2(loopDelay.percentile(99) / 1e6), max: r2(loopDelay.max / 1e6) },
+                        processCpu: { userMs: r2(cpu.user / 1e3), systemMs: r2(cpu.system / 1e3), coresUsed: r2((cpu.user + cpu.system) / 1e3 / windowMs) },
+                        hostCpuBusyPct: hostBusy + hostIdle > 0 ? r2(100 * hostBusy / (hostBusy + hostIdle)) : null,
+                        postgres: pg0 && pg1 ? { sessionsOpened: pg1.sessions - pg0.sessions, sessionsAbandoned: pg1.abandoned - pg0.abandoned, sessionsFatal: pg1.fatal - pg0.fatal, xactCommit: pg1.xact_commit - pg0.xact_commit, blocksRead: pg1.blks_read - pg0.blks_read, blocksHit: pg1.blks_hit - pg0.blks_hit, numbackendsStart: pg0.numbackends, numbackendsEnd: pg1.numbackends } : null,
+                        pgActivity: { samples: pgSamples.length, maxBackends: Math.max(0, ...pgSamples.map(x => x.total)), maxActive: Math.max(0, ...pgSamples.map(x => x.active)), maxLockWaiting: Math.max(0, ...pgSamples.map(x => x.lockWait)), maxTenantBackends: Math.max(0, ...pgSamples.map(x => x.tenantBackends)) },
+                        aggregationPerSchoolMs: ph.kind === "control" ? null : { schoolsTimed: phaseSink.total.length, failedBeforeStart: phaseSink.failedBeforeStart, startAcquireAndBegin: summ(phaseSink.start), body: summ(phaseSink.body), statements: summ(phaseSink.statements), endCommitAndRelease: summ(phaseSink.end), total: summ(phaseSink.total) },
+                        callerWallVsAggregatorElapsedMs: wall && wall.length ? { n: wall.length, aggregatorElapsedP50: latencyStats(agg.elapsed).p50, aggregatorElapsedP95: latencyStats(agg.elapsed).p95, aggregatorElapsedMax: latencyStats(agg.elapsed).max, callerMinusElapsedMax: Math.max(...wall.map((w, i) => w - agg.elapsed[i])), callerMinusElapsedP50: latencyStats(wall.map((w, i) => w - agg.elapsed[i])).p50 } : null,
+                    };
+                    return { ph, windowMs, school, agg, poolSamples, diagnostics, poolAnalysis: analysePoolPressure(poolSamples, windowMs) };
+                } finally { stop = true; sink = null; loopDelay.disable(); clearInterval(sampler2); clearInterval(pgSampler); await Promise.allSettled(clients); }
             };
 
             const pairs = l.pairs ?? 2;
-            const done: Awaited<ReturnType<typeof runPhase>>[] = [];
+            type Done = Awaited<ReturnType<typeof runPhase>>;
+            const done: Done[] = [];
             for (let i = 0; i < pairs; i++) {
                 const order: ("control" | "treatment")[] = i % 2 === 0 ? ["control", "treatment"] : ["treatment", "control"];
-                for (const kind of order) { done.push(await runPhase({ kind, pair: i, schoolClients: l.schoolClients, aggregationClients: l.aggregationClients, durationMs: l.durationMs })); await sleep(1_000); }
+                for (const kind of order) {
+                    done.push(await runPhase(kind === "control"
+                        ? { kind, pair: i, schoolClients: l.schoolClients, aggregationClients: l.aggregationClients, durationMs: l.controlDurationMs ?? l.durationMs }
+                        : { kind, pair: i, schoolClients: l.schoolClients, aggregationClients: l.aggregationClients, durationMs: l.durationMs, minRequests: l.minAggregationRequests, maxDurationMs: l.maxDurationMs }));
+                    await sleep(1_000);
+                }
             }
-            const arm = (kind: "control" | "treatment") => {
-                const ps = done.filter(d => d.ph.kind === kind);
-                // pool analysis of the LAST phase of the arm is not representative of all phases: analyse all phases' samples together by window
+            const armOf = (ps: Done[]) => {
                 const worst = ps.map(p => p.poolAnalysis);
                 const merged = {
-                    samples: worst.reduce((a, w) => a + w.samples, 0), peakCapacityWaiters: Math.max(...worst.map(w => w.peakCapacityWaiters)), peakConnectionsWaiting: Math.max(...worst.map(w => w.peakConnectionsWaiting)),
-                    peakConnectionsActive: Math.max(...worst.map(w => w.peakConnectionsActive)), peakPools: Math.max(...worst.map(w => w.peakPools)),
+                    samples: worst.reduce((a, w) => a + w.samples, 0), peakCapacityWaiters: Math.max(0, ...worst.map(w => w.peakCapacityWaiters)), peakConnectionsWaiting: Math.max(0, ...worst.map(w => w.peakConnectionsWaiting)),
+                    peakConnectionsActive: Math.max(0, ...worst.map(w => w.peakConnectionsActive)), peakPools: Math.max(0, ...worst.map(w => w.peakPools)),
                     // every phase must be clean for the arm to be clean: take the worst phase
                     steadyStateMaxCapacityWaiters: worst.some(w => w.steadyStateMaxCapacityWaiters === null) ? null : Math.max(...worst.map(w => w.steadyStateMaxCapacityWaiters!)),
                     steadyStateMaxConnectionsWaiting: worst.some(w => w.steadyStateMaxConnectionsWaiting === null) ? null : Math.max(...worst.map(w => w.steadyStateMaxConnectionsWaiting!)),
@@ -383,13 +506,18 @@ export async function runHarness(o: HarnessOptions) {
                     capacityWaitersSlopePerMin: worst.every(w => w.capacityWaitersSlopePerMin !== null) ? Math.max(...worst.map(w => w.capacityWaitersSlopePerMin!)) : null,
                 };
                 return {
-                    requests: ps.reduce((a, p) => a + p.school.requests, 0), errors: ps.reduce((a, p) => a + p.school.errors, 0),
+                    requests: ps.reduce((a, p) => a + p.school.requests, 0), errors: ps.reduce((a, p) => a + p.school.errors, 0), schoolLatencies: ps.flatMap(p => p.school.latencies),
                     latencies: ps.flatMap(p => p.agg.latencies), deadlineViolations: ps.reduce((a, p) => a + p.agg.deadlineViolations, 0), maxOvershootMs: ps.some(p => p.agg.deadlineViolations) ? Math.max(...ps.map(p => p.agg.maxOvershootMs)) : null as number | null,
                     poolAnalysis: merged,
                 };
             };
+            const arm = (kind: "control" | "treatment") => armOf(done.filter(d => d.ph.kind === kind));
             const control = arm("control"), treatment = arm("treatment");
             const errorRate = errorRateDelta({ requests: control.requests, errors: control.errors }, { requests: treatment.requests, errors: treatment.errors });
+
+            // Per repetition (one control/treatment pair): each pair is judged on its own, so a single lucky or unlucky pair cannot decide the arm.
+            // The fault scenarios and saturation phase run once per arm, after these pairs, so they are shared by every repetition's evaluation below.
+            const repetitionPairs = Array.from({ length: pairs }, (_, i) => ({ i, c: done.find(d => d.ph.kind === "control" && d.ph.pair === i)!, t: done.find(d => d.ph.kind === "treatment" && d.ph.pair === i)! }));
 
             // saturation: more clients than the pools can serve, treatment only; semantics and deadline are what matter here
             let saturation: { ran: boolean; deadlineViolations: number } | null = null; let saturationDetail: unknown = null;
@@ -468,11 +596,37 @@ export async function runHarness(o: HarnessOptions) {
                 }
                 scenarios.deadline = ok && exercised; scenarioDetail.deadline = seenD;
             }
+            const repetitions = repetitionPairs.map(({ i, c, t }) => {
+                const er = errorRateDelta({ requests: c.school.requests, errors: c.school.errors }, { requests: t.school.requests, errors: t.school.errors });
+                const ev = evaluateD15({
+                    schools: o.schools, deadlineMs: o.deadlineMs,
+                    aggregation: { ...latencyStats(t.agg.latencies), deadlineViolations: t.agg.deadlineViolations, maxOvershootMs: t.agg.deadlineViolations ? t.agg.maxOvershootMs : null },
+                    pool: t.poolAnalysis, errorRate: er,
+                    semantics: { responsesChecked: sem.responsesChecked, invariantViolations: sem.invariantViolations, saturation, ...scenarios },
+                });
+                return {
+                    repetition: i + 1, order: done.filter(d => d.ph.pair === i).map(d => d.ph.kind),
+                    treatment: { ...latencyStats(t.agg.latencies), requests: t.agg.requests, complete: t.agg.complete, incomplete: t.agg.incomplete, unavailable503: t.agg.unavailable, deadlineViolations: t.agg.deadlineViolations, maxOvershootMs: t.agg.deadlineViolations ? t.agg.maxOvershootMs : null, windowMs: t.windowMs },
+                    schoolRequestsControl: { requests: c.school.requests, errors: c.school.errors, ...pick(latencyStats(c.school.latencies)) },
+                    schoolRequestsTreatment: { requests: t.school.requests, errors: t.school.errors, ...pick(latencyStats(t.school.latencies)) },
+                    errorRate: er, pool: t.poolAnalysis, verdict: ev.verdict, checks: ev.checks.map(k => ({ id: k.id, status: k.status, measured: k.measured })),
+                };
+            });
             return { pairs, phases: done.map(d => ({ kind: d.ph.kind, pair: d.ph.pair, windowMs: d.windowMs, schoolRequests: { requests: d.school.requests, errors: d.school.errors, byReason: d.school.byReason, latencyMs: latencyStats(d.school.latencies) },
-                         aggregation: { ...latencyStats(d.agg.latencies), requests: d.agg.requests, complete: d.agg.complete, incomplete: d.agg.incomplete, unavailable503: d.agg.unavailable, deadlineViolations: d.agg.deadlineViolations }, pool: d.poolAnalysis, poolSamples: d.poolSamples })),
-                     activeSchools: active.length, control, treatment, errorRate, saturation, saturationDetail, scenarios: { ...scenarios, detail: scenarioDetail } as typeof scenarios & { detail: Record<string, unknown> } };
+                         aggregation: { ...latencyStats(d.agg.latencies), requests: d.agg.requests, complete: d.agg.complete, incomplete: d.agg.incomplete, unavailable503: d.agg.unavailable, deadlineViolations: d.agg.deadlineViolations }, pool: d.poolAnalysis, diagnostics: d.diagnostics, poolSamples: d.poolSamples })),
+                     repetitions, effectiveConcurrency: full.concurrencyLimit ?? null, activeSchools: active.length, control, treatment, errorRate, saturation, saturationDetail, scenarios: { ...scenarios, detail: scenarioDetail } as typeof scenarios & { detail: Record<string, unknown> } };
         }
     }
+}
+
+/** Drops the bulky raw arrays (every latency, every pool sample); percentiles, counts and verdicts stay. */
+export function trimEvidence<T extends Record<string, unknown>>(raw: T): Record<string, unknown> {
+    const out: Record<string, unknown> = { ...raw, trimmed: "raw latency arrays and pool samples removed; the full file is attached to the CI run as an artifact" };
+    if (out.latencyMs && typeof out.latencyMs === "object") { const { all, ...rest } = out.latencyMs as Record<string, unknown>; const a = Array.isArray(all) ? all as number[] : []; out.latencyMs = { ...rest, coldFirstRunMs: a[0] ?? null, warmRunsMs: a.slice(1) }; }
+    delete out.poolPressure; delete out.perRun;
+    const load = out.load as { phases?: Record<string, unknown>[] } | null | undefined;
+    if (load?.phases) out.load = { ...load, phases: load.phases.map(({ poolSamples, ...rest }) => ({ ...rest, poolSampleCount: Array.isArray(poolSamples) ? poolSamples.length : 0 })) };
+    return out;
 }
 
 const arg = (name: string, fallback: number) => { const i = process.argv.indexOf(`--${name}`); return i > -1 ? Number(process.argv[i + 1]) : fallback; };
@@ -488,13 +642,28 @@ if (require.main === module) {
         aggregationThinkMs: arg("aggregation-think-ms", 500), schoolThinkMs: arg("school-think-ms", 50), schoolRequestTimeoutMs: arg("school-request-timeout-ms", 2_000),
         activeSchools: arg("active-schools", 6), pairs: arg("pairs", 2), saturationFactor: arg("saturation-factor", 4), saturationDurationMs: arg("saturation-duration-s", 30) * 1000,
         faultScenarios: !process.argv.includes("--no-fault-scenarios"), faultSchools: arg("fault-schools", 3),
+        readShape: (str("read-shape") ?? "students") as "students" | "s5shape",
+        minAggregationRequests: process.argv.includes("--min-agg-requests") ? arg("min-agg-requests", 0) : undefined,
+        maxDurationMs: process.argv.includes("--max-duration-s") ? arg("max-duration-s", 0) * 1000 : undefined,
+        controlDurationMs: process.argv.includes("--control-duration-s") ? arg("control-duration-s", 0) * 1000 : undefined,
     } : undefined;
+    if (load && load.readShape !== "students" && load.readShape !== "s5shape") { console.error("--read-shape must be students or s5shape"); process.exit(2); }
     const profile = str("profile") as RowProfile | undefined;
-    runHarness({ databaseUrl: url, confirmDatabase: ci > -1 ? String(process.argv[ci + 1] ?? "") : "", schools, studentsPerSchool: arg("students", 500), concurrency: arg("concurrency", 2), runs: arg("runs", 10), schoolTimeoutMs: arg("school-timeout-ms", 2_000), deadlineMs: arg("deadline-ms", 5_000), profile, load })
+    runHarness({ databaseUrl: url, confirmDatabase: ci > -1 ? String(process.argv[ci + 1] ?? "") : "", schools, studentsPerSchool: arg("students", 500), concurrency: arg("concurrency", 2), runs: arg("runs", 10), schoolTimeoutMs: arg("school-timeout-ms", 2_000), deadlineMs: arg("deadline-ms", 5_000), profile, load, runId: str("run-id") })
         .then(out => {
             const { summaryMarkdown, ...raw } = out;
             const json = JSON.stringify(raw, null, 2); const f = str("out"); if (f) writeFileSync(f, json); else console.log(json);
+            const tf = str("trimmed-out");                    // the committed form: no raw per-sample arrays (the full file is kept as a CI artifact)
+            if (tf) writeFileSync(tf, JSON.stringify(trimEvidence(raw), null, 2));
             const sf = str("summary-out"); if (sf) writeFileSync(sf, summaryMarkdown); else if (load) console.log(summaryMarkdown);
         })
-        .catch(e => { console.error(e instanceof Error ? e.message : e); process.exit(1); });
+        .catch(e => {
+            if (e instanceof HarnessBudgetRejectedError) {                  // a rejection is a RESULT: recorded, exit 3, nothing was created or run
+                const doc = { label: "SYNTHETIC MEASUREMENT. Not production data.", outcome: "rejected_by_connection_budget", generatedAt: new Date().toISOString(), poolEnvOverrides: Object.fromEntries(POOL_ENV_KEYS.map(k => [k, process.env[k] ?? "default"])), verdict: e.verdict, note: "The arm was NOT run. The budget checker was not bypassed and the manifest was not edited." };
+                const f = str("out"); const text = JSON.stringify(doc, null, 2); if (f) writeFileSync(f, text); else console.log(text);
+                const tf = str("trimmed-out"); if (tf) writeFileSync(tf, text);
+                console.error(e.message); process.exit(3);
+            }
+            console.error(e instanceof Error ? e.message : e); process.exit(1);
+        });
 }
