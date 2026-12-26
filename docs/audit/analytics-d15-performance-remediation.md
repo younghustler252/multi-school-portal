@@ -284,7 +284,7 @@ Run A and T0 used the same configuration (10 x 5, K=5) on the same runner CPU mo
 
 **Does not prove:**
 
-- That any configuration is better than another on equal hardware beyond the fair pairs in 11.4; the T2 versus T3 and client-count rankings in the PR #188 report should be read as indicative only.
+- That any configuration is better than another on equal hardware beyond the descriptive same-model observations in 11.4; the T2 versus T3 and client-count rankings in the PR #188 report should be read as indicative only.
 - That synchronous aggregation could never meet D15 on a dedicated or larger host, with a connection pooler, or with a different pool design; the 30-school arms show the same runtime finishes in 0.24-0.40 s at p95.
 - Anything about production capacity, real schools, real table sizes in tables other than the five populated, the public population read, multiple API replicas, or interaction with normal traffic on the same process.
 - What a bounded reader path (section 5 A3) or a materialised read model (section 5 B) would achieve; neither was built or measured.
@@ -320,13 +320,13 @@ Run A and T0 used the same configuration (10 x 5, K=5) on the same runner CPU mo
 1. **An S6 design review is now the more defensible next planning step.** Gate G2 is triggered, the synchronous levers that need only settings are exhausted, and the closest synchronous shape needs one concurrent aggregation, still misses p95 and fails the saturation criterion. Request the review from the owner as a separate approval; this report does not design or start S6.
 2. **A further synchronous runtime proposal is not evidence-supported as a committed remedy.** A3 is the only synchronous idea aimed at the measured bottleneck. Treat it as an alternative to be compared inside the S6 design review (so one decision covers both), not as a separate runtime-change task, unless the owner wants it scoped on its own.
 3. This **differs from the PR #188 report**, which recommended a separately scoped runtime-change proposal (option a). The change is deliberate: it rests on G2 and on the hardware finding in 11.4, which was not available when that report was written.
-4. **Before relying on any client-count or T2-versus-T3 ranking**, repeat the near-pass arms (T2-c1, T3b-c1) and a T3a arm on identical, ideally dedicated, hardware, with latency percentile intervals. This is a diagnostic, not a prerequisite for the S6 review, because the G2 conclusion does not depend on the ranking: the best arms ran on the faster Xeon runners and still missed.
+4. **Before relying on any client-count or T2-versus-T3 ranking**, repeat the near-pass arms (T2-c1, T3b-c1) and a T3a arm on identical, ideally dedicated, hardware, with latency percentile intervals. This is a diagnostic, not a prerequisite for the S6 review, because the G2 conclusion does not depend on the ranking: the best arms ran on Xeon runners and still missed.
 5. D15 stays **not passed**; S5 stays blocked; no production capacity may be inferred from 120 synthetic schools on shared 4-vCPU runners.
 
 ### 11.8 Open items for the owner
 
 - Is a dedicated or larger test host an acceptable "representative" environment (G3)? Which latency criterion applies to saturation responses that end a few milliseconds after the deadline?
-- Should the hardware statement in `analytics-d15-diagnostic-experiment.md` be corrected in a separate documentation change?
+- The original experiment report hardware statement has been corrected in this PR branch; verify the per-arm mapping against the committed evidence before acceptance.
 - Staleness tolerance and sweep ownership for any S6 design (unchanged from section 9).
 - Delete the throwaway branches `diag/d15-diagnostic-r1`, `-r2`, `-r3` and older `diag/*` (the sandbox cannot delete branches).
 
