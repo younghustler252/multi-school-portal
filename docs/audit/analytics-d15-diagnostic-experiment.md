@@ -37,7 +37,7 @@ In every arm the requested K equalled the effective K (`aggregator.concurrencyLi
 
 ### Environment and data [measured]
 
-Node v22.24.0, 4 vCPU Intel Xeon 6975P-C, 16.5 GB, PostgreSQL 16.16 with default settings (`max_connections 100`, `shared_buffers 128MB`, `work_mem 4MB`); load generator, application pools and PostgreSQL share one host. Pool settings per arm are in `environment.pool` and `environment.poolEnvOverrides` of each evidence file (other pool settings are the runtime defaults).
+Node v22.24.0, 4 vCPU per runner, 16.5-16.8 GB RAM, PostgreSQL 16.16 with default settings (`max_connections 100`, `shared_buffers 128MB`, `work_mem 4MB`); load generator, application pools and PostgreSQL share the same host within each arm. **The 15 arms did not all run on one CPU model.** The committed per-arm `environment.cpuModel` values map as follows: AMD EPYC 9V74 — T0, T1, T2-c4, T3b, T3b-c4, W120-T0, C30-T0, C30-T2 (8 arms); AMD EPYC 7763 — T3a, T3a-c1 (2); AMD EPYC 9V45 — T2, T3a-c4 (2); Intel Xeon 6975P-C — T2-c1, W120-T2 (2); Intel Xeon 6973P-C — T3b-c1 (1). Pool settings per arm are in `environment.pool` and `environment.poolEnvOverrides` of each evidence file (other pool settings are the runtime defaults).
 
 Synthetic row counts per school (identical in every school; `data.rowCountsPerSchool`): **medium** profile 1000 Student (300 bytes padding) and 1000 AuditOutbox (500-byte payload) rows, other tenant tables empty (120 schools: 4.75 MB per school, 805 MB database, 10 320 tables); **wide** profile 1000 Student, 60 Staff (every 10th inactive), 1060 Membership (every 10th suspended), 3000 Payment (all CONFIRMED) and one LedgerAccount, AuditOutbox empty. These are planning assumptions, not customer measurements.
 
@@ -139,7 +139,7 @@ Criteria as in the roadmap and unchanged in `harness-stats.ts`: 120 schools, p95
 
 ## 7. Limitations
 
-- One shared runner per arm (4 vCPU, load generator + PostgreSQL + application pools on the same host). Arms ran at different times on different runners, so cross-arm differences of a few percent are not meaningful; only the large effects above should be relied on. The repetitions inside an arm share one runner, so they are not independent of that runner's condition.
+- Each arm used one 4-vCPU shared runner (load generator, PostgreSQL and application pools on that arm's host). The 15 runners were heterogeneous: EPYC 9V74 (8 arms), EPYC 7763 (2), EPYC 9V45 (2), Xeon 6975P-C (2), and Xeon 6973P-C (1), with 16.5-16.8 GB RAM. Arms ran in parallel on separate runners; control/treatment order alternated only within each arm, not across arms. CPU model and runner conditions therefore confound cross-arm comparisons. Matching CPU model is useful context but does not make separate runners controlled or equivalent; treat between-arm differences as descriptive, not causal. The three repetitions inside each arm share one runner and are not independent of that runner's condition.
 - Three repetitions and about 100 treatment requests each (just enough for p99); the p99 estimates are noisy. Confidence limits are computed for error rates only; latency percentiles are reported per repetition so spread can be read directly.
 - Synthetic, uniform schools; no production tenant, no customer data, no claim that 120 real schools exist. The harness reads a fixed candidate list (the public-schema population read is not measured).
 - The deadline check counts any request over 5000 ms (3-15 ms of timer slack included), as in PR #181.
