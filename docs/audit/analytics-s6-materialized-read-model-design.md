@@ -166,7 +166,7 @@ This is **not** a schema decision. It presents alternatives so the owner can cho
 | **M3. Run-level snapshot only** | One row per refresh run with totals and coverage | Smallest read; atomic consistency per run | Cannot retry one school, cannot show per-school staleness, a partial run overwrites nothing, so a failed school silently drops from the total or the whole run is discarded |
 | **M4. M1 plus a published run pointer** | M1 for state, plus a small row that names the last completed run | Reader can serve a consistent *generation* (all rows from one run) instead of mixed ages; supports atomic publish | One more moving part; needs a rule when the newest run is incomplete |
 
-[Proposal] **Leaning: M1, with M4's generation concept as an owner choice** (D-S6-03: "mixed ages with explicit oldest/newest `asOf`" versus "serve only complete generations"). Reason: the assignment requires partial totals not to be mistaken for complete ones and per-school failure to be retryable; M3 cannot do the second and M2 makes metric growth a migration.
+[Proposal] **Leaning: M1, with M4's generation concept as an owner choice** (D-S6-03a: "mixed ages with explicit oldest/newest `asOf`" versus "serve only complete generations"). Reason: the assignment requires partial totals not to be mistaken for complete ones and per-school failure to be retryable; M3 cannot do the second and M2 makes metric growth a migration.
 
 **Logical entities [Proposal]** (names are placeholders):
 
@@ -203,10 +203,10 @@ This is **not** a schema decision. It presents alternatives so the owner can cho
 No staleness tolerance exists in the repository. The design needs three owner numbers, none proposed here as fact:
 
 - **Target cadence** (how often a full pass starts).
-- **Maximum acceptable age** of a school's value before it counts as *stale*.
-- **Hard-stale age** after which a value is treated as *missing* (coverage incomplete).
+- **Stale age**: a stored value older than this is *stale* (still usable for coverage, but it blocks a numeric total; section 7.2).
+- **Hard-stale age**: a stored value older than this is *not usable*; the school then falls out of `readSchools` into `unreadableSchools` or `missingSchools` (precise rule in section 7.2.1).
 
-[Proposal] Relationship to hold: `hard-stale age >= 2 x cadence`, so one failed pass does not instantly turn every school into missing. The numbers themselves are D-S6-01.
+[Proposal] Relationship to hold: `stale age < hard-stale age` and `hard-stale age >= 2 x cadence`, so one failed pass does not instantly make every school unusable. The numbers themselves are D-S6-01.
 
 ### 6.3 Bounded execution [Proposal unless noted]
 
@@ -232,7 +232,7 @@ No staleness tolerance exists in the repository. The design needs three owner nu
 | Suspended | In the candidate population (prep doc D6); read like active schools. |
 | Deactivated or soft-deleted | Not candidates; their rows are ignored by the read path (population is always taken from `School`, never from the rows) and removed by retention. Hard-deleted school: rows orphaned, removed by retention; the read path must never count a row whose school is not a current candidate. |
 | Tenant schema behind on migrations or unreadable | Recorded as `schema_error` or `connection_error`; last good value kept with its old `asOf`; status shows the failure; never zeroed. |
-| Metric definition change | `definitionVersion` is part of the key. The read path serves only the *current* version. After a bump, coverage is incomplete until a pass completes for the new version (alternative: serve the previous version flagged `superseded`; owner choice, D-S6-03). |
+| Metric definition change | `definitionVersion` is part of the key. The read path serves only the *current* version. A stored value of an older version is never usable, so after a bump a school is `missing` (or `unreadable` if its latest attempt failed) until a pass completes for the new version, and coverage is incomplete meanwhile. Serving the previous version flagged `superseded` is **not** part of the proposed contract; it would need an explicit owner decision (D-S6-03c) because it would mix definitions. |
 | Reads that race a refresh | The reader sees committed rows only; with M1 it can see mixed ages across schools, which is why `asOf` oldest and newest are part of the contract (section 7). With M4 it can serve one generation. |
 
 ---
@@ -243,7 +243,7 @@ No staleness tolerance exists in the repository. The design needs three owner nu
 
 1. The request path performs **no tenant reads and no fan-out**; it reads platform tables only (and reuses `runBoundedPlatformRead` for a database-side budget [Fact: exists]).
 2. The existing authorization and audit boundary is unchanged: `authenticate` then `requirePermission("platform.analytics.view")`, one `platform.analytics.read` audit event per served request, `Cache-Control: no-store`.
-3. A partial or stale total can never look complete: `total` is `null` unless coverage is complete *and* fresh enough, and the body says which condition failed.
+3. A partial or stale total can never look complete: **`total` is numeric only when coverage is complete AND freshness is `fresh`**; in every other case `total` is `null`, a labelled `observed` aggregate is returned, and `freshness` says which condition failed.
 4. Small-cell suppression (under 5 schools) and aggregate-only output are applied to the *read result*, exactly as the preparation document specifies, regardless of what is stored.
 
 ### 7.2 Contract additions (additive; not implemented)
@@ -254,13 +254,42 @@ The preparation document's envelope (section 7.3) is the base. S6 adds, per tena
 |---|---|
 | `generatedAt` | When the response was built (as today) |
 | `asOf` | `{ oldest, newest }`: the oldest and newest per-school `asOf` that contributed |
-| `freshness` | `fresh`, `stale` or `incomplete` (closed vocabulary) |
-| `coverage` | Same counts as today: `candidateSchools`, `readSchools` (here: schools with a usable value), `unreadableSchools`, `notProvisionedSchools`, `staleSchools`, `missingSchools`, `complete`, `unreadableByReason` |
-| `total` | Number only when `complete` and `freshness = fresh`; otherwise `null` with an `observed` sub-total, as in prep doc 7.3 |
+| `freshness` | `fresh`, `stale` or `incomplete` (closed vocabulary; derived, see 7.2.2) |
+| `coverage` | `candidateSchools`, `readSchools`, `missingSchools`, `unreadableSchools`, `notProvisionedSchools`, `complete`, `unreadableByReason`, plus the diagnostic subset `staleSchools` (never a partition bucket) |
+| `total` | Number **only when `complete = true` and `freshness = "fresh"`**; otherwise `null` |
+| `observed` | Present whenever `total` is `null`: the aggregate over the `readSchools` values only (fresh and stale), labelled as covering `readSchools` of `candidateSchools` schools. With `readSchools = 0` it is `0` and `coverage` shows why |
 | `definitionVersion` | The metric definition the values follow |
 | `refresh` | `{ lastRunFinishedAt, lastRunOutcome }`: platform-level only, no school ids |
 
-Invariant to test: `candidate = usable + stale + missing + unreadable + notProvisioned` (the existing invariant extended; to be specified exactly in the owner-approved version, D-S6-04).
+#### 7.2.1 Mutually exclusive coverage buckets [Proposal]
+
+Every candidate school (non-deleted, status `active` or `suspended`, as in section 3.4) is placed in **exactly one** bucket, evaluated in this order for the *current* `definitionVersion`:
+
+1. **`notProvisionedSchools`**: no provisioned tenant schema (`schemaName` or `schemaProvisionedAt` unset), as in the existing population contract. Never read.
+2. **`readSchools`**: a successful stored value exists whose age is at most the hard-stale age. This **includes** a value that is older than the stale age, and it includes a *retained last-good value* whose latest refresh attempt failed (the value is still within the hard-stale age, so it stays usable).
+3. **`unreadableSchools`**: not in bucket 1 or 2, and the school's latest recorded attempt failed (no usable value remains: none ever stored for this version, or the last-good value is older than the hard-stale age). Each is counted once in `unreadableByReason` by the latest failure reason.
+4. **`missingSchools`**: everything else: no stored value for this version and no failed attempt recorded (never attempted, newly added, or version just bumped), or an over-age value with no recorded failure.
+
+`staleSchools` is a **diagnostic subset of `readSchools`**: read schools whose value is older than the stale age. It is reported for visibility and is **never added again** in the partition equation.
+
+Invariants to test (every response, every example, every synthetic profile):
+
+- Partition: `candidateSchools = readSchools + missingSchools + unreadableSchools + notProvisionedSchools`.
+- Subset: `0 <= staleSchools <= readSchools`.
+- `sum(unreadableByReason) = unreadableSchools`.
+- `complete = true` if and only if `missingSchools = 0 AND unreadableSchools = 0 AND notProvisionedSchools = 0`, equivalently `readSchools = candidateSchools` (the existing prep-doc rule `complete` iff `read = candidate`).
+
+The failing-attempt state of a *read* school (retained last-good value) is visible through `refresh` and logs, not as a coverage bucket, so it cannot overlap another bucket.
+
+#### 7.2.2 Freshness and total rule [Proposal, single rule]
+
+- `complete` describes **coverage only**.
+- `freshness = "incomplete"` when `complete = false`; otherwise `"stale"` when `staleSchools > 0`; otherwise `"fresh"`.
+- `total` is numeric only when `complete = true` **and** `freshness = "fresh"`. In the other two states `total = null` and `observed` is returned.
+- `asOf.oldest` and `asOf.newest` are taken over the `readSchools` values.
+- Exception (503): when every provisioned candidate is `unreadable` (so `readSchools = 0`, `missingSchools = 0` and `unreadableSchools > 0`), the response is the 503 `TENANT_AGGREGATION_UNAVAILABLE` of prep doc section 7.3. A first build with all schools `missing` is **not** a 503: it is a normal response with `freshness = "incomplete"`, `total = null`, `observed = 0`.
+
+The remaining owner choices are recorded in D-S6-03 (consistency generation, stale-total policy override, version-bump behaviour); until the owner decides otherwise, this section is the proposed contract.
 
 ### 7.3 Compatibility strategy
 
@@ -268,13 +297,23 @@ No platform endpoint currently serves a tenant metric [Fact], and the capabiliti
 
 ### 7.4 Partial-result semantics (examples to carry into the contract)
 
-| Situation | `freshness` | `complete` | `total` | `observed` |
-|---|---|---|---|---|
-| All candidate schools have a value within the stale bound | `fresh` | true | number | n/a |
-| All have values, some older than the stale bound but not hard-stale | `stale` | true | number (owner choice D-S6-03: serve with flag, or `null`) | n/a |
-| Some schools missing or hard-stale | `incomplete` | false | `null` | sub-total of usable schools |
-| No usable value at all (first build) | `incomplete` | false | `null` | 0 usable |
-| Every refresh failing and nothing usable | HTTP 503 `TENANT_AGGREGATION_UNAVAILABLE` with `Retry-After`, as the preparation document specifies for the synchronous case | n/a | n/a | n/a |
+Worked examples for 120 candidate schools (every row satisfies the partition equation and `staleSchools <= readSchools`):
+
+| # | Situation | read | stale (subset) | missing | unreadable | notProv. | `complete` | `freshness` | `total` | `observed` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | All values within the stale age | 120 | 0 | 0 | 0 | 0 | true | `fresh` | number | not required (may repeat the total) |
+| 2 | All have values, 7 older than the stale age but within the hard-stale age | 120 | 7 | 0 | 0 | 0 | true | `stale` | **`null`** | aggregate over the 120 read values |
+| 3 | 3 schools never read yet, rest fresh | 117 | 0 | 3 | 0 | 0 | false | `incomplete` | `null` | aggregate over 117 |
+| 4 | 2 schools failing with no value ever stored, 5 more whose last-good value is past the hard-stale age and whose latest attempt failed, rest fresh (each of the 7 counted once, by latest reason) | 113 | 0 | 0 | 7 | 0 | false | `incomplete` | `null` | aggregate over 113 |
+| 5 | A school failed last pass but keeps a last-good value within the hard-stale age (so it is usable), all else fresh | 120 | 0 | 0 | 0 | 0 | true | `fresh` | number | not required |
+| 6 | 4 schools not provisioned (D6: candidates), rest fresh | 116 | 0 | 0 | 0 | 4 | false | `incomplete` | `null` | aggregate over 116 |
+| 7 | Stale and incomplete together: 10 stale values, 2 missing | 118 | 10 | 2 | 0 | 0 | false | `incomplete` | `null` | aggregate over 118 (the stale diagnostic stays visible in `coverage.staleSchools`) |
+| 8 | First build, nothing stored | 0 | 0 | 116 | 0 | 4 | false | `incomplete` | `null` | `0` |
+| 9 | Every provisioned candidate failing, none usable | 0 | 0 | 0 | 116 | 4 | false | HTTP 503 `TENANT_AGGREGATION_UNAVAILABLE` with `Retry-After` (prep doc 7.3) | n/a | n/a |
+| 10 | Definition version just bumped, no pass finished yet | 0 | 0 | 116 | 0 | 4 | false | `incomplete` | `null` | `0` |
+
+Example 5 matters: a failed latest attempt does not move a school out of `readSchools` while its last-good value is usable, so it cannot be double-counted as `unreadable`.
+
 
 ---
 
@@ -344,7 +383,7 @@ Tenant data is read only through `TenantContext.run`; no hand-qualified schema S
 
 ### 10.1 Observability [Proposal]
 
-Per run: duration, candidate/read/unreadable-by-reason/not-provisioned counts, K and peak concurrency, pressure waits, per-school duration percentiles (without school ids in metrics labels), run outcome. Per read: row count, `asOf` oldest/newest, freshness status. Gauges: age of the oldest usable value, schools stale, schools missing, last successful run time, worker `capacityWaiters`.
+Per run: duration, candidate/read/unreadable-by-reason/not-provisioned counts, K and peak concurrency, pressure waits, per-school duration percentiles (without school ids in metrics labels), run outcome. Per read: row count, `asOf` oldest/newest, freshness status. Gauges: age of the oldest usable value, `staleSchools`, `missingSchools`, `unreadableSchools`, last successful run time, worker `capacityWaiters`.
 
 ### 10.2 Alerts and runbooks [Proposal]
 
@@ -352,7 +391,7 @@ Alerts: no successful run within N cadences; oldest value older than the hard-st
 
 ### 10.3 Disable and rollback [Proposal]
 
-A runtime flag stops new runs and makes the run check it between schools (no new code path in the API). The read path keeps serving stored rows with honest `asOf`, or reports `incomplete` once they pass the hard-stale age. Rollback of the feature removes the section from the API response; stored tables can remain unread. A migration rollback plan is a prerequisite of the schema slice (section 13), not a part of this document.
+A runtime flag stops new runs and makes the run check it between schools (no new code path in the API). The read path keeps serving stored rows with honest `asOf`, until they pass the hard-stale age; after that the schools leave `readSchools` and the response reports `incomplete` with `total: null`. Rollback of the feature removes the section from the API response; stored tables can remain unread. A migration rollback plan is a prerequisite of the schema slice (section 13), not a part of this document.
 
 ---
 
@@ -374,8 +413,11 @@ Reuse the PR #188 profiles (medium and wide schemas at 30 and 120 schools). Add:
 | Tenant isolation | A reader run for school A cannot read B's rows; cross-schema seeded sentinel values never appear in another school's row |
 | Duplicate and replayed jobs | Same inputs produce the same state; a stale duplicate never overwrites a newer `asOf` |
 | Concurrent refreshes | Second run cannot take the lease and reads no tenant |
-| Partial coverage | `total` is `null` and `observed` set whenever any candidate is missing or hard-stale; the coverage invariant holds |
-| Stale data | Values older than the bounds produce the specified `freshness` |
+| Partition invariant | For every response in every profile: `candidateSchools = readSchools + missingSchools + unreadableSchools + notProvisionedSchools`; `0 <= staleSchools <= readSchools`; `sum(unreadableByReason) = unreadableSchools`; each candidate in exactly one bucket (property test over randomized lifecycle, age and failure states) |
+| Partial coverage | `total` is `null` and `observed` is present whenever `complete = false`; examples 3, 4, 6, 7, 8 and 10 in section 7.4 reproduce exactly |
+| Stale data | `complete = true` with `staleSchools > 0` gives `freshness = "stale"`, `total = null` and `observed` present (example 2); `total` is numeric only for `complete = true` and `freshness = "fresh"` |
+| Retained last-good value | A school whose latest attempt failed but whose value is within the hard-stale age stays in `readSchools` and is never also counted unreadable (example 5); once the value passes the hard-stale age it moves to `unreadable` exactly once |
+| All-unreadable | Only when `readSchools = 0` and `missingSchools = 0` and `unreadableSchools > 0` is the response 503 (example 9); a first build is not (example 8) |
 | Worker interruption | Kill the worker mid-run: lease expires, next run completes, no zeroed or mixed-version value is served as complete |
 | Definition version bump | Old and new versions never mix in one total |
 | Privacy suppression | Cohorts under 5 schools are suppressed; no response contains a school id, schema name or per-school value (response-body scan, as in the existing audit-event test style) |
@@ -402,8 +444,8 @@ Design approved -> schema slice reviewed -> refresh job behind a disabled flag -
 |---|---|---|
 | D-S6-01 | **Freshness tolerance**: cadence, max acceptable age, hard-stale age | Drives scheduling, coverage semantics, alerts; "must be current at request time" invalidates S6 |
 | D-S6-02 | **Acceptance criteria for S6** | Apply D15 numbers unchanged to the read path (recommended, since they are not to be changed); add a refresh-impact criterion on school-request latency and error rate; decide what "saturation" means for a table read |
-| D-S6-03 | **Consistency model** | M1 mixed ages with oldest/newest `asOf`, or M4 complete generations; serve stale with a flag or `null`; behaviour during a definition-version bump |
-| D-S6-04 | **Metric scope** | T-1 to T-4 now? T-5, T-6 deferred; any new dimension; the exact coverage invariant |
+| D-S6-03 | **Consistency, stale-total policy and version bump** (three sub-decisions) | **(a) Generation:** M1 mixed ages with oldest/newest `asOf`, or M4 complete generations. **(b) Stale-total policy:** *proposed default (section 7.2.2): `total` is `null` unless `complete` and `fresh`; stale gives `null` plus `observed`*; the owner may override before implementation (for example, allow a numeric total labelled `stale`), which would change section 7.4 examples 2 and 7 and the stale test in section 11.3. **(c) Version bump:** proposed default is never mix versions (affected schools `missing`/`unreadable`); serving the previous version flagged `superseded` is an owner override |
+| D-S6-04 | **Metric scope** | T-1 to T-4 now? T-5, T-6 deferred; any new dimension (the coverage partition in section 7.2.1 is the proposed rule) |
 | D-S6-05 | **Retention** | Snapshot only vs history; how long failed-run records and deleted-school rows are kept |
 | D-S6-06 | **Storage privacy** | Whether a platform table of per-school counts is acceptable; database role access; backups and exports |
 | D-S6-07 | **Audit of refresh runs** | Operational logs only, or audit events for runs and manual triggers |
