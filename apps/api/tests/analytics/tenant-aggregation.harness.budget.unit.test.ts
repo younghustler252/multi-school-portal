@@ -43,3 +43,15 @@ test("candidateFromEnv uses the runtime env names and falls back to defaults", (
     assert.deepEqual(candidateFromEnv({}, d), d);
     assert.deepEqual(candidateFromEnv({ DB_TENANT_POOL_MAX_TENANTS: "24", DB_TENANT_POOL_CONNECTIONS: "2" }, d), { publicPoolMax: 20, maxTenantPools: 24, tenantPoolMax: 2 });
 });
+
+test("trimEvidence drops raw arrays but keeps cold/warm runs, percentiles and verdicts", async () => {
+    const { trimEvidence } = await import("../../scripts/tenant-aggregation-harness");
+    const raw = { latencyMs: { n: 3, p50: 5, all: [9, 4, 5] }, poolPressure: [1, 2], perRun: [{}], evaluation: { verdict: "threshold_failed" },
+        load: { phases: [{ kind: "treatment", poolSamples: [1, 2, 3], pool: { peak: 1 } }], errorRate: { deltaPp: 0 } } };
+    const out = trimEvidence(raw) as any;
+    assert.deepEqual(out.latencyMs, { n: 3, p50: 5, coldFirstRunMs: 9, warmRunsMs: [4, 5] });
+    assert.equal(out.poolPressure, undefined); assert.equal(out.perRun, undefined);
+    assert.equal(out.evaluation.verdict, "threshold_failed");
+    assert.equal(out.load.phases[0].poolSamples, undefined); assert.equal(out.load.phases[0].poolSampleCount, 3); assert.equal(out.load.phases[0].pool.peak, 1);
+    assert.equal(raw.latencyMs.all.length, 3, "the input is not mutated");
+});

@@ -1,226 +1,535 @@
 {
- "label": "SYNTHETIC. Derived by script from the per-arm files in this directory; not production data.",
+ "label": "SYNTHETIC. Derived by build-summary.mjs from the per-arm files in this directory; not production data.",
  "arms": [
   {
    "arm": "C30-T0",
-   "config": "30 schools 10x5 K5 c2",
    "round": "r1",
+   "poolsXConnections": "10x5",
+   "requestedK": 5,
+   "effectiveK": 5,
+   "aggregationClients": 2,
    "schools": 30,
    "profile": "medium",
-   "effectiveK": 5,
-   "treatmentRequestsPerRep": [
-    148,
-    147,
-    153
-   ],
-   "p50PerRep": [
-    306,
-    306,
-    288
-   ],
-   "p95PerRep": [
-    389,
-    400,
-    333
-   ],
-   "p99PerRep": [
-    535,
-    473,
-    355
-   ],
-   "maxPerRep": [
-    594,
-    516,
-    362
-   ],
-   "deadlineViolationsPerRep": [
-    0,
-    0,
-    0
-   ],
-   "incompletePerRep": [
-    0,
-    0,
-    0
-   ],
-   "steadyStateCapacityWaitersPerRep": [
-    2,
-    1,
-    1
-   ],
-   "schoolP95ControlPerRep": [
-    9,
-    12,
-    11
-   ],
-   "schoolP95TreatmentPerRep": [
-    70,
-    71,
-    68
-   ],
-   "errorDeltaPp": 0,
-   "errorUpper95Pp": 0.0031,
+   "aggregation": {
+    "requestsPerRep": [
+     148,
+     147,
+     153
+    ],
+    "p50PerRep": [
+     306,
+     306,
+     288
+    ],
+    "p95PerRep": [
+     389,
+     400,
+     333
+    ],
+    "p99PerRep": [
+     535,
+     473,
+     355
+    ],
+    "maxPerRep": [
+     594,
+     516,
+     362
+    ],
+    "pooled": {
+     "n": 448,
+     "p50": 299,
+     "p95": 370,
+     "p99": 452,
+     "max": 594
+    },
+    "deadlineViolationsPerRep": [
+     0,
+     0,
+     0
+    ],
+    "incompletePerRep": [
+     0,
+     0,
+     0
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     2,
+     1,
+     1
+    ],
+    "peakCapacityWaitersPerRep": [
+     2,
+     4,
+     1
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     3,
+     4,
+     3
+    ],
+    "poolsOpenedPerWindow": [
+     5361,
+     5270,
+     5486
+    ],
+    "capacityWaitsPerWindow": [
+     5293,
+     5199,
+     5446
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     8507,
+     8800,
+     8240
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     4,
+     4,
+     4
+    ],
+    "treatmentP50PerRep": [
+     17,
+     19,
+     17
+    ],
+    "controlP95PerRep": [
+     9,
+     12,
+     11
+    ],
+    "treatmentP95PerRep": [
+     70,
+     71,
+     68
+    ],
+    "controlP99PerRep": [
+     13,
+     16,
+     14
+    ],
+    "treatmentP99PerRep": [
+     85,
+     86,
+     81
+    ],
+    "controlMaxPerRep": [
+     55,
+     182,
+     83
+    ],
+    "treatmentMaxPerRep": [
+     226,
+     282,
+     115
+    ],
+    "controlRequests": 65768,
+    "treatmentRequests": 46488,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0031
+   },
+   "perSchoolMs": {
+    "startP50Median": 30.86,
+    "bodyP50Median": 16.29,
+    "totalP50Median": 51.34
+   },
+   "host": {
+    "eventLoopP99MsMax": 15.84,
+    "hostCpuBusyPctMedian": 70.79,
+    "processCoresMedian": 0.89
+   },
    "coldFirstRunMs": 1373,
-   "warmRunsMedianMs": 156,
-   "poolsOpenedMedian": 5361,
-   "startMsP50Median": 30.86,
-   "bodyMsP50Median": 16.29,
-   "totalPerSchoolMsP50Median": 51.34,
-   "eventLoopP99MsMax": 15.84,
-   "hostCpuBusyPctMedian": 70.79,
-   "processCoresMedian": 0.89,
+   "warmRunsP50Ms": 156,
+   "saturation": {
+    "aggregationRequests": 56,
+    "deadlineViolations": 0,
+    "incomplete": 0,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 526,
+    "invariantViolations": 0,
+    "stuckTenant": true,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
    "verdict": "threshold_failed",
    "failedChecks": [
     "capacityWaiters"
    ],
-   "schemasRemaining": 0,
-   "stuckTenantScenario": true,
-   "saturationDeadlineViolations": 0
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 70
+   },
+   "cleanup": {
+    "schoolsCreated": 30,
+    "schemasRemaining": 0
+   }
   },
   {
    "arm": "C30-T2",
-   "config": "30 schools 24x2 K12 c2",
    "round": "r1",
+   "poolsXConnections": "24x2",
+   "requestedK": 12,
+   "effectiveK": 12,
+   "aggregationClients": 2,
    "schools": 30,
    "profile": "medium",
-   "effectiveK": 12,
-   "treatmentRequestsPerRep": [
-    170,
-    170,
-    166
-   ],
-   "p50PerRep": [
-    214,
-    215,
-    221
-   ],
-   "p95PerRep": [
-    243,
-    260,
-    261
-   ],
-   "p99PerRep": [
-    262,
-    306,
-    379
-   ],
-   "maxPerRep": [
-    268,
-    314,
-    394
-   ],
-   "deadlineViolationsPerRep": [
-    0,
-    0,
-    0
-   ],
-   "incompletePerRep": [
-    0,
-    0,
-    0
-   ],
-   "steadyStateCapacityWaitersPerRep": [
-    1,
-    1,
-    1
-   ],
-   "schoolP95ControlPerRep": [
-    6,
-    7,
-    6
-   ],
-   "schoolP95TreatmentPerRep": [
-    37,
-    36,
-    38
-   ],
-   "errorDeltaPp": 0,
-   "errorUpper95Pp": 0.0026,
+   "aggregation": {
+    "requestsPerRep": [
+     170,
+     170,
+     166
+    ],
+    "p50PerRep": [
+     214,
+     215,
+     221
+    ],
+    "p95PerRep": [
+     243,
+     260,
+     261
+    ],
+    "p99PerRep": [
+     262,
+     306,
+     379
+    ],
+    "maxPerRep": [
+     268,
+     314,
+     394
+    ],
+    "pooled": {
+     "n": 506,
+     "p50": 216,
+     "p95": 255,
+     "p99": 306,
+     "max": 394
+    },
+    "deadlineViolationsPerRep": [
+     0,
+     0,
+     0
+    ],
+    "incompletePerRep": [
+     0,
+     0,
+     0
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     1,
+     1,
+     1
+    ],
+    "peakCapacityWaitersPerRep": [
+     3,
+     2,
+     1
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     11,
+     13,
+     17
+    ],
+    "poolsOpenedPerWindow": [
+     2454,
+     2630,
+     2247
+    ],
+    "capacityWaitsPerWindow": [
+     1588,
+     1703,
+     1462
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     1238,
+     1213,
+     1053
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     3,
+     3,
+     3
+    ],
+    "treatmentP50PerRep": [
+     3,
+     3,
+     3
+    ],
+    "controlP95PerRep": [
+     6,
+     7,
+     6
+    ],
+    "treatmentP95PerRep": [
+     37,
+     36,
+     38
+    ],
+    "controlP99PerRep": [
+     8,
+     9,
+     9
+    ],
+    "treatmentP99PerRep": [
+     65,
+     57,
+     65
+    ],
+    "controlMaxPerRep": [
+     14,
+     90,
+     46
+    ],
+    "treatmentMaxPerRep": [
+     97,
+     163,
+     104
+    ],
+    "controlRequests": 67819,
+    "treatmentRequests": 60753,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0026
+   },
+   "perSchoolMs": {
+    "startP50Median": 36.29,
+    "bodyP50Median": 17.49,
+    "totalP50Median": 56.32
+   },
+   "host": {
+    "eventLoopP99MsMax": 14.88,
+    "hostCpuBusyPctMedian": 37.87,
+    "processCoresMedian": 0.6
+   },
    "coldFirstRunMs": 1147,
-   "warmRunsMedianMs": 121,
-   "poolsOpenedMedian": 2454,
-   "startMsP50Median": 36.29,
-   "bodyMsP50Median": 17.49,
-   "totalPerSchoolMsP50Median": 56.32,
-   "eventLoopP99MsMax": 14.88,
-   "hostCpuBusyPctMedian": 37.87,
-   "processCoresMedian": 0.6,
+   "warmRunsP50Ms": 121,
+   "saturation": {
+    "aggregationRequests": 112,
+    "deadlineViolations": 0,
+    "incomplete": 0,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 640,
+    "invariantViolations": 0,
+    "stuckTenant": true,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
    "verdict": "threshold_failed",
    "failedChecks": [
     "capacityWaiters"
    ],
-   "schemasRemaining": 0,
-   "stuckTenantScenario": true,
-   "saturationDeadlineViolations": 0
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 30,
+    "schemasRemaining": 0
+   }
   },
   {
    "arm": "T0",
-   "config": "10x5 K5 c2",
    "round": "r1",
+   "poolsXConnections": "10x5",
+   "requestedK": 5,
+   "effectiveK": 5,
+   "aggregationClients": 2,
    "schools": 120,
    "profile": "medium",
-   "effectiveK": 5,
-   "treatmentRequestsPerRep": [
-    100,
-    100,
-    100
-   ],
-   "p50PerRep": [
-    5025,
-    5023,
-    5016
-   ],
-   "p95PerRep": [
-    5126,
-    5112,
-    5080
-   ],
-   "p99PerRep": [
-    5330,
-    5246,
-    5095
-   ],
-   "maxPerRep": [
-    5368,
-    5264,
-    5098
-   ],
-   "deadlineViolationsPerRep": [
-    82,
-    82,
-    78
-   ],
-   "incompletePerRep": [
-    84,
-    82,
-    78
-   ],
-   "steadyStateCapacityWaitersPerRep": [
-    6,
-    6,
-    6
-   ],
-   "schoolP95ControlPerRep": [
-    10,
-    12,
-    11
-   ],
-   "schoolP95TreatmentPerRep": [
-    221,
-    214,
-    218
-   ],
-   "errorDeltaPp": 0,
-   "errorUpper95Pp": 0.0021,
+   "aggregation": {
+    "requestsPerRep": [
+     100,
+     100,
+     100
+    ],
+    "p50PerRep": [
+     5025,
+     5023,
+     5016
+    ],
+    "p95PerRep": [
+     5126,
+     5112,
+     5080
+    ],
+    "p99PerRep": [
+     5330,
+     5246,
+     5095
+    ],
+    "maxPerRep": [
+     5368,
+     5264,
+     5098
+    ],
+    "pooled": {
+     "n": 300,
+     "p50": 5022,
+     "p95": 5098,
+     "p99": 5264,
+     "max": 5368
+    },
+    "deadlineViolationsPerRep": [
+     82,
+     82,
+     78
+    ],
+    "incompletePerRep": [
+     84,
+     82,
+     78
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "peakCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     6,
+     6,
+     6
+    ],
+    "poolsOpenedPerWindow": [
+     14295,
+     13974,
+     14116
+    ],
+    "capacityWaitsPerWindow": [
+     13987,
+     13700,
+     13838
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     234743,
+     222666,
+     225035
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     3,
+     4,
+     4
+    ],
+    "treatmentP50PerRep": [
+     75,
+     74,
+     73
+    ],
+    "controlP95PerRep": [
+     10,
+     12,
+     11
+    ],
+    "treatmentP95PerRep": [
+     221,
+     214,
+     218
+    ],
+    "controlP99PerRep": [
+     14,
+     17,
+     16
+    ],
+    "treatmentP99PerRep": [
+     547,
+     533,
+     550
+    ],
+    "controlMaxPerRep": [
+     36,
+     455,
+     389
+    ],
+    "treatmentMaxPerRep": [
+     958,
+     763,
+     789
+    ],
+    "controlRequests": 65825,
+    "treatmentRequests": 95996,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0021
+   },
+   "perSchoolMs": {
+    "startP50Median": 115.12,
+    "bodyP50Median": 24.87,
+    "totalP50Median": 163.68
+   },
+   "host": {
+    "eventLoopP99MsMax": 125.83,
+    "hostCpuBusyPctMedian": 61.86,
+    "processCoresMedian": 1.3
+   },
    "coldFirstRunMs": 5020,
-   "warmRunsMedianMs": 4087,
-   "poolsOpenedMedian": 14116,
-   "startMsP50Median": 115.12,
-   "bodyMsP50Median": 24.87,
-   "totalPerSchoolMsP50Median": 163.68,
-   "eventLoopP99MsMax": 125.83,
-   "hostCpuBusyPctMedian": 61.86,
-   "processCoresMedian": 1.3,
+   "warmRunsP50Ms": 4087,
+   "saturation": {
+    "aggregationRequests": 48,
+    "deadlineViolations": 45,
+    "incomplete": 48,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 370,
+    "invariantViolations": 0,
+    "stuckTenant": false,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
    "verdict": "threshold_failed",
    "failedChecks": [
     "p95",
@@ -229,155 +538,365 @@
     "capacityWaiters",
     "semantics"
    ],
-   "schemasRemaining": 0,
-   "stuckTenantScenario": false,
-   "saturationDeadlineViolations": 45
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 70
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
   },
   {
    "arm": "T1",
-   "config": "24x2 K5 c2",
    "round": "r1",
+   "poolsXConnections": "24x2",
+   "requestedK": 5,
+   "effectiveK": 5,
+   "aggregationClients": 2,
    "schools": 120,
    "profile": "medium",
-   "effectiveK": 5,
-   "treatmentRequestsPerRep": [
-    100,
-    100,
-    100
-   ],
-   "p50PerRep": [
-    4385,
-    4351,
-    4445
-   ],
-   "p95PerRep": [
-    4765,
-    4529,
-    4688
-   ],
-   "p99PerRep": [
-    4958,
-    4549,
-    4729
-   ],
-   "maxPerRep": [
-    4964,
-    4572,
-    4731
-   ],
-   "deadlineViolationsPerRep": [
-    0,
-    0,
-    0
-   ],
-   "incompletePerRep": [
-    0,
-    0,
-    0
-   ],
-   "steadyStateCapacityWaitersPerRep": [
-    0,
-    0,
-    0
-   ],
-   "schoolP95ControlPerRep": [
-    10,
-    9,
-    7
-   ],
-   "schoolP95TreatmentPerRep": [
-    83,
-    82,
-    82
-   ],
-   "errorDeltaPp": 0,
-   "errorUpper95Pp": 0.0019,
+   "aggregation": {
+    "requestsPerRep": [
+     100,
+     100,
+     100
+    ],
+    "p50PerRep": [
+     4385,
+     4351,
+     4445
+    ],
+    "p95PerRep": [
+     4765,
+     4529,
+     4688
+    ],
+    "p99PerRep": [
+     4958,
+     4549,
+     4729
+    ],
+    "maxPerRep": [
+     4964,
+     4572,
+     4731
+    ],
+    "pooled": {
+     "n": 300,
+     "p50": 4402,
+     "p95": 4676,
+     "p99": 4784,
+     "max": 4964
+    },
+    "deadlineViolationsPerRep": [
+     0,
+     0,
+     0
+    ],
+    "incompletePerRep": [
+     0,
+     0,
+     0
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "peakCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     16,
+     16,
+     16
+    ],
+    "poolsOpenedPerWindow": [
+     5805,
+     5809,
+     5783
+    ],
+    "capacityWaitsPerWindow": [
+     3962,
+     3997,
+     3993
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     1451,
+     940,
+     990
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     3,
+     3,
+     3
+    ],
+    "treatmentP50PerRep": [
+     21,
+     21,
+     22
+    ],
+    "controlP95PerRep": [
+     10,
+     9,
+     7
+    ],
+    "treatmentP95PerRep": [
+     83,
+     82,
+     82
+    ],
+    "controlP99PerRep": [
+     13,
+     11,
+     9
+    ],
+    "treatmentP99PerRep": [
+     339,
+     286,
+     282
+    ],
+    "controlMaxPerRep": [
+     355,
+     230,
+     49
+    ],
+    "treatmentMaxPerRep": [
+     651,
+     572,
+     767
+    ],
+    "controlRequests": 67387,
+    "treatmentRequests": 150191,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0019
+   },
+   "perSchoolMs": {
+    "startP50Median": 71.99,
+    "bodyP50Median": 26.02,
+    "totalP50Median": 118.17
+   },
+   "host": {
+    "eventLoopP99MsMax": 114.23,
+    "hostCpuBusyPctMedian": 49.73,
+    "processCoresMedian": 1.31
+   },
    "coldFirstRunMs": 5060,
-   "warmRunsMedianMs": 4426,
-   "poolsOpenedMedian": 5805,
-   "startMsP50Median": 71.99,
-   "bodyMsP50Median": 26.02,
-   "totalPerSchoolMsP50Median": 118.17,
-   "eventLoopP99MsMax": 114.23,
-   "hostCpuBusyPctMedian": 49.73,
-   "processCoresMedian": 1.31,
+   "warmRunsP50Ms": 4426,
+   "saturation": {
+    "aggregationRequests": 48,
+    "deadlineViolations": 35,
+    "incomplete": 40,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 370,
+    "invariantViolations": 0,
+    "stuckTenant": false,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
    "verdict": "threshold_failed",
    "failedChecks": [
     "p95",
     "semantics"
    ],
-   "schemasRemaining": 0,
-   "stuckTenantScenario": false,
-   "saturationDeadlineViolations": 35
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
   },
   {
    "arm": "T2",
-   "config": "24x2 K12 c2",
    "round": "r1",
+   "poolsXConnections": "24x2",
+   "requestedK": 12,
+   "effectiveK": 12,
+   "aggregationClients": 2,
    "schools": 120,
    "profile": "medium",
-   "effectiveK": 12,
-   "treatmentRequestsPerRep": [
-    101,
-    101,
-    101
-   ],
-   "p50PerRep": [
-    3875,
-    3769,
-    3893
-   ],
-   "p95PerRep": [
-    5041,
-    5059,
-    5070
-   ],
-   "p99PerRep": [
-    5121,
-    5247,
-    5213
-   ],
-   "maxPerRep": [
-    5167,
-    5257,
-    5217
-   ],
-   "deadlineViolationsPerRep": [
-    12,
-    10,
-    8
-   ],
-   "incompletePerRep": [
-    12,
-    10,
-    9
-   ],
-   "steadyStateCapacityWaitersPerRep": [
-    6,
-    6,
-    6
-   ],
-   "schoolP95ControlPerRep": [
-    8,
-    8,
-    6
-   ],
-   "schoolP95TreatmentPerRep": [
-    264,
-    230,
-    256
-   ],
-   "errorDeltaPp": 0,
-   "errorUpper95Pp": 0.0024,
+   "aggregation": {
+    "requestsPerRep": [
+     101,
+     101,
+     101
+    ],
+    "p50PerRep": [
+     3875,
+     3769,
+     3893
+    ],
+    "p95PerRep": [
+     5041,
+     5059,
+     5070
+    ],
+    "p99PerRep": [
+     5121,
+     5247,
+     5213
+    ],
+    "maxPerRep": [
+     5167,
+     5257,
+     5217
+    ],
+    "pooled": {
+     "n": 303,
+     "p50": 3847,
+     "p95": 5054,
+     "p99": 5213,
+     "max": 5257
+    },
+    "deadlineViolationsPerRep": [
+     12,
+     10,
+     8
+    ],
+    "incompletePerRep": [
+     12,
+     10,
+     9
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "peakCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     16,
+     20,
+     20
+    ],
+    "poolsOpenedPerWindow": [
+     12865,
+     12776,
+     12730
+    ],
+    "capacityWaitsPerWindow": [
+     7909,
+     7730,
+     7753
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     39717,
+     30624,
+     31368
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     2,
+     2,
+     3
+    ],
+    "treatmentP50PerRep": [
+     33,
+     30,
+     29
+    ],
+    "controlP95PerRep": [
+     8,
+     8,
+     6
+    ],
+    "treatmentP95PerRep": [
+     264,
+     230,
+     256
+    ],
+    "controlP99PerRep": [
+     11,
+     10,
+     11
+    ],
+    "treatmentP99PerRep": [
+     386,
+     382,
+     376
+    ],
+    "controlMaxPerRep": [
+     301,
+     18,
+     328
+    ],
+    "treatmentMaxPerRep": [
+     765,
+     757,
+     876
+    ],
+    "controlRequests": 68105,
+    "treatmentRequests": 66473,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0024
+   },
+   "perSchoolMs": {
+    "startP50Median": 135.45,
+    "bodyP50Median": 18.25,
+    "totalP50Median": 187.5
+   },
+   "host": {
+    "eventLoopP99MsMax": 296.75,
+    "hostCpuBusyPctMedian": 56.07,
+    "processCoresMedian": 1.52
+   },
    "coldFirstRunMs": 5047,
-   "warmRunsMedianMs": 3700,
-   "poolsOpenedMedian": 12776,
-   "startMsP50Median": 135.45,
-   "bodyMsP50Median": 18.25,
-   "totalPerSchoolMsP50Median": 187.5,
-   "eventLoopP99MsMax": 296.75,
-   "hostCpuBusyPctMedian": 56.07,
-   "processCoresMedian": 1.52,
+   "warmRunsP50Ms": 3700,
+   "saturation": {
+    "aggregationRequests": 48,
+    "deadlineViolations": 37,
+    "incomplete": 40,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 373,
+    "invariantViolations": 0,
+    "stuckTenant": false,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
    "verdict": "threshold_failed",
    "failedChecks": [
     "p95",
@@ -386,78 +905,183 @@
     "capacityWaiters",
     "semantics"
    ],
-   "schemasRemaining": 0,
-   "stuckTenantScenario": false,
-   "saturationDeadlineViolations": 37
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
   },
   {
    "arm": "W120-T0",
-   "config": "wide 10x5 K5 c2",
    "round": "r1",
+   "poolsXConnections": "10x5",
+   "requestedK": 5,
+   "effectiveK": 5,
+   "aggregationClients": 2,
    "schools": 120,
    "profile": "wide",
-   "effectiveK": 5,
-   "treatmentRequestsPerRep": [
-    100,
-    101,
-    101
-   ],
-   "p50PerRep": [
-    5012,
-    5014,
-    5017
-   ],
-   "p95PerRep": [
-    5097,
-    5079,
-    5086
-   ],
-   "p99PerRep": [
-    5302,
-    5153,
-    5133
-   ],
-   "maxPerRep": [
-    5337,
-    5340,
-    5380
-   ],
-   "deadlineViolationsPerRep": [
-    57,
-    63,
-    77
-   ],
-   "incompletePerRep": [
-    57,
-    64,
-    81
-   ],
-   "steadyStateCapacityWaitersPerRep": [
-    6,
-    6,
-    6
-   ],
-   "schoolP95ControlPerRep": [
-    12,
-    10,
-    8
-   ],
-   "schoolP95TreatmentPerRep": [
-    204,
-    198,
-    189
-   ],
-   "errorDeltaPp": 0,
-   "errorUpper95Pp": 0.0021,
+   "aggregation": {
+    "requestsPerRep": [
+     100,
+     101,
+     101
+    ],
+    "p50PerRep": [
+     5012,
+     5014,
+     5017
+    ],
+    "p95PerRep": [
+     5097,
+     5079,
+     5086
+    ],
+    "p99PerRep": [
+     5302,
+     5153,
+     5133
+    ],
+    "maxPerRep": [
+     5337,
+     5340,
+     5380
+    ],
+    "pooled": {
+     "n": 302,
+     "p50": 5015,
+     "p95": 5093,
+     "p99": 5302,
+     "max": 5380
+    },
+    "deadlineViolationsPerRep": [
+     57,
+     63,
+     77
+    ],
+    "incompletePerRep": [
+     57,
+     64,
+     81
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "peakCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     6,
+     5,
+     6
+    ],
+    "poolsOpenedPerWindow": [
+     15061,
+     15159,
+     14495
+    ],
+    "capacityWaitsPerWindow": [
+     14745,
+     14753,
+     14104
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     277546,
+     273489,
+     233999
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     4,
+     3,
+     4
+    ],
+    "treatmentP50PerRep": [
+     67,
+     69,
+     65
+    ],
+    "controlP95PerRep": [
+     12,
+     10,
+     8
+    ],
+    "treatmentP95PerRep": [
+     204,
+     198,
+     189
+    ],
+    "controlP99PerRep": [
+     17,
+     13,
+     14
+    ],
+    "treatmentP99PerRep": [
+     510,
+     421,
+     429
+    ],
+    "controlMaxPerRep": [
+     49,
+     28,
+     159
+    ],
+    "treatmentMaxPerRep": [
+     826,
+     822,
+     675
+    ],
+    "controlRequests": 66060,
+    "treatmentRequests": 104917,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0021
+   },
+   "perSchoolMs": {
+    "startP50Median": 71.97,
+    "bodyP50Median": 54.43,
+    "totalP50Median": 158.47
+   },
+   "host": {
+    "eventLoopP99MsMax": 119.28,
+    "hostCpuBusyPctMedian": 69.91,
+    "processCoresMedian": 1.23
+   },
    "coldFirstRunMs": 5028,
-   "warmRunsMedianMs": 4975,
-   "poolsOpenedMedian": 15061,
-   "startMsP50Median": 71.97,
-   "bodyMsP50Median": 54.43,
-   "totalPerSchoolMsP50Median": 158.47,
-   "eventLoopP99MsMax": 119.28,
-   "hostCpuBusyPctMedian": 69.91,
-   "processCoresMedian": 1.23,
+   "warmRunsP50Ms": 4975,
+   "saturation": {
+    "aggregationRequests": 48,
+    "deadlineViolations": 48,
+    "incomplete": 48,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 372,
+    "invariantViolations": 0,
+    "stuckTenant": false,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
    "verdict": "threshold_failed",
    "failedChecks": [
     "p95",
@@ -466,78 +1090,183 @@
     "capacityWaiters",
     "semantics"
    ],
-   "schemasRemaining": 0,
-   "stuckTenantScenario": false,
-   "saturationDeadlineViolations": 48
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 70
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
   },
   {
    "arm": "W120-T2",
-   "config": "wide 24x2 K12 c2",
    "round": "r1",
+   "poolsXConnections": "24x2",
+   "requestedK": 12,
+   "effectiveK": 12,
+   "aggregationClients": 2,
    "schools": 120,
    "profile": "wide",
-   "effectiveK": 12,
-   "treatmentRequestsPerRep": [
-    101,
-    100,
-    101
-   ],
-   "p50PerRep": [
-    3753,
-    3788,
-    3640
-   ],
-   "p95PerRep": [
-    5076,
-    5092,
-    5057
-   ],
-   "p99PerRep": [
-    5139,
-    5341,
-    5088
-   ],
-   "maxPerRep": [
-    5268,
-    5354,
-    5133
-   ],
-   "deadlineViolationsPerRep": [
-    13,
-    15,
-    15
-   ],
-   "incompletePerRep": [
-    13,
-    15,
-    15
-   ],
-   "steadyStateCapacityWaitersPerRep": [
-    6,
-    6,
-    6
-   ],
-   "schoolP95ControlPerRep": [
-    8,
-    9,
-    6
-   ],
-   "schoolP95TreatmentPerRep": [
-    204,
-    206,
-    186
-   ],
-   "errorDeltaPp": 0,
-   "errorUpper95Pp": 0.0023,
+   "aggregation": {
+    "requestsPerRep": [
+     101,
+     100,
+     101
+    ],
+    "p50PerRep": [
+     3753,
+     3788,
+     3640
+    ],
+    "p95PerRep": [
+     5076,
+     5092,
+     5057
+    ],
+    "p99PerRep": [
+     5139,
+     5341,
+     5088
+    ],
+    "maxPerRep": [
+     5268,
+     5354,
+     5133
+    ],
+    "pooled": {
+     "n": 302,
+     "p50": 3736,
+     "p95": 5072,
+     "p99": 5154,
+     "max": 5354
+    },
+    "deadlineViolationsPerRep": [
+     13,
+     15,
+     15
+    ],
+    "incompletePerRep": [
+     13,
+     15,
+     15
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "peakCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     20,
+     20,
+     15
+    ],
+    "poolsOpenedPerWindow": [
+     13362,
+     13319,
+     13085
+    ],
+    "capacityWaitsPerWindow": [
+     8297,
+     8345,
+     8171
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     37530,
+     36323,
+     28056
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     3,
+     3,
+     3
+    ],
+    "treatmentP50PerRep": [
+     33,
+     34,
+     31
+    ],
+    "controlP95PerRep": [
+     8,
+     9,
+     6
+    ],
+    "treatmentP95PerRep": [
+     204,
+     206,
+     186
+    ],
+    "controlP99PerRep": [
+     10,
+     11,
+     10
+    ],
+    "treatmentP99PerRep": [
+     356,
+     359,
+     346
+    ],
+    "controlMaxPerRep": [
+     17,
+     16,
+     232
+    ],
+    "treatmentMaxPerRep": [
+     759,
+     707,
+     728
+    ],
+    "controlRequests": 67704,
+    "treatmentRequests": 73092,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0023
+   },
+   "perSchoolMs": {
+    "startP50Median": 121.4,
+    "bodyP50Median": 49.91,
+    "totalP50Median": 209.69
+   },
+   "host": {
+    "eventLoopP99MsMax": 228.33,
+    "hostCpuBusyPctMedian": 52.13,
+    "processCoresMedian": 1.39
+   },
    "coldFirstRunMs": 5027,
-   "warmRunsMedianMs": 3623,
-   "poolsOpenedMedian": 13319,
-   "startMsP50Median": 121.4,
-   "bodyMsP50Median": 49.91,
-   "totalPerSchoolMsP50Median": 209.69,
-   "eventLoopP99MsMax": 228.33,
-   "hostCpuBusyPctMedian": 52.13,
-   "processCoresMedian": 1.39,
+   "warmRunsP50Ms": 3623,
+   "saturation": {
+    "aggregationRequests": 48,
+    "deadlineViolations": 29,
+    "incomplete": 40,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 372,
+    "invariantViolations": 0,
+    "stuckTenant": false,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
    "verdict": "threshold_failed",
    "failedChecks": [
     "p95",
@@ -546,155 +1275,365 @@
     "capacityWaiters",
     "semantics"
    ],
-   "schemasRemaining": 0,
-   "stuckTenantScenario": false,
-   "saturationDeadlineViolations": 29
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
   },
   {
    "arm": "T2-c1",
-   "config": "24x2 K12 c1",
    "round": "r2",
+   "poolsXConnections": "24x2",
+   "requestedK": 12,
+   "effectiveK": 12,
+   "aggregationClients": 1,
    "schools": 120,
    "profile": "medium",
-   "effectiveK": 12,
-   "treatmentRequestsPerRep": [
-    100,
-    100,
-    100
-   ],
-   "p50PerRep": [
-    2716,
-    2824,
-    2884
-   ],
-   "p95PerRep": [
-    2942,
-    3005,
-    3076
-   ],
-   "p99PerRep": [
-    3002,
-    3045,
-    3108
-   ],
-   "maxPerRep": [
-    3043,
-    3084,
-    3117
-   ],
-   "deadlineViolationsPerRep": [
-    0,
-    0,
-    0
-   ],
-   "incompletePerRep": [
-    0,
-    0,
-    0
-   ],
-   "steadyStateCapacityWaitersPerRep": [
-    0,
-    0,
-    0
-   ],
-   "schoolP95ControlPerRep": [
-    8,
-    7,
-    5
-   ],
-   "schoolP95TreatmentPerRep": [
-    144,
-    148,
-    148
-   ],
-   "errorDeltaPp": 0,
-   "errorUpper95Pp": 0.0019,
+   "aggregation": {
+    "requestsPerRep": [
+     100,
+     100,
+     100
+    ],
+    "p50PerRep": [
+     2716,
+     2824,
+     2884
+    ],
+    "p95PerRep": [
+     2942,
+     3005,
+     3076
+    ],
+    "p99PerRep": [
+     3002,
+     3045,
+     3108
+    ],
+    "maxPerRep": [
+     3043,
+     3084,
+     3117
+    ],
+    "pooled": {
+     "n": 300,
+     "p50": 2804,
+     "p95": 3024,
+     "p99": 3084,
+     "max": 3117
+    },
+    "deadlineViolationsPerRep": [
+     0,
+     0,
+     0
+    ],
+    "incompletePerRep": [
+     0,
+     0,
+     0
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "peakCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     16,
+     15,
+     16
+    ],
+    "poolsOpenedPerWindow": [
+     13707,
+     13612,
+     13549
+    ],
+    "capacityWaitsPerWindow": [
+     7555,
+     7505,
+     7480
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     2688,
+     2381,
+     2658
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     3,
+     3,
+     3
+    ],
+    "treatmentP50PerRep": [
+     12,
+     13,
+     13
+    ],
+    "controlP95PerRep": [
+     8,
+     7,
+     5
+    ],
+    "treatmentP95PerRep": [
+     144,
+     148,
+     148
+    ],
+    "controlP99PerRep": [
+     11,
+     9,
+     7
+    ],
+    "treatmentP99PerRep": [
+     283,
+     326,
+     290
+    ],
+    "controlMaxPerRep": [
+     322,
+     15,
+     21
+    ],
+    "treatmentMaxPerRep": [
+     629,
+     613,
+     633
+    ],
+    "controlRequests": 67885,
+    "treatmentRequests": 132116,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0019
+   },
+   "perSchoolMs": {
+    "startP50Median": 131.71,
+    "bodyP50Median": 17.17,
+    "totalP50Median": 192.49
+   },
+   "host": {
+    "eventLoopP99MsMax": 220.86,
+    "hostCpuBusyPctMedian": 43.6,
+    "processCoresMedian": 1.32
+   },
    "coldFirstRunMs": 4895,
-   "warmRunsMedianMs": 3075,
-   "poolsOpenedMedian": 13612,
-   "startMsP50Median": 131.71,
-   "bodyMsP50Median": 17.17,
-   "totalPerSchoolMsP50Median": 192.49,
-   "eventLoopP99MsMax": 220.86,
-   "hostCpuBusyPctMedian": 43.6,
-   "processCoresMedian": 1.32,
+   "warmRunsP50Ms": 3075,
+   "saturation": {
+    "aggregationRequests": 24,
+    "deadlineViolations": 15,
+    "incomplete": 17,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 346,
+    "invariantViolations": 0,
+    "stuckTenant": true,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
    "verdict": "threshold_failed",
    "failedChecks": [
     "p95",
     "semantics"
    ],
-   "schemasRemaining": 0,
-   "stuckTenantScenario": true,
-   "saturationDeadlineViolations": 15
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
   },
   {
    "arm": "T2-c4",
-   "config": "24x2 K12 c4",
    "round": "r2",
+   "poolsXConnections": "24x2",
+   "requestedK": 12,
+   "effectiveK": 12,
+   "aggregationClients": 4,
    "schools": 120,
    "profile": "medium",
-   "effectiveK": 12,
-   "treatmentRequestsPerRep": [
-    103,
-    103,
-    103
-   ],
-   "p50PerRep": [
-    5002,
-    4654,
-    5048
-   ],
-   "p95PerRep": [
-    5253,
-    5096,
-    5280
-   ],
-   "p99PerRep": [
-    5314,
-    5220,
-    5401
-   ],
-   "maxPerRep": [
-    5358,
-    5227,
-    5529
-   ],
-   "deadlineViolationsPerRep": [
-    62,
-    38,
-    80
-   ],
-   "incompletePerRep": [
-    63,
-    38,
-    81
-   ],
-   "steadyStateCapacityWaitersPerRep": [
-    15,
-    14,
-    16
-   ],
-   "schoolP95ControlPerRep": [
-    8,
-    8,
-    8
-   ],
-   "schoolP95TreatmentPerRep": [
-    277,
-    202,
-    276
-   ],
-   "errorDeltaPp": 0,
-   "errorUpper95Pp": 0.0033,
+   "aggregation": {
+    "requestsPerRep": [
+     103,
+     103,
+     103
+    ],
+    "p50PerRep": [
+     5002,
+     4654,
+     5048
+    ],
+    "p95PerRep": [
+     5253,
+     5096,
+     5280
+    ],
+    "p99PerRep": [
+     5314,
+     5220,
+     5401
+    ],
+    "maxPerRep": [
+     5358,
+     5227,
+     5529
+    ],
+    "pooled": {
+     "n": 309,
+     "p50": 5004,
+     "p95": 5250,
+     "p99": 5358,
+     "max": 5529
+    },
+    "deadlineViolationsPerRep": [
+     62,
+     38,
+     80
+    ],
+    "incompletePerRep": [
+     63,
+     38,
+     81
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     15,
+     14,
+     16
+    ],
+    "peakCapacityWaitersPerRep": [
+     18,
+     14,
+     16
+    ],
+    "waitersGrowPerRep": [
+     false,
+     true,
+     true
+    ],
+    "peakConnectionsWaitingPerRep": [
+     33,
+     17,
+     15
+    ],
+    "poolsOpenedPerWindow": [
+     10061,
+     10233,
+     10594
+    ],
+    "capacityWaitsPerWindow": [
+     7235,
+     7382,
+     7604
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     85861,
+     67524,
+     80029
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     3,
+     3,
+     3
+    ],
+    "treatmentP50PerRep": [
+     63,
+     49,
+     67
+    ],
+    "controlP95PerRep": [
+     8,
+     8,
+     8
+    ],
+    "treatmentP95PerRep": [
+     277,
+     202,
+     276
+    ],
+    "controlP99PerRep": [
+     10,
+     11,
+     10
+    ],
+    "treatmentP99PerRep": [
+     519,
+     420,
+     507
+    ],
+    "controlMaxPerRep": [
+     21,
+     356,
+     100
+    ],
+    "treatmentMaxPerRep": [
+     1131,
+     834,
+     795
+    ],
+    "controlRequests": 67578,
+    "treatmentRequests": 40518,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0033
+   },
+   "perSchoolMs": {
+    "startP50Median": 86.8,
+    "bodyP50Median": 25.91,
+    "totalP50Median": 130.67
+   },
+   "host": {
+    "eventLoopP99MsMax": 262.93,
+    "hostCpuBusyPctMedian": 60.23,
+    "processCoresMedian": 1.37
+   },
    "coldFirstRunMs": 5050,
-   "warmRunsMedianMs": 4175,
-   "poolsOpenedMedian": 10233,
-   "startMsP50Median": 86.8,
-   "bodyMsP50Median": 25.91,
-   "totalPerSchoolMsP50Median": 130.67,
-   "eventLoopP99MsMax": 262.93,
-   "hostCpuBusyPctMedian": 60.23,
-   "processCoresMedian": 1.37,
+   "warmRunsP50Ms": 4175,
+   "saturation": {
+    "aggregationRequests": 96,
+    "deadlineViolations": 77,
+    "incomplete": 80,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 427,
+    "invariantViolations": 0,
+    "stuckTenant": false,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
    "verdict": "threshold_failed",
    "failedChecks": [
     "p95",
@@ -703,78 +1642,183 @@
     "capacityWaiters",
     "semantics"
    ],
-   "schemasRemaining": 0,
-   "stuckTenantScenario": false,
-   "saturationDeadlineViolations": 77
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
   },
   {
    "arm": "T3a",
-   "config": "48x1 K12 c2",
    "round": "r2",
+   "poolsXConnections": "48x1",
+   "requestedK": 12,
+   "effectiveK": 12,
+   "aggregationClients": 2,
    "schools": 120,
    "profile": "medium",
-   "effectiveK": 12,
-   "treatmentRequestsPerRep": [
-    100,
-    100,
-    100
-   ],
-   "p50PerRep": [
-    4931,
-    4822,
-    4942
-   ],
-   "p95PerRep": [
-    5126,
-    5026,
-    5086
-   ],
-   "p99PerRep": [
-    5286,
-    5114,
-    5146
-   ],
-   "maxPerRep": [
-    5359,
-    5114,
-    5151
-   ],
-   "deadlineViolationsPerRep": [
-    40,
-    27,
-    40
-   ],
-   "incompletePerRep": [
-    41,
-    28,
-    41
-   ],
-   "steadyStateCapacityWaitersPerRep": [
-    0,
-    0,
-    0
-   ],
-   "schoolP95ControlPerRep": [
-    8,
-    9,
-    9
-   ],
-   "schoolP95TreatmentPerRep": [
-    116,
-    120,
-    112
-   ],
-   "errorDeltaPp": 0,
-   "errorUpper95Pp": 0.002,
+   "aggregation": {
+    "requestsPerRep": [
+     100,
+     100,
+     100
+    ],
+    "p50PerRep": [
+     4931,
+     4822,
+     4942
+    ],
+    "p95PerRep": [
+     5126,
+     5026,
+     5086
+    ],
+    "p99PerRep": [
+     5286,
+     5114,
+     5146
+    ],
+    "maxPerRep": [
+     5359,
+     5114,
+     5151
+    ],
+    "pooled": {
+     "n": 300,
+     "p50": 4911,
+     "p95": 5086,
+     "p99": 5225,
+     "max": 5359
+    },
+    "deadlineViolationsPerRep": [
+     40,
+     27,
+     40
+    ],
+    "incompletePerRep": [
+     41,
+     28,
+     41
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "peakCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     32,
+     32,
+     26
+    ],
+    "poolsOpenedPerWindow": [
+     6130,
+     7033,
+     6323
+    ],
+    "capacityWaitsPerWindow": [
+     3557,
+     4078,
+     3667
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     5766,
+     6198,
+     5186
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     3,
+     3,
+     3
+    ],
+    "treatmentP50PerRep": [
+     20,
+     22,
+     20
+    ],
+    "controlP95PerRep": [
+     8,
+     9,
+     9
+    ],
+    "treatmentP95PerRep": [
+     116,
+     120,
+     112
+    ],
+    "controlP99PerRep": [
+     11,
+     13,
+     12
+    ],
+    "treatmentP99PerRep": [
+     351,
+     352,
+     349
+    ],
+    "controlMaxPerRep": [
+     30,
+     419,
+     30
+    ],
+    "treatmentMaxPerRep": [
+     1307,
+     1020,
+     1060
+    ],
+    "controlRequests": 66509,
+    "treatmentRequests": 116378,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.002
+   },
+   "perSchoolMs": {
+    "startP50Median": 50.61,
+    "bodyP50Median": 16.66,
+    "totalP50Median": 77.91
+   },
+   "host": {
+    "eventLoopP99MsMax": 313.26,
+    "hostCpuBusyPctMedian": 49.77,
+    "processCoresMedian": 1.34
+   },
    "coldFirstRunMs": 5041,
-   "warmRunsMedianMs": 5027,
-   "poolsOpenedMedian": 6323,
-   "startMsP50Median": 50.61,
-   "bodyMsP50Median": 16.66,
-   "totalPerSchoolMsP50Median": 77.91,
-   "eventLoopP99MsMax": 313.26,
-   "hostCpuBusyPctMedian": 49.77,
-   "processCoresMedian": 1.34,
+   "warmRunsP50Ms": 5027,
+   "saturation": {
+    "aggregationRequests": 48,
+    "deadlineViolations": 38,
+    "incomplete": 40,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 370,
+    "invariantViolations": 0,
+    "stuckTenant": false,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
    "verdict": "threshold_failed",
    "failedChecks": [
     "p95",
@@ -782,78 +1826,183 @@
     "deadline",
     "semantics"
    ],
-   "schemasRemaining": 0,
-   "stuckTenantScenario": false,
-   "saturationDeadlineViolations": 38
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
   },
   {
    "arm": "T3b",
-   "config": "48x1 K24 c2",
    "round": "r2",
+   "poolsXConnections": "48x1",
+   "requestedK": 24,
+   "effectiveK": 24,
+   "aggregationClients": 2,
    "schools": 120,
    "profile": "medium",
-   "effectiveK": 24,
-   "treatmentRequestsPerRep": [
-    101,
-    101,
-    101
-   ],
-   "p50PerRep": [
-    5017,
-    5014,
-    5013
-   ],
-   "p95PerRep": [
-    5368,
-    5363,
-    5344
-   ],
-   "p99PerRep": [
-    5729,
-    5586,
-    5517
-   ],
-   "maxPerRep": [
-    5761,
-    5735,
-    5628
-   ],
-   "deadlineViolationsPerRep": [
-    61,
-    65,
-    59
-   ],
-   "incompletePerRep": [
-    61,
-    65,
-    60
-   ],
-   "steadyStateCapacityWaitersPerRep": [
-    6,
-    6,
-    6
-   ],
-   "schoolP95ControlPerRep": [
-    10,
-    9,
-    7
-   ],
-   "schoolP95TreatmentPerRep": [
-    192,
-    204,
-    197
-   ],
-   "errorDeltaPp": 0,
-   "errorUpper95Pp": 0.0023,
+   "aggregation": {
+    "requestsPerRep": [
+     101,
+     101,
+     101
+    ],
+    "p50PerRep": [
+     5017,
+     5014,
+     5013
+    ],
+    "p95PerRep": [
+     5368,
+     5363,
+     5344
+    ],
+    "p99PerRep": [
+     5729,
+     5586,
+     5517
+    ],
+    "maxPerRep": [
+     5761,
+     5735,
+     5628
+    ],
+    "pooled": {
+     "n": 303,
+     "p50": 5014,
+     "p95": 5363,
+     "p99": 5727,
+     "max": 5761
+    },
+    "deadlineViolationsPerRep": [
+     61,
+     65,
+     59
+    ],
+    "incompletePerRep": [
+     61,
+     65,
+     60
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "peakCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     32,
+     30,
+     32
+    ],
+    "poolsOpenedPerWindow": [
+     8977,
+     9165,
+     8978
+    ],
+    "capacityWaitsPerWindow": [
+     5043,
+     5179,
+     5096
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     26561,
+     34104,
+     31889
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     3,
+     3,
+     3
+    ],
+    "treatmentP50PerRep": [
+     31,
+     37,
+     36
+    ],
+    "controlP95PerRep": [
+     10,
+     9,
+     7
+    ],
+    "treatmentP95PerRep": [
+     192,
+     204,
+     197
+    ],
+    "controlP99PerRep": [
+     14,
+     13,
+     11
+    ],
+    "treatmentP99PerRep": [
+     575,
+     753,
+     719
+    ],
+    "controlMaxPerRep": [
+     277,
+     21,
+     166
+    ],
+    "treatmentMaxPerRep": [
+     1640,
+     1414,
+     1558
+    ],
+    "controlRequests": 67055,
+    "treatmentRequests": 74309,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0023
+   },
+   "perSchoolMs": {
+    "startP50Median": 182.27,
+    "bodyP50Median": 28.43,
+    "totalP50Median": 238.92
+   },
+   "host": {
+    "eventLoopP99MsMax": 778.57,
+    "hostCpuBusyPctMedian": 54.36,
+    "processCoresMedian": 1.58
+   },
    "coldFirstRunMs": 5090,
-   "warmRunsMedianMs": 5035,
-   "poolsOpenedMedian": 8978,
-   "startMsP50Median": 182.27,
-   "bodyMsP50Median": 28.43,
-   "totalPerSchoolMsP50Median": 238.92,
-   "eventLoopP99MsMax": 778.57,
-   "hostCpuBusyPctMedian": 54.36,
-   "processCoresMedian": 1.58,
+   "warmRunsP50Ms": 5035,
+   "saturation": {
+    "aggregationRequests": 48,
+    "deadlineViolations": 33,
+    "incomplete": 40,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 373,
+    "invariantViolations": 0,
+    "stuckTenant": false,
+    "partialUnreadable": false,
+    "allUnreadable503": true,
+    "deadline": true
+   },
    "verdict": "threshold_failed",
    "failedChecks": [
     "p95",
@@ -862,9 +2011,1283 @@
     "capacityWaiters",
     "semantics"
    ],
-   "schemasRemaining": 0,
-   "stuckTenantScenario": false,
-   "saturationDeadlineViolations": 33
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
+  },
+  {
+   "arm": "T3a-c1",
+   "round": "r3",
+   "poolsXConnections": "48x1",
+   "requestedK": 12,
+   "effectiveK": 12,
+   "aggregationClients": 1,
+   "schools": 120,
+   "profile": "medium",
+   "aggregation": {
+    "requestsPerRep": [
+     100,
+     100,
+     100
+    ],
+    "p50PerRep": [
+     5009,
+     5019,
+     5009
+    ],
+    "p95PerRep": [
+     5143,
+     5128,
+     5130
+    ],
+    "p99PerRep": [
+     5279,
+     5208,
+     5195
+    ],
+    "maxPerRep": [
+     5330,
+     5232,
+     5208
+    ],
+    "pooled": {
+     "n": 300,
+     "p50": 5013,
+     "p95": 5140,
+     "p99": 5208,
+     "max": 5330
+    },
+    "deadlineViolationsPerRep": [
+     63,
+     68,
+     62
+    ],
+    "incompletePerRep": [
+     65,
+     70,
+     63
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "peakCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     20,
+     20,
+     20
+    ],
+    "poolsOpenedPerWindow": [
+     11122,
+     11118,
+     11212
+    ],
+    "capacityWaitsPerWindow": [
+     6450,
+     6490,
+     6452
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     8574,
+     8702,
+     8816
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     3,
+     3,
+     3
+    ],
+    "treatmentP50PerRep": [
+     15,
+     14,
+     14
+    ],
+    "controlP95PerRep": [
+     9,
+     8,
+     7
+    ],
+    "treatmentP95PerRep": [
+     105,
+     98,
+     101
+    ],
+    "controlP99PerRep": [
+     12,
+     10,
+     11
+    ],
+    "treatmentP99PerRep": [
+     382,
+     380,
+     379
+    ],
+    "controlMaxPerRep": [
+     37,
+     17,
+     410
+    ],
+    "treatmentMaxPerRep": [
+     1000,
+     971,
+     1001
+    ],
+    "controlRequests": 67106,
+    "treatmentRequests": 243551,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0018
+   },
+   "perSchoolMs": {
+    "startP50Median": 213.09,
+    "bodyP50Median": 17.26,
+    "totalP50Median": 235.67
+   },
+   "host": {
+    "eventLoopP99MsMax": 360.45,
+    "hostCpuBusyPctMedian": 50.9,
+    "processCoresMedian": 1.48
+   },
+   "coldFirstRunMs": 5116,
+   "warmRunsP50Ms": 5019,
+   "saturation": {
+    "aggregationRequests": 24,
+    "deadlineViolations": 15,
+    "incomplete": 20,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 346,
+    "invariantViolations": 0,
+    "stuckTenant": false,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
+   "verdict": "threshold_failed",
+   "failedChecks": [
+    "p95",
+    "p99",
+    "deadline",
+    "semantics"
+   ],
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
+  },
+  {
+   "arm": "T3a-c4",
+   "round": "r3",
+   "poolsXConnections": "48x1",
+   "requestedK": 12,
+   "effectiveK": 12,
+   "aggregationClients": 4,
+   "schools": 120,
+   "profile": "medium",
+   "aggregation": {
+    "requestsPerRep": [
+     103,
+     103,
+     103
+    ],
+    "p50PerRep": [
+     3420,
+     3685,
+     3644
+    ],
+    "p95PerRep": [
+     4054,
+     5051,
+     4749
+    ],
+    "p99PerRep": [
+     5010,
+     5130,
+     5342
+    ],
+    "maxPerRep": [
+     5082,
+     5135,
+     5434
+    ],
+    "pooled": {
+     "n": 309,
+     "p50": 3608,
+     "p95": 5003,
+     "p99": 5135,
+     "max": 5434
+    },
+    "deadlineViolationsPerRep": [
+     3,
+     9,
+     5
+    ],
+    "incompletePerRep": [
+     3,
+     10,
+     5
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "peakCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     34,
+     34,
+     34
+    ],
+    "poolsOpenedPerWindow": [
+     4728,
+     4709,
+     4482
+    ],
+    "capacityWaitsPerWindow": [
+     2898,
+     2931,
+     2817
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     2421,
+     2630,
+     2170
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     2,
+     2,
+     2
+    ],
+    "treatmentP50PerRep": [
+     16,
+     16,
+     16
+    ],
+    "controlP95PerRep": [
+     7,
+     8,
+     5
+    ],
+    "treatmentP95PerRep": [
+     103,
+     93,
+     92
+    ],
+    "controlP99PerRep": [
+     9,
+     10,
+     8
+    ],
+    "treatmentP99PerRep": [
+     297,
+     267,
+     324
+    ],
+    "controlMaxPerRep": [
+     25,
+     22,
+     30
+    ],
+    "treatmentMaxPerRep": [
+     741,
+     719,
+     714
+    ],
+    "controlRequests": 68885,
+    "treatmentRequests": 54617,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0027
+   },
+   "perSchoolMs": {
+    "startP50Median": 27.93,
+    "bodyP50Median": 10.75,
+    "totalP50Median": 38.83
+   },
+   "host": {
+    "eventLoopP99MsMax": 233.7,
+    "hostCpuBusyPctMedian": 50.28,
+    "processCoresMedian": 1.35
+   },
+   "coldFirstRunMs": 5027,
+   "warmRunsP50Ms": 3583,
+   "saturation": {
+    "aggregationRequests": 96,
+    "deadlineViolations": 40,
+    "incomplete": 48,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 427,
+    "invariantViolations": 0,
+    "stuckTenant": false,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
+   "verdict": "threshold_failed",
+   "failedChecks": [
+    "p95",
+    "p99",
+    "deadline",
+    "semantics"
+   ],
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
+  },
+  {
+   "arm": "T3b-c1",
+   "round": "r3",
+   "poolsXConnections": "48x1",
+   "requestedK": 24,
+   "effectiveK": 24,
+   "aggregationClients": 1,
+   "schools": 120,
+   "profile": "medium",
+   "aggregation": {
+    "requestsPerRep": [
+     100,
+     100,
+     100
+    ],
+    "p50PerRep": [
+     2934,
+     2927,
+     3063
+    ],
+    "p95PerRep": [
+     3065,
+     3031,
+     3205
+    ],
+    "p99PerRep": [
+     3211,
+     3100,
+     3327
+    ],
+    "maxPerRep": [
+     3237,
+     3109,
+     3341
+    ],
+    "pooled": {
+     "n": 300,
+     "p50": 2956,
+     "p95": 3161,
+     "p99": 3296,
+     "max": 3341
+    },
+    "deadlineViolationsPerRep": [
+     0,
+     0,
+     0
+    ],
+    "incompletePerRep": [
+     0,
+     0,
+     0
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "peakCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "waitersGrowPerRep": [
+     false,
+     false,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     20,
+     20,
+     20
+    ],
+    "poolsOpenedPerWindow": [
+     11606,
+     11570,
+     11573
+    ],
+    "capacityWaitsPerWindow": [
+     6054,
+     6034,
+     6037
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     6543,
+     6296,
+     8048
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     2,
+     2,
+     2
+    ],
+    "treatmentP50PerRep": [
+     5,
+     5,
+     6
+    ],
+    "controlP95PerRep": [
+     5,
+     5,
+     6
+    ],
+    "treatmentP95PerRep": [
+     114,
+     110,
+     122
+    ],
+    "controlP99PerRep": [
+     8,
+     8,
+     9
+    ],
+    "treatmentP99PerRep": [
+     389,
+     347,
+     392
+    ],
+    "controlMaxPerRep": [
+     160,
+     39,
+     82
+    ],
+    "treatmentMaxPerRep": [
+     919,
+     888,
+     943
+    ],
+    "controlRequests": 68749,
+    "treatmentRequests": 103441,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.002
+   },
+   "perSchoolMs": {
+    "startP50Median": 328.22,
+    "bodyP50Median": 21.93,
+    "totalP50Median": 352.24
+   },
+   "host": {
+    "eventLoopP99MsMax": 487.59,
+    "hostCpuBusyPctMedian": 47.68,
+    "processCoresMedian": 1.54
+   },
+   "coldFirstRunMs": 5049,
+   "warmRunsP50Ms": 3396,
+   "saturation": {
+    "aggregationRequests": 24,
+    "deadlineViolations": 18,
+    "incomplete": 20,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 346,
+    "invariantViolations": 0,
+    "stuckTenant": true,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
+   "verdict": "threshold_failed",
+   "failedChecks": [
+    "p95",
+    "semantics"
+   ],
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
+  },
+  {
+   "arm": "T3b-c4",
+   "round": "r3",
+   "poolsXConnections": "48x1",
+   "requestedK": 24,
+   "effectiveK": 24,
+   "aggregationClients": 4,
+   "schools": 120,
+   "profile": "medium",
+   "aggregation": {
+    "requestsPerRep": [
+     103,
+     103,
+     103
+    ],
+    "p50PerRep": [
+     5005,
+     4562,
+     4947
+    ],
+    "p95PerRep": [
+     5382,
+     5391,
+     5396
+    ],
+    "p99PerRep": [
+     5456,
+     5529,
+     5744
+    ],
+    "maxPerRep": [
+     5535,
+     5990,
+     5883
+    ],
+    "pooled": {
+     "n": 309,
+     "p50": 4869,
+     "p95": 5391,
+     "p99": 5563,
+     "max": 5990
+    },
+    "deadlineViolationsPerRep": [
+     57,
+     32,
+     47
+    ],
+    "incompletePerRep": [
+     60,
+     33,
+     50
+    ],
+    "unavailable503PerRep": [
+     0,
+     0,
+     0
+    ]
+   },
+   "poolPressure": {
+    "steadyStateCapacityWaitersPerRep": [
+     7,
+     4,
+     3
+    ],
+    "peakCapacityWaitersPerRep": [
+     7,
+     8,
+     7
+    ],
+    "waitersGrowPerRep": [
+     false,
+     true,
+     false
+    ],
+    "peakConnectionsWaitingPerRep": [
+     26,
+     28,
+     43
+    ],
+    "poolsOpenedPerWindow": [
+     6855,
+     6504,
+     6671
+    ],
+    "capacityWaitsPerWindow": [
+     4206,
+     3906,
+     4077
+    ],
+    "capacityWaitMsTotalPerWindow": [
+     30498,
+     20588,
+     17913
+    ]
+   },
+   "schoolRequests": {
+    "controlP50PerRep": [
+     2,
+     2,
+     3
+    ],
+    "treatmentP50PerRep": [
+     39,
+     33,
+     37
+    ],
+    "controlP95PerRep": [
+     7,
+     8,
+     7
+    ],
+    "treatmentP95PerRep": [
+     197,
+     173,
+     181
+    ],
+    "controlP99PerRep": [
+     9,
+     11,
+     9
+    ],
+    "treatmentP99PerRep": [
+     521,
+     495,
+     529
+    ],
+    "controlMaxPerRep": [
+     27,
+     35,
+     65
+    ],
+    "treatmentMaxPerRep": [
+     1159,
+     1300,
+     1042
+    ],
+    "controlRequests": 68038,
+    "treatmentRequests": 45262,
+    "errorDeltaPp": 0,
+    "errorUpperBound95Pp": 0.0031
+   },
+   "perSchoolMs": {
+    "startP50Median": 65.77,
+    "bodyP50Median": 23.14,
+    "totalP50Median": 98.36
+   },
+   "host": {
+    "eventLoopP99MsMax": 481.3,
+    "hostCpuBusyPctMedian": 53.43,
+    "processCoresMedian": 1.4
+   },
+   "coldFirstRunMs": 5063,
+   "warmRunsP50Ms": 4153,
+   "saturation": {
+    "aggregationRequests": 96,
+    "deadlineViolations": 60,
+    "incomplete": 80,
+    "unavailable503": 0
+   },
+   "semantics": {
+    "responsesChecked": 427,
+    "invariantViolations": 0,
+    "stuckTenant": false,
+    "partialUnreadable": true,
+    "allUnreadable503": true,
+    "deadline": true
+   },
+   "verdict": "threshold_failed",
+   "failedChecks": [
+    "p95",
+    "p99",
+    "deadline",
+    "capacityWaiters",
+    "semantics"
+   ],
+   "inconclusiveChecks": [],
+   "budgetPreflight": {
+    "accepted": true,
+    "processWorstCase": 68
+   },
+   "cleanup": {
+    "schoolsCreated": 120,
+    "schemasRemaining": 0
+   }
+  }
+ ],
+ "t2VsT3": [
+  {
+   "aggregationClients": 1,
+   "T2": {
+    "arm": "T2-c1",
+    "pooled": {
+     "n": 300,
+     "p50": 2804,
+     "p95": 3024,
+     "p99": 3084,
+     "max": 3117
+    },
+    "p95PerRep": [
+     2942,
+     3005,
+     3076
+    ],
+    "p99PerRep": [
+     3002,
+     3045,
+     3108
+    ],
+    "deadlineViolationsPerRep": [
+     0,
+     0,
+     0
+    ],
+    "steadyStateCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "poolsOpenedPerWindow": [
+     13707,
+     13612,
+     13549
+    ],
+    "schoolP95ControlPerRep": [
+     8,
+     7,
+     5
+    ],
+    "schoolP95TreatmentPerRep": [
+     144,
+     148,
+     148
+    ],
+    "schoolP99TreatmentPerRep": [
+     283,
+     326,
+     290
+    ],
+    "errorUpperBound95Pp": 0.0019,
+    "saturationDeadlineViolations": 15,
+    "failedChecks": [
+     "p95",
+     "semantics"
+    ]
+   },
+   "T3a": {
+    "arm": "T3a-c1",
+    "pooled": {
+     "n": 300,
+     "p50": 5013,
+     "p95": 5140,
+     "p99": 5208,
+     "max": 5330
+    },
+    "p95PerRep": [
+     5143,
+     5128,
+     5130
+    ],
+    "p99PerRep": [
+     5279,
+     5208,
+     5195
+    ],
+    "deadlineViolationsPerRep": [
+     63,
+     68,
+     62
+    ],
+    "steadyStateCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "poolsOpenedPerWindow": [
+     11122,
+     11118,
+     11212
+    ],
+    "schoolP95ControlPerRep": [
+     9,
+     8,
+     7
+    ],
+    "schoolP95TreatmentPerRep": [
+     105,
+     98,
+     101
+    ],
+    "schoolP99TreatmentPerRep": [
+     382,
+     380,
+     379
+    ],
+    "errorUpperBound95Pp": 0.0018,
+    "saturationDeadlineViolations": 15,
+    "failedChecks": [
+     "p95",
+     "p99",
+     "deadline",
+     "semantics"
+    ]
+   },
+   "T3b": {
+    "arm": "T3b-c1",
+    "pooled": {
+     "n": 300,
+     "p50": 2956,
+     "p95": 3161,
+     "p99": 3296,
+     "max": 3341
+    },
+    "p95PerRep": [
+     3065,
+     3031,
+     3205
+    ],
+    "p99PerRep": [
+     3211,
+     3100,
+     3327
+    ],
+    "deadlineViolationsPerRep": [
+     0,
+     0,
+     0
+    ],
+    "steadyStateCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "poolsOpenedPerWindow": [
+     11606,
+     11570,
+     11573
+    ],
+    "schoolP95ControlPerRep": [
+     5,
+     5,
+     6
+    ],
+    "schoolP95TreatmentPerRep": [
+     114,
+     110,
+     122
+    ],
+    "schoolP99TreatmentPerRep": [
+     389,
+     347,
+     392
+    ],
+    "errorUpperBound95Pp": 0.002,
+    "saturationDeadlineViolations": 18,
+    "failedChecks": [
+     "p95",
+     "semantics"
+    ]
+   }
+  },
+  {
+   "aggregationClients": 2,
+   "T2": {
+    "arm": "T2",
+    "pooled": {
+     "n": 303,
+     "p50": 3847,
+     "p95": 5054,
+     "p99": 5213,
+     "max": 5257
+    },
+    "p95PerRep": [
+     5041,
+     5059,
+     5070
+    ],
+    "p99PerRep": [
+     5121,
+     5247,
+     5213
+    ],
+    "deadlineViolationsPerRep": [
+     12,
+     10,
+     8
+    ],
+    "steadyStateCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "poolsOpenedPerWindow": [
+     12865,
+     12776,
+     12730
+    ],
+    "schoolP95ControlPerRep": [
+     8,
+     8,
+     6
+    ],
+    "schoolP95TreatmentPerRep": [
+     264,
+     230,
+     256
+    ],
+    "schoolP99TreatmentPerRep": [
+     386,
+     382,
+     376
+    ],
+    "errorUpperBound95Pp": 0.0024,
+    "saturationDeadlineViolations": 37,
+    "failedChecks": [
+     "p95",
+     "p99",
+     "deadline",
+     "capacityWaiters",
+     "semantics"
+    ]
+   },
+   "T3a": {
+    "arm": "T3a",
+    "pooled": {
+     "n": 300,
+     "p50": 4911,
+     "p95": 5086,
+     "p99": 5225,
+     "max": 5359
+    },
+    "p95PerRep": [
+     5126,
+     5026,
+     5086
+    ],
+    "p99PerRep": [
+     5286,
+     5114,
+     5146
+    ],
+    "deadlineViolationsPerRep": [
+     40,
+     27,
+     40
+    ],
+    "steadyStateCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "poolsOpenedPerWindow": [
+     6130,
+     7033,
+     6323
+    ],
+    "schoolP95ControlPerRep": [
+     8,
+     9,
+     9
+    ],
+    "schoolP95TreatmentPerRep": [
+     116,
+     120,
+     112
+    ],
+    "schoolP99TreatmentPerRep": [
+     351,
+     352,
+     349
+    ],
+    "errorUpperBound95Pp": 0.002,
+    "saturationDeadlineViolations": 38,
+    "failedChecks": [
+     "p95",
+     "p99",
+     "deadline",
+     "semantics"
+    ]
+   },
+   "T3b": {
+    "arm": "T3b",
+    "pooled": {
+     "n": 303,
+     "p50": 5014,
+     "p95": 5363,
+     "p99": 5727,
+     "max": 5761
+    },
+    "p95PerRep": [
+     5368,
+     5363,
+     5344
+    ],
+    "p99PerRep": [
+     5729,
+     5586,
+     5517
+    ],
+    "deadlineViolationsPerRep": [
+     61,
+     65,
+     59
+    ],
+    "steadyStateCapacityWaitersPerRep": [
+     6,
+     6,
+     6
+    ],
+    "poolsOpenedPerWindow": [
+     8977,
+     9165,
+     8978
+    ],
+    "schoolP95ControlPerRep": [
+     10,
+     9,
+     7
+    ],
+    "schoolP95TreatmentPerRep": [
+     192,
+     204,
+     197
+    ],
+    "schoolP99TreatmentPerRep": [
+     575,
+     753,
+     719
+    ],
+    "errorUpperBound95Pp": 0.0023,
+    "saturationDeadlineViolations": 33,
+    "failedChecks": [
+     "p95",
+     "p99",
+     "deadline",
+     "capacityWaiters",
+     "semantics"
+    ]
+   }
+  },
+  {
+   "aggregationClients": 4,
+   "T2": {
+    "arm": "T2-c4",
+    "pooled": {
+     "n": 309,
+     "p50": 5004,
+     "p95": 5250,
+     "p99": 5358,
+     "max": 5529
+    },
+    "p95PerRep": [
+     5253,
+     5096,
+     5280
+    ],
+    "p99PerRep": [
+     5314,
+     5220,
+     5401
+    ],
+    "deadlineViolationsPerRep": [
+     62,
+     38,
+     80
+    ],
+    "steadyStateCapacityWaitersPerRep": [
+     15,
+     14,
+     16
+    ],
+    "poolsOpenedPerWindow": [
+     10061,
+     10233,
+     10594
+    ],
+    "schoolP95ControlPerRep": [
+     8,
+     8,
+     8
+    ],
+    "schoolP95TreatmentPerRep": [
+     277,
+     202,
+     276
+    ],
+    "schoolP99TreatmentPerRep": [
+     519,
+     420,
+     507
+    ],
+    "errorUpperBound95Pp": 0.0033,
+    "saturationDeadlineViolations": 77,
+    "failedChecks": [
+     "p95",
+     "p99",
+     "deadline",
+     "capacityWaiters",
+     "semantics"
+    ]
+   },
+   "T3a": {
+    "arm": "T3a-c4",
+    "pooled": {
+     "n": 309,
+     "p50": 3608,
+     "p95": 5003,
+     "p99": 5135,
+     "max": 5434
+    },
+    "p95PerRep": [
+     4054,
+     5051,
+     4749
+    ],
+    "p99PerRep": [
+     5010,
+     5130,
+     5342
+    ],
+    "deadlineViolationsPerRep": [
+     3,
+     9,
+     5
+    ],
+    "steadyStateCapacityWaitersPerRep": [
+     0,
+     0,
+     0
+    ],
+    "poolsOpenedPerWindow": [
+     4728,
+     4709,
+     4482
+    ],
+    "schoolP95ControlPerRep": [
+     7,
+     8,
+     5
+    ],
+    "schoolP95TreatmentPerRep": [
+     103,
+     93,
+     92
+    ],
+    "schoolP99TreatmentPerRep": [
+     297,
+     267,
+     324
+    ],
+    "errorUpperBound95Pp": 0.0027,
+    "saturationDeadlineViolations": 40,
+    "failedChecks": [
+     "p95",
+     "p99",
+     "deadline",
+     "semantics"
+    ]
+   },
+   "T3b": {
+    "arm": "T3b-c4",
+    "pooled": {
+     "n": 309,
+     "p50": 4869,
+     "p95": 5391,
+     "p99": 5563,
+     "max": 5990
+    },
+    "p95PerRep": [
+     5382,
+     5391,
+     5396
+    ],
+    "p99PerRep": [
+     5456,
+     5529,
+     5744
+    ],
+    "deadlineViolationsPerRep": [
+     57,
+     32,
+     47
+    ],
+    "steadyStateCapacityWaitersPerRep": [
+     7,
+     4,
+     3
+    ],
+    "poolsOpenedPerWindow": [
+     6855,
+     6504,
+     6671
+    ],
+    "schoolP95ControlPerRep": [
+     7,
+     8,
+     7
+    ],
+    "schoolP95TreatmentPerRep": [
+     197,
+     173,
+     181
+    ],
+    "schoolP99TreatmentPerRep": [
+     521,
+     495,
+     529
+    ],
+    "errorUpperBound95Pp": 0.0031,
+    "saturationDeadlineViolations": 60,
+    "failedChecks": [
+     "p95",
+     "p99",
+     "deadline",
+     "capacityWaiters",
+     "semantics"
+    ]
+   }
   }
  ]
 }
