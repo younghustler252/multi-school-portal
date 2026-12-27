@@ -1,8 +1,8 @@
 // Starts the BUILT API and worker (plain node, production mode) and checks they come up and stop cleanly.
 // Needs a disposable database with public migrations applied (DATABASE_URL) and Redis (REDIS_HOST/REDIS_PORT). All other values are throwaway.
-import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { get } from "node:http";
+import { bootAndStop } from "./boot-process.mjs";
 
 const { DATABASE_URL, REDIS_HOST = "localhost", REDIS_PORT = "6379", PATH } = process.env;
 if (!DATABASE_URL || !/test/i.test(new URL(DATABASE_URL).pathname)) {
@@ -18,8 +18,6 @@ const env = { // built from scratch, so no loader or setting from the caller lea
     SUPABASE_URL: "https://boot-check.invalid", SUPABASE_SERVICE_KEY: random(), SUPABASE_BUCKET: "none", SUPABASE_PUBLIC_BUCKET: "none",
     TERMII_API_KEY: random(), TERMII_SENDER_ID: "none", PAYSTACK_SECRET_KEY: random(), PAYSTACK_PUBLIC_KEY: random(),
 };
-const LIMIT_MS = 60_000;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const health = () => new Promise((resolve) => {
     const req = get({ host: "localhost", port: PORT, path: "/api/v1/health", timeout: 2000 }, (res) => { res.resume(); resolve(res.statusCode); });
     req.on("error", () => resolve(null));
@@ -27,25 +25,8 @@ const health = () => new Promise((resolve) => {
 });
 
 async function boot(name, file, isUp) {
-    let out = "";
-    const child = spawn(process.execPath, [file], { env, stdio: ["ignore", "pipe", "pipe"] });
-    child.stdout.on("data", (d) => { out += d; });
-    child.stderr.on("data", (d) => { out += d; });
-    const exited = new Promise((r) => child.on("exit", (code, signal) => r({ code, signal })));
-    let done = false;
-    void exited.then(() => { done = true; });
-    const fail = (why) => { child.kill("SIGKILL"); console.error(`✗ ${name}: ${why}\n--- last output ---\n${out.slice(-4000)}`); process.exit(1); };
-
-    const deadline = Date.now() + LIMIT_MS;
-    while (!(await isUp(out))) {
-        if (done) fail("exited during start-up");
-        if (Date.now() > deadline) fail(`not up after ${LIMIT_MS / 1000} s`);
-        await sleep(250);
-    }
-    child.kill("SIGTERM");
-    const result = await Promise.race([exited, sleep(30_000).then(() => null)]);
-    if (!result) fail("did not stop within 30 s of SIGTERM");
-    if (result.code !== 0 && result.signal !== "SIGTERM") fail(`stopped with code ${result.code} ${result.signal ?? ""}`);
+    const problem = await bootAndStop({ args: [file], env, isUp });
+    if (problem) { console.error(`✗ ${name}: ${problem}`); process.exit(1); }
     console.log(`✓ ${name}: started and stopped`);
 }
 
