@@ -3,6 +3,8 @@
 | serveWorker is the child side; WorkerChild is the controller side. They talk over the Node IPC channel.
 */
 import { spawn, type ChildProcess } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { PROC_TAG_VAR, ownedProcesses, reapOwned, type CleanupReport, type Proc } from "./process-tree";
 import type { ClassPdfQueueSettings } from "../../src/infrastructure/jobs/queues/class-pdf.settings";
 import { ProcessSampler } from "./proc-metrics";
 import type { ProcessMetrics } from "./types";
@@ -35,17 +37,20 @@ export function serveWorker(o: { queueName: string; connection: unknown; runJob:
 export class WorkerChild {
 	private readonly messages: ChildMessage[] = [];
 	private readonly listeners = new Set<() => void>();
-	private constructor(readonly process: ChildProcess) {}
+	/** Survivors of any cleanup of this worker. Non-empty means the container is no longer clean. */
+	cleanup: CleanupReport | null = null;
+	private constructor(readonly process: ChildProcess, private readonly tag: string) {}
 
 	static async start(args: string[], onSample?: (rssMb: number, eventLoopP99Ms: number) => void, readyMs = 60_000): Promise<WorkerChild> {
-		const proc = spawn(process.execPath, [...process.execArgv, ...args], { env: process.env, stdio: ["ignore", "inherit", "inherit", "ipc"] });
-		const child = new WorkerChild(proc);
+		const tag = randomUUID();
+		const proc = spawn(process.execPath, [...process.execArgv, ...args], { env: { ...process.env, [PROC_TAG_VAR]: tag }, stdio: ["ignore", "inherit", "inherit", "ipc"] });
+		const child = new WorkerChild(proc, tag);
 		proc.on("message", (m: ChildMessage) => {
 			if (m.type === "sample") return onSample?.(m.rssMb, m.eventLoopP99Ms);
 			child.messages.push(m); child.listeners.forEach(f => f());
 		});
 		proc.on("exit", () => child.listeners.forEach(f => f()));
-		if (!(await child.waitFor("ready", readyMs))) { proc.kill("SIGKILL"); throw new Error("child worker did not become ready"); }
+		if (!(await child.waitFor("ready", readyMs))) { await child.kill(); throw new Error("child worker did not become ready"); }
 		return child;
 	}
 
@@ -73,19 +78,36 @@ export class WorkerChild {
 	async cool(): Promise<void> { this.send({ type: "cold" }); if (!(await this.waitFor("cooled", 60_000))) throw new Error("worker process did not close its browser"); }
 	abort(): void { this.send({ type: "abort" }); }
 
-	async kill(signal: NodeJS.Signals = "SIGKILL"): Promise<void> {
-		if (this.exited) return;
-		const gone = new Promise<void>(r => this.process.once("exit", () => r()));
-		this.process.kill(signal);
-		await gone;
+	/** Ends the worker and everything it started. The tree is read BEFORE the signal, while the parent links still exist. */
+	async kill(signal: NodeJS.Signals = "SIGKILL"): Promise<CleanupReport> {
+		const known = this.tree();
+		if (!this.exited) {
+			const gone = new Promise<void>(r => this.process.once("exit", () => r()));
+			this.process.kill(signal);
+			await gone;
+		}
+		return this.reap(known);
 	}
 
-	async stop(graceMs = 5000): Promise<void> {
-		if (this.exited) return;
-		const gone = new Promise<void>(r => this.process.once("exit", () => r()));
-		this.send({ type: "stop" });
-		const timer = setTimeout(() => this.process.kill("SIGKILL"), graceMs);
-		await gone;
-		clearTimeout(timer);
+	async stop(graceMs = 5000): Promise<CleanupReport> {
+		const known = this.tree();
+		if (!this.exited) {
+			const gone = new Promise<void>(r => this.process.once("exit", () => r()));
+			this.send({ type: "stop" });
+			const timer = setTimeout(() => this.process.kill("SIGKILL"), graceMs);
+			await gone;
+			clearTimeout(timer);
+		}
+		return this.reap(known);
+	}
+
+	/** Live processes started by this worker. */
+	tree(): Proc[] { return ownedProcesses({ tag: this.tag, rootPid: this.exited ? undefined : this.pid ?? undefined }); }
+
+	/** For a worker that has already gone (crash included): remove what it left, and remember any survivor. */
+	async reap(known: Proc[] = []): Promise<CleanupReport> {
+		const report = await reapOwned({ tag: this.tag, known });
+		if (!this.cleanup || report.found || report.survivors.length) this.cleanup = report;
+		return report;
 	}
 }
