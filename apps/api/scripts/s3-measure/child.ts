@@ -7,15 +7,17 @@ import type { ClassPdfQueueSettings } from "../../src/infrastructure/jobs/queues
 import { ProcessSampler } from "./proc-metrics";
 import type { ProcessMetrics } from "./types";
 import { createHarnessWorker, type RunJob } from "./worker";
+import type { BrowserInfo } from "./browser-info";
 
-type Command = { type: "begin" } | { type: "end" } | { type: "cold" } | { type: "abort" } | { type: "stop" };
+type Command = { type: "begin" } | { type: "end" } | { type: "cold" } | { type: "abort" } | { type: "stop" } | { type: "info" };
 export type ChildMessage =
 	| { type: "ready" } | { type: "begun" } | { type: "cooled" }
 	| { type: "active"; jobId: string }
 	| { type: "sample"; rssMb: number; eventLoopP99Ms: number }
-	| { type: "metrics"; metrics: ProcessMetrics };
+	| { type: "metrics"; metrics: ProcessMetrics }
+	| { type: "info"; info: BrowserInfo | null; error?: string };
 
-export function serveWorker(o: { queueName: string; connection: unknown; runJob: RunJob; settings?: ClassPdfQueueSettings; closeBrowser: () => Promise<void> }): void {
+export function serveWorker(o: { queueName: string; connection: unknown; runJob: RunJob; settings?: ClassPdfQueueSettings; closeBrowser: () => Promise<void>; browserInfo: () => Promise<BrowserInfo> }): void {
 	const send = (m: ChildMessage) => { if (process.connected) process.send?.(m); };
 	const sampler = new ProcessSampler((rssMb, eventLoopP99Ms) => send({ type: "sample", rssMb, eventLoopP99Ms }));
 	const worker = createHarnessWorker(o.queueName, o.connection, o.runJob, o.settings, jobId => send({ type: "active", jobId }));
@@ -24,6 +26,7 @@ export function serveWorker(o: { queueName: string; connection: unknown; runJob:
 		if (m.type === "begin") { sampler.begin(); send({ type: "begun" }); }
 		else if (m.type === "end") send({ type: "metrics", metrics: sampler.end() });
 		else if (m.type === "cold") void o.closeBrowser().catch(() => undefined).then(() => send({ type: "cooled" }));
+		else if (m.type === "info") void o.browserInfo().then(info => send({ type: "info", info }), e => send({ type: "info", info: null, error: (e as Error).message }));
 		else if (m.type === "abort") void o.closeBrowser().catch(() => undefined);
 		else void stop();
 	});
@@ -70,6 +73,7 @@ export class WorkerChild {
 	private send(command: Command): void { if (this.process.connected) this.process.send(command); }
 	async begin(): Promise<void> { this.send({ type: "begin" }); if (!(await this.waitFor("begun", 10_000))) throw new Error("worker process did not start sampling"); }
 	async end(): Promise<ProcessMetrics | null> { this.send({ type: "end" }); return (await this.waitFor("metrics", 10_000))?.metrics ?? null; }
+	async info(): Promise<{ info: BrowserInfo | null; error?: string }> { this.send({ type: "info" }); const m = await this.waitFor("info", 60_000); return m ? { info: m.info, error: m.error } : { info: null, error: "worker did not answer the browser info request" }; }
 	async cool(): Promise<void> { this.send({ type: "cold" }); if (!(await this.waitFor("cooled", 60_000))) throw new Error("worker process did not close its browser"); }
 	abort(): void { this.send({ type: "abort" }); }
 

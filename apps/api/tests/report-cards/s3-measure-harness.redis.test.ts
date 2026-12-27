@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import path from "node:path";
 import type { Queue, Worker } from "bullmq";
+import { RUN_ENV, reapProcesses } from "../../scripts/s3-measure/procs";
 import { WorkerChild } from "../../scripts/s3-measure/child";
 import { runKillCase } from "../../scripts/s3-measure/kill-case";
 import { createHarnessQueue, createHarnessWorker, harnessJobOptions, isolatedQueueName } from "../../scripts/s3-measure/worker";
@@ -31,14 +32,18 @@ describe("harness worker on an isolated queue (real Redis)", () => {
 	const killCase = async (jobMs: number, settleMs: number) => {
 		const name = isolatedQueueName(randomBytes(4).toString("hex"));
 		const q = createHarnessQueue(name, conn);
+		const runId = `t${randomBytes(4).toString("hex")}`;
+		process.env[RUN_ENV] = runId;
 		try {
 			return await runKillCase({
+				reap: async () => { const r = await reapProcesses({ runId }); return { found: r.found, remaining: r.remaining.map(p => p.pid) }; },
 				queue: q, jobId: "k1", data, jobOptions: harnessJobOptions(), targetId: "t", index: 0,
 				spawnWorker: () => WorkerChild.start([fixture, name, String(jobMs)]),
 				isCacheReadable: async () => (await q.getJob("k1"))?.returnvalue != null,
 				activeTimeoutMs: 20_000, settleMs, recoveryBudgetMs: 30_000,
 			});
 		} finally {
+			delete process.env[RUN_ENV];
 			await q.obliterate({ force: true }).catch(() => undefined);
 			await q.close();
 		}
@@ -67,6 +72,25 @@ describe("harness worker on an isolated queue (real Redis)", () => {
 		assert.ok(events.includes("state before kill: active") && events.includes("state after exit: active"));
 		assert.ok(events.includes("reclaimed: replacement is processing"));
 		assert.ok(rec.recoveryMs! > 0);
+		assert.equal(rec.orphansRemaining, 0);
+		assert.ok(events.some(e => /^orphans after the kill: \d+ found, 0 remaining$/.test(e)));
+	});
+
+	it("fails the case when a process of the run survives the cleanup", async (t) => {
+		if (!ok) return t.skip(why);
+		const name = isolatedQueueName(randomBytes(4).toString("hex"));
+		const q = createHarnessQueue(name, conn);
+		try {
+			const rec = await runKillCase({
+				queue: q, jobId: "k2", data, jobOptions: harnessJobOptions(), targetId: "t", index: 0,
+				spawnWorker: () => WorkerChild.start([fixture, name, "3000"]),
+				isCacheReadable: async () => false, activeTimeoutMs: 20_000, settleMs: 200, recoveryBudgetMs: 30_000,
+				reap: async () => ({ found: [4242], remaining: [4242] }),
+			});
+			assert.equal(rec.ok, false);
+			assert.equal(rec.orphansRemaining, 1);
+			assert.match(rec.problems.join(" "), /still alive/);
+		} finally { await q.obliterate({ force: true }).catch(() => undefined); await q.close(); }
 	});
 
 	it("fails the case when the job finished before the kill", async (t) => {

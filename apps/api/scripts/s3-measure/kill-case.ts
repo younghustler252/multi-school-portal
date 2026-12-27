@@ -23,12 +23,15 @@ export interface KillCaseOptions {
 	recoveryBudgetMs: number;
 	/** How long the victim is left working before the kill. */
 	settleMs: number;
+	/** Kills and verifies the end of every process of the run that the worker left behind (Chromium, crashpad). Called right after the kill, before any replacement starts. */
+	reap: () => Promise<{ found: number[]; remaining: number[] }>;
 }
 
 export async function runKillCase(o: KillCaseOptions): Promise<KillCaseRecord> {
 	const problems: string[] = [];
 	const transitions: KillTransition[] = [];
 	const note = (event: string, pid: number | null = null) => transitions.push({ atMs: Date.now(), event, pid });
+	let orphansFound = 0, orphansRemaining = 0;
 	let killedAtMs: number | null = null, replacement: WorkerChild | null = null, reclaimed = false, finalState = "not-run";
 	const victim = await o.spawnWorker();
 	let victimPid = victim.pid;
@@ -52,6 +55,10 @@ export async function runKillCase(o: KillCaseOptions): Promise<KillCaseRecord> {
 			const after = await job.getState();
 			note(`state after exit: ${after}`);
 			if (after !== "active") problems.push(`the job was "${after}" once the process had exited, so it finished before dying`);
+			const reaped = await o.reap();
+			orphansFound = reaped.found.length; orphansRemaining = reaped.remaining.length;
+			note(`orphans after the kill: ${orphansFound} found, ${orphansRemaining} remaining`);
+			if (orphansRemaining) problems.push(`${orphansRemaining} browser/worker process(es) of this run are still alive after the reap; the run is not isolated`);
 		}
 		if (!problems.length) {
 			replacement = await o.spawnWorker();
@@ -81,9 +88,11 @@ export async function runKillCase(o: KillCaseOptions): Promise<KillCaseRecord> {
 			kind: "kill", targetId: o.targetId, index: o.index, ok, problems, victimPid, replacementPid: replacement?.pid ?? null, transitions,
 			killedAtMs, recoveredAtMs, recoveryMs: recoveredAtMs && killedAtMs ? recoveredAtMs - killedAtMs : null,
 			finalState, attemptsMade: final?.attemptsMade ?? null, failedReason: final?.failedReason ?? null, cacheReadable,
+			orphansFoundAfterKill: orphansFound, orphansRemaining,
 		};
 	} finally {
 		await victim.kill("SIGKILL");
 		await replacement?.stop();
+		await o.reap().catch(() => undefined);
 	}
 }

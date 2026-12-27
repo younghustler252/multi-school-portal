@@ -226,7 +226,7 @@ describe("isolation from the production class-PDF queue", () => {
 		assert.doesNotMatch(w, /from "[^"]*class-pdf\.(queue|worker)"/);
 	});
 	it("contains no production defaults, MongoDB or Mongoose, and no hard-coded hosts", () => {
-		for (const f of readdirSync(dir)) {
+		for (const f of [...readdirSync(dir).filter(n => n.includes(".")), "container/Dockerfile"]) {
 			const src = readFileSync(path.join(dir, f), "utf8");
 			assert.doesNotMatch(src, /mongo/i, f);
 			assert.doesNotMatch(src, /process\.env\.(REDIS_HOST|DATABASE_URL)\s*=/, f);

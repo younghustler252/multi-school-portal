@@ -105,18 +105,92 @@ Bounded load and cleanup:
 | Staging database and storage credentials and an owner-named run window | execution authorization |
 | `REDIS_HOST`, `DATABASE_URL`, the storage URL and bucket, and the two trusted lists (section 5) set in the staging environment | the gate checks them |
 
-## 7. How to run it (only after separate authorization)
+## 7. Delivery form: how the harness is run
+
+`npm run s3:measure` uses `tsx`, a devDependency, and `npm run build` compiles only `src/` (`tsconfig.json` includes `src/**/*`), so neither the production build nor a production-style `npm ci --omit=dev` image can run the harness. The supported form is a separate compiled build that leaves the production build and worker image untouched:
+
+| Step | Command (from `apps/api`) | Notes |
+|---|---|---|
+| Build | `npm run s3:build` | `tsc -p tsconfig.s3-measure.json`: compiles `src/` and `scripts/s3-measure/` into `dist-s3/` (git-ignored). Needs the generated Prisma client, like `npm run build`. |
+| Verify the environment | `npm run s3:verify-env -- --expect-node-major 22 --expect-chromium-major <n> --expect-puppeteer <x.y.z>` | Prints Node, platform, Puppeteer version, resolved Chromium path (and whether `PUPPETEER_EXECUTABLE_PATH` set it), `browser.version()`, cgroup CPU and memory limits. Exit 2 on any mismatch or if Chromium cannot launch. Connects to no Redis, database or storage. |
+| Dry run | `npm run s3:measure:dist -- --config <file> --operator-evidence <file>` | Prints the plan, the gate result, `platformSupported`, the operator-evidence verdict and the parity limitations. Connects to nothing. |
+| Execute (only after separate authorization) | `... --confirm-target <targetLabel> --execute --operator-evidence <file>` | See sections 5 and 10. |
+| Derive | `npm run s3:derive:dist -- <out>/summary.json inputs.json <out>/derive.json` | |
+
+The tsx scripts (`s3:measure`, `s3:derive`) still work in a full development install; they are not the supported form for the measurement image.
+
+### What the measurement image must contain
+
+- Linux (the run needs `/proc` to prove cleanup; other platforms are refused) and **Node 22** (`.nvmrc`), named by an operator-chosen, digest-pinned base image.
+- `dist-s3/` from `npm run s3:build`, production dependencies only (`npm ci --omit=dev`; no tsx, no accidental dev install), the generated Prisma client, and a Chromium that Puppeteer can launch (system libraries installed, or a Puppeteer-managed download, or `PUPPETEER_EXECUTABLE_PATH`).
+- The staging environment variables of section 5, injected at run time, never baked into the image.
+- A writable output directory and a non-root user.
+
+`apps/api/scripts/s3-measure/container/Dockerfile` is a template of exactly that. **It is unverified: no container daemon was available, so it has never been built.** It has no default base image, is not the production worker image and changes no deployment configuration. What *was* verified locally: the compiled output starts and loads with a production-only dependency tree (`npm ci --omit=dev`, no tsx) and `verify-env` reports versions from it (see the PR for the evidence).
+
+Node, Chromium and Puppeteer versions are verified twice: by `verify-env` before a run (fail on mismatch with the expectations the operator states) and in `environment.json` of every run (section 9).
+
+## 8. How to run it (only after separate authorization)
 
 ```
-cp apps/api/scripts/s3-measure/config.example.json /secure/location/s3-staging.json   # fill in staging values, remove "_example"
-export S3H_STAGING_ONLY=1 GIT_SHA=$(git rev-parse HEAD)                                # plus the staging REDIS_HOST, DATABASE_URL and storage env
-npm run s3:measure -w apps/api -- --config /secure/location/s3-staging.json            # dry run
-npm run s3:measure -w apps/api -- --config /secure/location/s3-staging.json --confirm-target <targetLabel> --execute
-npm run s3:derive -w apps/api -- <out>/summary.json inputs.json <out>/derive.json
+cd apps/api
+npm run s3:build
+cp scripts/s3-measure/config.example.json /secure/location/s3-staging.json                     # fill in staging values, remove "_example"
+cp scripts/s3-measure/operator-evidence.example.json /secure/location/s3-evidence.json          # operator fills in, remove "_example"
+export S3H_STAGING_ONLY=1 GIT_SHA=<sha>                                                         # plus the staging env and the trusted lists (section 5)
+npm run s3:verify-env -- --expect-node-major 22 --expect-chromium-major <n> --expect-puppeteer <x.y.z>
+npm run s3:measure:dist -- --config /secure/location/s3-staging.json --operator-evidence /secure/location/s3-evidence.json            # dry run
+npm run s3:measure:dist -- --config /secure/location/s3-staging.json --operator-evidence /secure/location/s3-evidence.json --confirm-target <targetLabel> --execute
+npm run s3:derive:dist -- <out>/summary.json inputs.json <out>/derive.json
 ```
 
 Output goes to `s3-measure-out/<runId>/` (`runs.jsonl`, `summary.json`, `environment.json`), which is not committed.
 
-## 8. Validation of the harness itself (no staging)
+### Operator evidence (required to execute)
+
+The harness must not guess what it cannot safely read. These facts are supplied by the operator who owns the staging platform in a JSON file (`operator-evidence.example.json`): environment label (must equal `targetLabel`), who attested and when, Redis provider, **persistence** (`aof`, `rdb`, `aof+rdb`, `none`), **HA topology** (`single`, `replica`, `sentinel`, `cluster`, `provider-managed`), **instance memory**, optional expected `maxmemory`, policy and version, and the worker image, CPU limit, memory limit, replicas and rolling surge. The shipped example is refused. A missing or invalid file stops the run before anything is started (exit 2). The file's SHA-256 and content are recorded in `environment.json`; where the harness did read a value and it disagrees with the file, the difference is recorded under `discrepancies` and is never silently resolved. A policy other than `noeviction` is always listed as a discrepancy (BullMQ requires it).
+
+## 9. Recorded metadata (`environment.json`)
+
+- `chromium`: `{status:"ok", puppeteerVersion, executablePath, executablePathFromEnv, browserVersion}` read from the browser the worker actually launched, or `{status:"unavailable", detail}`.
+- `redis`: each of `version`, `mode`, `maxmemoryBytes`, `maxmemoryPolicy` is `{status:"ok", value, source}` (from `INFO`, falling back to `CONFIG GET`), `{status:"permission_denied", detail}` or `{status:"unavailable", detail}`. A real `maxmemory 0` ("no limit") is `ok` with value 0 and a note; an unreadable value is never recorded as 0.
+- `metadata.completeness`: `"complete"` or `"partial: ..."`. Partial metadata does not weaken any gate; the unknown fields are listed as unknown and the operator evidence stays the authority for persistence, HA and capacity.
+- `operatorEvidence` (content and SHA-256) and `discrepancies`; `runsFromCompiledJs`, `arch`, Node, cgroup limits, git SHA, and `limitations`.
+
+## 10. Worker kill, Chromium orphans, cleanup and abort
+
+Finding (checked with a real Chromium on Linux): SIGKILL of the worker cannot run its shutdown code. Puppeteer starts Chromium in its own process group, so Chromium is **not** killed with the worker; it is re-parented to PID 1 and keeps running. The `chrome_crashpad_handler` processes were never descendants of the worker, so scanning descendants cannot find them either.
+
+Design (Linux only):
+1. Before spawning workers the controller sets `S3H_HARNESS_RUN=<runId>`. Every process the worker starts inherits it, wherever it sits in the process tree.
+2. `procs.ts` finds processes of a run by reading `/proc/<pid>/environ`, SIGKILLs them only while their start time is unchanged (a recycled pid is never signalled) and re-scans until none is left or a deadline (5 s) passes.
+3. The S2 kill case reaps immediately after the kill, before the replacement starts, records `orphansFoundAfterKill` and `orphansRemaining`, and **fails the case** if any process remains.
+4. At start, the run refuses if any process carries a harness run marker (leftovers of an earlier run would break isolation) and tells the operator to clear them. At the end (and on abort or error) the controller reaps again; a survivor makes the run exit with code **5**. `summary.json` records `endOfRunProcesses`.
+5. Exit codes: 1 harness error, 2 refused (gate, config, evidence, platform or stale processes), 3 aborted by an abort criterion, 4 kill case failed, 5 processes of the run remained after cleanup (takes precedence over 3 and 4).
+
+What is and is not claimed: the marker scan was verified by tests with real processes (a detached grandchild and, where Chromium can start, real Chromium incl. crashpad) and with a fake `/proc` (pid reuse, deadline, remaining). Cleanup is process-by-process via the marker, not a process-group or cgroup kill; a process that clears its own environment would not be found. The test that uses real Chromium skips when Chromium cannot start in the test environment; where it skips, that case was not exercised there.
+
+## 11. Production-parity limitations (also written into `environment.json`, `summary.json` and the derive output)
+
+1. Only the class-PDF worker runs, alone in its process. Production runs it with 12 other workers and the schedulers in one process, so event-loop, CPU, memory and connection contention from those are **not** reproduced.
+2. The gate refuses `NODE_ENV=production`, and the app's `DB_PROCESS_CONNECTION_BUDGET` is enforced only when `NODE_ENV=production` (`apps/api/src/config/env.ts`). The production database pool limit is therefore **not** enforced or exercised; the harness only samples the database connection count. App runtime behaviour was not altered to change this.
+3. One job at a time: no concurrency, fairness, admission or scheduling is measured.
+4. A queue unique to the run, sharing Redis and storage with other staging traffic.
+5. Worker CPU excludes Chromium; throttling comes from the container the harness runs in.
+6. These are staging figures, not production capacity. The 120-school readiness target is neither exercised nor a workload limit, and nothing here approves a D-1..D-7 value.
+
+## 12. Correction matrix
+
+| # | Item | Files | Tests | Evidence |
+|---|---|---|---|---|
+| 1 | Runnable in a supported isolated environment | `tsconfig.s3-measure.json`, `package.json` scripts, `verify-env.ts`, `container/Dockerfile`, `.gitignore` | hardening: "delivery form", "verify-env expectations" (incl. a real `tsc -p tsconfig.s3-measure.json`) | compiled build run with production-only deps; Dockerfile unbuilt |
+| 2 | Chromium/Puppeteer and Redis metadata | `browser-info.ts`, `redis-meta.ts`, `operator-evidence.ts`, `child.ts`, `run.ts`, `operator-evidence.example.json` | hardening: metadata, tri-state Redis, operator evidence | tests |
+| 3 | Worker kill and Chromium orphans | `procs.ts`, `kill-case.ts`, `run.ts`, `types.ts` | hardening: fake /proc, real detached child, real Chromium; redis test: kill case with reap, failing reap | local real-Chromium run; CI result in the PR |
+| 4 | Production-parity limitations | `limitations.ts`, `run.ts`, `derive.ts`, this runbook | hardening: "parity limitations" | tests |
+| 5 | Tests and runbook | `tests/report-cards/s3-measure-harness*.test.ts`, fixtures `s3-orphan-parent.cjs`, `s3-chromium-parent.cjs`, this runbook | all of the above | full suite count in the PR |
+
+## 13. Validation of the harness itself (no staging)
 
 `s3-measure-harness.test.ts` (pure: gate and trusted lists, config bounds, plan, abort criteria, statistics, parsers, process-tree split, summaries, tail and max-card rules, queue isolation) and `s3-measure-harness.redis.test.ts` (real Redis and BullMQ with real child processes and a fake job body: isolated queue, measurement inside the worker process, a proven kill and reclaim, and a rejected case where the job finished first). What is **not** validated: any run against real staging infrastructure, sampling against a real Chromium, and cgroup readings, because executing the harness is not authorized.
+
+`s3-measure-harness.hardening.test.ts` adds process cleanup with fake and real processes, metadata, operator evidence, limitations and the delivery form (no Redis needed).
