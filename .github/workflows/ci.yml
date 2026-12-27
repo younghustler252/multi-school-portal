@@ -74,6 +74,11 @@ jobs:
             bash .github/scripts/report-test-failures.sh "$RUNNER_TEMP/api-test.log" || true
             exit "$status"
           }
+      # The shipped artefact: tests run from source, so only this proves `npm run build` output starts.
+      - name: Build the API
+        run: npm run build -w apps/api
+      - name: Built API and worker start in production mode
+        run: npm run check:boot -w apps/api
 
   web:
     runs-on: ubuntu-latest
