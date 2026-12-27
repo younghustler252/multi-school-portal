@@ -103,7 +103,7 @@ All paths under `apps/api/src/modules/analytics/tenant-aggregation/`.
 
 ### 3.4 School lifecycle states [Fact]
 
-`prisma/public.prisma`: `School.status` is `pending | active | suspended | deactivated`; `deletedAt`; `schemaName String? @unique`; `schemaProvisionedAt`. The preparation document defines the population (D6): `candidateSchools` = non-deleted schools with status in (`active`, `suspended`) (so `pending` and `deactivated` schools are not candidates); `eligibleSchools` = candidates with schema provisioned; the invariant `candidate = read + unreadable + notProvisioned`; `complete` true only when `read = candidate`.
+`prisma/public.prisma`: `School.status` is `pending | active | suspended | deactivated`; `deletedAt`; `schemaName String? @unique`; `schemaProvisionedAt`. The preparation document defines the population (D6): `candidateSchools` = non-deleted schools with status in (`active`, `suspended`) (so `pending` and `deactivated` schools are not candidates); `eligibleSchools` = candidates with schema provisioned; `complete` true only when `read = candidate`. The preparation document's synchronous invariant is `candidate = read + unreadable + notProvisioned`; S6 adds a `missingSchools` bucket (a provisioned candidate with no stored value yet, which a request-time read never has), so the S6 partition is `candidate = read + missing + unreadable + notProvisioned` (section 7.2.1).
 
 ### 3.5 D15 evidence summary (PR #188 and PR #181) [Fact unless marked]
 
