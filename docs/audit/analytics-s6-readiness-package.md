@@ -17,7 +17,7 @@ Labels: **[Fact]** verified in source or committed evidence at the base SHA; **[
 | R2. Design document synchronized | **PASS in this PR (effective on merge)** | Sections 6, 10.3, 11.4, 12, 13, 14 updated; evidence: the diff |
 | R3. Privacy and access review | **BLOCKED** | Source-level review done (section 3); database role grants, backup/export handling, BI paths and a small-population disclosure rule need owner/privacy and operator confirmation |
 | R4. Operations and connection budget | **BLOCKED** | Topology and budget reviewed from source (section 4); alert routing, worker capacity, headroom and ownership are not in the repository |
-| R5. Performance acceptance limits | **PARTIAL, BLOCKED for judging** | Limits approved (10% p95, 12 minutes); the **target population is not defined**, and the 10% gate cannot be judged against the measured baseline noise without a stated statistical rule (finding F-10) |
+| R5. Performance acceptance limits | **PARTIAL, BLOCKED for judging** | Limits approved (10% p95, 12 minutes); the **120-synthetic-school test target is approved**, but the status mix, per-table row counts, request mix, concurrency and traffic profile are **unresolved**, and the 10% gate is **not currently judgeable**: its statistical rule is a **proposal awaiting owner approval** (finding F-10) |
 | R6. Representative test environment and protocol | **BLOCKED** | Protocol defined here (section 5); the environment is not agreed or provisioned |
 | R7. First-deployment permission gate (D3) | **BLOCKED for rollout only** | Needs an inventory in the target environment and separate owner approval; does not stop isolated development or test work |
 | R8. Bounded implementation plan | **NOT STARTED** | By the owner's sequence it follows review of this package and separate authorization |
@@ -147,7 +147,7 @@ The BullMQ scheduler pattern is `upsertJobScheduler` with a cron `pattern` and `
 | Pressure-aware pause/degrade at K=1 | D-S6-08 | The aggregator only lowers K to 1 under pressure (`resolveConcurrencyLimit`, `tenant-aggregator.ts` line 46; pressure test at line 180); there is no "pause" | **New behaviour** (F-9) |
 | Emergency disable | Readiness review D | No S6 flag exists. Design 10.3 proposes a runtime flag checked between schools | Not built; the flag mechanism and who may flip it are **[Needs confirmation]** |
 | Overlap protection | Design 6.3 | None exists; BullMQ job ids alone do not survive a Redis reset | Design proposes a database lease; not built |
-| Recovery after worker restart | Design 6.3 | The aggregator has no checkpoint; a restart redoes the pass (derived 14 to 29 s of single-slot work at 120 synthetic schools) | Acceptable for the measured size **[Derived]**; unmeasured beyond |
+| Recovery after worker restart | Design 6.3 | The aggregator has no checkpoint; a restart redoes the pass (the PR #188 per-school times, 118 to 240 ms on small synthetic tables on shared runners, give 14 to 29 s of single-slot work at 120 schools **[Derived]**) | Duration at representative table sizes and at larger populations is **[Unmeasured]**; whether restart-from-the-start is acceptable must be re-confirmed there |
 | Operator-triggered recovery | D-S6-13 and D-S6-07 | No mechanism defined (F-8) | **Undefined** |
 | Alert routing | D-S6-08 | The only monitoring integration in source is Sentry initialisation (`sentry.ts`); no alert rule, pager, on-call or dashboard definition exists in the repository (search of docs, workflows and config) | **[Needs confirmation]** |
 
@@ -164,6 +164,8 @@ The BullMQ scheduler pattern is `upsertJobScheduler` with a cron `pattern` and `
 ---
 
 ## 5. Performance protocol (gate R6)
+
+**Approval status of this section.** Approved by the owner: the D15 thresholds (unchanged), the **10% school-request p95 regression limit** against a matched control run, the **12-minute full-refresh limit**, and **120 synthetic schools as the initial disposable-environment test target**. **Everything else in this section is a proposal requiring explicit owner approval**: the paired 95% confidence-interval rule, the A/A validity threshold, the number of pairs, the repetition counts, any absolute tolerance, the A/A calibration procedure and the "inconclusive" classification. Until the owner approves a statistical rule, **the 10% gate is not currently judgeable**, and no result may be reported as passing it. An *inconclusive* result is a separate outcome from *pass* and *fail* and is never counted as a pass.
 
 This protocol is the repeatable procedure for the S6 load-test gate. **Nothing in it has been run.** It does not change any D15 threshold, adds the two approved refresh gates, and treats the existing 120-school harness as a smoke test.
 
@@ -182,9 +184,18 @@ A disposable, non-production environment, **dedicated hosts or at least identica
 - Data: representative tenant-table sizes (section 5.3), generated synthetically, no personal data, no copy of any real database.
 - No staging, production or live tenant database. Teardown with proof that no synthetic schema remains.
 
-### 5.3 Target population and dataset (**not yet defined: needs the owner**)
+### 5.3 Target population and dataset
 
-The assignment says "the agreed target population and representative dataset", but **no population or table size has been agreed** (F-11). The protocol needs, from the owner: number of schools (and the distribution of status: active, suspended, unprovisioned, pending, deactivated), rows per tenant table for each table the T-1 to T-4 readers touch (students, staff, memberships, payments), and the school-traffic mix. Until then the 12-minute gate has no denominator. For orientation only **[Derived, not a capacity claim]**: 12 minutes is 720 s, so at K=1 and 120 schools the budget is 6 s per school, against 0.118 to 0.240 s measured per school on small synthetic tables (a margin of about 25 to 51 times); the same per-school cost would fit about 3,000 to 6,100 schools in 12 minutes at K=1. Real table sizes may change per-school cost materially **[Unmeasured]**.
+**Approved:** **120 synthetic schools** is the initial disposable-environment test target (the owner's approved D15/S6 measurement target, consistent with `D15_THRESHOLDS`). It is a **test target only**: the schools are generated synthetic tenants, not 120 real schools, and it is **not a production-capacity claim**. Capacity above 120 schools, or with real table sizes, is **unmeasured**.
+
+**Still unresolved (separate outstanding inputs, owner to specify before the test can be called representative; F-11):**
+
+1. The status mix of the 120 schools (active, suspended, unprovisioned active/suspended, and any `pending` or `deactivated` schools outside the candidate population).
+2. Row counts for **each tenant table touched by T-1 to T-4** (students, staff, memberships by persona, payments).
+3. The school-request mix (request classes and their weights).
+4. School-request concurrency, think times and traffic profile.
+
+The 12-minute gate (G-R12) is judged at 120 synthetic schools with data shaped by items 1 and 2; until those are specified, a result is a smoke measurement, not a representative one. The per-school timings from PR #188 (118 to 240 ms) came from small synthetic tables on heterogeneous shared CI runners and are **not used here to project capacity or headroom at any population**. For reference only, the approved 12-minute limit corresponds to 720 s for the whole run at K=1.
 
 ### 5.4 Workload
 
@@ -195,19 +206,19 @@ The assignment says "the agreed target population and representative dataset", b
 
 ### 5.5 Matched control design
 
-1. **Matched pairs:** for each repetition, one **control** period (school traffic only; the refresh scheduler disabled) and one **treatment** period (same traffic, refresh running), run **back to back on the same hosts**, with the order **alternated** (control, treatment, treatment, control, ...) to cancel drift.
+1. **Matched pairs** (the "matched control run" is the owner's wording; the pairing and alternation details are a [Proposal, needs owner approval]): for each repetition, one **control** period (school traffic only; the refresh scheduler disabled) and one **treatment** period (same traffic, refresh running), run **back to back on the same hosts**, with the order **alternated** (control, treatment, treatment, control, ...) to cancel drift.
 2. **Same everything else:** data, pool settings, traffic seed, durations, warm-up discarded, measurement window covering **at least one full refresh run** per treatment period.
-3. **A/A calibration first:** before any treatment run, run control against control (same procedure) for the same number of pairs to measure the noise of the p95 ratio on that environment.
-4. **Repetitions:** at least 10 matched pairs per configuration for the headline comparison [Proposal; the owner may require more]. The number of school requests per period must meet the minimum for the percentile (D15 floors: p95 at least 20 samples, p99 at least 100) and, for the 10% gate, enough that the A/A interval is narrow (section 5.6).
+3. **A/A calibration first [Proposal, needs owner approval]:** before any treatment run, run control against control (same procedure) for the same number of pairs to measure the noise of the p95 ratio on that environment.
+4. **Repetitions [Proposal, needs owner approval]:** at least 10 matched pairs per configuration for the headline comparison (the owner may require more or fewer). The number of school requests per period must meet the minimum for the percentile (D15 floors: p95 at least 20 samples, p99 at least 100) and, for the 10% gate, enough that the A/A interval is narrow (section 5.6).
 5. **Isolation:** no other load on the hosts; record any anomaly and exclude a pair only by a rule stated in advance.
 
 ### 5.6 Pass rules per gate (each reported separately; passing one does not imply another)
 
 | Gate | Statistic | Pass rule | Source |
 |---|---|---|---|
-| **G-P10 School-request p95 regression** | Ratio of treatment p95 to matched-control p95, per request class and overall, over the pairs | The **upper bound of a 95% confidence interval of the ratio is at most 1.10** [Proposal for the statistical rule; the owner's limit is "no more than 10% relative to a matched control run"], and absolute control and treatment p95 reported for every pair | Owner limit, comment #8122349590 |
-| **G-P10-valid Gate validity** | A/A ratio interval | If the **A/A interval half-width exceeds 10%**, G-P10 **cannot be judged on that environment: the result is "inconclusive", never "pass"** (F-10) | Protocol rule [Proposal] |
-| **G-R12 Refresh duration** | Wall-clock time from the first school read to the last committed row (including the retry pass), per run | **Every** measured run within 12 minutes (the maximum, not the mean), under concurrent school traffic and normal worker load, at the agreed population and data; the run's `partial`, retry and failure counts reported | Owner limit |
+| **G-P10 School-request p95 regression** | Ratio of treatment p95 to matched-control p95, per request class and overall, over the pairs | **Approved:** treatment p95 no more than 10% above the matched control run. **Proposed, not approved:** judge it by the upper bound of a paired 95% confidence interval of the ratio being at most 1.10. Absolute control and treatment p95 are reported for every pair | Limit: owner, comment #8122349590. Statistical rule: **proposal** |
+| **G-P10-valid Gate validity** | A/A ratio interval | **Proposed, not approved:** if the A/A interval half-width exceeds 10%, G-P10 cannot be judged on that environment and the result is recorded as **"inconclusive"**, a third outcome distinct from pass and fail and never counted as a pass (F-10) | **Proposal**, needs owner approval |
+| **G-R12 Refresh duration** | Wall-clock time from the first school read to the last committed row (including the retry pass), per run | **Every** measured run within 12 minutes (the maximum, not the mean), under concurrent school traffic and normal worker load, at 120 synthetic schools with the data shape the owner still has to specify (5.3); the run's `partial`, retry and failure counts reported | Owner limit |
 | **G-ERR Error rate** | School-request error rate, treatment minus control | At most **0.1 percentage points** increase, with the interval reported (D15 limit, unchanged) | D15 |
 | **G-D15-READ Platform read path** | p95, p99, deadline, pool waiters on the table read | p95 at most 3,000 ms, p99 at most 5,000 ms, no request over its hard deadline, steady-state `capacityWaiters` zero and not growing on the **public pool**, correct coverage/stale semantics under saturation (saturation defined as bounded public-pool wait with no growing waiters, D-S6-02) | D15, unchanged |
 | **G-WORKER Worker-job latency** | Latency (queue wait and run time) of the other worker jobs, control versus treatment | Reported with intervals; **no numeric limit has been approved**, so it cannot pass or fail until the owner sets one (listed as a required decision, section 8) | D-S6-02 requires measuring it |
@@ -215,15 +226,15 @@ The assignment says "the agreed target population and representative dataset", b
 
 ### 5.7 Statistics and reporting requirements
 
-- Report p50, p95, p99 and maximum per period; **percentile confidence intervals** by bootstrap over requests within period and over pairs (PR #188 reported none; this protocol requires them); the method and the random seed recorded.
-- The ratio interval for G-P10 is computed on **pairs** (paired bootstrap), with the A/A interval alongside.
+- Report p50, p95, p99 and maximum per period; **percentile confidence intervals** by bootstrap over requests within period and over pairs (PR #188 reported none; the protocol proposes them, subject to owner approval); the method and the random seed recorded.
+- [Proposal, needs owner approval] The ratio interval for G-P10 is computed on **pairs** (paired bootstrap), with the A/A interval alongside.
 - Report absolute values next to every relative figure. Latencies must be recorded at a resolution finer than 1 ms so that a baseline of a few milliseconds is not rounded (the PR #188 evidence is in whole milliseconds, where one millisecond is 10 to 20% of a 5 to 10 ms p95).
 - Record cold versus warm first run separately, as in PR #188.
 - Each result file carries the environment record of 5.2, the commit SHA, configuration, and the verdict per gate as `pass`, `fail` or `inconclusive`, never a bare number.
 
 ### 5.8 Why the 10% gate needs the validity rule (F-10) [Fact + Derived]
 
-In the PR #188 evidence (`docs/backend/evidence/d15-experiment/summary.json`, 13 arms at 120 schools) the **control** school-request p95 was between **5 and 12 ms**, and between repetitions of the *same arm* its spread reached **43% of the median** (for example T2-c1 `[8, 7, 5]`, T3a-c4 `[7, 8, 5]`); recorded in whole milliseconds. A 10% regression on a 8 ms p95 is 0.8 ms, below both the whole-millisecond resolution and the run-to-run spread on those shared runners. With a heavier, representative request mix the baseline may be larger and steadier **[Unmeasured]**, which is why the protocol calibrates with A/A runs and treats a gate that cannot be resolved as inconclusive rather than passed. The owner may prefer to add an absolute tolerance for low baselines; that is a decision, not made here.
+In the PR #188 evidence (`docs/backend/evidence/d15-experiment/summary.json`, 13 arms at 120 schools) the **control** school-request p95 was between **5 and 12 ms**, and between repetitions of the *same arm* its spread reached **43% of the median** (for example T2-c1 `[8, 7, 5]`, T3a-c4 `[7, 8, 5]`); recorded in whole milliseconds. A 10% regression on a 8 ms p95 is 0.8 ms, below both the whole-millisecond resolution and the run-to-run spread on those shared runners. With a heavier, representative request mix the baseline may be larger and steadier **[Unmeasured]**, which is why the protocol **proposes** A/A calibration runs and an "inconclusive" outcome for a gate that cannot be resolved. Whether to adopt that rule, and whether to add an absolute tolerance for low baselines, are **owner decisions not made here**. Until then the 10% limit is approved but not judgeable.
 
 ### 5.9 Correctness and safety checks to run in the same environment
 
@@ -249,7 +260,7 @@ One committed, machine-readable summary per run set and a short report, followin
 | F-8 | D-S6-13 and D-S6-07 require operator-triggered recovery through an audited internal runbook, but no mechanism is defined (a maintenance script uses the `maintenance-script` budget group of 28 connections; an enqueue from outside the worker needs Redis access) | `db-connection-budget.json`; design 6.4 | Mechanism decision in the implementation plan |
 | F-9 | "Pressure-aware pause/degrade" is not existing behaviour; at K=1 the current gate rule has no effect | `tenant-aggregator.ts` lines 46, 180 | New slice behaviour with its own tests |
 | F-10 | The 10% p95 gate sits below the measured baseline noise and the whole-millisecond resolution of the PR #188 data | `summary.json` control p95 5 to 12 ms, spread up to 43% | A/A calibration and the "inconclusive" rule (5.6); owner may add an absolute tolerance |
-| F-11 | Two items are not defined: the target population and data sizes for the 12-minute gate, and numeric limits for worker-job latency and pool pressure. Separately, the known pre-existing flake in `tests/analytics/platform-metrics.http.test.ts` ("exactly ONE audit event per served request", the pattern `\b12\b` matches the date `2026-12-01`) failed one CI api job on PR #194 and passed on re-run; it is out of scope here | Section 5.3; CI history | Owner decisions (section 8); the flake is a candidate for a separate small fix |
+| F-11 | The 120-synthetic-school target is approved, but these inputs are undefined: status mix, row counts per tenant table touched by T-1 to T-4, request mix, concurrency and traffic profile, and numeric limits for worker-job latency and pool pressure. Separately, the known pre-existing flake in `tests/analytics/platform-metrics.http.test.ts` ("exactly ONE audit event per served request", the pattern `\b12\b` matches the date `2026-12-01`) failed one CI api job on the PR #194 head `f565e58` and passed on re-run; it is out of scope here | Sections 5.3 and 5.6; CI history | Owner decisions (section 8); the flake is a candidate for a separate small fix |
 
 ---
 
@@ -268,8 +279,8 @@ One committed, machine-readable summary per run set and a short report, followin
 | R4c | Pause/degrade, disable, recovery | **BLOCKED (not built)** | F-9, 4.4 | Owner | Include as acceptance criteria in the plan; decide the disable mechanism |
 | R4d | Can the existing worker host K=1 | **BLOCKED** | Budget arithmetic permits it; safety unmeasured | Operator | Measure in the representative environment; decide dedicated worker if needed |
 | R5a | Numeric limits (10% p95, 12 minutes) | **PASS (limits approved)** | Comment #8122349590 | Owner | None |
-| R5b | Target population and data sizes | **BLOCKED** | Not defined (5.3) | Owner | Provide population, status mix, table row counts, traffic mix |
-| R5c | Statistical rule for the 10% gate | **BLOCKED** | F-10 | Owner | Confirm the CI-upper-bound rule, A/A validity rule, repetitions, and whether an absolute tolerance is wanted |
+| R5b | Test target and dataset | **PARTIAL**: target approved, representativeness inputs unresolved | 120 synthetic schools approved as the initial test target (test target only, not 120 real schools, no capacity claim); status mix, row counts per table touched by T-1 to T-4, request mix, concurrency and traffic profile not specified (5.3) | Owner | Specify the four outstanding inputs |
+| R5c | Statistical rule for the 10% gate | **NOT APPROVED (proposal only); the 10% gate is not currently judgeable** | The 10% limit is approved; the paired 95% CI rule, A/A validity threshold, number of pairs and any absolute tolerance are proposals (5.5 to 5.8, F-10). *Inconclusive* is kept distinct from pass and fail | Owner | Approve, change or reject each proposed element explicitly |
 | R5d | Worker-job latency and pool-pressure limits | **BLOCKED** | No approved numbers (5.6) | Owner | Set limits or confirm "report only" |
 | R6a | Representative environment | **BLOCKED** | Not agreed or provisioned | Owner + operator | Name and provision the disposable environment to the 5.2 record |
 | R6b | Test protocol | **PASS as a definition** (not executed) | Section 5 | n/a | Owner review of section 5 |
@@ -285,8 +296,8 @@ No gate above is marked passed without evidence; "PASS" appears only where the e
 
 **Owner decisions needed**
 
-1. Target population, status mix, tenant-table row counts and school-traffic mix for the representative test (5.3).
-2. The statistical rule for the 10% gate: confidence-interval upper bound, A/A validity rule, number of pairs, optional absolute tolerance (5.5 to 5.8).
+1. For the approved 120-synthetic-school target: the status mix, row counts for each tenant table touched by T-1 to T-4, request mix, concurrency and traffic profile (5.3). These are four separate outstanding inputs.
+2. Approve, change or reject each **proposed** element of the 10% gate's statistical rule: the paired 95% confidence-interval upper bound, the A/A validity threshold, the number of pairs, the "inconclusive" outcome and any absolute tolerance (5.5 to 5.8). None is approved today.
 3. Disclosure rule for small populations: minimum contributing schools for `total` and `observed`, the rule for T-3 persona cells, and whether differencing across reads remains an accepted residual (3.3).
 4. Whether the F-5 outcome (one school's transient failure makes the platform total `null`) is intended, or which mitigation to adopt. Approved values stay as they are until the owner says otherwise.
 5. Numeric limits, or "report only", for worker-job latency and worker pool pressure (5.6).
@@ -304,6 +315,7 @@ No gate above is marked passed without evidence; "PASS" appears only where the e
 
 - **Source reading only**, at base `2130cabb3751275b03bc6b831e26ea3b2e603dcf`; no code was executed, no database was opened, no environment was contacted.
 - Source paths consulted: `apps/api/src/config/env.ts`; `apps/api/src/worker.ts`; `apps/api/src/app.ts`; `apps/api/src/infrastructure/jobs/` (`index.ts`, `bull-board.ts`, `queues/*`, `workers/*`, `schedulers/*`); `apps/api/src/infrastructure/monitoring/sentry.ts`; `apps/api/src/infrastructure/database/prisma/pool/unmanaged-pool.ts`; `apps/api/src/modules/analytics/` (routes, tenant-aggregation, domain `cohort-privacy.ts`, `usecases/analytics-export.usecase.ts`); `apps/api/src/modules/school/usecases/platform/run-school-lifecycle.usecase.ts`; `apps/api/src/modules/audit/services/audit-redaction.ts`; `apps/api/scripts/backup-database.ts`, `restore-database.ts`; `apps/api/config/db-connection-budget.json`; `docs/backend/DATABASE_CONNECTIONS.md`; `docs/audit/analytics-r5.2-platform-preparation.md` (D3, section 11.3); `docs/backend/evidence/d15-experiment/summary.json` (control p95 figures in 5.8 were computed from it).
-- Figures marked [Derived] are arithmetic on cited values: 18 = 5 + 2 + 11; 27 = 15 + 12; 720 s / 120 = 6 s; 720 / 28.8 = 25 and 720 / 14.16 = 51 (the 14.2 to 28.8 s full-pass range at 120 schools comes from 118 to 240 ms per school); 720 / 0.24 = 3,000 and 720 / 0.118 = 6,102.
+- Figures marked [Derived] are arithmetic on cited values: 18 = 5 + 2 + 11; 27 = 15 + 12; 14.2 to 28.8 s = 120 schools x 118 to 240 ms (restart-cost reference in 4.4 only). No population or headroom projection is made from these timings (5.3).
 - Not verified because they are not in the repository: everything marked **[Needs confirmation]**.
+- **CI evidence:** CI results are recorded in the PR description against the exact head SHA, with links to the individual check runs for that SHA. Nothing is inferred from an earlier commit or a different head. This document cannot contain the CI result of the commit that contains it.
 - Documentation-only diff: two files (this document and the design document). No code, schema, migration, index, generated client, worker, queue, endpoint, UI, permission, registry or configuration file is changed.
