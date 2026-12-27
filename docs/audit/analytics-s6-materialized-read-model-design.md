@@ -103,7 +103,7 @@ All paths under `apps/api/src/modules/analytics/tenant-aggregation/`.
 
 ### 3.4 School lifecycle states [Fact]
 
-`prisma/public.prisma`: `School.status` is `pending | active | suspended | deactivated`; `deletedAt`; `schemaName String? @unique`; `schemaProvisionedAt`. The preparation document defines the population (D6): `candidateSchools` = non-deleted schools with status in (`active`, `suspended`); `eligibleSchools` = candidates with schema provisioned; the invariant `candidate = read + unreadable + notProvisioned`; `complete` true only when `read = candidate`.
+`prisma/public.prisma`: `School.status` is `pending | active | suspended | deactivated`; `deletedAt`; `schemaName String? @unique`; `schemaProvisionedAt`. The preparation document defines the population (D6): `candidateSchools` = non-deleted schools with status in (`active`, `suspended`) (so `pending` and `deactivated` schools are not candidates); `eligibleSchools` = candidates with schema provisioned; the invariant `candidate = read + unreadable + notProvisioned`; `complete` true only when `read = candidate`.
 
 ### 3.5 D15 evidence summary (PR #188 and PR #181) [Fact unless marked]
 
@@ -227,8 +227,9 @@ No staleness tolerance exists in the repository. The design needs three owner nu
 | Case | Behaviour |
 |---|---|
 | First build / backfill | A manual run (same job, `trigger = manual`) populates rows. Until coverage is complete the read path reports `incomplete` and `total: null` (section 7). |
-| New school | Appears in the candidate set when it becomes `active` and provisioned; before the first successful read it counts as *missing* (not zero). |
-| Pending (not provisioned) | Counted in `notProvisionedSchools` as today [Fact]; never read. |
+| New school | Becomes a candidate when its status is `active` or `suspended`. While its schema is not provisioned it is `notProvisioned`; once provisioned and before the first successful read it is *missing* (not zero). |
+| Pending | **Excluded from the candidate population** (D6: only non-deleted `active` and `suspended` schools are candidates, section 3.4). Not counted in `candidateSchools` or in any bucket, including `notProvisionedSchools`; never read; no row is written. It enters the population only when its status becomes `active` or `suspended`. |
+| Active or suspended, schema not provisioned | A candidate counted in `notProvisionedSchools` (the only schools that bucket can hold); never read until `schemaName` and `schemaProvisionedAt` are set. |
 | Suspended | In the candidate population (prep doc D6); read like active schools. |
 | Deactivated or soft-deleted | Not candidates; their rows are ignored by the read path (population is always taken from `School`, never from the rows) and removed by retention. Hard-deleted school: rows orphaned, removed by retention; the read path must never count a row whose school is not a current candidate. |
 | Tenant schema behind on migrations or unreadable | Recorded as `schema_error` or `connection_error`; last good value kept with its old `asOf`; status shows the failure; never zeroed. |
@@ -265,7 +266,7 @@ The preparation document's envelope (section 7.3) is the base. S6 adds, per tena
 
 Every candidate school (non-deleted, status `active` or `suspended`, as in section 3.4) is placed in **exactly one** bucket, evaluated in this order for the *current* `definitionVersion`:
 
-1. **`notProvisionedSchools`**: no provisioned tenant schema (`schemaName` or `schemaProvisionedAt` unset), as in the existing population contract. Never read.
+1. **`notProvisionedSchools`**: an `active` or `suspended` candidate with no provisioned tenant schema (`schemaName` or `schemaProvisionedAt` unset), as in the existing population contract. Never read. `pending` schools are not candidates and are never in this bucket.
 2. **`readSchools`**: a successful stored value exists whose age is at most the hard-stale age. This **includes** a value that is older than the stale age, and it includes a *retained last-good value* whose latest refresh attempt failed (the value is still within the hard-stale age, so it stays usable).
 3. **`unreadableSchools`**: not in bucket 1 or 2, and the school's latest recorded attempt failed (no usable value remains: none ever stored for this version, or the last-good value is older than the hard-stale age). Each is counted once in `unreadableByReason` by the latest failure reason.
 4. **`missingSchools`**: everything else: no stored value for this version and no failed attempt recorded (never attempted, newly added, or version just bumped), or an over-age value with no recorded failure.
@@ -306,7 +307,7 @@ Worked examples for 120 candidate schools (every row satisfies the partition equ
 | 3 | 3 schools never read yet, rest fresh | 117 | 0 | 3 | 0 | 0 | false | `incomplete` | `null` | aggregate over 117 |
 | 4 | 2 schools failing with no value ever stored, 5 more whose last-good value is past the hard-stale age and whose latest attempt failed, rest fresh (each of the 7 counted once, by latest reason) | 113 | 0 | 0 | 7 | 0 | false | `incomplete` | `null` | aggregate over 113 |
 | 5 | A school failed last pass but keeps a last-good value within the hard-stale age (so it is usable), all else fresh | 120 | 0 | 0 | 0 | 0 | true | `fresh` | number | not required |
-| 6 | 4 schools not provisioned (D6: candidates), rest fresh | 116 | 0 | 0 | 0 | 4 | false | `incomplete` | `null` | aggregate over 116 |
+| 6 | 4 active/suspended candidates with no provisioned schema, rest fresh (any `pending` schools are outside the 120) | 116 | 0 | 0 | 0 | 4 | false | `incomplete` | `null` | aggregate over 116 |
 | 7 | Stale and incomplete together: 10 stale values, 2 missing | 118 | 10 | 2 | 0 | 0 | false | `incomplete` | `null` | aggregate over 118 (the stale diagnostic stays visible in `coverage.staleSchools`) |
 | 8 | First build, nothing stored | 0 | 0 | 116 | 0 | 4 | false | `incomplete` | `null` | `0` |
 | 9 | Every provisioned candidate failing, none usable | 0 | 0 | 0 | 116 | 4 | false | HTTP 503 `TENANT_AGGREGATION_UNAVAILABLE` with `Retry-After` (prep doc 7.3) | n/a | n/a |
@@ -403,7 +404,7 @@ Disposable synthetic data only, through the existing disposable-database guard (
 
 ### 11.2 Synthetic profiles
 
-Reuse the PR #188 profiles (medium and wide schemas at 30 and 120 schools). Add: tenant tables covering every table each T-metric reads (so a reader error on a missing table shows up), a school with a schema behind on migrations, an unprovisioned school, a suspended school, a deactivated school, a soft-deleted school.
+Reuse the PR #188 profiles (medium and wide schemas at 30 and 120 schools). Add: tenant tables covering every table each T-metric reads (so a reader error on a missing table shows up), a school with a schema behind on migrations, a pending school (must appear in no bucket), an active school without a provisioned schema, a suspended school, a deactivated school, a soft-deleted school.
 
 ### 11.3 Correctness tests
 
@@ -421,7 +422,7 @@ Reuse the PR #188 profiles (medium and wide schemas at 30 and 120 schools). Add:
 | Worker interruption | Kill the worker mid-run: lease expires, next run completes, no zeroed or mixed-version value is served as complete |
 | Definition version bump | Old and new versions never mix in one total |
 | Privacy suppression | Cohorts under 5 schools are suppressed; no response contains a school id, schema name or per-school value (response-body scan, as in the existing audit-event test style) |
-| Lifecycle | New, suspended, deactivated, deleted and unprovisioned schools follow section 6.4 |
+| Lifecycle | New, pending, suspended, deactivated, deleted and unprovisioned active/suspended schools follow section 6.4; a pending school changes no coverage count |
 | Audit | Exactly one `platform.analytics.read` event per served request (note the known flake in `platform-metrics.http.test.ts`, section 14) |
 
 ### 11.4 Load tests
@@ -453,7 +454,7 @@ Design approved -> schema slice reviewed -> refresh job behind a disabled flag -
 | D-S6-09 | **Executor** | BullMQ job plus the existing tenant reader (this design's assumption), or integrate the `refactor/modules` sweep framework (D9 baseline change) |
 | D-S6-10 | **A3** | Skip, test in a harness-only prototype, or scope separately as a component of the reader |
 | D-S6-11 | **Representativeness (G3)** | Which environment counts as representative for the load gates |
-| D-S6-12 | **Population** | Confirm D6 (active and suspended candidates; unprovisioned make `complete` false) for the read model |
+| D-S6-12 | **Population** | Confirm D6 (active and suspended candidates only; pending excluded; unprovisioned active/suspended candidates make `complete` false) for the read model |
 | D-S6-13 | **Manual refresh** | Whether platform staff may trigger a run, and under which permission |
 
 ---
