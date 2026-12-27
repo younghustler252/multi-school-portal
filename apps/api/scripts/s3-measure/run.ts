@@ -18,12 +18,14 @@ import { env } from "../../src/config/env";
 import { HarnessConfigError, MAX_IN_FLIGHT_JOBS, configHash, evaluateAbort, evaluateGate, expandPlan, validateConfig, type Step } from "./config";
 import { summarizeRuns } from "./summary";
 import { postgresIdentity, redisIdentity, storageIdentity } from "./target";
-import { RUN_ENV, reapProcesses, staleHarnessProcesses } from "./procs";
+import { RUN_ENV, reapProcesses, staleHarnessScan } from "./procs";
 import { parityLimitations } from "./limitations";
 import { captureRedisMeta } from "./redis-meta";
-import { compareEvidence, evidenceHash, validateOperatorEvidence } from "./operator-evidence";
+import { compareEvidence, evictionBlock, evidenceHash, validateOperatorEvidence } from "./operator-evidence";
 import { collectBrowserInfo } from "./browser-info";
 import type { JobResult, KillCaseRecord, PhaseTimings, RunMetrics, RunRecord, TargetSpec } from "./types";
+
+class RunRefused extends Error {}
 
 const argv = process.argv.slice(2);
 const flag = (n: string) => argv.includes(n);
@@ -66,7 +68,9 @@ async function main(): Promise<number> {
 		if (process.platform !== "linux") pre.push("this run needs Linux (/proc) to verify that no browser process is left behind");
 		const ev = loadEvidence(opt("--operator-evidence"), config.targetLabel);
 		if (!ev.evidence) pre.push(...(ev.problems.length ? ev.problems.map(p => `operator evidence: ${p}`) : ["--operator-evidence <file> is required"]));
-		const stale = process.platform === "linux" ? staleHarnessProcesses() : [];
+		const scan = process.platform === "linux" ? staleHarnessScan() : null;
+		const stale = scan?.processes ?? [];
+		if (scan && !scan.coverage.complete) pre.push(`the process scan is incomplete, so it cannot be shown that no harness process is left over: ${scan.coverage.gaps.slice(0, 5).map(g => `${g.pid ?? "/proc"} ${g.reason}`).join("; ")}`);
 		if (stale.length) pre.push(`stale harness processes from an earlier run are still alive (${stale.map(s => `${s.pid} run ${s.runId} ${s.cmd}`).join("; ")}); stop them and start again`);
 		if (pre.length) { console.error(`Pre-run checks refused; nothing was run:\n- ${pre.join("\n- ")}`); return 2; }
 	}
@@ -158,6 +162,11 @@ async function main(): Promise<number> {
 	const environment = async () => {
 		const read = (p: string) => { try { return readFileSync(p, "utf8").trim(); } catch { return null; } };
 		const redis = await captureRedisMeta(redisConnection.duplicate());
+		const unsafe = evictionBlock(redis);
+		if (unsafe) {
+			writeFileSync(path.join(out, "refused.json"), JSON.stringify({ refusedAt: new Date().toISOString(), reason: unsafe, redis, discrepancies: compareEvidence(evidence.evidence!, redis), limitations }, null, 2));
+			throw new RunRefused(unsafe);
+		}
 		measurer ??= await WorkerChild.start(workerArgs, onSample);
 		const browser = await measurer.info();
 		const discrepancies = compareEvidence(evidence.evidence!, redis);
@@ -224,7 +233,7 @@ async function main(): Promise<number> {
 			jobOptions: harnessJobOptions(), targetId: t.id, index, spawnWorker: () => WorkerChild.start(workerArgs),
 			isCacheReadable: async () => isUsablePdf(await store.get(k.path).catch(() => null)),
 			activeTimeoutMs: 60_000, settleMs: 500,
-			reap: async () => { const x = await reapProcesses({ runId }); return { found: x.found, remaining: x.remaining.map(p => p.pid) }; },
+			reap: async () => { const x = await reapProcesses({ runId }); return { found: x.found, remaining: x.remaining.map(p => p.pid), scanIncomplete: !x.coverage.complete }; },
 			recoveryBudgetMs: classPdfSettings.stalledIntervalMs * (classPdfSettings.maxStalledCount + 2) + classPdfSettings.lockDurationMs + 5 * 60_000,
 		});
 		await queue.obliterate({ force: true });
@@ -233,7 +242,7 @@ async function main(): Promise<number> {
 	};
 
 	let exitCode = 0;
-	let leftovers: Awaited<ReturnType<typeof reapProcesses>> = { found: [], remaining: [] };
+	let leftovers: Awaited<ReturnType<typeof reapProcesses>> = { found: [], remaining: [], coverage: { complete: true, gaps: [], skippedForeignUid: 0, vanished: 0 }, clean: true };
 	const records: RunRecord[] = [];
 	const kills: KillCaseRecord[] = [];
 	try {
@@ -257,7 +266,7 @@ async function main(): Promise<number> {
 		}
 		if (kills.some(k => !k.ok)) exitCode = 4;
 		if (aborted) exitCode = 3;
-	} catch (e) { console.error(`harness error: ${(e as Error).message}`); exitCode = 1; }
+	} catch (e) { console.error(e instanceof RunRefused ? `Run refused; no queue job or worker was started: ${e.message}` : `harness error: ${(e as Error).message}`); exitCode = e instanceof RunRefused ? 2 : 1; }
 	finally {
 		poller.stop();
 		await measurer?.stop().catch(() => undefined);
@@ -267,11 +276,11 @@ async function main(): Promise<number> {
 		try { const k = new Set(written); if (k.size) await container.resolve<any>("pdfCacheStore").deleteMany([...k]); } catch { /* best effort */ }
 		await browserService.shutdown().catch(() => undefined);
 		await pool.end().catch(() => undefined);
-		writeFileSync(path.join(out, "summary.json"), JSON.stringify({ aborted, runs: records.length, killCases: { run: kills.length, failed: kills.filter(k => !k.ok).length, orphansFound: kills.reduce((n, k) => n + k.orphansFoundAfterKill, 0), orphansRemaining: kills.reduce((n, k) => n + k.orphansRemaining, 0) }, endOfRunProcesses: { reaped: leftovers.found.length, remaining: leftovers.remaining.length }, limitations, metadata: meta, ...summarizeRuns(records) }, null, 2));
+		writeFileSync(path.join(out, "summary.json"), JSON.stringify({ aborted, runs: records.length, killCases: { run: kills.length, failed: kills.filter(k => !k.ok).length, orphansFound: kills.reduce((n, k) => n + k.orphansFoundAfterKill, 0), orphansRemaining: kills.reduce((n, k) => n + k.orphansRemaining, 0) }, endOfRunProcesses: { reaped: leftovers.found.length, remaining: leftovers.remaining.map(p => ({ pid: p.pid, status: p.status, runId: p.runId })), scanComplete: leftovers.coverage.complete, scanGaps: leftovers.coverage.gaps.slice(0, 20), clean: leftovers.clean }, limitations, metadata: meta, ...summarizeRuns(records) }, null, 2));
 		await disposeContainer().catch(() => undefined);
 	}
 	if (leftovers.found.length) console.error(`${leftovers.found.length} process(es) of this run were still alive at the end and were killed; ${leftovers.remaining.length} remain`);
-	if (leftovers.remaining.length) exitCode = 5;
+	if (!leftovers.clean) { console.error(`cleanup is not clean: ${leftovers.remaining.length} unresolved process(es)${leftovers.coverage.complete ? "" : ", and the process scan was incomplete"}`); exitCode = 5; }
 	console.log(`done. output: ${out}${aborted ? ` (ABORTED: ${aborted})` : ""}`);
 	return exitCode;
 }

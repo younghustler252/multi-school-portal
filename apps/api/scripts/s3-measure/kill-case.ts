@@ -24,7 +24,7 @@ export interface KillCaseOptions {
 	/** How long the victim is left working before the kill. */
 	settleMs: number;
 	/** Kills and verifies the end of every process of the run that the worker left behind (Chromium, crashpad). Called right after the kill, before any replacement starts. */
-	reap: () => Promise<{ found: number[]; remaining: number[] }>;
+	reap: () => Promise<{ found: number[]; remaining: number[]; /** True when the scan could not see every process it needed to: cleanup cannot be shown to be complete. */ scanIncomplete?: boolean }>;
 }
 
 export async function runKillCase(o: KillCaseOptions): Promise<KillCaseRecord> {
@@ -58,6 +58,7 @@ export async function runKillCase(o: KillCaseOptions): Promise<KillCaseRecord> {
 			const reaped = await o.reap();
 			orphansFound = reaped.found.length; orphansRemaining = reaped.remaining.length;
 			note(`orphans after the kill: ${orphansFound} found, ${orphansRemaining} remaining`);
+			if (reaped.scanIncomplete) problems.push("the process scan after the kill was incomplete, so it cannot be shown that no browser process of this run is left");
 			if (orphansRemaining) problems.push(`${orphansRemaining} browser/worker process(es) of this run are still alive after the reap; the run is not isolated`);
 		}
 		if (!problems.length) {

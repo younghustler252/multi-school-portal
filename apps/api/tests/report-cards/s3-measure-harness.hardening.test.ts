@@ -5,13 +5,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { RUN_ENV, listHarnessProcesses, parseStat, reapProcesses, runIdOf, staleHarnessProcesses } from "../../scripts/s3-measure/procs";
+import { RUN_ENV, listHarnessProcesses, parseStat, reapProcesses, runIdOf, scanHarnessProcesses, staleHarnessProcesses, staleHarnessScan } from "../../scripts/s3-measure/procs";
 import { captureRedisMeta, isKnown } from "../../scripts/s3-measure/redis-meta";
-import { compareEvidence, evidenceHash, validateOperatorEvidence } from "../../scripts/s3-measure/operator-evidence";
+import { compareEvidence, evictionBlock, evidenceHash, validateOperatorEvidence } from "../../scripts/s3-measure/operator-evidence";
 import { collectBrowserInfo, puppeteerPackageVersion } from "../../scripts/s3-measure/browser-info";
 import { parityLimitations } from "../../scripts/s3-measure/limitations";
 import { checkExpectations, parseArgs } from "../../scripts/s3-measure/verify-env";
@@ -71,7 +71,7 @@ describe("process parsing (fake /proc)", () => {
 			assert.deepEqual(listHarnessProcesses({ procRoot: root, excludePids: [900001] }).map(p => p.pid), [900002]);
 		} finally { rmSync(root, { recursive: true, force: true }); }
 	});
-	it("kills only while the start time is unchanged (a recycled pid is never signalled)", async () => {
+	it("a reused pid is never signalled again and stays visible as unresolved (not clean)", async () => {
 		const root = fakeProc([{ pid: 900010, run: "r", start: "100" }]);
 		const killed: number[] = [];
 		try {
@@ -81,8 +81,25 @@ describe("process parsing (fake /proc)", () => {
 				kill: pid => killed.push(pid),
 				sleep: async () => { if (++round === 1) writeFileSync(path.join(root, "900010", "stat"), "900010 (x) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 555 1 1"); },
 			});
-			assert.deepEqual(killed, [900010], "signalled once, then the pid looked recycled and was left alone");
+			assert.deepEqual(killed, [900010], "signalled once with the verified identity, never after the start time changed");
 			assert.deepEqual(result.found, [900010]);
+			assert.equal(result.remaining.length, 1);
+			assert.deepEqual([result.remaining[0].pid, result.remaining[0].status, result.remaining[0].startTicks, result.remaining[0].firstSeenStartTicks], [900010, "pid-reused", "555", "100"]);
+			assert.equal(result.clean, false);
+		} finally { rmSync(root, { recursive: true, force: true }); }
+	});
+	it("a marker process whose start time cannot be read is unverified: not signalled, not clean", async () => {
+		const root = fakeProc([{ pid: 900011, run: "r", start: "100" }]);
+		rmSync(path.join(root, "900011", "stat")); mkdirSync(path.join(root, "900011", "stat"));
+		const killed: number[] = [];
+		try {
+			const scan = scanHarnessProcesses({ procRoot: root, runId: "r" });
+			assert.equal(scan.processes[0].startTicks, null);
+			assert.equal(scan.coverage.complete, false);
+			const result = await reapProcesses({ runId: "r", procRoot: root, deadlineMs: 100, intervalMs: 1, kill: pid => killed.push(pid) });
+			assert.deepEqual(killed, []);
+			assert.equal(result.remaining[0].status, "identity-unverified");
+			assert.equal(result.clean, false);
 		} finally { rmSync(root, { recursive: true, force: true }); }
 	});
 	it("is bounded: a process that never dies is reported as remaining after the deadline", async () => {
@@ -96,7 +113,59 @@ describe("process parsing (fake /proc)", () => {
 	});
 	it("reports nothing found for an empty run", async () => {
 		const root = fakeProc([]);
-		try { assert.deepEqual(await reapProcesses({ runId: "none", procRoot: root, deadlineMs: 50 }), { found: [], remaining: [] }); } finally { rmSync(root, { recursive: true, force: true }); }
+		try { const r = await reapProcesses({ runId: "none", procRoot: root, deadlineMs: 50 }); assert.deepEqual([r.found, r.remaining, r.clean, r.coverage.complete], [[], [], true, true]); } finally { rmSync(root, { recursive: true, force: true }); }
+	});
+});
+
+describe("the /proc scan reports its coverage and fails closed", () => {
+	const root = () => mkdtempSync(path.join(os.tmpdir(), "s3h-cov-"));
+	const addProc = (r: string, pid: number, environ: "ok" | "unreadable" | "absent", run = "a") => {
+		const d = path.join(r, String(pid)); mkdirSync(d);
+		if (environ === "ok") writeFileSync(path.join(d, "environ"), `X=1\0${RUN_ENV}=${run}\0`);
+		if (environ === "unreadable") mkdirSync(path.join(d, "environ"));
+		writeFileSync(path.join(d, "stat"), `${pid} (c) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 77 1 1`);
+	};
+	it("an unlistable proc root is an incomplete scan, not an empty one", async () => {
+		const missing = path.join(os.tmpdir(), "s3h-no-such-proc");
+		const scan = scanHarnessProcesses({ procRoot: missing });
+		assert.deepEqual([scan.processes.length, scan.coverage.complete, scan.coverage.gaps[0].pid], [0, false, null]);
+		assert.equal(staleHarnessScan(missing).coverage.complete, false, "the stale-process preflight cannot report a clean state");
+		const result = await reapProcesses({ runId: "a", procRoot: missing, deadlineMs: 50 });
+		assert.deepEqual([result.remaining.length, result.clean, result.coverage.complete], [0, false, false], "nothing found, yet not clean");
+	});
+	it("a process that cannot be read for a reason other than exiting is a gap", () => {
+		const r = root();
+		try {
+			addProc(r, 900101, "unreadable");
+			const scan = scanHarnessProcesses({ procRoot: r, runId: "a", ownUid: statSync(r).uid });
+			assert.equal(scan.coverage.complete, false);
+			assert.equal(scan.coverage.gaps[0].pid, 900101);
+			assert.match(scan.coverage.gaps[0].reason, /environ/);
+		} finally { rmSync(r, { recursive: true, force: true }); }
+	});
+	it("a process that exited mid-scan (ENOENT) is an ordinary race and keeps the scan complete", () => {
+		const r = root();
+		try {
+			addProc(r, 900102, "absent"); addProc(r, 900103, "ok");
+			const scan = scanHarnessProcesses({ procRoot: r, runId: "a" });
+			assert.deepEqual([scan.coverage.complete, scan.coverage.vanished, scan.processes.map(p => p.pid)], [true, 1, [900103]]);
+		} finally { rmSync(r, { recursive: true, force: true }); }
+	});
+	it("an unreadable process owned by another user cannot be ours and does not make the scan incomplete, but is counted", () => {
+		const r = root();
+		try {
+			addProc(r, 900104, "unreadable");
+			const scan = scanHarnessProcesses({ procRoot: r, ownUid: statSync(r).uid + 1 });
+			assert.deepEqual([scan.coverage.complete, scan.coverage.skippedForeignUid, scan.coverage.gaps.length], [true, 1, 0]);
+		} finally { rmSync(r, { recursive: true, force: true }); }
+	});
+	it("an incomplete final scan makes the cleanup not clean even when no process was found", async () => {
+		const r = root();
+		try {
+			addProc(r, 900105, "unreadable");
+			const result = await reapProcesses({ runId: "a", procRoot: r, ownUid: statSync(r).uid, deadlineMs: 50 });
+			assert.deepEqual([result.remaining.length, result.coverage.complete, result.clean], [0, false, false]);
+		} finally { rmSync(r, { recursive: true, force: true }); }
 	});
 });
 
@@ -131,7 +200,7 @@ describe("worker kill leaves a detached child alive, and the reap removes it (re
 			const staleIds = staleHarnessProcesses().map(p => p.runId);
 			assert.ok(staleIds.includes(a), "a new run would refuse to start while run A's processes exist");
 			const resultB = await reapProcesses({ runId: b, deadlineMs: 200 });
-			assert.deepEqual(resultB, { found: [], remaining: [] });
+			assert.deepEqual([resultB.found, resultB.remaining], [[], []]);
 			assert.equal(alive(ga), true, "run B's cleanup left run A alone");
 		} finally { await reapProcesses({ runId: a }).catch(() => undefined); }
 	});
@@ -190,6 +259,34 @@ describe("Redis metadata is tri-state and never turns 'unreadable' into 0", () =
 	it("a non-numeric maxmemory is unavailable, not 0", async () => {
 		const m = await captureRedisMeta({ info: info({ server: "redis_version:7.0.0\r\n", memory: "maxmemory:abc\r\n" }), config: async () => [] });
 		assert.equal(m.maxmemoryBytes.status, "unavailable");
+	});
+});
+
+describe("a confirmed eviction policy other than noeviction blocks the run", () => {
+	const meta = (memory: string) => captureRedisMeta({ info: async s => (s === "server" ? "redis_version:7.2.4\r\n" : memory), config: async () => [] });
+	it("passes only for a read noeviction", async () => {
+		assert.equal(evictionBlock(await meta("maxmemory:0\r\nmaxmemory_policy:noeviction\r\n")), null);
+	});
+	it("blocks every other confirmed policy and names the value", async () => {
+		for (const p of ["allkeys-lru", "volatile-lru", "allkeys-lfu", "volatile-ttl", "allkeys-random"]) assert.match(evictionBlock(await meta(`maxmemory_policy:${p}\r\n`))!, new RegExp(`"${p}".*noeviction`));
+	});
+	it("does not treat an unreadable policy as confirmed-unsafe or as safe: it stays tri-state", async () => {
+		const denied = await captureRedisMeta({ info: async () => { throw new Error("NOPERM"); }, config: async () => { throw new Error("NOPERM"); } });
+		assert.equal(denied.maxmemoryPolicy.status, "permission_denied");
+		assert.equal(evictionBlock(denied), null);
+		const missing = await meta("used_memory:1\r\n");
+		assert.equal(missing.maxmemoryPolicy.status, "unavailable");
+		assert.equal(evictionBlock(missing), null);
+	});
+	it("run.ts checks it before any worker is started, refuses with exit 2 and preserves the discrepancy in refused.json", () => {
+		const run = readFileSync(path.join(scripts, "run.ts"), "utf8");
+		const gate = run.indexOf("evictionBlock(redis)");
+		assert.ok(gate > 0 && gate < run.indexOf("measurer ??= await WorkerChild.start(workerArgs, onSample);\n\t\tconst browser"), "the gate precedes the worker start");
+		assert.match(run, /refused\.json[\s\S]*discrepancies: compareEvidence/);
+		assert.match(run, /exitCode = e instanceof RunRefused \? 2 : 1/);
+		assert.match(run, /scanIncomplete: !x\.coverage\.complete/);
+		assert.match(run, /!leftovers\.clean[\s\S]*exitCode = 5/);
+		assert.match(run, /scan && !scan\.coverage\.complete/);
 	});
 });
 
@@ -278,7 +375,7 @@ describe("parity limitations are stated in every artifact", () => {
 		const run = readFileSync(path.join(scripts, "run.ts"), "utf8");
 		assert.match(run, /limitations,?\s*};?/);
 		assert.match(run, /summary\.json[\s\S]*limitations|limitations[\s\S]*summary\.json/);
-		for (const re of [/--operator-evidence/, /process\.platform !== "linux"/, /staleHarnessProcesses/, /process\.exit\(5\)|exit code 5|exitCode = 5/]) assert.match(run, re);
+		for (const re of [/--operator-evidence/, /process\.platform !== "linux"/, /staleHarnessScan/, /process\.exit\(5\)|exit code 5|exitCode = 5/]) assert.match(run, re);
 	});
 });
 

@@ -76,6 +76,22 @@ describe("harness worker on an isolated queue (real Redis)", () => {
 		assert.ok(events.some(e => /^orphans after the kill: \d+ found, 0 remaining$/.test(e)));
 	});
 
+	it("fails the case when the process scan after the kill was incomplete", async (t) => {
+		if (!ok) return t.skip(why);
+		const name = isolatedQueueName(randomBytes(4).toString("hex"));
+		const q = createHarnessQueue(name, conn);
+		try {
+			const rec = await runKillCase({
+				queue: q, jobId: "k3", data, jobOptions: harnessJobOptions(), targetId: "t", index: 0,
+				spawnWorker: () => WorkerChild.start([fixture, name, "3000"]),
+				isCacheReadable: async () => false, activeTimeoutMs: 20_000, settleMs: 200, recoveryBudgetMs: 30_000,
+				reap: async () => ({ found: [], remaining: [], scanIncomplete: true }),
+			});
+			assert.equal(rec.ok, false);
+			assert.match(rec.problems.join(" "), /scan after the kill was incomplete/);
+		} finally { await q.obliterate({ force: true }).catch(() => undefined); await q.close(); }
+	});
+
 	it("fails the case when a process of the run survives the cleanup", async (t) => {
 		if (!ok) return t.skip(why);
 		const name = isolatedQueueName(randomBytes(4).toString("hex"));

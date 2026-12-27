@@ -54,3 +54,10 @@ export function compareEvidence(ev: OperatorEvidence, meta: RedisMeta): string[]
 	if (meta.maxmemoryPolicy.status === "ok" && meta.maxmemoryPolicy.value !== "noeviction") d.push(`maxmemory-policy is ${meta.maxmemoryPolicy.value}; BullMQ requires noeviction`);
 	return d;
 }
+
+/** A reason to refuse the run, only when the LIVE policy was read and is not noeviction. An unreadable policy is not a safe value and not a confirmed unsafe one: it stays tri-state and the operator evidence remains required. */
+export function evictionBlock(meta: Pick<RedisMeta, "maxmemoryPolicy">): string | null {
+	const p = meta.maxmemoryPolicy;
+	if (p.status !== "ok") return null;
+	return p.value.trim().toLowerCase() === "noeviction" ? null : `Redis maxmemory-policy is "${p.value}" (read from ${p.source}); BullMQ requires "noeviction", so no queue or worker is started`;
+}
