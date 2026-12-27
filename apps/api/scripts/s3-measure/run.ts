@@ -16,6 +16,8 @@ import os from "node:os";
 import path from "node:path";
 import { env } from "../../src/config/env";
 import { HarnessConfigError, MAX_IN_FLIGHT_JOBS, configHash, evaluateAbort, evaluateGate, expandPlan, validateConfig, type Step } from "./config";
+import { LIMITATIONS, operatorSupplied, readBrowserMetadata, readRedisMetadata } from "./metadata";
+import { browserProcesses, listProcesses } from "./process-tree";
 import { summarizeRuns } from "./summary";
 import { postgresIdentity, redisIdentity, storageIdentity } from "./target";
 import type { JobResult, KillCaseRecord, PhaseTimings, RunMetrics, RunRecord, TargetSpec } from "./types";
@@ -50,6 +52,13 @@ async function main(): Promise<number> {
 		return 0;
 	}
 	if (gate.length) { console.error(`Gate refused; nothing was run:\n- ${gate.join("\n- ")}`); return 2; }
+
+	if (role === "parent") {
+		// Kill cleanup and run isolation can only be checked on Linux, in a container that runs nothing else.
+		if (listProcesses() === null) { console.error("refused: /proc is not readable, so leftover browser processes could not be detected"); return 2; }
+		const stray = browserProcesses();
+		if (stray.length) { console.error(`refused: browser processes are already running (pids ${stray.join(", ")}); use a fresh measurement container`); return 2; }
+	}
 
 	const { createHarnessQueue, harnessJobOptions, isolatedQueueName } = await import("./worker");
 	const { WorkerChild, serveWorker } = await import("./child");
@@ -130,10 +139,11 @@ async function main(): Promise<number> {
 
 	const environment = async () => {
 		const read = (p: string) => { try { return readFileSync(p, "utf8").trim(); } catch { return null; } };
-		const redisCfg: Record<string, unknown> = {};
-		try { const c = await redisConnection.duplicate().config("GET", "maxmemory-policy"); redisCfg.maxmemoryPolicy = c[1]; } catch { redisCfg.maxmemoryPolicy = "unreadable"; }
-		try { const info = await redisConnection.info("server"); redisCfg.version = /redis_version:(\S+)/.exec(info)?.[1]; } catch { redisCfg.version = "unreadable"; }
-		return { runId, queueName, targetLabel: config.targetLabel, configHash: configHash(config), startedAt: new Date(started).toISOString(), node: process.version, platform: process.platform, cpus: os.cpus().length, cpuModel: os.cpus()[0]?.model, totalMemMb: Math.round(os.totalmem() / 1048576), cgroup: { memoryMax: read("/sys/fs/cgroup/memory.max"), cpuMax: read("/sys/fs/cgroup/cpu.max") }, redis: redisCfg, class_pdf_settings: classPdfSettings, git: process.env.GIT_SHA ?? null };
+		const probe = redisConnection.duplicate();
+		const redis = await readRedisMetadata(probe as never).finally(() => probe.disconnect());
+		// Fails the run if the browser cannot be identified: figures that cannot be tied to a build are not usable.
+		const browser = await readBrowserMetadata(() => browserService.getBrowser(), () => browserService.shutdown());
+		return { runId, queueName, targetLabel: config.targetLabel, configHash: configHash(config), startedAt: new Date(started).toISOString(), node: process.version, browser, platform: process.platform, cpus: os.cpus().length, cpuModel: os.cpus()[0]?.model, totalMemMb: Math.round(os.totalmem() / 1048576), cgroup: { memoryMax: read("/sys/fs/cgroup/memory.max"), cpuMax: read("/sys/fs/cgroup/cpu.max") }, redis, operatorSupplied: operatorSupplied(config.operatorEvidence), limitations: LIMITATIONS, nodeEnv: TRUSTED_ENV.nodeEnv, class_pdf_settings: classPdfSettings, git: process.env.GIT_SHA ?? null };
 	};
 
 	const clearCache = async (t: TargetSpec) => {
@@ -177,14 +187,20 @@ async function main(): Promise<number> {
 			const metrics = await finish();
 			rec = { ...base, ok: false, error: (e as Error).message, cacheReadableAtMs: null, e2eMs: null, queueWaitMs: null, jobMs: null, phases: null, metrics };
 		}
-		if (measurer.exited) measurer = null;
+		if (measurer.exited) { await leftNothing(measurer); measurer = null; }
 		failuresInARow = rec.ok ? 0 : failuresInARow + 1;
 		appendFileSync(runsFile, `${JSON.stringify(rec)}\n`);
 		return rec;
 	};
 
+	/** A survivor would hold memory during later samples, so the run stops. */
+	const leftNothing = async (w: import("./child").WorkerChild) => {
+		const r = await w.reap();
+		if (r.survivors.length && !aborted) { aborted = `processes survived a harness worker: ${r.survivors.join(", ")}`; console.error(`ABORT: ${aborted}`); }
+	};
+
 	const killCase = async (t: TargetSpec, index: number): Promise<KillCaseRecord> => {
-		await measurer?.stop(); // only the victim, then its replacement, may consume the queue
+		if (measurer) { await measurer.stop(); await leftNothing(measurer); } // only the victim, then its replacement, may consume the queue
 		measurer = null;
 		const k = await clearCache(t);
 		await queue.obliterate({ force: true });
@@ -197,6 +213,8 @@ async function main(): Promise<number> {
 			recoveryBudgetMs: classPdfSettings.stalledIntervalMs * (classPdfSettings.maxStalledCount + 2) + classPdfSettings.lockDurationMs + 5 * 60_000,
 		});
 		await queue.obliterate({ force: true });
+		const stray = browserProcesses(); // nothing may run between workers
+		if (stray.length) { rec.ok = false; rec.problems.push(`browser processes remain after the case: ${stray.join(", ")}`); if (!aborted) aborted = "the container is no longer clean after a kill case"; }
 		appendFileSync(runsFile, `${JSON.stringify(rec)}\n`);
 		return rec;
 	};
@@ -221,20 +239,22 @@ async function main(): Promise<number> {
 				lastCold = cold ? step.target.id : lastCold;
 				records.push(await measureOne(step.type, step.target, step.index, cold));
 			}
-			writeFileSync(path.join(out, "summary.json"), JSON.stringify({ aborted, ...summarizeRuns(records) }, null, 2));
+			writeFileSync(path.join(out, "summary.json"), JSON.stringify({ aborted, limitations: LIMITATIONS, ...summarizeRuns(records) }, null, 2));
 		}
 		if (kills.some(k => !k.ok)) exitCode = 4;
 		if (aborted) exitCode = 3;
 	} catch (e) { console.error(`harness error: ${(e as Error).message}`); exitCode = 1; }
 	finally {
 		poller.stop();
-		await measurer?.stop().catch(() => undefined);
+		const last = await measurer?.stop().catch(() => null);
 		await queue.obliterate({ force: true }).catch(() => undefined);
 		await queue.close().catch(() => undefined);
 		try { const k = new Set(written); if (k.size) await container.resolve<any>("pdfCacheStore").deleteMany([...k]); } catch { /* best effort */ }
 		await browserService.shutdown().catch(() => undefined);
 		await pool.end().catch(() => undefined);
-		writeFileSync(path.join(out, "summary.json"), JSON.stringify({ aborted, runs: records.length, killCases: { run: kills.length, failed: kills.filter(k => !k.ok).length }, ...summarizeRuns(records) }, null, 2));
+		const stray = browserProcesses();
+		if (stray.length || last?.survivors.length) { console.error(`cleanup failed: browser processes remain (${[...stray, ...(last?.survivors ?? [])].join(", ")}); remove the container`); exitCode = 5; }
+		writeFileSync(path.join(out, "summary.json"), JSON.stringify({ aborted, limitations: LIMITATIONS, runs: records.length, killCases: { run: kills.length, failed: kills.filter(k => !k.ok).length }, ...summarizeRuns(records) }, null, 2));
 		await disposeContainer().catch(() => undefined);
 	}
 	console.log(`done. output: ${out}${aborted ? ` (ABORTED: ${aborted})` : ""}`);

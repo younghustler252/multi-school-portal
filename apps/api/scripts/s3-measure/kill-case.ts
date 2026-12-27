@@ -29,6 +29,7 @@ export async function runKillCase(o: KillCaseOptions): Promise<KillCaseRecord> {
 	const problems: string[] = [];
 	const transitions: KillTransition[] = [];
 	const note = (event: string, pid: number | null = null) => transitions.push({ atMs: Date.now(), event, pid });
+	let cleanup: KillCaseRecord["cleanup"] = null;
 	let killedAtMs: number | null = null, replacement: WorkerChild | null = null, reclaimed = false, finalState = "not-run";
 	const victim = await o.spawnWorker();
 	let victimPid = victim.pid;
@@ -47,8 +48,10 @@ export async function runKillCase(o: KillCaseOptions): Promise<KillCaseRecord> {
 		}
 		if (!problems.length) {
 			killedAtMs = Date.now();
-			await victim.kill("SIGKILL");
+			cleanup = await victim.kill("SIGKILL");
 			note("killed", victim.pid);
+			note(`cleanup: ${cleanup.found} process(es) left by the victim, ${cleanup.survivors.length} still alive after ${cleanup.ms} ms`);
+			if (cleanup.survivors.length) problems.push(`processes survived the victim: ${cleanup.survivors.join(", ")}`);
 			const after = await job.getState();
 			note(`state after exit: ${after}`);
 			if (after !== "active") problems.push(`the job was "${after}" once the process had exited, so it finished before dying`);
@@ -80,7 +83,7 @@ export async function runKillCase(o: KillCaseOptions): Promise<KillCaseRecord> {
 		return {
 			kind: "kill", targetId: o.targetId, index: o.index, ok, problems, victimPid, replacementPid: replacement?.pid ?? null, transitions,
 			killedAtMs, recoveredAtMs, recoveryMs: recoveredAtMs && killedAtMs ? recoveredAtMs - killedAtMs : null,
-			finalState, attemptsMade: final?.attemptsMade ?? null, failedReason: final?.failedReason ?? null, cacheReadable,
+			cleanup, finalState, attemptsMade: final?.attemptsMade ?? null, failedReason: final?.failedReason ?? null, cacheReadable,
 		};
 	} finally {
 		await victim.kill("SIGKILL");

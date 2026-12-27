@@ -42,6 +42,8 @@ export interface HarnessConfig {
 	abort: AbortSpec;
 	limits?: { workerMemoryLimitMb?: number };
 	baseline?: Record<string, { p95Ms: number }>;
+	/** Operator-stated facts copied into environment.json. No secrets. */
+	operatorEvidence?: import("./metadata").OperatorEvidence;
 }
 
 export interface PhaseTimings {
@@ -124,4 +126,6 @@ export interface KillCaseRecord {
 	attemptsMade: number | null;
 	failedReason: string | null;
 	cacheReadable: boolean;
+	/** What the killed worker left behind (Chromium runs in its own process group and outlives it) and whether it was removed. */
+	cleanup: import("./process-tree").CleanupReport | null;
 }

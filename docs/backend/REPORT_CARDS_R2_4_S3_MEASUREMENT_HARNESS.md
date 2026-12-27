@@ -105,18 +105,59 @@ Bounded load and cleanup:
 | Staging database and storage credentials and an owner-named run window | execution authorization |
 | `REDIS_HOST`, `DATABASE_URL`, the storage URL and bucket, and the two trusted lists (section 5) set in the staging environment | the gate checks them |
 
+## 6a. Measurement image and preflight
+
+The harness is TypeScript run by `tsx` (a development dependency) and lives outside the production build. It runs only from its own image, `apps/api/s3-measure.Dockerfile`, which installs the lockfile **with** development dependencies on purpose. This is not the production image and must never be deployed. No production image or deployment file is changed.
+
+The image holds: Node (from `NODE_IMAGE`, default `node:22-bookworm-slim`), the repository at one commit, locked npm packages, the Chrome build that the installed Puppeteer expects, its system libraries, and the generated Prisma clients. Set `NODE_IMAGE` to the staging worker's base image, by digest if possible. Operating-system packages are not version-pinned, so keep the built image digest with the results.
+
+```bash
+docker build -f apps/api/s3-measure.Dockerfile --build-arg GIT_SHA="$(git rev-parse HEAD)" -t s3-measure .
+docker run --rm --init --network none s3-measure            # preflight; must print "ok": true
+```
+
+The preflight checks the Node major version against `.nvmrc`, that `/proc` is readable, that Chromium is the build Puppeteer expects, and that a killed worker leaves no browser behind. It prints the Node, Puppeteer and Chromium versions. CI builds the image and runs this.
+
+## 6b. Container rules, cleanup and abort
+
+- One fresh container per run, with `--init`, the staging worker's CPU and memory limits, and nothing else running in it. The harness refuses to start if a browser process already exists.
+- Puppeteer starts Chromium in its own process group, so killing a worker leaves it running. After every worker stop, kill or crash, the harness finds that worker's processes (parent chain, an inherited `S3H_PROC_TAG` variable, process groups), kills them and waits at most 5 seconds.
+- A survivor aborts the run; a browser still present at the end gives exit code 5. Remove the container; do not reuse it. Kill-case records carry `cleanup` (found, survivors, ms).
+- This covers the harness container only. It says nothing about orphan handling in the production worker.
+- Other exit codes: 1 harness error, 2 refused (nothing run), 3 aborted, 4 a kill case failed. If the controller itself is killed, remove the container.
+
+## 6c. What the artifacts say, and what they cannot
+
+`environment.json` records `node`, `browser` (Puppeteer version, expected Chrome build, actual browser version, executable path), `redis`, `operatorSupplied`, `limitations` and `git`. Each `redis` entry has `status` (`ok`, `permission-denied`, `unavailable`), `value` and `source`. `value` is `null` unless `status` is `ok`; `maxmemoryBytes` of `0` with `ok` means no limit.
+
+The harness reads persistence flags, role and replica count only as Redis reports them. It cannot establish the persistence guarantee, failover behaviour or instance capacity. State those in the run config (optional, no secrets):
+
+```json
+"operatorEvidence": { "redisPersistence": "...", "redisHighAvailability": "...", "instanceCapacity": "..." }
+```
+
+Anything omitted is written as `not supplied`.
+
+**Not production parity** (also written into `environment.json` and `summary.json`):
+- only the class-PDF worker runs; production shares one process with 12 other workers and the schedulers, so event-loop, CPU and memory figures are a lower bound;
+- `NODE_ENV` cannot be `production`, so the production database pool budget is not enforced.
+
 ## 7. How to run it (only after separate authorization)
 
-```
-cp apps/api/scripts/s3-measure/config.example.json /secure/location/s3-staging.json   # fill in staging values, remove "_example"
-export S3H_STAGING_ONLY=1 GIT_SHA=$(git rev-parse HEAD)                                # plus the staging REDIS_HOST, DATABASE_URL and storage env
-npm run s3:measure -w apps/api -- --config /secure/location/s3-staging.json            # dry run
-npm run s3:measure -w apps/api -- --config /secure/location/s3-staging.json --confirm-target <targetLabel> --execute
-npm run s3:derive -w apps/api -- <out>/summary.json inputs.json <out>/derive.json
+Needs: the preflight passed, the items in section 6, staging-scoped variables in a file outside the repository, the run config outside the repository, and a directory for results writable by the container user (`node`, uid 1000).
+
+```bash
+docker run --rm --init --cpus <staging> --memory <staging> --env-file <staging.env> \
+  -v <config-dir>:/config:ro -v <results-dir>:/app/apps/api/s3-measure-out s3-measure \
+  npm run s3:measure -- --config /config/s3-staging.json                                       # dry run
+# same command plus:  --confirm-target <targetLabel> --execute
+# then:               npm run s3:derive -- s3-measure-out/<runId>/summary.json <inputs.json> s3-measure-out/<runId>/derive.json
 ```
 
-Output goes to `s3-measure-out/<runId>/` (`runs.jsonl`, `summary.json`, `environment.json`), which is not committed.
+Expected artifacts in `<results-dir>/<runId>/`: `runs.jsonl`, `summary.json`, `environment.json` (and `derive.json`). They contain tenant identifiers: do not commit them, and restrict who can read them.
 
 ## 8. Validation of the harness itself (no staging)
 
 `s3-measure-harness.test.ts` (pure: gate and trusted lists, config bounds, plan, abort criteria, statistics, parsers, process-tree split, summaries, tail and max-card rules, queue isolation) and `s3-measure-harness.redis.test.ts` (real Redis and BullMQ with real child processes and a fake job body: isolated queue, measurement inside the worker process, a proven kill and reclaim, and a rejected case where the job finished first). What is **not** validated: any run against real staging infrastructure, sampling against a real Chromium, and cgroup readings, because executing the harness is not authorized.
+
+Hardening tests (`tests/report-cards/s3-measure-hardening.test.ts`): detached-child cleanup after kill, stop and crash; isolation between workers; the time limit; a real Chromium kill; refused and unavailable Redis values. CI also builds the measurement image and runs its preflight with no network.

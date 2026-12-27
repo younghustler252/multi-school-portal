@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { OPERATOR_EVIDENCE_KEYS } from "./metadata";
 import { SERVICES, parseTrustedPolicy, type TargetIdentity } from "./target";
 import type { AbortSpec, HarnessConfig, PlanSpec, TargetSpec } from "./types";
 
@@ -43,6 +44,15 @@ export function validateConfig(raw: unknown): { config: HarnessConfig; plan: Pla
 	}
 	if (!whole(plan.soakCards) || plan.soakCards > MAX_CARDS_PER_TARGET) problems.push("plan.soakCards must be a whole number within the matrix");
 	if (typeof plan.includeHeadroom !== "boolean") problems.push("plan.includeHeadroom must be true or false");
+
+	const evidence = c.operatorEvidence as Record<string, unknown> | undefined;
+	if (evidence !== undefined) {
+		if (!evidence || typeof evidence !== "object" || Array.isArray(evidence)) problems.push("operatorEvidence must be an object");
+		else for (const [k, v] of Object.entries(evidence)) {
+			if (!(OPERATOR_EVIDENCE_KEYS as readonly string[]).includes(k)) problems.push(`operatorEvidence.${k} is not a known field (${OPERATOR_EVIDENCE_KEYS.join(", ")})`);
+			else if (typeof v !== "string" || !v.trim() || v.length > 500) problems.push(`operatorEvidence.${k} must be text of 1-500 characters`);
+		}
+	}
 
 	const targets = Array.isArray(c.targets) ? c.targets : [];
 	if (!targets.length) problems.push("targets must list at least one class");

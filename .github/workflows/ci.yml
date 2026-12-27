@@ -94,3 +94,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm audit --omit=dev --audit-level=high
+
+  # The S3 measurement image (never deployed): it must build from the lockfile, and killing a worker inside it must leave no browser.
+  s3-measure-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/api/s3-measure.Dockerfile --build-arg GIT_SHA="$GITHUB_SHA" -t s3-measure .
+      - run: docker run --rm --init --network none s3-measure

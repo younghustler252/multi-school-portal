@@ -1,0 +1,8 @@
+**/node_modules
+**/.next
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/s3-measure-out
+.git
