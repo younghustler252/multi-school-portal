@@ -26,6 +26,13 @@ const isExemptRoute = (req: Request): boolean => {
     return PASSWORD_CHANGE_EXEMPT_SUFFIXES.some((suffix) => path.endsWith(suffix));
 };
 
+/** The user of a valid access token, or null. For rate limiting only: it grants nothing. */
+export const verifiedUserId = (req: Request): string | null => {
+    const token = extractToken(req);
+    if (!token) return null;
+    try { return tokens.verifyAccessToken(token).sub || null; } catch { return null; }
+};
+
 const extractToken = (req: Request): string | null => {
     const authHeader = req.headers.authorization;
     if (authHeader?.startsWith("Bearer ")) return authHeader.split(" ")[1];
