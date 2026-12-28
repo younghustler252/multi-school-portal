@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Issue | #154 |
-| Branch | `feature/report-cards-r2.4-discovery` (from `feature/report-cards` at `0f496e45346f0c8d71068ce51701969b776fe3ea`, the R2.3 Piece 6 merge) |
+| Branch | `docs/report-cards-s3-owner-decisions` (review branch from `feature/report-cards` at `55313033618a44cbafa08bae1d9a5e2f419a543e`); discovery source: `feature/report-cards-r2.4-discovery` |
 | Type | Discovery and documentation only. No application, schema, migration, queue, dependency or web change. |
 | Status | Discovery and D1–D9 product decisions approved by the owner on 2026-12-22. **Web-first / demand-driven PDF architecture approved by the owner on 2026-12-28** (Issue #154); D1, D5, D9 and acceptance A3 amended, scope boundary and implementation sequence revised (section 12). The former three owner decisions were resolved by the owner on 2026-12-28 (section 12.4). Implementation of W1 onward has not been authorized; S1 and S2 are already implemented and merged. |
 | Revision | Corrected three times after independent review (Issue #154 comments of 2026-12-22): initial queue/auth/archive/draft/evidence corrections, hash-security clarification, then full job-scope identity, legacy snapshot policy, fair scheduling and revision-backed class-PDF source requirements. Reconciled once more on 2026-12-28 for the owner-approved web-first architecture (documentation only; section 12). |
@@ -408,7 +408,7 @@ Tests named here are *proposed*; none exists yet. "DB" = real PostgreSQL via exi
 
 A commit cannot contain its own SHA, so the **exact commit SHAs, changed-file lists and branch/base comparison are posted in the Issue #154 completion comment**. This section records what was checked and with which commands.
 
-**Branch history at the time of the latest review:** the initial discovery and three correction commits are on this branch. The current branch head and exact comparison are recorded in the latest Issue #154 completion/review comment; the historical command output below describes the initial discovery commit only and must not be read as current branch evidence.
+**Source-branch history:** the initial discovery and three correction commits were made on `feature/report-cards-r2.4-discovery`. This accepted document was carried forward into the current documentation review branch `docs/report-cards-s3-owner-decisions`, based on `feature/report-cards` at `55313033618a44cbafa08bae1d9a5e2f419a543e`. The historical command output below describes the original discovery work only and must not be read as current PR evidence.
 
 Commands and results:
 
