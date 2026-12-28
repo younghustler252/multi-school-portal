@@ -13,9 +13,9 @@ Labels: **[Verified]** read in the repository at the base SHA or in committed ev
 
 | Gate | Outcome | What closes it |
 |---|---|---|
-| **G0-A** Privacy and access review | **BLOCKED** | Operator evidence for database roles and grants, backup and Redis handling, BI/replica/console access; owner decisions on small-population disclosure, cleanup/retention design and legal retention (section 2) |
+| **G0-A** Privacy and access review | **BLOCKED** | Operator evidence for database roles and grants, backup and Redis handling, BI/replica/console access; owner decisions on cleanup/retention design and legal retention (section 2); small-population disclosure and trigger approach are now decided |
 | **G0-B** Worker ownership and connection-budget review | **BLOCKED** | Named operations owner, alert routing, deployed topology, worker capacity, and an explicit answer on K=1 in the shared worker (section 3) |
-| **G0-C** Representative environment and statistical protocol | **BLOCKED** | Owner specification of the four dataset/traffic inputs; owner approval of each statistical-protocol element; an environment named and provisioned to the record in section 4 |
+| **G0-C** Representative environment and statistical protocol | **BLOCKED** | Owner specification of the four dataset/traffic inputs and an environment named/provisioned to section 4; statistical protocol P1–P9 is now decided |
 | **G0 as a whole** | **NOT CLOSED** | All three gates need an explicit evidence-backed pass. Until then S6.1, S6.3 and the performance gate stay not started |
 
 Repository-verifiable parts of every gate are complete and are listed below; the remaining items are operational or owner facts the repository cannot contain.
@@ -33,32 +33,23 @@ Repository-verifiable parts of every gate are complete and are listed below; the
 | A3 | Backup and restore handling | `apps/api/scripts/backup-database.ts` runs `pg_dump "$DATABASE_URL" -F c` of the **whole** database; `restore-database.ts` uses `pg_restore --clean`; `docs/GO_LIVE_CHECKLIST.md` says to run `npm run db:backup` first; `docs/engineering/ci-and-merge-gates.md` states backup/restore and production connection settings "remain" unverified | Production backup mechanism, encryption, retention, who can read dumps, whether deleted aggregate rows persist in backups | **Operator** describes the production backup mechanism, retention and access | Description posted; owner records acceptance that derived per-school counts follow existing backup handling (they add no new exposure class: the dump already holds the tenant data they derive from) |
 | A4 | Exports, BI, replicas, database console | A repository search found no BI, warehouse or reporting integration; the only analytics export is the school-realm, tenant-scoped, aggregate-only CSV (`usecases/analytics-export.usecase.ts`), which stores nothing | Any BI tool, read replica, ad-hoc console or analyst access outside the repository | **Operator** lists every principal and tool with database read access outside the application | List posted and the owner records that no non-application path may read the new table (or approves a named exception) |
 | A5 | Retention and cleanup of deleted/deactivated schools | School release is a soft delete: `run-school-lifecycle.usecase.ts` lines 55 to 77 drop the schema, then update the `School` row (`deletedAt`, `status = deactivated`, `schemaName = null`); the row is never removed (no `school.delete` call in `apps/api/src`); so no foreign-key cascade will remove aggregate rows. The read path ignores non-candidates (design 6.4) | Legal or audit retention rules; the cleanup mechanism is not yet designed | **Owner** approves a cleanup design requirement (who deletes, when, and the 30-day run-summary purge) and states any legal/audit retention rule | Requirement and rule recorded; cleanup becomes an S6.3 acceptance criterion |
-| A6 | Small-population disclosure and differencing (finding F-3) | `domain/cohort-privacy.ts` states the D11 rule applies to school-count cells, leaves totals untouched, and is "not a disclosure-control guarantee"; design 7.2.2 returns `observed` whenever `total` is null | Nothing further; this is a decision | **Owner / privacy reviewer** decides (2.2) | Decision recorded; S6.4 acceptance criteria written from it |
+| A6 | Small-population disclosure and differencing (finding F-3) | `domain/cohort-privacy.ts` states the D11 rule applies to school-count cells, leaves totals untouched, and is "not a disclosure-control guarantee"; design 7.2.2 returns `observed` whenever `total` is null | Nothing further; this is a decision | **Owner decision recorded** in Issue #182 comment #8146377146 | Decision recorded; S6.4 acceptance criteria written from it |
 | A7 | No ids, schema names, values or raw errors in logs, job data, Redis, Sentry | `sentry.ts` has no `beforeSend` scrubbing; existing workers send error objects and ids to Sentry (`notification.worker.ts` line 41 sends `recipientId` and `schoolId`); `removeOnFail: 50` retains failed jobs and reasons in Redis; Bull Board exposes 8 of 13 queues to `platform.queues.view` holders (`src/app.ts`, lines 108 to 113); `classify-tenant-error.ts` maps to a closed vocabulary but its comment says the raw error is kept "for the server log only" | Redis persistence and access; what Sentry and log sinks actually receive in production | **Owner** accepts the requirement as S6.3/S6.5 acceptance criteria (sanitize before throw, no ids in job data, a log-capture test); **operator** confirms Redis access and retention | Criteria recorded; operator statement posted |
-| A8 | Audit of human-triggered refresh | `AuditService.log` with redaction (`audit-redaction.ts`); one `platform.analytics.read` event per served read. D-S6-07 and D-S6-13 require a security audit event for any human-triggered refresh | The operator-trigger mechanism is undefined (finding F-8) | **Owner** decides the trigger mechanism (2.3) | Mechanism chosen and recorded |
+| A8 | Audit of human-triggered refresh | `AuditService.log` with redaction (`audit-redaction.ts`); one `platform.analytics.read` event per served read. D-S6-07 and D-S6-13 require a security audit event for any human-triggered refresh | The operator-trigger mechanism is undefined (finding F-8) | **Owner decision recorded** in Issue #182 comment #8146377146 | Mechanism chosen and recorded |
 
-### 2.2 Decision needed: small populations (A6) [Proposal for the owner]
+### 2.2 Owner decision: small populations (A6)
 
-The owner must state the rule; these options and consequences are offered to make that decision concrete, not to decide it.
+**[Owner decision]** Apply the five-school suppression threshold to the number of contributing/read schools, not merely candidate schools. For each overall metric and each T-3 persona cell:
+- Require at least five contributing schools.
+- Below five, return both aggregate total and observed as null; coverage metadata may remain but must not disclose a suppressed aggregate.
+- Keep the no-per-school API/export boundary.
+- Residual differencing across successive qualifying aggregates is acknowledged as a limitation. The threshold is not a complete disclosure-control guarantee.
 
-| Question | Options | Consequence |
-|---|---|---|
-| Minimum contributing schools before `total` and `observed` are returned | (a) same threshold as D11 (5 schools); (b) a higher threshold; (c) no minimum (accept that tiny populations expose a single school's value) | Below the threshold `total` and `observed` are `null` and only coverage counts are returned. With (c) the privacy surface for a 1-to-4-school platform is the per-school value itself |
-| Which count the threshold applies to | `candidateSchools` vs `readSchools` | Applying it to `readSchools` also protects `observed` under partial coverage; applying it only to `candidateSchools` leaves `observed` exposed |
-| T-3 persona cells (counts of memberships, not schools) | apply the school-count threshold to contributing schools; or define a membership-count floor | D11's unit is schools; a persona cell over few schools is not covered by the existing rule |
-| Differencing between reads (`observed` changes when a school enters or leaves coverage) | accept as residual (as for S3) and document; or withhold `observed` entirely (return `null` plus coverage) | Withholding `observed` removes the main differencing path at the cost of less partial-coverage information for staff |
+This resolves the owner decision only. Implementation and privacy tests remain part of the separately authorized S6.4 slice.
 
-[Proposal] Apply the threshold to `readSchools`, withhold both `total` and `observed` below it, and record differencing as an accepted residual consistent with S3. The owner may choose differently.
+### 2.3 Owner decision: operator-trigger mechanism (A8, finding F-8)
 
-### 2.3 Decision needed: operator-trigger mechanism (A8, finding F-8) [Proposal for the owner]
-
-| Option | Needs | Trade-off |
-|---|---|---|
-| Maintenance script that enqueues the refresh job | The `maintenance-script` budget group (28 connections, `rollingSurge` 0) and Redis access; an audit event written by the script | Uses an existing group; needs an operator with shell access and a documented runbook |
-| Enqueue by an operator through a restricted internal path | A new internal path, which is outside the approved v1 scope ("no user-facing manual refresh") | Not available in v1 unless the owner approves it separately |
-| No operator trigger; wait for the next scheduled run | Nothing | Simplest; the first build and recovery then wait up to one 15-minute cadence |
-
-[Proposal] Start with the third option and treat the script as a later slice only if recovery time proves unacceptable. This changes no approved decision.
+**[Owner decision]** Preserve D-S6-13: no user-facing manual refresh. V1 recovery may be triggered only through a restricted internal operator runbook using a maintenance script, with a security audit event for every human-triggered invocation. No public endpoint is permitted. The named operator, credentials/access controls and operational route remain G0 blockers. This decision does not authorize building the script before S6.3 is separately authorized.
 
 ### 2.4 Operator evidence template (G0-A)
 
@@ -150,25 +141,25 @@ Hardware (CPU model and count, RAM, storage type, shared or dedicated host); run
 
 ### 4.4 Statistical protocol: approval table
 
-The owner approved the **10% school-request p95 regression limit** (against a matched control run) and the **12-minute full-refresh limit**. Nothing else below is approved. Each row needs an explicit owner decision; until all are decided, **the 10% gate is not judgeable** and no run may be reported as passing it. *Inconclusive* is a distinct outcome from *pass* and *fail*.
+**[Owner decision]** The 10% school-request p95 regression limit and 12-minute full-refresh limit remain unchanged. Protocol P1–P9 below is approved in Issue #182 comment #8146377146. *Inconclusive* is distinct from *pass* and *fail*.
 
-| # | Protocol element | Option(s) | Consequence | Proposal (not approved) | Owner decision |
-|---|---|---|---|---|---|
-| P1 | Matched-control design | Back-to-back control and treatment periods on the same hosts, order alternated; or separate controls | Alternation cancels drift; separate controls cannot | Alternating matched pairs | **Needs decision** |
-| P2 | A/A calibration | Run control against control first to measure ratio noise; or none | Without it, a 10% limit on a baseline of 5 to 12 ms (whole-ms data, up to 43% spread) cannot be resolved | Required before treatment runs | **Needs decision** |
-| P3 | Minimum matched pairs | A number (for example 10) or "until the interval is narrow enough" | More pairs narrow the interval and cost run time | 10 pairs, adjustable | **Needs decision** |
-| P4 | Interval method | Paired bootstrap of the ratio; or another method | Determines how "upper bound at most 1.10" is judged | Paired bootstrap, 95% | **Needs decision** |
-| P5 | Validity rule | Result is *inconclusive* when the A/A half-width exceeds a stated width | Prevents a noisy environment producing a false pass or fail | Inconclusive when A/A half-width exceeds 10% | **Needs decision** |
-| P6 | Absolute tolerance for low baselines | None; or a stated ms tolerance | At a baseline of a few ms, 10% is under a millisecond | Decide after the A/A noise is known | **Needs decision** |
-| P7 | Timer resolution | Whole ms (as in PR #188) or finer | Whole-ms data cannot resolve a 10% change on an 8 ms baseline | Sub-millisecond recording | **Needs decision** |
-| P8 | Worker-job latency and pool-pressure limits | Numeric limits, or "report only" | D-S6-02 requires measuring them but approved no numbers | Report only until the owner sets limits | **Needs decision** |
-| P9 | Repetition of the 12-minute gate | Every run, or a percentile of runs | The approved wording is "full refresh <= 12 minutes" | Every measured run, maximum not mean | **Needs decision** |
+| # | Protocol element | Owner decision | Acceptance interpretation |
+|---|---|---|---|
+| P1 | Matched-control design | Same-environment matched control/treatment pairs; alternate order across pairs; hold workload/profile fixed | Comparisons must be paired and use the same documented environment and workload |
+| P2 | A/A calibration | Mandatory before treatment comparisons | A/A establishes whether the environment can resolve the 10% regression limit |
+| P3 | Minimum matched pairs | At least 10; continue up to 30 if needed to meet precision | If precision remains insufficient at 30 pairs, result is inconclusive |
+| P4 | Interval method | Paired bootstrap 95% confidence interval for treatment/control school-request p95 ratio | Pass only if upper bound <=1.10; fail if lower bound >1.10; otherwise inconclusive |
+| P5 | Validity rule | A/A 95% interval half-width must be <=5% around its ratio estimate | If wider, environment is inconclusive and treatment cannot pass |
+| P6 | Absolute tolerance for low baselines | No absolute-millisecond exception | If timer resolution/noise cannot resolve the relative limit, report inconclusive; do not relax 10% |
+| P7 | Timer resolution | Monotonic high-resolution timer with sub-millisecond precision | Preserve raw precision; do not round to whole milliseconds for the gate |
+| P8 | Worker-job latency and pool-pressure limits | Report metrics; no additional numeric v1 thresholds | All applicable D15 thresholds remain mandatory and unchanged |
+| P9 | Repetition of the 12-minute gate | Every valid full-refresh repetition must complete within 12 minutes | Do not pass on an average; document invalid infrastructure runs and classify them as inconclusive pending rerun |
 
 ### 4.5 What is verified now for G0-C
 
 - The harness's environment block, budget preflight, guard and cleanup evidence exist and are reusable as the record (4.1).
 - The two approved limits and the 120-school target are recorded.
-- The statistical protocol, the dataset inputs and the environment are **not** approved or specified; this document turns each into a decision row (4.2, 4.4) and does not mark any as passed.
+- Statistical protocol P1–P9 is owner-approved. Dataset/traffic inputs C1–C4 and the named environment C5/C6 remain **unresolved**; protocol approval does not establish representativeness or performance.
 
 ---
 
@@ -189,7 +180,7 @@ Earlier findings (F-1 to F-11 in the readiness package) are unchanged; where thi
 
 - **S6.1 stays blocked** until G0-A and G0-B each have an explicit evidence-backed outcome. This document lists exactly which confirmations those are.
 - **S6.3 stays blocked** until B1 to B7 are answered by operations.
-- **The performance gate is not judged** until P1 to P9 are decided and C1 to C6 are specified.
+- **The performance gate is not judged** until the approved P1–P9 protocol is applied in an agreed, provisioned environment and C1–C6 are specified.
 - Nothing here changes D15, S5, the approved cadence, stale age, hard-stale age, 12-minute limit, 10% limit, K=1 start, metric scope or privacy suppression.
 
 ---
