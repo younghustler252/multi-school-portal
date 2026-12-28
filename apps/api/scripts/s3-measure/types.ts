@@ -124,4 +124,7 @@ export interface KillCaseRecord {
 	attemptsMade: number | null;
 	failedReason: string | null;
 	cacheReadable: boolean;
+	/** Processes of this run (Chromium, crashpad) found alive after the worker was killed, and any still alive after the bounded reap. */
+	orphansFoundAfterKill: number;
+	orphansRemaining: number;
 }

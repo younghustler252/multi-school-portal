@@ -18,7 +18,14 @@ import { env } from "../../src/config/env";
 import { HarnessConfigError, MAX_IN_FLIGHT_JOBS, configHash, evaluateAbort, evaluateGate, expandPlan, validateConfig, type Step } from "./config";
 import { summarizeRuns } from "./summary";
 import { postgresIdentity, redisIdentity, storageIdentity } from "./target";
+import { RUN_ENV, reapProcesses, staleHarnessScan } from "./procs";
+import { parityLimitations } from "./limitations";
+import { captureRedisMeta } from "./redis-meta";
+import { compareEvidence, evictionBlock, evidenceHash, validateOperatorEvidence } from "./operator-evidence";
+import { collectBrowserInfo } from "./browser-info";
 import type { JobResult, KillCaseRecord, PhaseTimings, RunMetrics, RunRecord, TargetSpec } from "./types";
+
+class RunRefused extends Error {}
 
 const argv = process.argv.slice(2);
 const flag = (n: string) => argv.includes(n);
@@ -33,6 +40,11 @@ const actualTarget = () => ({
 	stagingOnlyAck: TRUSTED_ENV.stagingOnlyAck,
 });
 
+function loadEvidence(file: string | undefined, label: string): { evidence: import("./operator-evidence").OperatorEvidence | null; problems: string[]; text: string } {
+	if (!file) return { evidence: null, problems: [], text: "" };
+	try { const text = readFileSync(file, "utf8"); return { ...validateOperatorEvidence(JSON.parse(text), label), text }; } catch (e) { return { evidence: null, problems: [`cannot read operator evidence: ${(e as Error).message}`], text: "" }; }
+}
+
 async function main(): Promise<number> {
 	const role = opt("--role") ?? "parent";
 	const configPath = opt("--config");
@@ -46,10 +58,22 @@ async function main(): Promise<number> {
 	const steps = expandPlan(config, plan);
 	const gate = evaluateGate(config, actualTarget(), opt("--confirm-target"), TRUSTED_ENV);
 	if (role === "parent" && !flag("--execute")) {
-		console.log(JSON.stringify({ mode: "dry-run (nothing connected, nothing run)", targetLabel: config.targetLabel, configHash: configHash(config), plan, maxInFlightJobs: MAX_IN_FLIGHT_JOBS, jobs: summarizeSteps(steps), gateWouldPass: gate.length === 0, gateProblems: gate }, null, 2));
+		const ev = loadEvidence(opt("--operator-evidence"), config.targetLabel);
+		console.log(JSON.stringify({ mode: "dry-run (nothing connected, nothing run)", platformSupported: process.platform === "linux", operatorEvidence: { path: opt("--operator-evidence") ?? null, valid: ev.evidence !== null, problems: ev.problems }, limitations: parityLimitations({ nodeEnv: TRUSTED_ENV.nodeEnv, processConnectionBudgetSet: process.env.DB_PROCESS_CONNECTION_BUDGET !== undefined }), targetLabel: config.targetLabel, configHash: configHash(config), plan, maxInFlightJobs: MAX_IN_FLIGHT_JOBS, jobs: summarizeSteps(steps), gateWouldPass: gate.length === 0, gateProblems: gate }, null, 2));
 		return 0;
 	}
 	if (gate.length) { console.error(`Gate refused; nothing was run:\n- ${gate.join("\n- ")}`); return 2; }
+	if (role === "parent") {
+		const pre: string[] = [];
+		if (process.platform !== "linux") pre.push("this run needs Linux (/proc) to verify that no browser process is left behind");
+		const ev = loadEvidence(opt("--operator-evidence"), config.targetLabel);
+		if (!ev.evidence) pre.push(...(ev.problems.length ? ev.problems.map(p => `operator evidence: ${p}`) : ["--operator-evidence <file> is required"]));
+		const scan = process.platform === "linux" ? staleHarnessScan() : null;
+		const stale = scan?.processes ?? [];
+		if (scan && !scan.coverage.complete) pre.push(`the process scan is incomplete, so it cannot be shown that no harness process is left over: ${scan.coverage.gaps.slice(0, 5).map(g => `${g.pid ?? "/proc"} ${g.reason}`).join("; ")}`);
+		if (stale.length) pre.push(`stale harness processes from an earlier run are still alive (${stale.map(s => `${s.pid} run ${s.runId} ${s.cmd}`).join("; ")}); stop them and start again`);
+		if (pre.length) { console.error(`Pre-run checks refused; nothing was run:\n- ${pre.join("\n- ")}`); return 2; }
+	}
 
 	const { createHarnessQueue, harnessJobOptions, isolatedQueueName } = await import("./worker");
 	const { WorkerChild, serveWorker } = await import("./child");
@@ -66,6 +90,7 @@ async function main(): Promise<number> {
 
 	const runId = opt("--run-id") ?? randomBytes(4).toString("hex");
 	const queueName = isolatedQueueName(runId);
+	if (role === "parent") process.env[RUN_ENV] = runId; // every process the worker starts, Chromium included, inherits this marker (procs.ts)
 
 	const keyFor = async (t: TargetSpec) => TenantContext.run({ tenantSchema: t.tenantSchema, schoolId: t.schoolId }, async () => {
 		const scope = container.createScope();
@@ -96,7 +121,10 @@ async function main(): Promise<number> {
 	};
 
 	if (role === "worker") {
-		serveWorker({ queueName: opt("--queue")!, connection: redisConnection, runJob, closeBrowser: () => browserService.shutdown() });
+		serveWorker({
+			queueName: opt("--queue")!, connection: redisConnection, runJob, closeBrowser: () => browserService.shutdown(),
+			browserInfo: async () => { const puppeteer = (await import("puppeteer")).default; return collectBrowserInfo({ browser: await browserService.getBrowser(), puppeteer, puppeteerEntry: require.resolve("puppeteer") }); },
+		});
 		await new Promise(() => undefined);
 		return 0;
 	}
@@ -128,12 +156,23 @@ async function main(): Promise<number> {
 	const written: string[] = [];
 	let seq = 0;
 
+	const evidence = loadEvidence(opt("--operator-evidence"), config.targetLabel);
+	const limitations = parityLimitations({ nodeEnv: TRUSTED_ENV.nodeEnv, processConnectionBudgetSet: process.env.DB_PROCESS_CONNECTION_BUDGET !== undefined });
+	let meta: Record<string, unknown> = {};
 	const environment = async () => {
 		const read = (p: string) => { try { return readFileSync(p, "utf8").trim(); } catch { return null; } };
-		const redisCfg: Record<string, unknown> = {};
-		try { const c = await redisConnection.duplicate().config("GET", "maxmemory-policy"); redisCfg.maxmemoryPolicy = c[1]; } catch { redisCfg.maxmemoryPolicy = "unreadable"; }
-		try { const info = await redisConnection.info("server"); redisCfg.version = /redis_version:(\S+)/.exec(info)?.[1]; } catch { redisCfg.version = "unreadable"; }
-		return { runId, queueName, targetLabel: config.targetLabel, configHash: configHash(config), startedAt: new Date(started).toISOString(), node: process.version, platform: process.platform, cpus: os.cpus().length, cpuModel: os.cpus()[0]?.model, totalMemMb: Math.round(os.totalmem() / 1048576), cgroup: { memoryMax: read("/sys/fs/cgroup/memory.max"), cpuMax: read("/sys/fs/cgroup/cpu.max") }, redis: redisCfg, class_pdf_settings: classPdfSettings, git: process.env.GIT_SHA ?? null };
+		const redis = await captureRedisMeta(redisConnection.duplicate());
+		const unsafe = evictionBlock(redis);
+		if (unsafe) {
+			writeFileSync(path.join(out, "refused.json"), JSON.stringify({ refusedAt: new Date().toISOString(), reason: unsafe, redis, discrepancies: compareEvidence(evidence.evidence!, redis), limitations }, null, 2));
+			throw new RunRefused(unsafe);
+		}
+		measurer ??= await WorkerChild.start(workerArgs, onSample);
+		const browser = await measurer.info();
+		const discrepancies = compareEvidence(evidence.evidence!, redis);
+		const incomplete = [redis.maxmemoryBytes, redis.maxmemoryPolicy, redis.version].some(p => p.status !== "ok") || browser.info === null;
+		meta = { completeness: incomplete ? "partial: some metadata could not be read (see the status of each field)" : "complete", chromium: browser.info ? { status: "ok", ...browser.info } : { status: "unavailable", detail: browser.error }, redis, discrepancies };
+		return { runId, queueName, targetLabel: config.targetLabel, configHash: configHash(config), startedAt: new Date(started).toISOString(), node: process.version, platform: process.platform, arch: process.arch, cpus: os.cpus().length, cpuModel: os.cpus()[0]?.model, totalMemMb: Math.round(os.totalmem() / 1048576), cgroup: { memoryMax: read("/sys/fs/cgroup/memory.max"), cpuMax: read("/sys/fs/cgroup/cpu.max") }, ...meta, operatorEvidence: { sha256: evidenceHash(evidence.text), supplied: evidence.evidence }, runsFromCompiledJs: __filename.endsWith(".js"), class_pdf_settings: classPdfSettings, git: process.env.GIT_SHA ?? null, limitations };
 	};
 
 	const clearCache = async (t: TargetSpec) => {
@@ -194,6 +233,7 @@ async function main(): Promise<number> {
 			jobOptions: harnessJobOptions(), targetId: t.id, index, spawnWorker: () => WorkerChild.start(workerArgs),
 			isCacheReadable: async () => isUsablePdf(await store.get(k.path).catch(() => null)),
 			activeTimeoutMs: 60_000, settleMs: 500,
+			reap: async () => { const x = await reapProcesses({ runId }); return { found: x.found, remaining: x.remaining.map(p => p.pid), scanIncomplete: !x.coverage.complete }; },
 			recoveryBudgetMs: classPdfSettings.stalledIntervalMs * (classPdfSettings.maxStalledCount + 2) + classPdfSettings.lockDurationMs + 5 * 60_000,
 		});
 		await queue.obliterate({ force: true });
@@ -202,6 +242,7 @@ async function main(): Promise<number> {
 	};
 
 	let exitCode = 0;
+	let leftovers: Awaited<ReturnType<typeof reapProcesses>> = { found: [], remaining: [], coverage: { complete: true, gaps: [], skippedForeignUid: 0, vanished: 0 }, clean: true };
 	const records: RunRecord[] = [];
 	const kills: KillCaseRecord[] = [];
 	try {
@@ -221,22 +262,25 @@ async function main(): Promise<number> {
 				lastCold = cold ? step.target.id : lastCold;
 				records.push(await measureOne(step.type, step.target, step.index, cold));
 			}
-			writeFileSync(path.join(out, "summary.json"), JSON.stringify({ aborted, ...summarizeRuns(records) }, null, 2));
+			writeFileSync(path.join(out, "summary.json"), JSON.stringify({ aborted, limitations, metadata: meta, ...summarizeRuns(records) }, null, 2));
 		}
 		if (kills.some(k => !k.ok)) exitCode = 4;
 		if (aborted) exitCode = 3;
-	} catch (e) { console.error(`harness error: ${(e as Error).message}`); exitCode = 1; }
+	} catch (e) { console.error(e instanceof RunRefused ? `Run refused; no queue job or worker was started: ${e.message}` : `harness error: ${(e as Error).message}`); exitCode = e instanceof RunRefused ? 2 : 1; }
 	finally {
 		poller.stop();
 		await measurer?.stop().catch(() => undefined);
+		leftovers = await reapProcesses({ runId });
 		await queue.obliterate({ force: true }).catch(() => undefined);
 		await queue.close().catch(() => undefined);
 		try { const k = new Set(written); if (k.size) await container.resolve<any>("pdfCacheStore").deleteMany([...k]); } catch { /* best effort */ }
 		await browserService.shutdown().catch(() => undefined);
 		await pool.end().catch(() => undefined);
-		writeFileSync(path.join(out, "summary.json"), JSON.stringify({ aborted, runs: records.length, killCases: { run: kills.length, failed: kills.filter(k => !k.ok).length }, ...summarizeRuns(records) }, null, 2));
+		writeFileSync(path.join(out, "summary.json"), JSON.stringify({ aborted, runs: records.length, killCases: { run: kills.length, failed: kills.filter(k => !k.ok).length, orphansFound: kills.reduce((n, k) => n + k.orphansFoundAfterKill, 0), orphansRemaining: kills.reduce((n, k) => n + k.orphansRemaining, 0) }, endOfRunProcesses: { reaped: leftovers.found.length, remaining: leftovers.remaining.map(p => ({ pid: p.pid, status: p.status, runId: p.runId })), scanComplete: leftovers.coverage.complete, scanGaps: leftovers.coverage.gaps.slice(0, 20), clean: leftovers.clean }, limitations, metadata: meta, ...summarizeRuns(records) }, null, 2));
 		await disposeContainer().catch(() => undefined);
 	}
+	if (leftovers.found.length) console.error(`${leftovers.found.length} process(es) of this run were still alive at the end and were killed; ${leftovers.remaining.length} remain`);
+	if (!leftovers.clean) { console.error(`cleanup is not clean: ${leftovers.remaining.length} unresolved process(es)${leftovers.coverage.complete ? "" : ", and the process scan was incomplete"}`); exitCode = 5; }
 	console.log(`done. output: ${out}${aborted ? ` (ABORTED: ${aborted})` : ""}`);
 	return exitCode;
 }

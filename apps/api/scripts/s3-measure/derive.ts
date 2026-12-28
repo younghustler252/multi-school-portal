@@ -14,13 +14,15 @@ export interface DeriveInputs {
 }
 
 export type CellSummary = Record<string, Summary | null>;
-export interface RunSummary { cells: Record<string, CellSummary>; failures?: Record<string, number> }
+export interface RunSummary { cells: Record<string, CellSummary>; failures?: Record<string, number>; limitations?: Array<{ id: string; text: string }> }
 
 /** Which number sized a cell. value null: the tail is wide and there is no soak data for that size, so nothing may be assumed. */
 export interface TailChoice { cell: string; metric: "renderMs" | "e2eMs"; warmP50: number; warmP95: number; value: number | null; source: "warm p95" | "soak p99" | "unresolved" }
 
 export interface DeriveOutput {
 	banner: string;
+	limitations: Array<{ id: string; text: string }>;
+	limitationsWarning: string | null;
 	measured: Record<string, { cards: number; jobP95Ms: number | null; e2eP95Ms: number | null; renderP95Ms: number | null; rssPeakMb: number | null }>;
 	assumptions: DeriveInputs;
 	tailRule: TailChoice[];
@@ -100,6 +102,8 @@ export function derive(run: RunSummary, inputs: DeriveInputs): DeriveOutput {
 
 	return {
 		banner: BANNER,
+		limitations: run.limitations ?? [],
+		limitationsWarning: run.limitations?.length ? null : "summary.json carries no parity limitations; it was not produced by a hardened harness. Do not treat these figures as production-parity.",
 		measured,
 		assumptions: inputs,
 		tailRule,

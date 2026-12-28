@@ -1,0 +1,8 @@
+{
+	"_example": true,
+	"environmentLabel": "staging-<name>",
+	"attestedBy": "<operator who owns the staging platform>",
+	"attestedAt": "<ISO date, e.g. 2026-01-15T09:00:00Z>",
+	"redis": { "provider": "<managed service or self-hosted>", "persistence": "aof | rdb | aof+rdb | none", "haTopology": "single | replica | sentinel | cluster | provider-managed", "instanceMemoryMb": 0, "maxmemoryBytes": 0, "maxmemoryPolicy": "noeviction", "version": "7.2" },
+	"worker": { "image": "<tag or digest of the measurement image>", "cpuLimit": "<e.g. 2>", "memoryLimitMb": 0, "replicas": 0, "rollingSurge": 0 }
+}
