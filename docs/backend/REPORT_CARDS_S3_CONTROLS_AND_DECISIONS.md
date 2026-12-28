@@ -81,10 +81,10 @@ Status vocabulary:
 | S3-D21 | Fan-out lane claim/recovery | TECHNICAL RECOMMENDATION | Lease-based claim before BullMQ enqueue, terminal-event release and reconciliation; test multi-process races and lost-claim recovery. |
 | S3-D22 | Scheduler feature flag / rollback | TECHNICAL RECOMMENDATION | Keep S3-C disabled by default (for example, scheduler off) until W5 acceptance gates pass; rollback disables new dispatch without invalidating existing export records. |
 | S3-D23 | Worker/browser concurrency cross-check | TECHNICAL RECOMMENDATION | Validate combined individual + class concurrency against browser slots, process memory and the existing DB connection budget; run the repository DB-budget check when worker concurrency changes. |
-| D-EXP-01 | Class and multi-class export output | OWNER-APPROVED | One PDF per class; multi-class/school-wide request produces a ZIP of separate class PDFs plus manifest; partial output is explicitly marked and retryable. |
-| D-EXP-02 | Bulk export permissions | OWNER-APPROVED | School admins default; other staff only when explicitly granted; parents/students excluded; platform admins have no routine report-content access; enforce tenant/class scope at create, poll and download. |
-| D-EXP-03 | Family access to superseded revisions | OWNER-APPROVED | Prior released revisions remain visible by default with superseded label; school may withdraw family visibility without deleting revision/audit history. |
-| D-EXP-04 | Temporary bulk artifact retention | OWNER-APPROVED | Class/ZIP bytes retained 24 hours after terminal ready/partial-failure state; metadata follows audit policy; signed links at most 15 minutes; individual PDFs retained for revision lifetime. |
+| D-EXP-1 | Class and multi-class export output | OWNER-APPROVED | One PDF per class; multi-class/school-wide request produces a ZIP of separate class PDFs plus manifest; partial output is explicitly marked and retryable. |
+| D-EXP-2 | Bulk export permissions | OWNER-APPROVED | School admins default; other staff only when explicitly granted; parents/students excluded; platform admins have no routine report-content access; enforce tenant/class scope at create, poll and download. |
+| D-EXP-3 | Family access to superseded revisions | OWNER-APPROVED | Prior released revisions remain visible by default with superseded label; school may withdraw family visibility without deleting revision/audit history. |
+| D-EXP-4 | Temporary bulk artifact retention | OWNER-APPROVED | Class/ZIP bytes retained 24 hours after terminal ready/partial-failure state; metadata follows audit policy; signed links at most 15 minutes; individual PDFs retained for revision lifetime. |
 
 ### 3.1 Numeric values deliberately not approved
 
