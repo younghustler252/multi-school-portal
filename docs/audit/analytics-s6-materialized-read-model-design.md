@@ -1,6 +1,8 @@
 # R5.2 S6 design review: materialized read model compared with the bounded reader (A3)
 
-> **Status:** design proposal for owner review. **Documentation only.** Nothing in this document is implemented, scheduled or approved.
+> **Status:** design merged in PR #194 (merge commit `2130cabb3751275b03bc6b831e26ea3b2e603dcf`). **S6.0 owner decisions D-S6-01 to D-S6-13 are approved and recorded** (section 12). **Documentation only.** Nothing in this document is implemented or scheduled, and approval of the decisions is **not** implementation authorization: no S6 code, schema, migration, worker, API or deployment is authorized (readiness gates: `docs/audit/analytics-s6-readiness-package.md`).
+> **Decision records:** approval comment [#8121945831](https://github.com/younghustler252/multi-school-portal/issues/182#issuecomment-8121945831) (proposal: [#8121926237](https://github.com/younghustler252/multi-school-portal/issues/182#issuecomment-8121926237)); performance limits comment [#8122349590](https://github.com/younghustler252/multi-school-portal/issues/182#issuecomment-8122349590); readiness review [#8121988302](https://github.com/younghustler252/multi-school-portal/issues/182#issuecomment-8121988302).
+> **Revision note (readiness sync, 2026-12-27):** sections 6.2, 6.3, 6.4, 10.3, 11.4, 12, 13 and 14 were updated to record the approved decisions and limits. Sections that describe analysis (3, 4, 5, 7, 8, 9) are unchanged. Approved values are **objectives to validate, not measured results**; nothing here was measured. Items still labelled **[Proposal]** that no D-S6 decision covers (for example observability, alerts, the lease design and the read-path field names) remain proposals for the implementation plan.
 > **Issue:** #182, S6 design-only assignment (comment 8086342362).
 > **Inspected branch / base:** `analytics-module` at `7b9d9f197c9c5d0d2ff6ba2bda600eecdcf7e8dd` (re-fetched immediately before work started).
 > **D15 status:** **NOT PASSED** (unchanged). **S5 remains blocked.** D15 thresholds are unchanged (`D15_THRESHOLDS` in `apps/api/scripts/lib/harness-stats.ts`).
@@ -14,9 +16,9 @@ Labels used throughout: **[Fact]** verified in code, docs or committed evidence 
 
 1. **Recommended direction [Proposal, conditional]:** take the S6 materialized read model forward to an *owner-approved, measured prototype gate*, refreshed by a **bounded scheduled sweep that runs in the worker process**, with a per-school retry pass (a hybrid; section 6). Keep **A3** (a bounded reader path that avoids a new pool and connection per school) as the *named alternative and fallback*, not as a rejected idea.
 2. **Why S6 is the better next step on current evidence [Fact + Derived]:** no synchronous arm passed D15 in PR #188 (13 arms at 120 schools; gate G2 "no-go for synchronous" triggered, remediation report section 11.6). The best arms (T2 and T3b at one client) missed p95 by up to 7% in 5 of 6 repetitions and failed the saturation semantics, and they only get there by allowing one aggregation at a time. A materialized read moves the per-school cost (118 to 240 ms per school, so 14 to 29 s of single-slot time for a 120-school pass **[Derived]**) off the request path.
-3. **Why this is not a claim that S6 passes D15 [Unmeasured]:** no S6 component exists. The read path, the refresh job and the effect of a background sweep on school traffic have never been measured. D15's thresholds were written for synchronous fan-out; whether and how they apply to a read of a platform table is an owner decision (D-S6-02 in section 12). Until that read path is measured against the unchanged numbers, S6 must not be described as meeting D15.
+3. **Why this is not a claim that S6 passes D15 [Unmeasured]:** no S6 component exists. The read path, the refresh job and the effect of a background sweep on school traffic have never been measured. D15's thresholds were written for synchronous fan-out; the owner decided (D-S6-02, section 12) that they stay unchanged for the applicable read-path checks, with separate refresh-impact limits. Until that read path is measured against the unchanged numbers, S6 must not be described as meeting D15.
 4. **Why A3 is not chosen now:** A3 is the only synchronous lever aimed at the measured bottleneck (pool and connection start is 61 to 93% of per-school time in the medium arms), but it changes the pool manager's invariants (bounded pools, per-connection `search_path` isolation), has no measurement of what it would deliver, and even in the best case keeps every request exposed to school-count-dependent latency and to school-traffic interference. It is cheaper to *test* than to *adopt*; section 8 proposes a bounded A3 prototype as a comparison measurement, only if the owner wants one.
-5. **What the owner must decide before anything is built:** freshness tolerance, cadence, metric scope, retention, operational ownership, resource budget and rollout gates (section 12). Several of them change the design, so they are gates, not details.
+5. **Owner decisions (approved 2026-12-27):** the 13 S6.0 decisions are recorded in section 12 (15-minute cadence, 30-minute stale, 2-hour hard-stale, M1 rows, metrics T-1 to T-4, K=1 in the existing worker, no manual refresh in v1, A3 excluded from v1). They are targets and design constraints to validate. The remaining pre-implementation gates (privacy/access review, operations and connection budget, representative test environment, implementation plan) are tracked in `docs/audit/analytics-s6-readiness-package.md`.
 
 ### 1.1 Architecture and data flow (proposed, not built)
 
@@ -98,7 +100,7 @@ All paths under `apps/api/src/modules/analytics/tenant-aggregation/`.
 - Tenant access is only through `TenantContext.run({ tenantSchema, schoolId }, ...)` (`infrastructure/database/prisma/tenant.context`), which selects a per-schema pool by `search_path`.
 - Per-process worst case is `publicPoolMax + maxTenantPools x tenantPoolMax` (`docs/backend/DATABASE_CONNECTIONS.md`; default 20 + 10 x 5 = 70).
 - `apps/api/config/db-connection-budget.json`: `postgresMaxConnections` 500; `api` 2 replicas +1 surge, `maxTenantPools` 10, `processBudget` 70; **`worker` 1 replica +1 surge, `publicPoolMax` 20, `maxTenantPools` 16, `tenantPoolMax` 5, `extraConnections` 4, `processBudget` 104**. `npm run check:db-budget` runs in CI.
-- The worker process has 10 BullMQ workers with combined concurrency 15 and the documentation asks for `DB_TENANT_POOL_MAX_TENANTS >= 15` there. A refresh job running in the worker therefore **competes for tenant pools with billing, ledger, provisioning and other jobs**; this is a design constraint (section 9.3).
+- **Current source-code count:** the worker registers 13 BullMQ workers with combined configured concurrency 18 (`apps/api/src/infrastructure/jobs/index.ts` and the registered worker modules under `apps/api/src/infrastructure/jobs/workers/`). **Stale documentation:** `docs/backend/DATABASE_CONNECTIONS.md` still says 10 workers / concurrency 15 and asks for `DB_TENANT_POOL_MAX_TENANTS >= 15`; that documentation figure is not the current code count (readiness package finding F-7). Configured concurrency is not proof that 18 jobs simultaneously hold tenant pools: actual concurrent tenant-pool use remains **[Unmeasured]**. A refresh job in the existing worker may compete for tenant pools with billing, ledger, provisioning and other jobs; this remains an operational constraint.
 - Precedent for an all-school job: `ledger-integrity.queue.ts` registers a nightly scheduler (`upsertJobScheduler`, `30 2 * * *`, `Africa/Lagos`, `attempts: 2`); `ledger-integrity.worker.ts` (concurrency 1) calls `RunLedgerIntegrityForAllSchoolsUseCase`, which visits schools **sequentially** with `TenantContext.run`.
 
 ### 3.4 School lifecycle states [Fact]
@@ -166,12 +168,12 @@ This is **not** a schema decision. It presents alternatives so the owner can cho
 | **M3. Run-level snapshot only** | One row per refresh run with totals and coverage | Smallest read; atomic consistency per run | Cannot retry one school, cannot show per-school staleness, a partial run overwrites nothing, so a failed school silently drops from the total or the whole run is discarded |
 | **M4. M1 plus a published run pointer** | M1 for state, plus a small row that names the last completed run | Reader can serve a consistent *generation* (all rows from one run) instead of mixed ages; supports atomic publish | One more moving part; needs a rule when the newest run is incomplete |
 
-[Proposal] **Leaning: M1, with M4's generation concept as an owner choice** (D-S6-03a: "mixed ages with explicit oldest/newest `asOf`" versus "serve only complete generations"). Reason: the assignment requires partial totals not to be mistaken for complete ones and per-school failure to be retryable; M3 cannot do the second and M2 makes metric growth a migration.
+[Approved, D-S6-03a] **M1 mixed-age per-school rows with explicit oldest/newest `asOf`.** M4 generation publishing is deferred; revisit only if consumers require cross-school generation consistency. Reason: the assignment requires partial totals not to be mistaken for complete ones and per-school failure to be retryable; M3 cannot do the second and M2 makes metric growth a migration.
 
 **Logical entities [Proposal]** (names are placeholders):
 
 - *School aggregate state*: `schoolId` (public FK), `metricKey`, `definitionVersion`, `value` (non-negative integer or boolean as 0/1), `asOf` (time the tenant read committed), `refreshRunId`, `status` (`ok` or `last_attempt_failed`), `lastFailureReason` (closed vocabulary only), `lastAttemptAt`. Tenant keying is by `schoolId`, never by schema name; the schema name is read from `School` at refresh time and is never copied.
-- *Refresh run*: `runId`, `definitionVersion`, `trigger` (`schedule` or `manual`), `startedAt`, `finishedAt`, population counts (candidate, read, unreadable by reason, not provisioned), `outcome` (`complete`, `partial`, `aborted`), lease owner and expiry (overlap protection).
+- *Refresh run*: `runId`, `definitionVersion`, `trigger` (`schedule` or `operator`), `startedAt`, `finishedAt`, population counts (candidate, read, unreadable by reason, not provisioned), `outcome` (`complete`, `partial`, `aborted`), lease owner and expiry (overlap protection).
 - *Metric definition registry* is **code**, not a table: key, version, tenant read function, unit. A version bump is a code change reviewed like any metric definition.
 
 **Ownership:** the tables are platform-owned (public database), written only by the refresh job and read only by the analytics read path. No tenant schema is altered (a requirement of the design: no triggers, no write-time counters; the remediation report already rejects those as touching every write path).
@@ -198,42 +200,42 @@ This is **not** a schema decision. It presents alternatives so the owner can cho
 
 [Proposal] **R3**: at the measured size, a full pass is short enough that a *checkpoint* is optional; persist the run record and per-school rows as they commit, and make the pass idempotent so a restart simply redoes unfinished schools. Revisit with R2 only if the population grows enough that a pass no longer fits a cadence comfortably (**[Unmeasured]** above 120 schools). Event-driven freshness is **not** proposed.
 
-### 6.2 Freshness and staleness (owner decisions)
+### 6.2 Freshness and staleness (approved objectives, D-S6-01)
 
-No staleness tolerance exists in the repository. The design needs three owner numbers, none proposed here as fact:
+The owner approved (comment #8121945831) a scheduled full sweep every **15 minutes**, stale after **30 minutes**, hard-stale after **2 hours**. These are **target objectives to validate, not demonstrated guarantees**; none has been measured. The three quantities are:
 
-- **Target cadence** (how often a full pass starts).
-- **Stale age**: a stored value older than this is *stale* (still usable for coverage, but it blocks a numeric total; section 7.2).
-- **Hard-stale age**: a stored value older than this is *not usable*; the school then falls out of `readSchools` into `unreadableSchools` or `missingSchools` (precise rule in section 7.2.1).
+- **Target cadence** (how often a full pass starts): 15 minutes.
+- **Stale age** (30 minutes): a stored value older than this is *stale* (still usable for coverage, but it blocks a numeric total; section 7.2).
+- **Hard-stale age** (2 hours): a stored value older than this is *not usable*; the school then falls out of `readSchools` into `unreadableSchools` or `missingSchools` (precise rule in section 7.2.1).
 
-[Proposal] Relationship to hold: `stale age < hard-stale age` and `hard-stale age >= 2 x cadence`, so one failed pass does not instantly make every school unusable. The numbers themselves are D-S6-01.
+The relationship `stale age < hard-stale age` and `hard-stale age >= 2 x cadence` holds for the approved values (120 minutes is 8 cadences). One operational consequence is analysed in the readiness package (finding F-5): a healthy value can be up to 15 + 12 = 27 minutes old when the 12-minute refresh limit is fully used **[Derived]**, which leaves 3 minutes before the 30-minute stale age.
 
 ### 6.3 Bounded execution [Proposal unless noted]
 
 | Concern | Design |
 |---|---|
-| Concurrency | Reuse the aggregator gate semantic (K capped at floor(`maxTenantPools` / 2) [Fact]); start at K = 1 or 2 and treat it as a tuned value, not an assumption. The gate already drops to 1 under pool pressure [Fact]. |
+| Concurrency | Reuse the aggregator gate semantic (K capped at floor(`maxTenantPools` / 2) [Fact]); **approved start: K = 1** (D-S6-08), treated as a value to validate. At K = 1 the existing gate's drop-to-1-under-pressure rule changes nothing, so the approved *pressure-aware pause/degrade* behaviour (pause new school reads while worker pool pressure persists, degrade by skipping rather than failing other jobs) is **new behaviour, not present in `tenant-aggregator.ts`** [Fact]; it belongs to a future slice. |
 | Per-school timeout | Database-side `statement_timeout` through the existing runner [Fact]; the per-school budget is a refresh-specific config (a sweep can allow more than a request's 2,000 ms), set after measurement. |
 | Run deadline | A run has a maximum duration; on expiry no new school starts and the run finishes as `partial`. Unread schools keep their previous values (see 6.4). |
 | Retry and backoff | Per-school retry with exponential backoff and jitter, a small attempt cap, and a closed failure vocabulary (the existing `UNREADABLE_REASONS` [Fact]). `changed_during_request` is not applicable to a background read and should be dropped from the stored vocabulary. |
 | Idempotency | Writes are upserts keyed by (school, metric, definition version). A replayed or duplicated job rewrites the same key with the newer `asOf`; the write rule must be "only replace when the new `asOf` is newer" so a late duplicate cannot roll a value backwards. |
 | Overlapping refresh | A single *lease* on the refresh run (row-level lease with expiry, or a BullMQ job id per scheduled slot plus a database lease; the database lease is the one that survives a Redis reset). A second run that cannot take the lease exits without reading tenants. |
 | Cancellation | There is no `AbortSignal` in the current aggregator [Fact: no occurrence in `tenant-aggregator.ts`]; cancellation is the database-side statement timeout plus "stop starting schools" at the deadline. The same applies to the sweep; the run checks a *disable flag* between schools (section 10.3). |
-| Worker restart | The lease expires, the next scheduled or manual run resumes by redoing schools whose rows are older than the target cadence. No partial state is trusted without its `asOf`. |
+| Worker restart | The lease expires, the next scheduled run (or an operator-triggered recovery, section 6.4) resumes by redoing schools whose rows are older than the target cadence. No partial state is trusted without its `asOf`. |
 | Isolation from school traffic | Worker process only; K and per-school timeout bounded; pressure rule (gate to 1) retained. Database-server contention is **[Unmeasured]**; section 11 defines the measurement. |
 
 ### 6.4 Lifecycle cases [Proposal]
 
 | Case | Behaviour |
 |---|---|
-| First build / backfill | A manual run (same job, `trigger = manual`) populates rows. Until coverage is complete the read path reports `incomplete` and `total: null` (section 7). |
+| First build / backfill | **No user-facing manual refresh in v1 (D-S6-13).** The first scheduled sweep populates rows; a faster first build or recovery is an operator-triggered run through an internal runbook, which must emit a security audit event (D-S6-07). The mechanism for that operator trigger is **not yet defined** (readiness package, finding F-8). Until coverage is complete the read path reports `incomplete` and `total: null` (section 7). |
 | New school | Becomes a candidate when its status is `active` or `suspended`. While its schema is not provisioned it is `notProvisioned`; once provisioned and before the first successful read it is *missing* (not zero). |
 | Pending | **Excluded from the candidate population** (D6: only non-deleted `active` and `suspended` schools are candidates, section 3.4). Not counted in `candidateSchools` or in any bucket, including `notProvisionedSchools`; never read; no row is written. It enters the population only when its status becomes `active` or `suspended`. |
 | Active or suspended, schema not provisioned | A candidate counted in `notProvisionedSchools` (the only schools that bucket can hold); never read until `schemaName` and `schemaProvisionedAt` are set. |
 | Suspended | In the candidate population (prep doc D6); read like active schools. |
 | Deactivated or soft-deleted | Not candidates; their rows are ignored by the read path (population is always taken from `School`, never from the rows) and removed by retention. Hard-deleted school: rows orphaned, removed by retention; the read path must never count a row whose school is not a current candidate. |
 | Tenant schema behind on migrations or unreadable | Recorded as `schema_error` or `connection_error`; last good value kept with its old `asOf`; status shows the failure; never zeroed. |
-| Metric definition change | `definitionVersion` is part of the key. The read path serves only the *current* version. A stored value of an older version is never usable, so after a bump a school is `missing` (or `unreadable` if its latest attempt failed) until a pass completes for the new version, and coverage is incomplete meanwhile. Serving the previous version flagged `superseded` is **not** part of the proposed contract; it would need an explicit owner decision (D-S6-03c) because it would mix definitions. |
+| Metric definition change | `definitionVersion` is part of the key. The read path serves only the *current* version. A stored value of an older version is never usable, so after a bump a school is `missing` (or `unreadable` if its latest attempt failed) until a pass completes for the new version, and coverage is incomplete meanwhile. Serving the previous version flagged `superseded` is **not** part of the proposed contract; D-S6-03c approved never mixing definition versions, so it would need a new owner decision. |
 | Reads that race a refresh | The reader sees committed rows only; with M1 it can see mixed ages across schools, which is why `asOf` oldest and newest are part of the contract (section 7). With M4 it can serve one generation. |
 
 ---
@@ -290,7 +292,7 @@ The failing-attempt state of a *read* school (retained last-good value) is visib
 - `asOf.oldest` and `asOf.newest` are taken over the `readSchools` values.
 - Exception (503): when every provisioned candidate is `unreadable` (so `readSchools = 0`, `missingSchools = 0` and `unreadableSchools > 0`), the response is the 503 `TENANT_AGGREGATION_UNAVAILABLE` of prep doc section 7.3. A first build with all schools `missing` is **not** a 503: it is a normal response with `freshness = "incomplete"`, `total = null`, `observed = 0`.
 
-The remaining owner choices are recorded in D-S6-03 (consistency generation, stale-total policy override, version-bump behaviour); until the owner decides otherwise, this section is the proposed contract.
+The owner approved this rule in D-S6-03 (M1 rows, `total` null unless complete and fresh, no mixed versions); this section is the contract the future read-path slice must implement.
 
 ### 7.3 Compatibility strategy
 
@@ -329,7 +331,7 @@ A3, from the remediation report: a dedicated, bounded reader path that avoids cr
 | Dimension | A3 (bounded reader, synchronous) | S6 (materialized read model, scheduled sweep) | Evidence status |
 |---|---|---|---|
 | Request latency | Per-school time could approach the 11 to 28 ms statement time if set-up cost vanished, so a 120-school pass could drop toward seconds at K=1 **[Hypothesis, upper bound, ignores contention]**; still grows with school count | Read of a platform table, independent of school count **[Hypothesis]** | Neither measured. PR #188 measured only the status quo |
-| D15 relevance | Directly subject to D15 as written (p95, p99, deadline, waiters, saturation semantics) | D15 was written for synchronous fan-out; applicability to a table read is an owner decision (D-S6-02) | D15 NOT PASSED; no claim for either |
+| D15 relevance | Directly subject to D15 as written (p95, p99, deadline, waiters, saturation semantics) | D15 was written for synchronous fan-out; owner decision D-S6-02: unchanged for applicable read-path checks, plus separate refresh-impact limits | D15 NOT PASSED; no claim for either |
 | School-traffic impact | Aggregation shares the process and pools with school requests (8 to 43x school p95 in PR #188, in-process); A3 could reduce pool churn but still competes | Moves work to the worker; DB-server contention remains; request-path impact is a table read | S6 effect **[Unmeasured]**; A3 effect **[Unmeasured]** |
 | Freshness | Always current at request time | Bounded by cadence and refresh success; stale data possible | By design |
 | Consistency | One request sees schools read at slightly different moments; no cross-school atomicity today either | Same, plus mixed ages unless M4 generations are used | By design |
@@ -373,7 +375,7 @@ Tenant data is read only through `TenantContext.run`; no hand-qualified schema S
 ### 9.3 Connection budget [Fact + Derived + Proposal]
 
 - API process: unchanged. The read path adds platform-table reads on the existing public pool (`publicPoolMax` 20). **No tenant pool is used on the request path**, so the API `processBudget` 70 is unaffected.
-- Worker process: refresh uses at most K tenant pools plus the existing public pool. With K = 2 and the worker's 16 tenant-pool ceiling, the sweep can hold at most 2 of 16 pools **[Derived]**, but those pools are shared with job concurrency 15 **[Fact]**, so *a sweep can evict or delay another job's pool*. Hence: a hard K cap for the sweep, the pressure rule (gate to 1 on waiters), and an alert on worker `capacityWaiters`.
+- Worker process: refresh starts with the owner-approved K = 1, so the sweep itself uses at most one tenant pool at a time, plus the existing public pool. The worker budget allows 16 tenant pools (`db-connection-budget.json`). Current source registers 13 BullMQ workers with combined configured concurrency 18 (`infrastructure/jobs/index.ts` and its worker registrations); `DATABASE_CONNECTIONS.md` is stale at 10 / 15. Configured job concurrency does not establish simultaneous tenant-pool occupancy, which remains **[Unmeasured]**. The sweep shares the worker's tenant-pool manager with other jobs and may delay or evict another job's pool; therefore the hard K cap, pressure-aware pause/degrade behaviour (not yet implemented), and worker `capacityWaiters` alert remain required design constraints.
 - The sweep must not raise `maxTenantPools` or `tenantPoolMax`. If K and pool sizing change, `apps/api/config/db-connection-budget.json` and `npm run check:db-budget` must pass **in the same future change**. This design changes neither.
 - `DB_APPLICATION_NAME` should distinguish sweep connections in `pg_stat_activity` (documented practice for the worker).
 - A dedicated worker replica or process for the sweep is an option (D-S6-08) that costs a new budget group (its own `processBudget`), but isolates the sweep from other jobs entirely.
@@ -432,6 +434,7 @@ Reuse the PR #188 profiles (medium and wide schemas at 30 and 120 schools). Add:
 3. **Refresh duration** at 30 and 120 schools for several K, per-school timeout, retry rate, worker pool waiters, and effect on other jobs sharing the worker.
 4. **Failure injection**: slow schools, schools with failing schema, pressure, mid-run kill.
 5. **Cadence feasibility**: pass duration as a fraction of cadence with the measured per-school cost.
+6. **Approved S6 refresh gates (comment #8122349590), additional to D15 and relaxing nothing:** school-request p95 during a refresh run at most 10% above a matched control run under the same representative workload (absolute p95 values reported too); a full scheduled refresh completes within 12 minutes against the agreed target population and representative dataset. The exact repeatable protocol is in `docs/audit/analytics-s6-readiness-package.md` (section 5). These are acceptance limits to test, not demonstrated capability; passing one category does not imply passing the other.
 
 ### 11.5 Rollout gates [Proposal]
 
@@ -439,40 +442,44 @@ Design approved -> schema slice reviewed -> refresh job behind a disabled flag -
 
 ---
 
-## 12. Decision register (owner decisions required before implementation)
+## 12. Decision register: S6.0 owner decisions (approved)
 
-| Id | Decision | Options and effect |
+**Status: approved and recorded 2026-12-27.** Source: proposal comment [#8121926237](https://github.com/younghustler252/multi-school-portal/issues/182#issuecomment-8121926237), owner approval comment [#8121945831](https://github.com/younghustler252/multi-school-portal/issues/182#issuecomment-8121945831), numeric limits comment [#8122349590](https://github.com/younghustler252/multi-school-portal/issues/182#issuecomment-8122349590). The approved values are **target objectives and design constraints that must be validated during implementation and testing; none is a measured result.** Approval is **not** implementation authorization.
+
+| Id | Approved decision | Status |
 |---|---|---|
-| D-S6-01 | **Freshness tolerance**: cadence, max acceptable age, hard-stale age | Drives scheduling, coverage semantics, alerts; "must be current at request time" invalidates S6 |
-| D-S6-02 | **Acceptance criteria for S6** | Apply D15 numbers unchanged to the read path (recommended, since they are not to be changed); add a refresh-impact criterion on school-request latency and error rate; decide what "saturation" means for a table read |
-| D-S6-03 | **Consistency, stale-total policy and version bump** (three sub-decisions) | **(a) Generation:** M1 mixed ages with oldest/newest `asOf`, or M4 complete generations. **(b) Stale-total policy:** *proposed default (section 7.2.2): `total` is `null` unless `complete` and `fresh`; stale gives `null` plus `observed`*; the owner may override before implementation (for example, allow a numeric total labelled `stale`), which would change section 7.4 examples 2 and 7 and the stale test in section 11.3. **(c) Version bump:** proposed default is never mix versions (affected schools `missing`/`unreadable`); serving the previous version flagged `superseded` is an owner override |
-| D-S6-04 | **Metric scope** | T-1 to T-4 now? T-5, T-6 deferred; any new dimension (the coverage partition in section 7.2.1 is the proposed rule) |
-| D-S6-05 | **Retention** | Snapshot only vs history; how long failed-run records and deleted-school rows are kept |
-| D-S6-06 | **Storage privacy** | Whether a platform table of per-school counts is acceptable; database role access; backups and exports |
-| D-S6-07 | **Audit of refresh runs** | Operational logs only, or audit events for runs and manual triggers |
-| D-S6-08 | **Operational ownership and resource budget** | Who owns the job, alerts and runbooks; run in the shared worker or a dedicated process (new budget group); K and per-school timeout ceilings |
-| D-S6-09 | **Executor** | BullMQ job plus the existing tenant reader (this design's assumption), or integrate the `refactor/modules` sweep framework (D9 baseline change) |
-| D-S6-10 | **A3** | Skip, test in a harness-only prototype, or scope separately as a component of the reader |
-| D-S6-11 | **Representativeness (G3)** | Which environment counts as representative for the load gates |
-| D-S6-12 | **Population** | Confirm D6 (active and suspended candidates only; pending excluded; unprovisioned active/suspended candidates make `complete` false) for the read model |
-| D-S6-13 | **Manual refresh** | Whether platform staff may trigger a run, and under which permission |
+| D-S6-01 | **Freshness:** scheduled full sweep every 15 minutes; stale after 30 minutes; hard-stale after 2 hours | Approved (objective, unmeasured) |
+| D-S6-02 | **Acceptance:** D15 thresholds unchanged for applicable read-path checks; refresh impact on school-request p95 and error rate and worker-job latency measured separately; read-path saturation defined as bounded public-DB pool wait with no growing waiters. **Numeric limits added by the owner (#8122349590):** school-request p95 regression at most 10% against a matched control run (absolute values also reported), and a full refresh within 12 minutes; D15's error-rate limit of 0.1 percentage points is unchanged | Approved (limits to test) |
+| D-S6-03 | **Consistency:** (a) M1 mixed-age per-school rows with oldest/newest `asOf`; (b) `total` is `null` unless coverage is complete and fresh (section 7.2.2); (c) metric-definition versions are never mixed | Approved |
+| D-S6-04 | **Scope:** T-1 active students, T-2 active staff, T-3 active memberships by persona, T-4 `hasData`; T-5 engagement and T-6 cross-school distinct people deferred | Approved |
+| D-S6-05 | **Retention:** one current value per school, metric and definition version; refresh-run summaries and closed failure codes kept 30 days; no historical time series in v1; cleanup defined for deactivated and deleted schools | Approved; cleanup mechanism and legal/audit retention check outstanding (readiness package) |
+| D-S6-06 | **Privacy:** per-school aggregate rows only in the public DB, restricted to the application service role; no per-school API, BI/export or broad staff access; cohort suppression under five kept | Approved; privacy/access review outstanding (readiness package, section 3) |
+| D-S6-07 | **Audit:** operational logs and metrics for scheduled runs; a security audit event for any human-triggered refresh; no school ids, schema names, row values or free-text DB errors in general logs | Approved |
+| D-S6-08 | **Ownership and resources:** analytics owns correctness and runbooks; platform operations owns worker/DB alert response; start in the existing worker with K=1, pressure-aware pause/degrade and a measured per-school timeout; no extra connection reservation before the budget review | Approved; operator confirmations outstanding (readiness package, section 4) |
+| D-S6-09 | **Executor:** existing BullMQ scheduler/worker and the `TenantContext` reader; no dependency on the `refactor/modules` sweep framework | Approved |
+| D-S6-10 | **A3:** excluded from v1; any comparison needs separate approval and stays harness-only | Approved |
+| D-S6-11 | **Representativeness:** disposable non-production environment with documented hardware, runtime, PostgreSQL, pool and topology, representative tenant-table sizes and concurrent school traffic; shared CI runners are smoke tests only | Approved; environment not yet agreed or provisioned |
+| D-S6-12 | **Population:** non-deleted `active` and `suspended` schools are candidates; `pending` and `deactivated` excluded; unprovisioned active/suspended candidates prevent complete coverage | Approved (unchanged D6) |
+| D-S6-13 | **Manual refresh:** no user-facing manual refresh in v1; operator-triggered recovery only through an internal runbook until a separate permission, audit and rate-limit design is approved | Approved |
+
+Remaining pre-implementation gates (not decisions already made): privacy/access review, operations and connection-budget confirmation, representative test environment and protocol, and a bounded implementation plan. See `docs/audit/analytics-s6-readiness-package.md`.
 
 ---
 
 ## 13. Possible future implementation slices (not tasks, not issues, not started)
 
-Each is independently reviewable and only starts after the owner approves this design and the decisions above.
+Each is independently reviewable. **None is authorized.** Implementation starts only after the readiness package is reviewed and the owner separately authorizes a bounded plan.
 
 | Slice | Content | Depends on | Acceptance criteria |
 |---|---|---|---|
-| S6.0 | Owner decisions D-S6-01 to D-S6-13 recorded | This review | Decisions recorded on Issue #182 |
+| S6.0 | Owner decisions D-S6-01 to D-S6-13 recorded | This review | **Complete 2026-12-27:** decisions approved and recorded on Issue #182 (comments #8121945831, #8122349590) |
 | S6.1 | Public migration for the read-model tables, with rollback plan and query-plan evidence | S6.0 | Migration applies to a disposable DB and rolls back; no tenant migration; committed Prisma client check passes |
 | S6.2 | Metric definitions and per-school reader functions (pure, tested) | S6.0 | Reconciliation tests on synthetic tenants; numbers-only type guard passes |
 | S6.3 | Refresh run job: lease, bounded gate, retry, idempotent upsert, disable flag | S6.1, S6.2 | Replay, overlap, interruption and partial-failure tests; `check:db-budget` passes |
 | S6.4 | Read path and contract (`include=tenant`), suppression, audit | S6.1, S6.2 | Authorization, audit, suppression and partial-coverage tests; existing P-metric responses unchanged |
 | S6.5 | Observability, alerts, runbooks | S6.3 | Alerts fire in a failure-injection test; runbooks reviewed |
 | S6.6 | Verification: load and failure tests on representative hardware | S6.3, S6.4 | Results reported against the owner's criteria with intervals |
-| A3-P | Optional harness-only A3 prototype measurement | D-S6-10 | Same arms as PR #188; evidence committed; no runtime change |
+| A3-P | Harness-only A3 prototype measurement | D-S6-10 | **Excluded from v1; needs separate owner approval.** If approved: same arms as PR #188; evidence committed; no runtime change |
 
 ---
 
@@ -480,10 +487,10 @@ Each is independently reviewable and only starts after the owner approves this d
 
 | Risk or assumption | Type | Mitigation |
 |---|---|---|
-| Owner's freshness tolerance may be tighter than a scheduled sweep can serve | Assumption | D-S6-01 before design approval |
+| Approved 15/30/120-minute freshness objectives may not be achievable or acceptable to the product | Assumption, unmeasured | Product confirmation gate; validate in the representative environment (readiness package) |
 | Worker pool competition slows other jobs | Risk, **[Unmeasured]** | K cap, pressure rule, alert, option of a dedicated process |
 | Per-school cost at higher school counts | Assumption: 118 to 240 ms holds | Measure at the target population |
-| Stored per-school counts widen the privacy surface | Risk | D-S6-06, role restrictions, no per-school API |
+| Stored per-school counts widen the privacy surface | Risk | D-S6-06 approved; privacy/access review outstanding (readiness package, section 3) |
 | Read model drifts from tenant truth after a bug | Risk | Reconciliation test, `asOf` on every value, periodic full pass |
 | Mixed ages mislead consumers | Risk | `asOf` oldest/newest and `freshness` in every response |
 | Synthetic, shared-runner evidence is not capacity evidence | Fact | No production claim; G3 decision |
