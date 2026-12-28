@@ -10,7 +10,7 @@
 | Scope | Individual on-demand PDF downloads, class PDF exports, multi-class/school-wide fan-out exports |
 | Explicit exclusions | No application code, schema/migrations, queue/worker implementation, harness execution, staging/production access, Redis inspection, measurements, infrastructure changes or deployment |
 
-This document is the authoritative S3 design register. It replaces ambiguous D-1…D-8 / D-A / D-B / D-E / D-G / D-I / D-J / D-L labels with the distinct S3-Dxx namespace. R2.4 D1–D9 remain a separate decision series.
+This document is the authoritative S3 design register. All S3-specific controls use the distinct S3-Dxx namespace; unqualified R2.4 D1–D9 identifiers are never reused for S3 decisions. R2.4 D1–D9 remain a separate decision series.
 
 ## 1. Product and architectural decisions
 
@@ -81,6 +81,10 @@ Status vocabulary:
 | S3-D21 | Fan-out lane claim/recovery | TECHNICAL RECOMMENDATION | Lease-based claim before BullMQ enqueue, terminal-event release and reconciliation; test multi-process races and lost-claim recovery. |
 | S3-D22 | Scheduler feature flag / rollback | TECHNICAL RECOMMENDATION | Keep S3-C disabled by default (for example, scheduler off) until W5 acceptance gates pass; rollback disables new dispatch without invalidating existing export records. |
 | S3-D23 | Worker/browser concurrency cross-check | TECHNICAL RECOMMENDATION | Validate combined individual + class concurrency against browser slots, process memory and the existing DB connection budget; run the repository DB-budget check when worker concurrency changes. |
+| D-EXP-01 | Class and multi-class export output | OWNER-APPROVED | One PDF per class; multi-class/school-wide request produces a ZIP of separate class PDFs plus manifest; partial output is explicitly marked and retryable. |
+| D-EXP-02 | Bulk export permissions | OWNER-APPROVED | School admins default; other staff only when explicitly granted; parents/students excluded; platform admins have no routine report-content access; enforce tenant/class scope at create, poll and download. |
+| D-EXP-03 | Family access to superseded revisions | OWNER-APPROVED | Prior released revisions remain visible by default with superseded label; school may withdraw family visibility without deleting revision/audit history. |
+| D-EXP-04 | Temporary bulk artifact retention | OWNER-APPROVED | Class/ZIP bytes retained 24 hours after terminal ready/partial-failure state; metadata follows audit policy; signed links at most 15 minutes; individual PDFs retained for revision lifetime. |
 
 ### 3.1 Numeric values deliberately not approved
 
