@@ -706,6 +706,41 @@ exports.Prisma.LedgerAccountTemplateScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.AnalyticsSchoolMetricScalarFieldEnum = {
+  id: 'id',
+  schoolId: 'schoolId',
+  metricKey: 'metricKey',
+  persona: 'persona',
+  definitionVersion: 'definitionVersion',
+  value: 'value',
+  asOf: 'asOf',
+  status: 'status',
+  lastFailureReason: 'lastFailureReason',
+  lastAttemptAt: 'lastAttemptAt',
+  refreshRunId: 'refreshRunId',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+};
+
+exports.Prisma.AnalyticsRefreshRunScalarFieldEnum = {
+  id: 'id',
+  definitionVersion: 'definitionVersion',
+  trigger: 'trigger',
+  startedAt: 'startedAt',
+  finishedAt: 'finishedAt',
+  outcome: 'outcome',
+  candidateSchools: 'candidateSchools',
+  readSchools: 'readSchools',
+  notProvisionedSchools: 'notProvisionedSchools',
+  unreadableSchools: 'unreadableSchools',
+  unreadableTimeout: 'unreadableTimeout',
+  unreadablePoolCapacity: 'unreadablePoolCapacity',
+  unreadableSchemaError: 'unreadableSchemaError',
+  unreadableConnection: 'unreadableConnection',
+  unreadableUnknown: 'unreadableUnknown',
+  createdAt: 'createdAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -999,6 +1034,30 @@ exports.LedgerAccountType = exports.$Enums.LedgerAccountType = {
   EXPENSE: 'EXPENSE'
 };
 
+exports.AnalyticsMetricRowStatus = exports.$Enums.AnalyticsMetricRowStatus = {
+  ok: 'ok',
+  last_attempt_failed: 'last_attempt_failed'
+};
+
+exports.AnalyticsFailureReason = exports.$Enums.AnalyticsFailureReason = {
+  timeout: 'timeout',
+  pool_capacity: 'pool_capacity',
+  schema_error: 'schema_error',
+  connection_error: 'connection_error',
+  unknown: 'unknown'
+};
+
+exports.AnalyticsRunTrigger = exports.$Enums.AnalyticsRunTrigger = {
+  schedule: 'schedule',
+  operator: 'operator'
+};
+
+exports.AnalyticsRunOutcome = exports.$Enums.AnalyticsRunOutcome = {
+  complete: 'complete',
+  partial: 'partial',
+  aborted: 'aborted'
+};
+
 exports.Prisma.ModelName = {
   School: 'School',
   SchoolTimezoneHistory: 'SchoolTimezoneHistory',
@@ -1036,7 +1095,9 @@ exports.Prisma.ModelName = {
   PlatformNotificationRecipient: 'PlatformNotificationRecipient',
   PlatformSettings: 'PlatformSettings',
   Feedback: 'Feedback',
-  LedgerAccountTemplate: 'LedgerAccountTemplate'
+  LedgerAccountTemplate: 'LedgerAccountTemplate',
+  AnalyticsSchoolMetric: 'AnalyticsSchoolMetric',
+  AnalyticsRefreshRun: 'AnalyticsRefreshRun'
 };
 
 /**

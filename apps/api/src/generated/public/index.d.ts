@@ -198,6 +198,17 @@ export type Feedback = $Result.DefaultSelection<Prisma.$FeedbackPayload>
  * 
  */
 export type LedgerAccountTemplate = $Result.DefaultSelection<Prisma.$LedgerAccountTemplatePayload>
+/**
+ * Model AnalyticsSchoolMetric
+ * One current aggregate value per school x metric x (persona) x definition version. No history (owner decision A5).
+ */
+export type AnalyticsSchoolMetric = $Result.DefaultSelection<Prisma.$AnalyticsSchoolMetricPayload>
+/**
+ * Model AnalyticsRefreshRun
+ * Aggregate summary of one refresh run. Counts and closed reason codes only: no school ids, schema names, per-school values or raw errors.
+ * Retained 30 days (purge is S6.3 work). Lease fields are S6.3 work and are intentionally absent.
+ */
+export type AnalyticsRefreshRun = $Result.DefaultSelection<Prisma.$AnalyticsRefreshRunPayload>
 
 /**
  * Enums
@@ -577,6 +588,42 @@ export const LedgerAccountType: {
 
 export type LedgerAccountType = (typeof LedgerAccountType)[keyof typeof LedgerAccountType]
 
+
+export const AnalyticsMetricRowStatus: {
+  ok: 'ok',
+  last_attempt_failed: 'last_attempt_failed'
+};
+
+export type AnalyticsMetricRowStatus = (typeof AnalyticsMetricRowStatus)[keyof typeof AnalyticsMetricRowStatus]
+
+
+export const AnalyticsFailureReason: {
+  timeout: 'timeout',
+  pool_capacity: 'pool_capacity',
+  schema_error: 'schema_error',
+  connection_error: 'connection_error',
+  unknown: 'unknown'
+};
+
+export type AnalyticsFailureReason = (typeof AnalyticsFailureReason)[keyof typeof AnalyticsFailureReason]
+
+
+export const AnalyticsRunTrigger: {
+  schedule: 'schedule',
+  operator: 'operator'
+};
+
+export type AnalyticsRunTrigger = (typeof AnalyticsRunTrigger)[keyof typeof AnalyticsRunTrigger]
+
+
+export const AnalyticsRunOutcome: {
+  complete: 'complete',
+  partial: 'partial',
+  aborted: 'aborted'
+};
+
+export type AnalyticsRunOutcome = (typeof AnalyticsRunOutcome)[keyof typeof AnalyticsRunOutcome]
+
 }
 
 export type Persona = $Enums.Persona
@@ -726,6 +773,22 @@ export const CapturedPaymentExceptionStatus: typeof $Enums.CapturedPaymentExcept
 export type LedgerAccountType = $Enums.LedgerAccountType
 
 export const LedgerAccountType: typeof $Enums.LedgerAccountType
+
+export type AnalyticsMetricRowStatus = $Enums.AnalyticsMetricRowStatus
+
+export const AnalyticsMetricRowStatus: typeof $Enums.AnalyticsMetricRowStatus
+
+export type AnalyticsFailureReason = $Enums.AnalyticsFailureReason
+
+export const AnalyticsFailureReason: typeof $Enums.AnalyticsFailureReason
+
+export type AnalyticsRunTrigger = $Enums.AnalyticsRunTrigger
+
+export const AnalyticsRunTrigger: typeof $Enums.AnalyticsRunTrigger
+
+export type AnalyticsRunOutcome = $Enums.AnalyticsRunOutcome
+
+export const AnalyticsRunOutcome: typeof $Enums.AnalyticsRunOutcome
 
 /**
  * ##  Prisma Client ʲˢ
@@ -1217,6 +1280,26 @@ export class PrismaClient<
     * ```
     */
   get ledgerAccountTemplate(): Prisma.LedgerAccountTemplateDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.analyticsSchoolMetric`: Exposes CRUD operations for the **AnalyticsSchoolMetric** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more AnalyticsSchoolMetrics
+    * const analyticsSchoolMetrics = await prisma.analyticsSchoolMetric.findMany()
+    * ```
+    */
+  get analyticsSchoolMetric(): Prisma.AnalyticsSchoolMetricDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.analyticsRefreshRun`: Exposes CRUD operations for the **AnalyticsRefreshRun** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more AnalyticsRefreshRuns
+    * const analyticsRefreshRuns = await prisma.analyticsRefreshRun.findMany()
+    * ```
+    */
+  get analyticsRefreshRun(): Prisma.AnalyticsRefreshRunDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -1700,7 +1783,9 @@ export namespace Prisma {
     PlatformNotificationRecipient: 'PlatformNotificationRecipient',
     PlatformSettings: 'PlatformSettings',
     Feedback: 'Feedback',
-    LedgerAccountTemplate: 'LedgerAccountTemplate'
+    LedgerAccountTemplate: 'LedgerAccountTemplate',
+    AnalyticsSchoolMetric: 'AnalyticsSchoolMetric',
+    AnalyticsRefreshRun: 'AnalyticsRefreshRun'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -1716,7 +1801,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "school" | "schoolTimezoneHistory" | "schoolDocument" | "user" | "userSchool" | "otp" | "refreshToken" | "invite" | "plan" | "subscription" | "coupon" | "subscriptionInvoice" | "subscriptionInvoiceItem" | "paymentAttempt" | "capturedPaymentException" | "paymentMethod" | "webhookEvent" | "billingNotice" | "platformSequence" | "platformRole" | "platformRolePermission" | "platformMember" | "platformMemberRole" | "permissionDefinition" | "roleTemplate" | "roleTemplatePermission" | "featureDefinition" | "planEntitlement" | "schoolEntitlementOverride" | "settingDefinition" | "messageTemplate" | "auditLog" | "platformNotification" | "platformNotificationRecipient" | "platformSettings" | "feedback" | "ledgerAccountTemplate"
+      modelProps: "school" | "schoolTimezoneHistory" | "schoolDocument" | "user" | "userSchool" | "otp" | "refreshToken" | "invite" | "plan" | "subscription" | "coupon" | "subscriptionInvoice" | "subscriptionInvoiceItem" | "paymentAttempt" | "capturedPaymentException" | "paymentMethod" | "webhookEvent" | "billingNotice" | "platformSequence" | "platformRole" | "platformRolePermission" | "platformMember" | "platformMemberRole" | "permissionDefinition" | "roleTemplate" | "roleTemplatePermission" | "featureDefinition" | "planEntitlement" | "schoolEntitlementOverride" | "settingDefinition" | "messageTemplate" | "auditLog" | "platformNotification" | "platformNotificationRecipient" | "platformSettings" | "feedback" | "ledgerAccountTemplate" | "analyticsSchoolMetric" | "analyticsRefreshRun"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -4458,6 +4543,154 @@ export namespace Prisma {
           }
         }
       }
+      AnalyticsSchoolMetric: {
+        payload: Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>
+        fields: Prisma.AnalyticsSchoolMetricFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.AnalyticsSchoolMetricFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsSchoolMetricPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.AnalyticsSchoolMetricFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsSchoolMetricPayload>
+          }
+          findFirst: {
+            args: Prisma.AnalyticsSchoolMetricFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsSchoolMetricPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.AnalyticsSchoolMetricFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsSchoolMetricPayload>
+          }
+          findMany: {
+            args: Prisma.AnalyticsSchoolMetricFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsSchoolMetricPayload>[]
+          }
+          create: {
+            args: Prisma.AnalyticsSchoolMetricCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsSchoolMetricPayload>
+          }
+          createMany: {
+            args: Prisma.AnalyticsSchoolMetricCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.AnalyticsSchoolMetricCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsSchoolMetricPayload>[]
+          }
+          delete: {
+            args: Prisma.AnalyticsSchoolMetricDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsSchoolMetricPayload>
+          }
+          update: {
+            args: Prisma.AnalyticsSchoolMetricUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsSchoolMetricPayload>
+          }
+          deleteMany: {
+            args: Prisma.AnalyticsSchoolMetricDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.AnalyticsSchoolMetricUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.AnalyticsSchoolMetricUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsSchoolMetricPayload>[]
+          }
+          upsert: {
+            args: Prisma.AnalyticsSchoolMetricUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsSchoolMetricPayload>
+          }
+          aggregate: {
+            args: Prisma.AnalyticsSchoolMetricAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateAnalyticsSchoolMetric>
+          }
+          groupBy: {
+            args: Prisma.AnalyticsSchoolMetricGroupByArgs<ExtArgs>
+            result: $Utils.Optional<AnalyticsSchoolMetricGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.AnalyticsSchoolMetricCountArgs<ExtArgs>
+            result: $Utils.Optional<AnalyticsSchoolMetricCountAggregateOutputType> | number
+          }
+        }
+      }
+      AnalyticsRefreshRun: {
+        payload: Prisma.$AnalyticsRefreshRunPayload<ExtArgs>
+        fields: Prisma.AnalyticsRefreshRunFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.AnalyticsRefreshRunFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsRefreshRunPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.AnalyticsRefreshRunFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsRefreshRunPayload>
+          }
+          findFirst: {
+            args: Prisma.AnalyticsRefreshRunFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsRefreshRunPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.AnalyticsRefreshRunFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsRefreshRunPayload>
+          }
+          findMany: {
+            args: Prisma.AnalyticsRefreshRunFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsRefreshRunPayload>[]
+          }
+          create: {
+            args: Prisma.AnalyticsRefreshRunCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsRefreshRunPayload>
+          }
+          createMany: {
+            args: Prisma.AnalyticsRefreshRunCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.AnalyticsRefreshRunCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsRefreshRunPayload>[]
+          }
+          delete: {
+            args: Prisma.AnalyticsRefreshRunDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsRefreshRunPayload>
+          }
+          update: {
+            args: Prisma.AnalyticsRefreshRunUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsRefreshRunPayload>
+          }
+          deleteMany: {
+            args: Prisma.AnalyticsRefreshRunDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.AnalyticsRefreshRunUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.AnalyticsRefreshRunUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsRefreshRunPayload>[]
+          }
+          upsert: {
+            args: Prisma.AnalyticsRefreshRunUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$AnalyticsRefreshRunPayload>
+          }
+          aggregate: {
+            args: Prisma.AnalyticsRefreshRunAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateAnalyticsRefreshRun>
+          }
+          groupBy: {
+            args: Prisma.AnalyticsRefreshRunGroupByArgs<ExtArgs>
+            result: $Utils.Optional<AnalyticsRefreshRunGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.AnalyticsRefreshRunCountArgs<ExtArgs>
+            result: $Utils.Optional<AnalyticsRefreshRunCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -4618,6 +4851,8 @@ export namespace Prisma {
     platformSettings?: PlatformSettingsOmit
     feedback?: FeedbackOmit
     ledgerAccountTemplate?: LedgerAccountTemplateOmit
+    analyticsSchoolMetric?: AnalyticsSchoolMetricOmit
+    analyticsRefreshRun?: AnalyticsRefreshRunOmit
   }
 
   /* Types for Logging */
@@ -4708,6 +4943,7 @@ export namespace Prisma {
     subscriptionInvoices: number
     paymentMethods: number
     timezoneHistory: number
+    analyticsMetrics: number
   }
 
   export type SchoolCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -4721,6 +4957,7 @@ export namespace Prisma {
     subscriptionInvoices?: boolean | SchoolCountOutputTypeCountSubscriptionInvoicesArgs
     paymentMethods?: boolean | SchoolCountOutputTypeCountPaymentMethodsArgs
     timezoneHistory?: boolean | SchoolCountOutputTypeCountTimezoneHistoryArgs
+    analyticsMetrics?: boolean | SchoolCountOutputTypeCountAnalyticsMetricsArgs
   }
 
   // Custom InputTypes
@@ -4802,6 +5039,13 @@ export namespace Prisma {
    */
   export type SchoolCountOutputTypeCountTimezoneHistoryArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: SchoolTimezoneHistoryWhereInput
+  }
+
+  /**
+   * SchoolCountOutputType without action
+   */
+  export type SchoolCountOutputTypeCountAnalyticsMetricsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AnalyticsSchoolMetricWhereInput
   }
 
 
@@ -5237,6 +5481,37 @@ export namespace Prisma {
 
 
   /**
+   * Count Type AnalyticsRefreshRunCountOutputType
+   */
+
+  export type AnalyticsRefreshRunCountOutputType = {
+    metrics: number
+  }
+
+  export type AnalyticsRefreshRunCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    metrics?: boolean | AnalyticsRefreshRunCountOutputTypeCountMetricsArgs
+  }
+
+  // Custom InputTypes
+  /**
+   * AnalyticsRefreshRunCountOutputType without action
+   */
+  export type AnalyticsRefreshRunCountOutputTypeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRunCountOutputType
+     */
+    select?: AnalyticsRefreshRunCountOutputTypeSelect<ExtArgs> | null
+  }
+
+  /**
+   * AnalyticsRefreshRunCountOutputType without action
+   */
+  export type AnalyticsRefreshRunCountOutputTypeCountMetricsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AnalyticsSchoolMetricWhereInput
+  }
+
+
+  /**
    * Models
    */
 
@@ -5662,6 +5937,7 @@ export namespace Prisma {
     subscriptionInvoices?: boolean | School$subscriptionInvoicesArgs<ExtArgs>
     paymentMethods?: boolean | School$paymentMethodsArgs<ExtArgs>
     timezoneHistory?: boolean | School$timezoneHistoryArgs<ExtArgs>
+    analyticsMetrics?: boolean | School$analyticsMetricsArgs<ExtArgs>
     _count?: boolean | SchoolCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["school"]>
 
@@ -5794,6 +6070,7 @@ export namespace Prisma {
     subscriptionInvoices?: boolean | School$subscriptionInvoicesArgs<ExtArgs>
     paymentMethods?: boolean | School$paymentMethodsArgs<ExtArgs>
     timezoneHistory?: boolean | School$timezoneHistoryArgs<ExtArgs>
+    analyticsMetrics?: boolean | School$analyticsMetricsArgs<ExtArgs>
     _count?: boolean | SchoolCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type SchoolIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
@@ -5812,6 +6089,7 @@ export namespace Prisma {
       subscriptionInvoices: Prisma.$SubscriptionInvoicePayload<ExtArgs>[]
       paymentMethods: Prisma.$PaymentMethodPayload<ExtArgs>[]
       timezoneHistory: Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>[]
+      analyticsMetrics: Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>[]
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -6254,6 +6532,7 @@ export namespace Prisma {
     subscriptionInvoices<T extends School$subscriptionInvoicesArgs<ExtArgs> = {}>(args?: Subset<T, School$subscriptionInvoicesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SubscriptionInvoicePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     paymentMethods<T extends School$paymentMethodsArgs<ExtArgs> = {}>(args?: Subset<T, School$paymentMethodsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PaymentMethodPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     timezoneHistory<T extends School$timezoneHistoryArgs<ExtArgs> = {}>(args?: Subset<T, School$timezoneHistoryArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$SchoolTimezoneHistoryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    analyticsMetrics<T extends School$analyticsMetricsArgs<ExtArgs> = {}>(args?: Subset<T, School$analyticsMetricsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -6949,6 +7228,30 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: SchoolTimezoneHistoryScalarFieldEnum | SchoolTimezoneHistoryScalarFieldEnum[]
+  }
+
+  /**
+   * School.analyticsMetrics
+   */
+  export type School$analyticsMetricsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+    where?: AnalyticsSchoolMetricWhereInput
+    orderBy?: AnalyticsSchoolMetricOrderByWithRelationInput | AnalyticsSchoolMetricOrderByWithRelationInput[]
+    cursor?: AnalyticsSchoolMetricWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: AnalyticsSchoolMetricScalarFieldEnum | AnalyticsSchoolMetricScalarFieldEnum[]
   }
 
   /**
@@ -49500,6 +49803,2526 @@ export namespace Prisma {
 
 
   /**
+   * Model AnalyticsSchoolMetric
+   */
+
+  export type AggregateAnalyticsSchoolMetric = {
+    _count: AnalyticsSchoolMetricCountAggregateOutputType | null
+    _avg: AnalyticsSchoolMetricAvgAggregateOutputType | null
+    _sum: AnalyticsSchoolMetricSumAggregateOutputType | null
+    _min: AnalyticsSchoolMetricMinAggregateOutputType | null
+    _max: AnalyticsSchoolMetricMaxAggregateOutputType | null
+  }
+
+  export type AnalyticsSchoolMetricAvgAggregateOutputType = {
+    definitionVersion: number | null
+    value: number | null
+  }
+
+  export type AnalyticsSchoolMetricSumAggregateOutputType = {
+    definitionVersion: number | null
+    value: number | null
+  }
+
+  export type AnalyticsSchoolMetricMinAggregateOutputType = {
+    id: string | null
+    schoolId: string | null
+    metricKey: string | null
+    persona: $Enums.Persona | null
+    definitionVersion: number | null
+    value: number | null
+    asOf: Date | null
+    status: $Enums.AnalyticsMetricRowStatus | null
+    lastFailureReason: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt: Date | null
+    refreshRunId: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type AnalyticsSchoolMetricMaxAggregateOutputType = {
+    id: string | null
+    schoolId: string | null
+    metricKey: string | null
+    persona: $Enums.Persona | null
+    definitionVersion: number | null
+    value: number | null
+    asOf: Date | null
+    status: $Enums.AnalyticsMetricRowStatus | null
+    lastFailureReason: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt: Date | null
+    refreshRunId: string | null
+    createdAt: Date | null
+    updatedAt: Date | null
+  }
+
+  export type AnalyticsSchoolMetricCountAggregateOutputType = {
+    id: number
+    schoolId: number
+    metricKey: number
+    persona: number
+    definitionVersion: number
+    value: number
+    asOf: number
+    status: number
+    lastFailureReason: number
+    lastAttemptAt: number
+    refreshRunId: number
+    createdAt: number
+    updatedAt: number
+    _all: number
+  }
+
+
+  export type AnalyticsSchoolMetricAvgAggregateInputType = {
+    definitionVersion?: true
+    value?: true
+  }
+
+  export type AnalyticsSchoolMetricSumAggregateInputType = {
+    definitionVersion?: true
+    value?: true
+  }
+
+  export type AnalyticsSchoolMetricMinAggregateInputType = {
+    id?: true
+    schoolId?: true
+    metricKey?: true
+    persona?: true
+    definitionVersion?: true
+    value?: true
+    asOf?: true
+    status?: true
+    lastFailureReason?: true
+    lastAttemptAt?: true
+    refreshRunId?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type AnalyticsSchoolMetricMaxAggregateInputType = {
+    id?: true
+    schoolId?: true
+    metricKey?: true
+    persona?: true
+    definitionVersion?: true
+    value?: true
+    asOf?: true
+    status?: true
+    lastFailureReason?: true
+    lastAttemptAt?: true
+    refreshRunId?: true
+    createdAt?: true
+    updatedAt?: true
+  }
+
+  export type AnalyticsSchoolMetricCountAggregateInputType = {
+    id?: true
+    schoolId?: true
+    metricKey?: true
+    persona?: true
+    definitionVersion?: true
+    value?: true
+    asOf?: true
+    status?: true
+    lastFailureReason?: true
+    lastAttemptAt?: true
+    refreshRunId?: true
+    createdAt?: true
+    updatedAt?: true
+    _all?: true
+  }
+
+  export type AnalyticsSchoolMetricAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AnalyticsSchoolMetric to aggregate.
+     */
+    where?: AnalyticsSchoolMetricWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AnalyticsSchoolMetrics to fetch.
+     */
+    orderBy?: AnalyticsSchoolMetricOrderByWithRelationInput | AnalyticsSchoolMetricOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: AnalyticsSchoolMetricWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AnalyticsSchoolMetrics from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AnalyticsSchoolMetrics.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned AnalyticsSchoolMetrics
+    **/
+    _count?: true | AnalyticsSchoolMetricCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: AnalyticsSchoolMetricAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: AnalyticsSchoolMetricSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: AnalyticsSchoolMetricMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: AnalyticsSchoolMetricMaxAggregateInputType
+  }
+
+  export type GetAnalyticsSchoolMetricAggregateType<T extends AnalyticsSchoolMetricAggregateArgs> = {
+        [P in keyof T & keyof AggregateAnalyticsSchoolMetric]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateAnalyticsSchoolMetric[P]>
+      : GetScalarType<T[P], AggregateAnalyticsSchoolMetric[P]>
+  }
+
+
+
+
+  export type AnalyticsSchoolMetricGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AnalyticsSchoolMetricWhereInput
+    orderBy?: AnalyticsSchoolMetricOrderByWithAggregationInput | AnalyticsSchoolMetricOrderByWithAggregationInput[]
+    by: AnalyticsSchoolMetricScalarFieldEnum[] | AnalyticsSchoolMetricScalarFieldEnum
+    having?: AnalyticsSchoolMetricScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: AnalyticsSchoolMetricCountAggregateInputType | true
+    _avg?: AnalyticsSchoolMetricAvgAggregateInputType
+    _sum?: AnalyticsSchoolMetricSumAggregateInputType
+    _min?: AnalyticsSchoolMetricMinAggregateInputType
+    _max?: AnalyticsSchoolMetricMaxAggregateInputType
+  }
+
+  export type AnalyticsSchoolMetricGroupByOutputType = {
+    id: string
+    schoolId: string
+    metricKey: string
+    persona: $Enums.Persona | null
+    definitionVersion: number
+    value: number | null
+    asOf: Date | null
+    status: $Enums.AnalyticsMetricRowStatus
+    lastFailureReason: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt: Date | null
+    refreshRunId: string | null
+    createdAt: Date
+    updatedAt: Date
+    _count: AnalyticsSchoolMetricCountAggregateOutputType | null
+    _avg: AnalyticsSchoolMetricAvgAggregateOutputType | null
+    _sum: AnalyticsSchoolMetricSumAggregateOutputType | null
+    _min: AnalyticsSchoolMetricMinAggregateOutputType | null
+    _max: AnalyticsSchoolMetricMaxAggregateOutputType | null
+  }
+
+  type GetAnalyticsSchoolMetricGroupByPayload<T extends AnalyticsSchoolMetricGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<AnalyticsSchoolMetricGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof AnalyticsSchoolMetricGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], AnalyticsSchoolMetricGroupByOutputType[P]>
+            : GetScalarType<T[P], AnalyticsSchoolMetricGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type AnalyticsSchoolMetricSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    schoolId?: boolean
+    metricKey?: boolean
+    persona?: boolean
+    definitionVersion?: boolean
+    value?: boolean
+    asOf?: boolean
+    status?: boolean
+    lastFailureReason?: boolean
+    lastAttemptAt?: boolean
+    refreshRunId?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+    refreshRun?: boolean | AnalyticsSchoolMetric$refreshRunArgs<ExtArgs>
+  }, ExtArgs["result"]["analyticsSchoolMetric"]>
+
+  export type AnalyticsSchoolMetricSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    schoolId?: boolean
+    metricKey?: boolean
+    persona?: boolean
+    definitionVersion?: boolean
+    value?: boolean
+    asOf?: boolean
+    status?: boolean
+    lastFailureReason?: boolean
+    lastAttemptAt?: boolean
+    refreshRunId?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+    refreshRun?: boolean | AnalyticsSchoolMetric$refreshRunArgs<ExtArgs>
+  }, ExtArgs["result"]["analyticsSchoolMetric"]>
+
+  export type AnalyticsSchoolMetricSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    schoolId?: boolean
+    metricKey?: boolean
+    persona?: boolean
+    definitionVersion?: boolean
+    value?: boolean
+    asOf?: boolean
+    status?: boolean
+    lastFailureReason?: boolean
+    lastAttemptAt?: boolean
+    refreshRunId?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+    refreshRun?: boolean | AnalyticsSchoolMetric$refreshRunArgs<ExtArgs>
+  }, ExtArgs["result"]["analyticsSchoolMetric"]>
+
+  export type AnalyticsSchoolMetricSelectScalar = {
+    id?: boolean
+    schoolId?: boolean
+    metricKey?: boolean
+    persona?: boolean
+    definitionVersion?: boolean
+    value?: boolean
+    asOf?: boolean
+    status?: boolean
+    lastFailureReason?: boolean
+    lastAttemptAt?: boolean
+    refreshRunId?: boolean
+    createdAt?: boolean
+    updatedAt?: boolean
+  }
+
+  export type AnalyticsSchoolMetricOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "schoolId" | "metricKey" | "persona" | "definitionVersion" | "value" | "asOf" | "status" | "lastFailureReason" | "lastAttemptAt" | "refreshRunId" | "createdAt" | "updatedAt", ExtArgs["result"]["analyticsSchoolMetric"]>
+  export type AnalyticsSchoolMetricInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+    refreshRun?: boolean | AnalyticsSchoolMetric$refreshRunArgs<ExtArgs>
+  }
+  export type AnalyticsSchoolMetricIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+    refreshRun?: boolean | AnalyticsSchoolMetric$refreshRunArgs<ExtArgs>
+  }
+  export type AnalyticsSchoolMetricIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    school?: boolean | SchoolDefaultArgs<ExtArgs>
+    refreshRun?: boolean | AnalyticsSchoolMetric$refreshRunArgs<ExtArgs>
+  }
+
+  export type $AnalyticsSchoolMetricPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "AnalyticsSchoolMetric"
+    objects: {
+      school: Prisma.$SchoolPayload<ExtArgs>
+      refreshRun: Prisma.$AnalyticsRefreshRunPayload<ExtArgs> | null
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      schoolId: string
+      metricKey: string
+      persona: $Enums.Persona | null
+      definitionVersion: number
+      value: number | null
+      asOf: Date | null
+      status: $Enums.AnalyticsMetricRowStatus
+      lastFailureReason: $Enums.AnalyticsFailureReason | null
+      lastAttemptAt: Date | null
+      refreshRunId: string | null
+      createdAt: Date
+      updatedAt: Date
+    }, ExtArgs["result"]["analyticsSchoolMetric"]>
+    composites: {}
+  }
+
+  type AnalyticsSchoolMetricGetPayload<S extends boolean | null | undefined | AnalyticsSchoolMetricDefaultArgs> = $Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload, S>
+
+  type AnalyticsSchoolMetricCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<AnalyticsSchoolMetricFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: AnalyticsSchoolMetricCountAggregateInputType | true
+    }
+
+  export interface AnalyticsSchoolMetricDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['AnalyticsSchoolMetric'], meta: { name: 'AnalyticsSchoolMetric' } }
+    /**
+     * Find zero or one AnalyticsSchoolMetric that matches the filter.
+     * @param {AnalyticsSchoolMetricFindUniqueArgs} args - Arguments to find a AnalyticsSchoolMetric
+     * @example
+     * // Get one AnalyticsSchoolMetric
+     * const analyticsSchoolMetric = await prisma.analyticsSchoolMetric.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends AnalyticsSchoolMetricFindUniqueArgs>(args: SelectSubset<T, AnalyticsSchoolMetricFindUniqueArgs<ExtArgs>>): Prisma__AnalyticsSchoolMetricClient<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one AnalyticsSchoolMetric that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {AnalyticsSchoolMetricFindUniqueOrThrowArgs} args - Arguments to find a AnalyticsSchoolMetric
+     * @example
+     * // Get one AnalyticsSchoolMetric
+     * const analyticsSchoolMetric = await prisma.analyticsSchoolMetric.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends AnalyticsSchoolMetricFindUniqueOrThrowArgs>(args: SelectSubset<T, AnalyticsSchoolMetricFindUniqueOrThrowArgs<ExtArgs>>): Prisma__AnalyticsSchoolMetricClient<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first AnalyticsSchoolMetric that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsSchoolMetricFindFirstArgs} args - Arguments to find a AnalyticsSchoolMetric
+     * @example
+     * // Get one AnalyticsSchoolMetric
+     * const analyticsSchoolMetric = await prisma.analyticsSchoolMetric.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends AnalyticsSchoolMetricFindFirstArgs>(args?: SelectSubset<T, AnalyticsSchoolMetricFindFirstArgs<ExtArgs>>): Prisma__AnalyticsSchoolMetricClient<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first AnalyticsSchoolMetric that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsSchoolMetricFindFirstOrThrowArgs} args - Arguments to find a AnalyticsSchoolMetric
+     * @example
+     * // Get one AnalyticsSchoolMetric
+     * const analyticsSchoolMetric = await prisma.analyticsSchoolMetric.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends AnalyticsSchoolMetricFindFirstOrThrowArgs>(args?: SelectSubset<T, AnalyticsSchoolMetricFindFirstOrThrowArgs<ExtArgs>>): Prisma__AnalyticsSchoolMetricClient<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more AnalyticsSchoolMetrics that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsSchoolMetricFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all AnalyticsSchoolMetrics
+     * const analyticsSchoolMetrics = await prisma.analyticsSchoolMetric.findMany()
+     * 
+     * // Get first 10 AnalyticsSchoolMetrics
+     * const analyticsSchoolMetrics = await prisma.analyticsSchoolMetric.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const analyticsSchoolMetricWithIdOnly = await prisma.analyticsSchoolMetric.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends AnalyticsSchoolMetricFindManyArgs>(args?: SelectSubset<T, AnalyticsSchoolMetricFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a AnalyticsSchoolMetric.
+     * @param {AnalyticsSchoolMetricCreateArgs} args - Arguments to create a AnalyticsSchoolMetric.
+     * @example
+     * // Create one AnalyticsSchoolMetric
+     * const AnalyticsSchoolMetric = await prisma.analyticsSchoolMetric.create({
+     *   data: {
+     *     // ... data to create a AnalyticsSchoolMetric
+     *   }
+     * })
+     * 
+     */
+    create<T extends AnalyticsSchoolMetricCreateArgs>(args: SelectSubset<T, AnalyticsSchoolMetricCreateArgs<ExtArgs>>): Prisma__AnalyticsSchoolMetricClient<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many AnalyticsSchoolMetrics.
+     * @param {AnalyticsSchoolMetricCreateManyArgs} args - Arguments to create many AnalyticsSchoolMetrics.
+     * @example
+     * // Create many AnalyticsSchoolMetrics
+     * const analyticsSchoolMetric = await prisma.analyticsSchoolMetric.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends AnalyticsSchoolMetricCreateManyArgs>(args?: SelectSubset<T, AnalyticsSchoolMetricCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many AnalyticsSchoolMetrics and returns the data saved in the database.
+     * @param {AnalyticsSchoolMetricCreateManyAndReturnArgs} args - Arguments to create many AnalyticsSchoolMetrics.
+     * @example
+     * // Create many AnalyticsSchoolMetrics
+     * const analyticsSchoolMetric = await prisma.analyticsSchoolMetric.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many AnalyticsSchoolMetrics and only return the `id`
+     * const analyticsSchoolMetricWithIdOnly = await prisma.analyticsSchoolMetric.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends AnalyticsSchoolMetricCreateManyAndReturnArgs>(args?: SelectSubset<T, AnalyticsSchoolMetricCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a AnalyticsSchoolMetric.
+     * @param {AnalyticsSchoolMetricDeleteArgs} args - Arguments to delete one AnalyticsSchoolMetric.
+     * @example
+     * // Delete one AnalyticsSchoolMetric
+     * const AnalyticsSchoolMetric = await prisma.analyticsSchoolMetric.delete({
+     *   where: {
+     *     // ... filter to delete one AnalyticsSchoolMetric
+     *   }
+     * })
+     * 
+     */
+    delete<T extends AnalyticsSchoolMetricDeleteArgs>(args: SelectSubset<T, AnalyticsSchoolMetricDeleteArgs<ExtArgs>>): Prisma__AnalyticsSchoolMetricClient<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one AnalyticsSchoolMetric.
+     * @param {AnalyticsSchoolMetricUpdateArgs} args - Arguments to update one AnalyticsSchoolMetric.
+     * @example
+     * // Update one AnalyticsSchoolMetric
+     * const analyticsSchoolMetric = await prisma.analyticsSchoolMetric.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends AnalyticsSchoolMetricUpdateArgs>(args: SelectSubset<T, AnalyticsSchoolMetricUpdateArgs<ExtArgs>>): Prisma__AnalyticsSchoolMetricClient<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more AnalyticsSchoolMetrics.
+     * @param {AnalyticsSchoolMetricDeleteManyArgs} args - Arguments to filter AnalyticsSchoolMetrics to delete.
+     * @example
+     * // Delete a few AnalyticsSchoolMetrics
+     * const { count } = await prisma.analyticsSchoolMetric.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends AnalyticsSchoolMetricDeleteManyArgs>(args?: SelectSubset<T, AnalyticsSchoolMetricDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AnalyticsSchoolMetrics.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsSchoolMetricUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many AnalyticsSchoolMetrics
+     * const analyticsSchoolMetric = await prisma.analyticsSchoolMetric.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends AnalyticsSchoolMetricUpdateManyArgs>(args: SelectSubset<T, AnalyticsSchoolMetricUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AnalyticsSchoolMetrics and returns the data updated in the database.
+     * @param {AnalyticsSchoolMetricUpdateManyAndReturnArgs} args - Arguments to update many AnalyticsSchoolMetrics.
+     * @example
+     * // Update many AnalyticsSchoolMetrics
+     * const analyticsSchoolMetric = await prisma.analyticsSchoolMetric.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more AnalyticsSchoolMetrics and only return the `id`
+     * const analyticsSchoolMetricWithIdOnly = await prisma.analyticsSchoolMetric.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends AnalyticsSchoolMetricUpdateManyAndReturnArgs>(args: SelectSubset<T, AnalyticsSchoolMetricUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one AnalyticsSchoolMetric.
+     * @param {AnalyticsSchoolMetricUpsertArgs} args - Arguments to update or create a AnalyticsSchoolMetric.
+     * @example
+     * // Update or create a AnalyticsSchoolMetric
+     * const analyticsSchoolMetric = await prisma.analyticsSchoolMetric.upsert({
+     *   create: {
+     *     // ... data to create a AnalyticsSchoolMetric
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the AnalyticsSchoolMetric we want to update
+     *   }
+     * })
+     */
+    upsert<T extends AnalyticsSchoolMetricUpsertArgs>(args: SelectSubset<T, AnalyticsSchoolMetricUpsertArgs<ExtArgs>>): Prisma__AnalyticsSchoolMetricClient<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of AnalyticsSchoolMetrics.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsSchoolMetricCountArgs} args - Arguments to filter AnalyticsSchoolMetrics to count.
+     * @example
+     * // Count the number of AnalyticsSchoolMetrics
+     * const count = await prisma.analyticsSchoolMetric.count({
+     *   where: {
+     *     // ... the filter for the AnalyticsSchoolMetrics we want to count
+     *   }
+     * })
+    **/
+    count<T extends AnalyticsSchoolMetricCountArgs>(
+      args?: Subset<T, AnalyticsSchoolMetricCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], AnalyticsSchoolMetricCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a AnalyticsSchoolMetric.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsSchoolMetricAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends AnalyticsSchoolMetricAggregateArgs>(args: Subset<T, AnalyticsSchoolMetricAggregateArgs>): Prisma.PrismaPromise<GetAnalyticsSchoolMetricAggregateType<T>>
+
+    /**
+     * Group by AnalyticsSchoolMetric.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsSchoolMetricGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends AnalyticsSchoolMetricGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: AnalyticsSchoolMetricGroupByArgs['orderBy'] }
+        : { orderBy?: AnalyticsSchoolMetricGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, AnalyticsSchoolMetricGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetAnalyticsSchoolMetricGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the AnalyticsSchoolMetric model
+   */
+  readonly fields: AnalyticsSchoolMetricFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for AnalyticsSchoolMetric.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__AnalyticsSchoolMetricClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    school<T extends SchoolDefaultArgs<ExtArgs> = {}>(args?: Subset<T, SchoolDefaultArgs<ExtArgs>>): Prisma__SchoolClient<$Result.GetResult<Prisma.$SchoolPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    refreshRun<T extends AnalyticsSchoolMetric$refreshRunArgs<ExtArgs> = {}>(args?: Subset<T, AnalyticsSchoolMetric$refreshRunArgs<ExtArgs>>): Prisma__AnalyticsRefreshRunClient<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the AnalyticsSchoolMetric model
+   */
+  interface AnalyticsSchoolMetricFieldRefs {
+    readonly id: FieldRef<"AnalyticsSchoolMetric", 'String'>
+    readonly schoolId: FieldRef<"AnalyticsSchoolMetric", 'String'>
+    readonly metricKey: FieldRef<"AnalyticsSchoolMetric", 'String'>
+    readonly persona: FieldRef<"AnalyticsSchoolMetric", 'Persona'>
+    readonly definitionVersion: FieldRef<"AnalyticsSchoolMetric", 'Int'>
+    readonly value: FieldRef<"AnalyticsSchoolMetric", 'Int'>
+    readonly asOf: FieldRef<"AnalyticsSchoolMetric", 'DateTime'>
+    readonly status: FieldRef<"AnalyticsSchoolMetric", 'AnalyticsMetricRowStatus'>
+    readonly lastFailureReason: FieldRef<"AnalyticsSchoolMetric", 'AnalyticsFailureReason'>
+    readonly lastAttemptAt: FieldRef<"AnalyticsSchoolMetric", 'DateTime'>
+    readonly refreshRunId: FieldRef<"AnalyticsSchoolMetric", 'String'>
+    readonly createdAt: FieldRef<"AnalyticsSchoolMetric", 'DateTime'>
+    readonly updatedAt: FieldRef<"AnalyticsSchoolMetric", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * AnalyticsSchoolMetric findUnique
+   */
+  export type AnalyticsSchoolMetricFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+    /**
+     * Filter, which AnalyticsSchoolMetric to fetch.
+     */
+    where: AnalyticsSchoolMetricWhereUniqueInput
+  }
+
+  /**
+   * AnalyticsSchoolMetric findUniqueOrThrow
+   */
+  export type AnalyticsSchoolMetricFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+    /**
+     * Filter, which AnalyticsSchoolMetric to fetch.
+     */
+    where: AnalyticsSchoolMetricWhereUniqueInput
+  }
+
+  /**
+   * AnalyticsSchoolMetric findFirst
+   */
+  export type AnalyticsSchoolMetricFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+    /**
+     * Filter, which AnalyticsSchoolMetric to fetch.
+     */
+    where?: AnalyticsSchoolMetricWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AnalyticsSchoolMetrics to fetch.
+     */
+    orderBy?: AnalyticsSchoolMetricOrderByWithRelationInput | AnalyticsSchoolMetricOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AnalyticsSchoolMetrics.
+     */
+    cursor?: AnalyticsSchoolMetricWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AnalyticsSchoolMetrics from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AnalyticsSchoolMetrics.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AnalyticsSchoolMetrics.
+     */
+    distinct?: AnalyticsSchoolMetricScalarFieldEnum | AnalyticsSchoolMetricScalarFieldEnum[]
+  }
+
+  /**
+   * AnalyticsSchoolMetric findFirstOrThrow
+   */
+  export type AnalyticsSchoolMetricFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+    /**
+     * Filter, which AnalyticsSchoolMetric to fetch.
+     */
+    where?: AnalyticsSchoolMetricWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AnalyticsSchoolMetrics to fetch.
+     */
+    orderBy?: AnalyticsSchoolMetricOrderByWithRelationInput | AnalyticsSchoolMetricOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AnalyticsSchoolMetrics.
+     */
+    cursor?: AnalyticsSchoolMetricWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AnalyticsSchoolMetrics from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AnalyticsSchoolMetrics.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AnalyticsSchoolMetrics.
+     */
+    distinct?: AnalyticsSchoolMetricScalarFieldEnum | AnalyticsSchoolMetricScalarFieldEnum[]
+  }
+
+  /**
+   * AnalyticsSchoolMetric findMany
+   */
+  export type AnalyticsSchoolMetricFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+    /**
+     * Filter, which AnalyticsSchoolMetrics to fetch.
+     */
+    where?: AnalyticsSchoolMetricWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AnalyticsSchoolMetrics to fetch.
+     */
+    orderBy?: AnalyticsSchoolMetricOrderByWithRelationInput | AnalyticsSchoolMetricOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing AnalyticsSchoolMetrics.
+     */
+    cursor?: AnalyticsSchoolMetricWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AnalyticsSchoolMetrics from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AnalyticsSchoolMetrics.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AnalyticsSchoolMetrics.
+     */
+    distinct?: AnalyticsSchoolMetricScalarFieldEnum | AnalyticsSchoolMetricScalarFieldEnum[]
+  }
+
+  /**
+   * AnalyticsSchoolMetric create
+   */
+  export type AnalyticsSchoolMetricCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+    /**
+     * The data needed to create a AnalyticsSchoolMetric.
+     */
+    data: XOR<AnalyticsSchoolMetricCreateInput, AnalyticsSchoolMetricUncheckedCreateInput>
+  }
+
+  /**
+   * AnalyticsSchoolMetric createMany
+   */
+  export type AnalyticsSchoolMetricCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many AnalyticsSchoolMetrics.
+     */
+    data: AnalyticsSchoolMetricCreateManyInput | AnalyticsSchoolMetricCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * AnalyticsSchoolMetric createManyAndReturn
+   */
+  export type AnalyticsSchoolMetricCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * The data used to create many AnalyticsSchoolMetrics.
+     */
+    data: AnalyticsSchoolMetricCreateManyInput | AnalyticsSchoolMetricCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * AnalyticsSchoolMetric update
+   */
+  export type AnalyticsSchoolMetricUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+    /**
+     * The data needed to update a AnalyticsSchoolMetric.
+     */
+    data: XOR<AnalyticsSchoolMetricUpdateInput, AnalyticsSchoolMetricUncheckedUpdateInput>
+    /**
+     * Choose, which AnalyticsSchoolMetric to update.
+     */
+    where: AnalyticsSchoolMetricWhereUniqueInput
+  }
+
+  /**
+   * AnalyticsSchoolMetric updateMany
+   */
+  export type AnalyticsSchoolMetricUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update AnalyticsSchoolMetrics.
+     */
+    data: XOR<AnalyticsSchoolMetricUpdateManyMutationInput, AnalyticsSchoolMetricUncheckedUpdateManyInput>
+    /**
+     * Filter which AnalyticsSchoolMetrics to update
+     */
+    where?: AnalyticsSchoolMetricWhereInput
+    /**
+     * Limit how many AnalyticsSchoolMetrics to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * AnalyticsSchoolMetric updateManyAndReturn
+   */
+  export type AnalyticsSchoolMetricUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * The data used to update AnalyticsSchoolMetrics.
+     */
+    data: XOR<AnalyticsSchoolMetricUpdateManyMutationInput, AnalyticsSchoolMetricUncheckedUpdateManyInput>
+    /**
+     * Filter which AnalyticsSchoolMetrics to update
+     */
+    where?: AnalyticsSchoolMetricWhereInput
+    /**
+     * Limit how many AnalyticsSchoolMetrics to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * AnalyticsSchoolMetric upsert
+   */
+  export type AnalyticsSchoolMetricUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+    /**
+     * The filter to search for the AnalyticsSchoolMetric to update in case it exists.
+     */
+    where: AnalyticsSchoolMetricWhereUniqueInput
+    /**
+     * In case the AnalyticsSchoolMetric found by the `where` argument doesn't exist, create a new AnalyticsSchoolMetric with this data.
+     */
+    create: XOR<AnalyticsSchoolMetricCreateInput, AnalyticsSchoolMetricUncheckedCreateInput>
+    /**
+     * In case the AnalyticsSchoolMetric was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<AnalyticsSchoolMetricUpdateInput, AnalyticsSchoolMetricUncheckedUpdateInput>
+  }
+
+  /**
+   * AnalyticsSchoolMetric delete
+   */
+  export type AnalyticsSchoolMetricDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+    /**
+     * Filter which AnalyticsSchoolMetric to delete.
+     */
+    where: AnalyticsSchoolMetricWhereUniqueInput
+  }
+
+  /**
+   * AnalyticsSchoolMetric deleteMany
+   */
+  export type AnalyticsSchoolMetricDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AnalyticsSchoolMetrics to delete
+     */
+    where?: AnalyticsSchoolMetricWhereInput
+    /**
+     * Limit how many AnalyticsSchoolMetrics to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * AnalyticsSchoolMetric.refreshRun
+   */
+  export type AnalyticsSchoolMetric$refreshRunArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsRefreshRunInclude<ExtArgs> | null
+    where?: AnalyticsRefreshRunWhereInput
+  }
+
+  /**
+   * AnalyticsSchoolMetric without action
+   */
+  export type AnalyticsSchoolMetricDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model AnalyticsRefreshRun
+   */
+
+  export type AggregateAnalyticsRefreshRun = {
+    _count: AnalyticsRefreshRunCountAggregateOutputType | null
+    _avg: AnalyticsRefreshRunAvgAggregateOutputType | null
+    _sum: AnalyticsRefreshRunSumAggregateOutputType | null
+    _min: AnalyticsRefreshRunMinAggregateOutputType | null
+    _max: AnalyticsRefreshRunMaxAggregateOutputType | null
+  }
+
+  export type AnalyticsRefreshRunAvgAggregateOutputType = {
+    definitionVersion: number | null
+    candidateSchools: number | null
+    readSchools: number | null
+    notProvisionedSchools: number | null
+    unreadableSchools: number | null
+    unreadableTimeout: number | null
+    unreadablePoolCapacity: number | null
+    unreadableSchemaError: number | null
+    unreadableConnection: number | null
+    unreadableUnknown: number | null
+  }
+
+  export type AnalyticsRefreshRunSumAggregateOutputType = {
+    definitionVersion: number | null
+    candidateSchools: number | null
+    readSchools: number | null
+    notProvisionedSchools: number | null
+    unreadableSchools: number | null
+    unreadableTimeout: number | null
+    unreadablePoolCapacity: number | null
+    unreadableSchemaError: number | null
+    unreadableConnection: number | null
+    unreadableUnknown: number | null
+  }
+
+  export type AnalyticsRefreshRunMinAggregateOutputType = {
+    id: string | null
+    definitionVersion: number | null
+    trigger: $Enums.AnalyticsRunTrigger | null
+    startedAt: Date | null
+    finishedAt: Date | null
+    outcome: $Enums.AnalyticsRunOutcome | null
+    candidateSchools: number | null
+    readSchools: number | null
+    notProvisionedSchools: number | null
+    unreadableSchools: number | null
+    unreadableTimeout: number | null
+    unreadablePoolCapacity: number | null
+    unreadableSchemaError: number | null
+    unreadableConnection: number | null
+    unreadableUnknown: number | null
+    createdAt: Date | null
+  }
+
+  export type AnalyticsRefreshRunMaxAggregateOutputType = {
+    id: string | null
+    definitionVersion: number | null
+    trigger: $Enums.AnalyticsRunTrigger | null
+    startedAt: Date | null
+    finishedAt: Date | null
+    outcome: $Enums.AnalyticsRunOutcome | null
+    candidateSchools: number | null
+    readSchools: number | null
+    notProvisionedSchools: number | null
+    unreadableSchools: number | null
+    unreadableTimeout: number | null
+    unreadablePoolCapacity: number | null
+    unreadableSchemaError: number | null
+    unreadableConnection: number | null
+    unreadableUnknown: number | null
+    createdAt: Date | null
+  }
+
+  export type AnalyticsRefreshRunCountAggregateOutputType = {
+    id: number
+    definitionVersion: number
+    trigger: number
+    startedAt: number
+    finishedAt: number
+    outcome: number
+    candidateSchools: number
+    readSchools: number
+    notProvisionedSchools: number
+    unreadableSchools: number
+    unreadableTimeout: number
+    unreadablePoolCapacity: number
+    unreadableSchemaError: number
+    unreadableConnection: number
+    unreadableUnknown: number
+    createdAt: number
+    _all: number
+  }
+
+
+  export type AnalyticsRefreshRunAvgAggregateInputType = {
+    definitionVersion?: true
+    candidateSchools?: true
+    readSchools?: true
+    notProvisionedSchools?: true
+    unreadableSchools?: true
+    unreadableTimeout?: true
+    unreadablePoolCapacity?: true
+    unreadableSchemaError?: true
+    unreadableConnection?: true
+    unreadableUnknown?: true
+  }
+
+  export type AnalyticsRefreshRunSumAggregateInputType = {
+    definitionVersion?: true
+    candidateSchools?: true
+    readSchools?: true
+    notProvisionedSchools?: true
+    unreadableSchools?: true
+    unreadableTimeout?: true
+    unreadablePoolCapacity?: true
+    unreadableSchemaError?: true
+    unreadableConnection?: true
+    unreadableUnknown?: true
+  }
+
+  export type AnalyticsRefreshRunMinAggregateInputType = {
+    id?: true
+    definitionVersion?: true
+    trigger?: true
+    startedAt?: true
+    finishedAt?: true
+    outcome?: true
+    candidateSchools?: true
+    readSchools?: true
+    notProvisionedSchools?: true
+    unreadableSchools?: true
+    unreadableTimeout?: true
+    unreadablePoolCapacity?: true
+    unreadableSchemaError?: true
+    unreadableConnection?: true
+    unreadableUnknown?: true
+    createdAt?: true
+  }
+
+  export type AnalyticsRefreshRunMaxAggregateInputType = {
+    id?: true
+    definitionVersion?: true
+    trigger?: true
+    startedAt?: true
+    finishedAt?: true
+    outcome?: true
+    candidateSchools?: true
+    readSchools?: true
+    notProvisionedSchools?: true
+    unreadableSchools?: true
+    unreadableTimeout?: true
+    unreadablePoolCapacity?: true
+    unreadableSchemaError?: true
+    unreadableConnection?: true
+    unreadableUnknown?: true
+    createdAt?: true
+  }
+
+  export type AnalyticsRefreshRunCountAggregateInputType = {
+    id?: true
+    definitionVersion?: true
+    trigger?: true
+    startedAt?: true
+    finishedAt?: true
+    outcome?: true
+    candidateSchools?: true
+    readSchools?: true
+    notProvisionedSchools?: true
+    unreadableSchools?: true
+    unreadableTimeout?: true
+    unreadablePoolCapacity?: true
+    unreadableSchemaError?: true
+    unreadableConnection?: true
+    unreadableUnknown?: true
+    createdAt?: true
+    _all?: true
+  }
+
+  export type AnalyticsRefreshRunAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AnalyticsRefreshRun to aggregate.
+     */
+    where?: AnalyticsRefreshRunWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AnalyticsRefreshRuns to fetch.
+     */
+    orderBy?: AnalyticsRefreshRunOrderByWithRelationInput | AnalyticsRefreshRunOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: AnalyticsRefreshRunWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AnalyticsRefreshRuns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AnalyticsRefreshRuns.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned AnalyticsRefreshRuns
+    **/
+    _count?: true | AnalyticsRefreshRunCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: AnalyticsRefreshRunAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: AnalyticsRefreshRunSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: AnalyticsRefreshRunMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: AnalyticsRefreshRunMaxAggregateInputType
+  }
+
+  export type GetAnalyticsRefreshRunAggregateType<T extends AnalyticsRefreshRunAggregateArgs> = {
+        [P in keyof T & keyof AggregateAnalyticsRefreshRun]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateAnalyticsRefreshRun[P]>
+      : GetScalarType<T[P], AggregateAnalyticsRefreshRun[P]>
+  }
+
+
+
+
+  export type AnalyticsRefreshRunGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: AnalyticsRefreshRunWhereInput
+    orderBy?: AnalyticsRefreshRunOrderByWithAggregationInput | AnalyticsRefreshRunOrderByWithAggregationInput[]
+    by: AnalyticsRefreshRunScalarFieldEnum[] | AnalyticsRefreshRunScalarFieldEnum
+    having?: AnalyticsRefreshRunScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: AnalyticsRefreshRunCountAggregateInputType | true
+    _avg?: AnalyticsRefreshRunAvgAggregateInputType
+    _sum?: AnalyticsRefreshRunSumAggregateInputType
+    _min?: AnalyticsRefreshRunMinAggregateInputType
+    _max?: AnalyticsRefreshRunMaxAggregateInputType
+  }
+
+  export type AnalyticsRefreshRunGroupByOutputType = {
+    id: string
+    definitionVersion: number
+    trigger: $Enums.AnalyticsRunTrigger
+    startedAt: Date
+    finishedAt: Date | null
+    outcome: $Enums.AnalyticsRunOutcome | null
+    candidateSchools: number
+    readSchools: number
+    notProvisionedSchools: number
+    unreadableSchools: number
+    unreadableTimeout: number
+    unreadablePoolCapacity: number
+    unreadableSchemaError: number
+    unreadableConnection: number
+    unreadableUnknown: number
+    createdAt: Date
+    _count: AnalyticsRefreshRunCountAggregateOutputType | null
+    _avg: AnalyticsRefreshRunAvgAggregateOutputType | null
+    _sum: AnalyticsRefreshRunSumAggregateOutputType | null
+    _min: AnalyticsRefreshRunMinAggregateOutputType | null
+    _max: AnalyticsRefreshRunMaxAggregateOutputType | null
+  }
+
+  type GetAnalyticsRefreshRunGroupByPayload<T extends AnalyticsRefreshRunGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<AnalyticsRefreshRunGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof AnalyticsRefreshRunGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], AnalyticsRefreshRunGroupByOutputType[P]>
+            : GetScalarType<T[P], AnalyticsRefreshRunGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type AnalyticsRefreshRunSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    definitionVersion?: boolean
+    trigger?: boolean
+    startedAt?: boolean
+    finishedAt?: boolean
+    outcome?: boolean
+    candidateSchools?: boolean
+    readSchools?: boolean
+    notProvisionedSchools?: boolean
+    unreadableSchools?: boolean
+    unreadableTimeout?: boolean
+    unreadablePoolCapacity?: boolean
+    unreadableSchemaError?: boolean
+    unreadableConnection?: boolean
+    unreadableUnknown?: boolean
+    createdAt?: boolean
+    metrics?: boolean | AnalyticsRefreshRun$metricsArgs<ExtArgs>
+    _count?: boolean | AnalyticsRefreshRunCountOutputTypeDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["analyticsRefreshRun"]>
+
+  export type AnalyticsRefreshRunSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    definitionVersion?: boolean
+    trigger?: boolean
+    startedAt?: boolean
+    finishedAt?: boolean
+    outcome?: boolean
+    candidateSchools?: boolean
+    readSchools?: boolean
+    notProvisionedSchools?: boolean
+    unreadableSchools?: boolean
+    unreadableTimeout?: boolean
+    unreadablePoolCapacity?: boolean
+    unreadableSchemaError?: boolean
+    unreadableConnection?: boolean
+    unreadableUnknown?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["analyticsRefreshRun"]>
+
+  export type AnalyticsRefreshRunSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    definitionVersion?: boolean
+    trigger?: boolean
+    startedAt?: boolean
+    finishedAt?: boolean
+    outcome?: boolean
+    candidateSchools?: boolean
+    readSchools?: boolean
+    notProvisionedSchools?: boolean
+    unreadableSchools?: boolean
+    unreadableTimeout?: boolean
+    unreadablePoolCapacity?: boolean
+    unreadableSchemaError?: boolean
+    unreadableConnection?: boolean
+    unreadableUnknown?: boolean
+    createdAt?: boolean
+  }, ExtArgs["result"]["analyticsRefreshRun"]>
+
+  export type AnalyticsRefreshRunSelectScalar = {
+    id?: boolean
+    definitionVersion?: boolean
+    trigger?: boolean
+    startedAt?: boolean
+    finishedAt?: boolean
+    outcome?: boolean
+    candidateSchools?: boolean
+    readSchools?: boolean
+    notProvisionedSchools?: boolean
+    unreadableSchools?: boolean
+    unreadableTimeout?: boolean
+    unreadablePoolCapacity?: boolean
+    unreadableSchemaError?: boolean
+    unreadableConnection?: boolean
+    unreadableUnknown?: boolean
+    createdAt?: boolean
+  }
+
+  export type AnalyticsRefreshRunOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "definitionVersion" | "trigger" | "startedAt" | "finishedAt" | "outcome" | "candidateSchools" | "readSchools" | "notProvisionedSchools" | "unreadableSchools" | "unreadableTimeout" | "unreadablePoolCapacity" | "unreadableSchemaError" | "unreadableConnection" | "unreadableUnknown" | "createdAt", ExtArgs["result"]["analyticsRefreshRun"]>
+  export type AnalyticsRefreshRunInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    metrics?: boolean | AnalyticsRefreshRun$metricsArgs<ExtArgs>
+    _count?: boolean | AnalyticsRefreshRunCountOutputTypeDefaultArgs<ExtArgs>
+  }
+  export type AnalyticsRefreshRunIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+  export type AnalyticsRefreshRunIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
+
+  export type $AnalyticsRefreshRunPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "AnalyticsRefreshRun"
+    objects: {
+      metrics: Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>[]
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      definitionVersion: number
+      trigger: $Enums.AnalyticsRunTrigger
+      startedAt: Date
+      finishedAt: Date | null
+      outcome: $Enums.AnalyticsRunOutcome | null
+      candidateSchools: number
+      readSchools: number
+      notProvisionedSchools: number
+      unreadableSchools: number
+      unreadableTimeout: number
+      unreadablePoolCapacity: number
+      unreadableSchemaError: number
+      unreadableConnection: number
+      unreadableUnknown: number
+      createdAt: Date
+    }, ExtArgs["result"]["analyticsRefreshRun"]>
+    composites: {}
+  }
+
+  type AnalyticsRefreshRunGetPayload<S extends boolean | null | undefined | AnalyticsRefreshRunDefaultArgs> = $Result.GetResult<Prisma.$AnalyticsRefreshRunPayload, S>
+
+  type AnalyticsRefreshRunCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<AnalyticsRefreshRunFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: AnalyticsRefreshRunCountAggregateInputType | true
+    }
+
+  export interface AnalyticsRefreshRunDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['AnalyticsRefreshRun'], meta: { name: 'AnalyticsRefreshRun' } }
+    /**
+     * Find zero or one AnalyticsRefreshRun that matches the filter.
+     * @param {AnalyticsRefreshRunFindUniqueArgs} args - Arguments to find a AnalyticsRefreshRun
+     * @example
+     * // Get one AnalyticsRefreshRun
+     * const analyticsRefreshRun = await prisma.analyticsRefreshRun.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends AnalyticsRefreshRunFindUniqueArgs>(args: SelectSubset<T, AnalyticsRefreshRunFindUniqueArgs<ExtArgs>>): Prisma__AnalyticsRefreshRunClient<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one AnalyticsRefreshRun that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {AnalyticsRefreshRunFindUniqueOrThrowArgs} args - Arguments to find a AnalyticsRefreshRun
+     * @example
+     * // Get one AnalyticsRefreshRun
+     * const analyticsRefreshRun = await prisma.analyticsRefreshRun.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends AnalyticsRefreshRunFindUniqueOrThrowArgs>(args: SelectSubset<T, AnalyticsRefreshRunFindUniqueOrThrowArgs<ExtArgs>>): Prisma__AnalyticsRefreshRunClient<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first AnalyticsRefreshRun that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsRefreshRunFindFirstArgs} args - Arguments to find a AnalyticsRefreshRun
+     * @example
+     * // Get one AnalyticsRefreshRun
+     * const analyticsRefreshRun = await prisma.analyticsRefreshRun.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends AnalyticsRefreshRunFindFirstArgs>(args?: SelectSubset<T, AnalyticsRefreshRunFindFirstArgs<ExtArgs>>): Prisma__AnalyticsRefreshRunClient<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first AnalyticsRefreshRun that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsRefreshRunFindFirstOrThrowArgs} args - Arguments to find a AnalyticsRefreshRun
+     * @example
+     * // Get one AnalyticsRefreshRun
+     * const analyticsRefreshRun = await prisma.analyticsRefreshRun.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends AnalyticsRefreshRunFindFirstOrThrowArgs>(args?: SelectSubset<T, AnalyticsRefreshRunFindFirstOrThrowArgs<ExtArgs>>): Prisma__AnalyticsRefreshRunClient<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more AnalyticsRefreshRuns that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsRefreshRunFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all AnalyticsRefreshRuns
+     * const analyticsRefreshRuns = await prisma.analyticsRefreshRun.findMany()
+     * 
+     * // Get first 10 AnalyticsRefreshRuns
+     * const analyticsRefreshRuns = await prisma.analyticsRefreshRun.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const analyticsRefreshRunWithIdOnly = await prisma.analyticsRefreshRun.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends AnalyticsRefreshRunFindManyArgs>(args?: SelectSubset<T, AnalyticsRefreshRunFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a AnalyticsRefreshRun.
+     * @param {AnalyticsRefreshRunCreateArgs} args - Arguments to create a AnalyticsRefreshRun.
+     * @example
+     * // Create one AnalyticsRefreshRun
+     * const AnalyticsRefreshRun = await prisma.analyticsRefreshRun.create({
+     *   data: {
+     *     // ... data to create a AnalyticsRefreshRun
+     *   }
+     * })
+     * 
+     */
+    create<T extends AnalyticsRefreshRunCreateArgs>(args: SelectSubset<T, AnalyticsRefreshRunCreateArgs<ExtArgs>>): Prisma__AnalyticsRefreshRunClient<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many AnalyticsRefreshRuns.
+     * @param {AnalyticsRefreshRunCreateManyArgs} args - Arguments to create many AnalyticsRefreshRuns.
+     * @example
+     * // Create many AnalyticsRefreshRuns
+     * const analyticsRefreshRun = await prisma.analyticsRefreshRun.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends AnalyticsRefreshRunCreateManyArgs>(args?: SelectSubset<T, AnalyticsRefreshRunCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many AnalyticsRefreshRuns and returns the data saved in the database.
+     * @param {AnalyticsRefreshRunCreateManyAndReturnArgs} args - Arguments to create many AnalyticsRefreshRuns.
+     * @example
+     * // Create many AnalyticsRefreshRuns
+     * const analyticsRefreshRun = await prisma.analyticsRefreshRun.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many AnalyticsRefreshRuns and only return the `id`
+     * const analyticsRefreshRunWithIdOnly = await prisma.analyticsRefreshRun.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends AnalyticsRefreshRunCreateManyAndReturnArgs>(args?: SelectSubset<T, AnalyticsRefreshRunCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a AnalyticsRefreshRun.
+     * @param {AnalyticsRefreshRunDeleteArgs} args - Arguments to delete one AnalyticsRefreshRun.
+     * @example
+     * // Delete one AnalyticsRefreshRun
+     * const AnalyticsRefreshRun = await prisma.analyticsRefreshRun.delete({
+     *   where: {
+     *     // ... filter to delete one AnalyticsRefreshRun
+     *   }
+     * })
+     * 
+     */
+    delete<T extends AnalyticsRefreshRunDeleteArgs>(args: SelectSubset<T, AnalyticsRefreshRunDeleteArgs<ExtArgs>>): Prisma__AnalyticsRefreshRunClient<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one AnalyticsRefreshRun.
+     * @param {AnalyticsRefreshRunUpdateArgs} args - Arguments to update one AnalyticsRefreshRun.
+     * @example
+     * // Update one AnalyticsRefreshRun
+     * const analyticsRefreshRun = await prisma.analyticsRefreshRun.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends AnalyticsRefreshRunUpdateArgs>(args: SelectSubset<T, AnalyticsRefreshRunUpdateArgs<ExtArgs>>): Prisma__AnalyticsRefreshRunClient<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more AnalyticsRefreshRuns.
+     * @param {AnalyticsRefreshRunDeleteManyArgs} args - Arguments to filter AnalyticsRefreshRuns to delete.
+     * @example
+     * // Delete a few AnalyticsRefreshRuns
+     * const { count } = await prisma.analyticsRefreshRun.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends AnalyticsRefreshRunDeleteManyArgs>(args?: SelectSubset<T, AnalyticsRefreshRunDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AnalyticsRefreshRuns.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsRefreshRunUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many AnalyticsRefreshRuns
+     * const analyticsRefreshRun = await prisma.analyticsRefreshRun.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends AnalyticsRefreshRunUpdateManyArgs>(args: SelectSubset<T, AnalyticsRefreshRunUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more AnalyticsRefreshRuns and returns the data updated in the database.
+     * @param {AnalyticsRefreshRunUpdateManyAndReturnArgs} args - Arguments to update many AnalyticsRefreshRuns.
+     * @example
+     * // Update many AnalyticsRefreshRuns
+     * const analyticsRefreshRun = await prisma.analyticsRefreshRun.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more AnalyticsRefreshRuns and only return the `id`
+     * const analyticsRefreshRunWithIdOnly = await prisma.analyticsRefreshRun.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends AnalyticsRefreshRunUpdateManyAndReturnArgs>(args: SelectSubset<T, AnalyticsRefreshRunUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one AnalyticsRefreshRun.
+     * @param {AnalyticsRefreshRunUpsertArgs} args - Arguments to update or create a AnalyticsRefreshRun.
+     * @example
+     * // Update or create a AnalyticsRefreshRun
+     * const analyticsRefreshRun = await prisma.analyticsRefreshRun.upsert({
+     *   create: {
+     *     // ... data to create a AnalyticsRefreshRun
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the AnalyticsRefreshRun we want to update
+     *   }
+     * })
+     */
+    upsert<T extends AnalyticsRefreshRunUpsertArgs>(args: SelectSubset<T, AnalyticsRefreshRunUpsertArgs<ExtArgs>>): Prisma__AnalyticsRefreshRunClient<$Result.GetResult<Prisma.$AnalyticsRefreshRunPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of AnalyticsRefreshRuns.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsRefreshRunCountArgs} args - Arguments to filter AnalyticsRefreshRuns to count.
+     * @example
+     * // Count the number of AnalyticsRefreshRuns
+     * const count = await prisma.analyticsRefreshRun.count({
+     *   where: {
+     *     // ... the filter for the AnalyticsRefreshRuns we want to count
+     *   }
+     * })
+    **/
+    count<T extends AnalyticsRefreshRunCountArgs>(
+      args?: Subset<T, AnalyticsRefreshRunCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], AnalyticsRefreshRunCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a AnalyticsRefreshRun.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsRefreshRunAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends AnalyticsRefreshRunAggregateArgs>(args: Subset<T, AnalyticsRefreshRunAggregateArgs>): Prisma.PrismaPromise<GetAnalyticsRefreshRunAggregateType<T>>
+
+    /**
+     * Group by AnalyticsRefreshRun.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {AnalyticsRefreshRunGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends AnalyticsRefreshRunGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: AnalyticsRefreshRunGroupByArgs['orderBy'] }
+        : { orderBy?: AnalyticsRefreshRunGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, AnalyticsRefreshRunGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetAnalyticsRefreshRunGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the AnalyticsRefreshRun model
+   */
+  readonly fields: AnalyticsRefreshRunFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for AnalyticsRefreshRun.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__AnalyticsRefreshRunClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    metrics<T extends AnalyticsRefreshRun$metricsArgs<ExtArgs> = {}>(args?: Subset<T, AnalyticsRefreshRun$metricsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$AnalyticsSchoolMetricPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the AnalyticsRefreshRun model
+   */
+  interface AnalyticsRefreshRunFieldRefs {
+    readonly id: FieldRef<"AnalyticsRefreshRun", 'String'>
+    readonly definitionVersion: FieldRef<"AnalyticsRefreshRun", 'Int'>
+    readonly trigger: FieldRef<"AnalyticsRefreshRun", 'AnalyticsRunTrigger'>
+    readonly startedAt: FieldRef<"AnalyticsRefreshRun", 'DateTime'>
+    readonly finishedAt: FieldRef<"AnalyticsRefreshRun", 'DateTime'>
+    readonly outcome: FieldRef<"AnalyticsRefreshRun", 'AnalyticsRunOutcome'>
+    readonly candidateSchools: FieldRef<"AnalyticsRefreshRun", 'Int'>
+    readonly readSchools: FieldRef<"AnalyticsRefreshRun", 'Int'>
+    readonly notProvisionedSchools: FieldRef<"AnalyticsRefreshRun", 'Int'>
+    readonly unreadableSchools: FieldRef<"AnalyticsRefreshRun", 'Int'>
+    readonly unreadableTimeout: FieldRef<"AnalyticsRefreshRun", 'Int'>
+    readonly unreadablePoolCapacity: FieldRef<"AnalyticsRefreshRun", 'Int'>
+    readonly unreadableSchemaError: FieldRef<"AnalyticsRefreshRun", 'Int'>
+    readonly unreadableConnection: FieldRef<"AnalyticsRefreshRun", 'Int'>
+    readonly unreadableUnknown: FieldRef<"AnalyticsRefreshRun", 'Int'>
+    readonly createdAt: FieldRef<"AnalyticsRefreshRun", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * AnalyticsRefreshRun findUnique
+   */
+  export type AnalyticsRefreshRunFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsRefreshRunInclude<ExtArgs> | null
+    /**
+     * Filter, which AnalyticsRefreshRun to fetch.
+     */
+    where: AnalyticsRefreshRunWhereUniqueInput
+  }
+
+  /**
+   * AnalyticsRefreshRun findUniqueOrThrow
+   */
+  export type AnalyticsRefreshRunFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsRefreshRunInclude<ExtArgs> | null
+    /**
+     * Filter, which AnalyticsRefreshRun to fetch.
+     */
+    where: AnalyticsRefreshRunWhereUniqueInput
+  }
+
+  /**
+   * AnalyticsRefreshRun findFirst
+   */
+  export type AnalyticsRefreshRunFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsRefreshRunInclude<ExtArgs> | null
+    /**
+     * Filter, which AnalyticsRefreshRun to fetch.
+     */
+    where?: AnalyticsRefreshRunWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AnalyticsRefreshRuns to fetch.
+     */
+    orderBy?: AnalyticsRefreshRunOrderByWithRelationInput | AnalyticsRefreshRunOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AnalyticsRefreshRuns.
+     */
+    cursor?: AnalyticsRefreshRunWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AnalyticsRefreshRuns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AnalyticsRefreshRuns.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AnalyticsRefreshRuns.
+     */
+    distinct?: AnalyticsRefreshRunScalarFieldEnum | AnalyticsRefreshRunScalarFieldEnum[]
+  }
+
+  /**
+   * AnalyticsRefreshRun findFirstOrThrow
+   */
+  export type AnalyticsRefreshRunFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsRefreshRunInclude<ExtArgs> | null
+    /**
+     * Filter, which AnalyticsRefreshRun to fetch.
+     */
+    where?: AnalyticsRefreshRunWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AnalyticsRefreshRuns to fetch.
+     */
+    orderBy?: AnalyticsRefreshRunOrderByWithRelationInput | AnalyticsRefreshRunOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for AnalyticsRefreshRuns.
+     */
+    cursor?: AnalyticsRefreshRunWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AnalyticsRefreshRuns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AnalyticsRefreshRuns.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AnalyticsRefreshRuns.
+     */
+    distinct?: AnalyticsRefreshRunScalarFieldEnum | AnalyticsRefreshRunScalarFieldEnum[]
+  }
+
+  /**
+   * AnalyticsRefreshRun findMany
+   */
+  export type AnalyticsRefreshRunFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsRefreshRunInclude<ExtArgs> | null
+    /**
+     * Filter, which AnalyticsRefreshRuns to fetch.
+     */
+    where?: AnalyticsRefreshRunWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of AnalyticsRefreshRuns to fetch.
+     */
+    orderBy?: AnalyticsRefreshRunOrderByWithRelationInput | AnalyticsRefreshRunOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing AnalyticsRefreshRuns.
+     */
+    cursor?: AnalyticsRefreshRunWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` AnalyticsRefreshRuns from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` AnalyticsRefreshRuns.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of AnalyticsRefreshRuns.
+     */
+    distinct?: AnalyticsRefreshRunScalarFieldEnum | AnalyticsRefreshRunScalarFieldEnum[]
+  }
+
+  /**
+   * AnalyticsRefreshRun create
+   */
+  export type AnalyticsRefreshRunCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsRefreshRunInclude<ExtArgs> | null
+    /**
+     * The data needed to create a AnalyticsRefreshRun.
+     */
+    data: XOR<AnalyticsRefreshRunCreateInput, AnalyticsRefreshRunUncheckedCreateInput>
+  }
+
+  /**
+   * AnalyticsRefreshRun createMany
+   */
+  export type AnalyticsRefreshRunCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many AnalyticsRefreshRuns.
+     */
+    data: AnalyticsRefreshRunCreateManyInput | AnalyticsRefreshRunCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * AnalyticsRefreshRun createManyAndReturn
+   */
+  export type AnalyticsRefreshRunCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * The data used to create many AnalyticsRefreshRuns.
+     */
+    data: AnalyticsRefreshRunCreateManyInput | AnalyticsRefreshRunCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * AnalyticsRefreshRun update
+   */
+  export type AnalyticsRefreshRunUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsRefreshRunInclude<ExtArgs> | null
+    /**
+     * The data needed to update a AnalyticsRefreshRun.
+     */
+    data: XOR<AnalyticsRefreshRunUpdateInput, AnalyticsRefreshRunUncheckedUpdateInput>
+    /**
+     * Choose, which AnalyticsRefreshRun to update.
+     */
+    where: AnalyticsRefreshRunWhereUniqueInput
+  }
+
+  /**
+   * AnalyticsRefreshRun updateMany
+   */
+  export type AnalyticsRefreshRunUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update AnalyticsRefreshRuns.
+     */
+    data: XOR<AnalyticsRefreshRunUpdateManyMutationInput, AnalyticsRefreshRunUncheckedUpdateManyInput>
+    /**
+     * Filter which AnalyticsRefreshRuns to update
+     */
+    where?: AnalyticsRefreshRunWhereInput
+    /**
+     * Limit how many AnalyticsRefreshRuns to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * AnalyticsRefreshRun updateManyAndReturn
+   */
+  export type AnalyticsRefreshRunUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * The data used to update AnalyticsRefreshRuns.
+     */
+    data: XOR<AnalyticsRefreshRunUpdateManyMutationInput, AnalyticsRefreshRunUncheckedUpdateManyInput>
+    /**
+     * Filter which AnalyticsRefreshRuns to update
+     */
+    where?: AnalyticsRefreshRunWhereInput
+    /**
+     * Limit how many AnalyticsRefreshRuns to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * AnalyticsRefreshRun upsert
+   */
+  export type AnalyticsRefreshRunUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsRefreshRunInclude<ExtArgs> | null
+    /**
+     * The filter to search for the AnalyticsRefreshRun to update in case it exists.
+     */
+    where: AnalyticsRefreshRunWhereUniqueInput
+    /**
+     * In case the AnalyticsRefreshRun found by the `where` argument doesn't exist, create a new AnalyticsRefreshRun with this data.
+     */
+    create: XOR<AnalyticsRefreshRunCreateInput, AnalyticsRefreshRunUncheckedCreateInput>
+    /**
+     * In case the AnalyticsRefreshRun was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<AnalyticsRefreshRunUpdateInput, AnalyticsRefreshRunUncheckedUpdateInput>
+  }
+
+  /**
+   * AnalyticsRefreshRun delete
+   */
+  export type AnalyticsRefreshRunDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsRefreshRunInclude<ExtArgs> | null
+    /**
+     * Filter which AnalyticsRefreshRun to delete.
+     */
+    where: AnalyticsRefreshRunWhereUniqueInput
+  }
+
+  /**
+   * AnalyticsRefreshRun deleteMany
+   */
+  export type AnalyticsRefreshRunDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which AnalyticsRefreshRuns to delete
+     */
+    where?: AnalyticsRefreshRunWhereInput
+    /**
+     * Limit how many AnalyticsRefreshRuns to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * AnalyticsRefreshRun.metrics
+   */
+  export type AnalyticsRefreshRun$metricsArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsSchoolMetric
+     */
+    select?: AnalyticsSchoolMetricSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsSchoolMetric
+     */
+    omit?: AnalyticsSchoolMetricOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsSchoolMetricInclude<ExtArgs> | null
+    where?: AnalyticsSchoolMetricWhereInput
+    orderBy?: AnalyticsSchoolMetricOrderByWithRelationInput | AnalyticsSchoolMetricOrderByWithRelationInput[]
+    cursor?: AnalyticsSchoolMetricWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: AnalyticsSchoolMetricScalarFieldEnum | AnalyticsSchoolMetricScalarFieldEnum[]
+  }
+
+  /**
+   * AnalyticsRefreshRun without action
+   */
+  export type AnalyticsRefreshRunDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the AnalyticsRefreshRun
+     */
+    select?: AnalyticsRefreshRunSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the AnalyticsRefreshRun
+     */
+    omit?: AnalyticsRefreshRunOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: AnalyticsRefreshRunInclude<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -50210,6 +53033,47 @@ export namespace Prisma {
   export type LedgerAccountTemplateScalarFieldEnum = (typeof LedgerAccountTemplateScalarFieldEnum)[keyof typeof LedgerAccountTemplateScalarFieldEnum]
 
 
+  export const AnalyticsSchoolMetricScalarFieldEnum: {
+    id: 'id',
+    schoolId: 'schoolId',
+    metricKey: 'metricKey',
+    persona: 'persona',
+    definitionVersion: 'definitionVersion',
+    value: 'value',
+    asOf: 'asOf',
+    status: 'status',
+    lastFailureReason: 'lastFailureReason',
+    lastAttemptAt: 'lastAttemptAt',
+    refreshRunId: 'refreshRunId',
+    createdAt: 'createdAt',
+    updatedAt: 'updatedAt'
+  };
+
+  export type AnalyticsSchoolMetricScalarFieldEnum = (typeof AnalyticsSchoolMetricScalarFieldEnum)[keyof typeof AnalyticsSchoolMetricScalarFieldEnum]
+
+
+  export const AnalyticsRefreshRunScalarFieldEnum: {
+    id: 'id',
+    definitionVersion: 'definitionVersion',
+    trigger: 'trigger',
+    startedAt: 'startedAt',
+    finishedAt: 'finishedAt',
+    outcome: 'outcome',
+    candidateSchools: 'candidateSchools',
+    readSchools: 'readSchools',
+    notProvisionedSchools: 'notProvisionedSchools',
+    unreadableSchools: 'unreadableSchools',
+    unreadableTimeout: 'unreadableTimeout',
+    unreadablePoolCapacity: 'unreadablePoolCapacity',
+    unreadableSchemaError: 'unreadableSchemaError',
+    unreadableConnection: 'unreadableConnection',
+    unreadableUnknown: 'unreadableUnknown',
+    createdAt: 'createdAt'
+  };
+
+  export type AnalyticsRefreshRunScalarFieldEnum = (typeof AnalyticsRefreshRunScalarFieldEnum)[keyof typeof AnalyticsRefreshRunScalarFieldEnum]
+
+
   export const SortOrder: {
     asc: 'asc',
     desc: 'desc'
@@ -50845,6 +53709,62 @@ export namespace Prisma {
 
 
   /**
+   * Reference to a field of type 'AnalyticsMetricRowStatus'
+   */
+  export type EnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AnalyticsMetricRowStatus'>
+    
+
+
+  /**
+   * Reference to a field of type 'AnalyticsMetricRowStatus[]'
+   */
+  export type ListEnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AnalyticsMetricRowStatus[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'AnalyticsFailureReason'
+   */
+  export type EnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AnalyticsFailureReason'>
+    
+
+
+  /**
+   * Reference to a field of type 'AnalyticsFailureReason[]'
+   */
+  export type ListEnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AnalyticsFailureReason[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'AnalyticsRunTrigger'
+   */
+  export type EnumAnalyticsRunTriggerFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AnalyticsRunTrigger'>
+    
+
+
+  /**
+   * Reference to a field of type 'AnalyticsRunTrigger[]'
+   */
+  export type ListEnumAnalyticsRunTriggerFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AnalyticsRunTrigger[]'>
+    
+
+
+  /**
+   * Reference to a field of type 'AnalyticsRunOutcome'
+   */
+  export type EnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AnalyticsRunOutcome'>
+    
+
+
+  /**
+   * Reference to a field of type 'AnalyticsRunOutcome[]'
+   */
+  export type ListEnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AnalyticsRunOutcome[]'>
+    
+
+
+  /**
    * Reference to a field of type 'Float'
    */
   export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -50911,6 +53831,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceListRelationFilter
     paymentMethods?: PaymentMethodListRelationFilter
     timezoneHistory?: SchoolTimezoneHistoryListRelationFilter
+    analyticsMetrics?: AnalyticsSchoolMetricListRelationFilter
   }
 
   export type SchoolOrderByWithRelationInput = {
@@ -50960,6 +53881,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceOrderByRelationAggregateInput
     paymentMethods?: PaymentMethodOrderByRelationAggregateInput
     timezoneHistory?: SchoolTimezoneHistoryOrderByRelationAggregateInput
+    analyticsMetrics?: AnalyticsSchoolMetricOrderByRelationAggregateInput
   }
 
   export type SchoolWhereUniqueInput = Prisma.AtLeast<{
@@ -51012,6 +53934,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceListRelationFilter
     paymentMethods?: PaymentMethodListRelationFilter
     timezoneHistory?: SchoolTimezoneHistoryListRelationFilter
+    analyticsMetrics?: AnalyticsSchoolMetricListRelationFilter
   }, "id" | "subdomain" | "email" | "schemaName">
 
   export type SchoolOrderByWithAggregationInput = {
@@ -54482,6 +57405,218 @@ export namespace Prisma {
     updatedAt?: DateTimeWithAggregatesFilter<"LedgerAccountTemplate"> | Date | string
   }
 
+  export type AnalyticsSchoolMetricWhereInput = {
+    AND?: AnalyticsSchoolMetricWhereInput | AnalyticsSchoolMetricWhereInput[]
+    OR?: AnalyticsSchoolMetricWhereInput[]
+    NOT?: AnalyticsSchoolMetricWhereInput | AnalyticsSchoolMetricWhereInput[]
+    id?: StringFilter<"AnalyticsSchoolMetric"> | string
+    schoolId?: StringFilter<"AnalyticsSchoolMetric"> | string
+    metricKey?: StringFilter<"AnalyticsSchoolMetric"> | string
+    persona?: EnumPersonaNullableFilter<"AnalyticsSchoolMetric"> | $Enums.Persona | null
+    definitionVersion?: IntFilter<"AnalyticsSchoolMetric"> | number
+    value?: IntNullableFilter<"AnalyticsSchoolMetric"> | number | null
+    asOf?: DateTimeNullableFilter<"AnalyticsSchoolMetric"> | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFilter<"AnalyticsSchoolMetric"> | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: EnumAnalyticsFailureReasonNullableFilter<"AnalyticsSchoolMetric"> | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: DateTimeNullableFilter<"AnalyticsSchoolMetric"> | Date | string | null
+    refreshRunId?: StringNullableFilter<"AnalyticsSchoolMetric"> | string | null
+    createdAt?: DateTimeFilter<"AnalyticsSchoolMetric"> | Date | string
+    updatedAt?: DateTimeFilter<"AnalyticsSchoolMetric"> | Date | string
+    school?: XOR<SchoolScalarRelationFilter, SchoolWhereInput>
+    refreshRun?: XOR<AnalyticsRefreshRunNullableScalarRelationFilter, AnalyticsRefreshRunWhereInput> | null
+  }
+
+  export type AnalyticsSchoolMetricOrderByWithRelationInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    metricKey?: SortOrder
+    persona?: SortOrderInput | SortOrder
+    definitionVersion?: SortOrder
+    value?: SortOrderInput | SortOrder
+    asOf?: SortOrderInput | SortOrder
+    status?: SortOrder
+    lastFailureReason?: SortOrderInput | SortOrder
+    lastAttemptAt?: SortOrderInput | SortOrder
+    refreshRunId?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    school?: SchoolOrderByWithRelationInput
+    refreshRun?: AnalyticsRefreshRunOrderByWithRelationInput
+  }
+
+  export type AnalyticsSchoolMetricWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: AnalyticsSchoolMetricWhereInput | AnalyticsSchoolMetricWhereInput[]
+    OR?: AnalyticsSchoolMetricWhereInput[]
+    NOT?: AnalyticsSchoolMetricWhereInput | AnalyticsSchoolMetricWhereInput[]
+    schoolId?: StringFilter<"AnalyticsSchoolMetric"> | string
+    metricKey?: StringFilter<"AnalyticsSchoolMetric"> | string
+    persona?: EnumPersonaNullableFilter<"AnalyticsSchoolMetric"> | $Enums.Persona | null
+    definitionVersion?: IntFilter<"AnalyticsSchoolMetric"> | number
+    value?: IntNullableFilter<"AnalyticsSchoolMetric"> | number | null
+    asOf?: DateTimeNullableFilter<"AnalyticsSchoolMetric"> | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFilter<"AnalyticsSchoolMetric"> | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: EnumAnalyticsFailureReasonNullableFilter<"AnalyticsSchoolMetric"> | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: DateTimeNullableFilter<"AnalyticsSchoolMetric"> | Date | string | null
+    refreshRunId?: StringNullableFilter<"AnalyticsSchoolMetric"> | string | null
+    createdAt?: DateTimeFilter<"AnalyticsSchoolMetric"> | Date | string
+    updatedAt?: DateTimeFilter<"AnalyticsSchoolMetric"> | Date | string
+    school?: XOR<SchoolScalarRelationFilter, SchoolWhereInput>
+    refreshRun?: XOR<AnalyticsRefreshRunNullableScalarRelationFilter, AnalyticsRefreshRunWhereInput> | null
+  }, "id">
+
+  export type AnalyticsSchoolMetricOrderByWithAggregationInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    metricKey?: SortOrder
+    persona?: SortOrderInput | SortOrder
+    definitionVersion?: SortOrder
+    value?: SortOrderInput | SortOrder
+    asOf?: SortOrderInput | SortOrder
+    status?: SortOrder
+    lastFailureReason?: SortOrderInput | SortOrder
+    lastAttemptAt?: SortOrderInput | SortOrder
+    refreshRunId?: SortOrderInput | SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+    _count?: AnalyticsSchoolMetricCountOrderByAggregateInput
+    _avg?: AnalyticsSchoolMetricAvgOrderByAggregateInput
+    _max?: AnalyticsSchoolMetricMaxOrderByAggregateInput
+    _min?: AnalyticsSchoolMetricMinOrderByAggregateInput
+    _sum?: AnalyticsSchoolMetricSumOrderByAggregateInput
+  }
+
+  export type AnalyticsSchoolMetricScalarWhereWithAggregatesInput = {
+    AND?: AnalyticsSchoolMetricScalarWhereWithAggregatesInput | AnalyticsSchoolMetricScalarWhereWithAggregatesInput[]
+    OR?: AnalyticsSchoolMetricScalarWhereWithAggregatesInput[]
+    NOT?: AnalyticsSchoolMetricScalarWhereWithAggregatesInput | AnalyticsSchoolMetricScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"AnalyticsSchoolMetric"> | string
+    schoolId?: StringWithAggregatesFilter<"AnalyticsSchoolMetric"> | string
+    metricKey?: StringWithAggregatesFilter<"AnalyticsSchoolMetric"> | string
+    persona?: EnumPersonaNullableWithAggregatesFilter<"AnalyticsSchoolMetric"> | $Enums.Persona | null
+    definitionVersion?: IntWithAggregatesFilter<"AnalyticsSchoolMetric"> | number
+    value?: IntNullableWithAggregatesFilter<"AnalyticsSchoolMetric"> | number | null
+    asOf?: DateTimeNullableWithAggregatesFilter<"AnalyticsSchoolMetric"> | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusWithAggregatesFilter<"AnalyticsSchoolMetric"> | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: EnumAnalyticsFailureReasonNullableWithAggregatesFilter<"AnalyticsSchoolMetric"> | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: DateTimeNullableWithAggregatesFilter<"AnalyticsSchoolMetric"> | Date | string | null
+    refreshRunId?: StringNullableWithAggregatesFilter<"AnalyticsSchoolMetric"> | string | null
+    createdAt?: DateTimeWithAggregatesFilter<"AnalyticsSchoolMetric"> | Date | string
+    updatedAt?: DateTimeWithAggregatesFilter<"AnalyticsSchoolMetric"> | Date | string
+  }
+
+  export type AnalyticsRefreshRunWhereInput = {
+    AND?: AnalyticsRefreshRunWhereInput | AnalyticsRefreshRunWhereInput[]
+    OR?: AnalyticsRefreshRunWhereInput[]
+    NOT?: AnalyticsRefreshRunWhereInput | AnalyticsRefreshRunWhereInput[]
+    id?: StringFilter<"AnalyticsRefreshRun"> | string
+    definitionVersion?: IntFilter<"AnalyticsRefreshRun"> | number
+    trigger?: EnumAnalyticsRunTriggerFilter<"AnalyticsRefreshRun"> | $Enums.AnalyticsRunTrigger
+    startedAt?: DateTimeFilter<"AnalyticsRefreshRun"> | Date | string
+    finishedAt?: DateTimeNullableFilter<"AnalyticsRefreshRun"> | Date | string | null
+    outcome?: EnumAnalyticsRunOutcomeNullableFilter<"AnalyticsRefreshRun"> | $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: IntFilter<"AnalyticsRefreshRun"> | number
+    readSchools?: IntFilter<"AnalyticsRefreshRun"> | number
+    notProvisionedSchools?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadableSchools?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadableTimeout?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadablePoolCapacity?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadableSchemaError?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadableConnection?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadableUnknown?: IntFilter<"AnalyticsRefreshRun"> | number
+    createdAt?: DateTimeFilter<"AnalyticsRefreshRun"> | Date | string
+    metrics?: AnalyticsSchoolMetricListRelationFilter
+  }
+
+  export type AnalyticsRefreshRunOrderByWithRelationInput = {
+    id?: SortOrder
+    definitionVersion?: SortOrder
+    trigger?: SortOrder
+    startedAt?: SortOrder
+    finishedAt?: SortOrderInput | SortOrder
+    outcome?: SortOrderInput | SortOrder
+    candidateSchools?: SortOrder
+    readSchools?: SortOrder
+    notProvisionedSchools?: SortOrder
+    unreadableSchools?: SortOrder
+    unreadableTimeout?: SortOrder
+    unreadablePoolCapacity?: SortOrder
+    unreadableSchemaError?: SortOrder
+    unreadableConnection?: SortOrder
+    unreadableUnknown?: SortOrder
+    createdAt?: SortOrder
+    metrics?: AnalyticsSchoolMetricOrderByRelationAggregateInput
+  }
+
+  export type AnalyticsRefreshRunWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    AND?: AnalyticsRefreshRunWhereInput | AnalyticsRefreshRunWhereInput[]
+    OR?: AnalyticsRefreshRunWhereInput[]
+    NOT?: AnalyticsRefreshRunWhereInput | AnalyticsRefreshRunWhereInput[]
+    definitionVersion?: IntFilter<"AnalyticsRefreshRun"> | number
+    trigger?: EnumAnalyticsRunTriggerFilter<"AnalyticsRefreshRun"> | $Enums.AnalyticsRunTrigger
+    startedAt?: DateTimeFilter<"AnalyticsRefreshRun"> | Date | string
+    finishedAt?: DateTimeNullableFilter<"AnalyticsRefreshRun"> | Date | string | null
+    outcome?: EnumAnalyticsRunOutcomeNullableFilter<"AnalyticsRefreshRun"> | $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: IntFilter<"AnalyticsRefreshRun"> | number
+    readSchools?: IntFilter<"AnalyticsRefreshRun"> | number
+    notProvisionedSchools?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadableSchools?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadableTimeout?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadablePoolCapacity?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadableSchemaError?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadableConnection?: IntFilter<"AnalyticsRefreshRun"> | number
+    unreadableUnknown?: IntFilter<"AnalyticsRefreshRun"> | number
+    createdAt?: DateTimeFilter<"AnalyticsRefreshRun"> | Date | string
+    metrics?: AnalyticsSchoolMetricListRelationFilter
+  }, "id">
+
+  export type AnalyticsRefreshRunOrderByWithAggregationInput = {
+    id?: SortOrder
+    definitionVersion?: SortOrder
+    trigger?: SortOrder
+    startedAt?: SortOrder
+    finishedAt?: SortOrderInput | SortOrder
+    outcome?: SortOrderInput | SortOrder
+    candidateSchools?: SortOrder
+    readSchools?: SortOrder
+    notProvisionedSchools?: SortOrder
+    unreadableSchools?: SortOrder
+    unreadableTimeout?: SortOrder
+    unreadablePoolCapacity?: SortOrder
+    unreadableSchemaError?: SortOrder
+    unreadableConnection?: SortOrder
+    unreadableUnknown?: SortOrder
+    createdAt?: SortOrder
+    _count?: AnalyticsRefreshRunCountOrderByAggregateInput
+    _avg?: AnalyticsRefreshRunAvgOrderByAggregateInput
+    _max?: AnalyticsRefreshRunMaxOrderByAggregateInput
+    _min?: AnalyticsRefreshRunMinOrderByAggregateInput
+    _sum?: AnalyticsRefreshRunSumOrderByAggregateInput
+  }
+
+  export type AnalyticsRefreshRunScalarWhereWithAggregatesInput = {
+    AND?: AnalyticsRefreshRunScalarWhereWithAggregatesInput | AnalyticsRefreshRunScalarWhereWithAggregatesInput[]
+    OR?: AnalyticsRefreshRunScalarWhereWithAggregatesInput[]
+    NOT?: AnalyticsRefreshRunScalarWhereWithAggregatesInput | AnalyticsRefreshRunScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"AnalyticsRefreshRun"> | string
+    definitionVersion?: IntWithAggregatesFilter<"AnalyticsRefreshRun"> | number
+    trigger?: EnumAnalyticsRunTriggerWithAggregatesFilter<"AnalyticsRefreshRun"> | $Enums.AnalyticsRunTrigger
+    startedAt?: DateTimeWithAggregatesFilter<"AnalyticsRefreshRun"> | Date | string
+    finishedAt?: DateTimeNullableWithAggregatesFilter<"AnalyticsRefreshRun"> | Date | string | null
+    outcome?: EnumAnalyticsRunOutcomeNullableWithAggregatesFilter<"AnalyticsRefreshRun"> | $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: IntWithAggregatesFilter<"AnalyticsRefreshRun"> | number
+    readSchools?: IntWithAggregatesFilter<"AnalyticsRefreshRun"> | number
+    notProvisionedSchools?: IntWithAggregatesFilter<"AnalyticsRefreshRun"> | number
+    unreadableSchools?: IntWithAggregatesFilter<"AnalyticsRefreshRun"> | number
+    unreadableTimeout?: IntWithAggregatesFilter<"AnalyticsRefreshRun"> | number
+    unreadablePoolCapacity?: IntWithAggregatesFilter<"AnalyticsRefreshRun"> | number
+    unreadableSchemaError?: IntWithAggregatesFilter<"AnalyticsRefreshRun"> | number
+    unreadableConnection?: IntWithAggregatesFilter<"AnalyticsRefreshRun"> | number
+    unreadableUnknown?: IntWithAggregatesFilter<"AnalyticsRefreshRun"> | number
+    createdAt?: DateTimeWithAggregatesFilter<"AnalyticsRefreshRun"> | Date | string
+  }
+
   export type SchoolCreateInput = {
     id?: string
     name: string
@@ -54529,6 +57664,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateInput = {
@@ -54578,6 +57714,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUpdateInput = {
@@ -54627,6 +57764,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateInput = {
@@ -54676,6 +57814,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolCreateManyInput = {
@@ -58681,6 +61820,253 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type AnalyticsSchoolMetricCreateInput = {
+    id?: string
+    metricKey: string
+    persona?: $Enums.Persona | null
+    definitionVersion: number
+    value?: number | null
+    asOf?: Date | string | null
+    status?: $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    school: SchoolCreateNestedOneWithoutAnalyticsMetricsInput
+    refreshRun?: AnalyticsRefreshRunCreateNestedOneWithoutMetricsInput
+  }
+
+  export type AnalyticsSchoolMetricUncheckedCreateInput = {
+    id?: string
+    schoolId: string
+    metricKey: string
+    persona?: $Enums.Persona | null
+    definitionVersion: number
+    value?: number | null
+    asOf?: Date | string | null
+    status?: $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: Date | string | null
+    refreshRunId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type AnalyticsSchoolMetricUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    metricKey?: StringFieldUpdateOperationsInput | string
+    persona?: NullableEnumPersonaFieldUpdateOperationsInput | $Enums.Persona | null
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    value?: NullableIntFieldUpdateOperationsInput | number | null
+    asOf?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFieldUpdateOperationsInput | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: NullableEnumAnalyticsFailureReasonFieldUpdateOperationsInput | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    school?: SchoolUpdateOneRequiredWithoutAnalyticsMetricsNestedInput
+    refreshRun?: AnalyticsRefreshRunUpdateOneWithoutMetricsNestedInput
+  }
+
+  export type AnalyticsSchoolMetricUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    metricKey?: StringFieldUpdateOperationsInput | string
+    persona?: NullableEnumPersonaFieldUpdateOperationsInput | $Enums.Persona | null
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    value?: NullableIntFieldUpdateOperationsInput | number | null
+    asOf?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFieldUpdateOperationsInput | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: NullableEnumAnalyticsFailureReasonFieldUpdateOperationsInput | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    refreshRunId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AnalyticsSchoolMetricCreateManyInput = {
+    id?: string
+    schoolId: string
+    metricKey: string
+    persona?: $Enums.Persona | null
+    definitionVersion: number
+    value?: number | null
+    asOf?: Date | string | null
+    status?: $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: Date | string | null
+    refreshRunId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type AnalyticsSchoolMetricUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    metricKey?: StringFieldUpdateOperationsInput | string
+    persona?: NullableEnumPersonaFieldUpdateOperationsInput | $Enums.Persona | null
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    value?: NullableIntFieldUpdateOperationsInput | number | null
+    asOf?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFieldUpdateOperationsInput | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: NullableEnumAnalyticsFailureReasonFieldUpdateOperationsInput | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AnalyticsSchoolMetricUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    metricKey?: StringFieldUpdateOperationsInput | string
+    persona?: NullableEnumPersonaFieldUpdateOperationsInput | $Enums.Persona | null
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    value?: NullableIntFieldUpdateOperationsInput | number | null
+    asOf?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFieldUpdateOperationsInput | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: NullableEnumAnalyticsFailureReasonFieldUpdateOperationsInput | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    refreshRunId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AnalyticsRefreshRunCreateInput = {
+    id?: string
+    definitionVersion: number
+    trigger: $Enums.AnalyticsRunTrigger
+    startedAt: Date | string
+    finishedAt?: Date | string | null
+    outcome?: $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: number
+    readSchools?: number
+    notProvisionedSchools?: number
+    unreadableSchools?: number
+    unreadableTimeout?: number
+    unreadablePoolCapacity?: number
+    unreadableSchemaError?: number
+    unreadableConnection?: number
+    unreadableUnknown?: number
+    createdAt?: Date | string
+    metrics?: AnalyticsSchoolMetricCreateNestedManyWithoutRefreshRunInput
+  }
+
+  export type AnalyticsRefreshRunUncheckedCreateInput = {
+    id?: string
+    definitionVersion: number
+    trigger: $Enums.AnalyticsRunTrigger
+    startedAt: Date | string
+    finishedAt?: Date | string | null
+    outcome?: $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: number
+    readSchools?: number
+    notProvisionedSchools?: number
+    unreadableSchools?: number
+    unreadableTimeout?: number
+    unreadablePoolCapacity?: number
+    unreadableSchemaError?: number
+    unreadableConnection?: number
+    unreadableUnknown?: number
+    createdAt?: Date | string
+    metrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutRefreshRunInput
+  }
+
+  export type AnalyticsRefreshRunUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    trigger?: EnumAnalyticsRunTriggerFieldUpdateOperationsInput | $Enums.AnalyticsRunTrigger
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    outcome?: NullableEnumAnalyticsRunOutcomeFieldUpdateOperationsInput | $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: IntFieldUpdateOperationsInput | number
+    readSchools?: IntFieldUpdateOperationsInput | number
+    notProvisionedSchools?: IntFieldUpdateOperationsInput | number
+    unreadableSchools?: IntFieldUpdateOperationsInput | number
+    unreadableTimeout?: IntFieldUpdateOperationsInput | number
+    unreadablePoolCapacity?: IntFieldUpdateOperationsInput | number
+    unreadableSchemaError?: IntFieldUpdateOperationsInput | number
+    unreadableConnection?: IntFieldUpdateOperationsInput | number
+    unreadableUnknown?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    metrics?: AnalyticsSchoolMetricUpdateManyWithoutRefreshRunNestedInput
+  }
+
+  export type AnalyticsRefreshRunUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    trigger?: EnumAnalyticsRunTriggerFieldUpdateOperationsInput | $Enums.AnalyticsRunTrigger
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    outcome?: NullableEnumAnalyticsRunOutcomeFieldUpdateOperationsInput | $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: IntFieldUpdateOperationsInput | number
+    readSchools?: IntFieldUpdateOperationsInput | number
+    notProvisionedSchools?: IntFieldUpdateOperationsInput | number
+    unreadableSchools?: IntFieldUpdateOperationsInput | number
+    unreadableTimeout?: IntFieldUpdateOperationsInput | number
+    unreadablePoolCapacity?: IntFieldUpdateOperationsInput | number
+    unreadableSchemaError?: IntFieldUpdateOperationsInput | number
+    unreadableConnection?: IntFieldUpdateOperationsInput | number
+    unreadableUnknown?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    metrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutRefreshRunNestedInput
+  }
+
+  export type AnalyticsRefreshRunCreateManyInput = {
+    id?: string
+    definitionVersion: number
+    trigger: $Enums.AnalyticsRunTrigger
+    startedAt: Date | string
+    finishedAt?: Date | string | null
+    outcome?: $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: number
+    readSchools?: number
+    notProvisionedSchools?: number
+    unreadableSchools?: number
+    unreadableTimeout?: number
+    unreadablePoolCapacity?: number
+    unreadableSchemaError?: number
+    unreadableConnection?: number
+    unreadableUnknown?: number
+    createdAt?: Date | string
+  }
+
+  export type AnalyticsRefreshRunUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    trigger?: EnumAnalyticsRunTriggerFieldUpdateOperationsInput | $Enums.AnalyticsRunTrigger
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    outcome?: NullableEnumAnalyticsRunOutcomeFieldUpdateOperationsInput | $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: IntFieldUpdateOperationsInput | number
+    readSchools?: IntFieldUpdateOperationsInput | number
+    notProvisionedSchools?: IntFieldUpdateOperationsInput | number
+    unreadableSchools?: IntFieldUpdateOperationsInput | number
+    unreadableTimeout?: IntFieldUpdateOperationsInput | number
+    unreadablePoolCapacity?: IntFieldUpdateOperationsInput | number
+    unreadableSchemaError?: IntFieldUpdateOperationsInput | number
+    unreadableConnection?: IntFieldUpdateOperationsInput | number
+    unreadableUnknown?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AnalyticsRefreshRunUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    trigger?: EnumAnalyticsRunTriggerFieldUpdateOperationsInput | $Enums.AnalyticsRunTrigger
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    outcome?: NullableEnumAnalyticsRunOutcomeFieldUpdateOperationsInput | $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: IntFieldUpdateOperationsInput | number
+    readSchools?: IntFieldUpdateOperationsInput | number
+    notProvisionedSchools?: IntFieldUpdateOperationsInput | number
+    unreadableSchools?: IntFieldUpdateOperationsInput | number
+    unreadableTimeout?: IntFieldUpdateOperationsInput | number
+    unreadablePoolCapacity?: IntFieldUpdateOperationsInput | number
+    unreadableSchemaError?: IntFieldUpdateOperationsInput | number
+    unreadableConnection?: IntFieldUpdateOperationsInput | number
+    unreadableUnknown?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -58826,6 +62212,12 @@ export namespace Prisma {
     none?: SchoolTimezoneHistoryWhereInput
   }
 
+  export type AnalyticsSchoolMetricListRelationFilter = {
+    every?: AnalyticsSchoolMetricWhereInput
+    some?: AnalyticsSchoolMetricWhereInput
+    none?: AnalyticsSchoolMetricWhereInput
+  }
+
   export type SortOrderInput = {
     sort: SortOrder
     nulls?: NullsOrder
@@ -58868,6 +62260,10 @@ export namespace Prisma {
   }
 
   export type SchoolTimezoneHistoryOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type AnalyticsSchoolMetricOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -61911,6 +65307,220 @@ export namespace Prisma {
     _max?: NestedEnumLedgerAccountTypeFilter<$PrismaModel>
   }
 
+  export type EnumAnalyticsMetricRowStatusFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsMetricRowStatus | EnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.AnalyticsMetricRowStatus[] | ListEnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AnalyticsMetricRowStatus[] | ListEnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumAnalyticsMetricRowStatusFilter<$PrismaModel> | $Enums.AnalyticsMetricRowStatus
+  }
+
+  export type EnumAnalyticsFailureReasonNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsFailureReason | EnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    in?: $Enums.AnalyticsFailureReason[] | ListEnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.AnalyticsFailureReason[] | ListEnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumAnalyticsFailureReasonNullableFilter<$PrismaModel> | $Enums.AnalyticsFailureReason | null
+  }
+
+  export type AnalyticsRefreshRunNullableScalarRelationFilter = {
+    is?: AnalyticsRefreshRunWhereInput | null
+    isNot?: AnalyticsRefreshRunWhereInput | null
+  }
+
+  export type AnalyticsSchoolMetricCountOrderByAggregateInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    metricKey?: SortOrder
+    persona?: SortOrder
+    definitionVersion?: SortOrder
+    value?: SortOrder
+    asOf?: SortOrder
+    status?: SortOrder
+    lastFailureReason?: SortOrder
+    lastAttemptAt?: SortOrder
+    refreshRunId?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type AnalyticsSchoolMetricAvgOrderByAggregateInput = {
+    definitionVersion?: SortOrder
+    value?: SortOrder
+  }
+
+  export type AnalyticsSchoolMetricMaxOrderByAggregateInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    metricKey?: SortOrder
+    persona?: SortOrder
+    definitionVersion?: SortOrder
+    value?: SortOrder
+    asOf?: SortOrder
+    status?: SortOrder
+    lastFailureReason?: SortOrder
+    lastAttemptAt?: SortOrder
+    refreshRunId?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type AnalyticsSchoolMetricMinOrderByAggregateInput = {
+    id?: SortOrder
+    schoolId?: SortOrder
+    metricKey?: SortOrder
+    persona?: SortOrder
+    definitionVersion?: SortOrder
+    value?: SortOrder
+    asOf?: SortOrder
+    status?: SortOrder
+    lastFailureReason?: SortOrder
+    lastAttemptAt?: SortOrder
+    refreshRunId?: SortOrder
+    createdAt?: SortOrder
+    updatedAt?: SortOrder
+  }
+
+  export type AnalyticsSchoolMetricSumOrderByAggregateInput = {
+    definitionVersion?: SortOrder
+    value?: SortOrder
+  }
+
+  export type EnumAnalyticsMetricRowStatusWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsMetricRowStatus | EnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.AnalyticsMetricRowStatus[] | ListEnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AnalyticsMetricRowStatus[] | ListEnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumAnalyticsMetricRowStatusWithAggregatesFilter<$PrismaModel> | $Enums.AnalyticsMetricRowStatus
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumAnalyticsMetricRowStatusFilter<$PrismaModel>
+    _max?: NestedEnumAnalyticsMetricRowStatusFilter<$PrismaModel>
+  }
+
+  export type EnumAnalyticsFailureReasonNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsFailureReason | EnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    in?: $Enums.AnalyticsFailureReason[] | ListEnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.AnalyticsFailureReason[] | ListEnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumAnalyticsFailureReasonNullableWithAggregatesFilter<$PrismaModel> | $Enums.AnalyticsFailureReason | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumAnalyticsFailureReasonNullableFilter<$PrismaModel>
+    _max?: NestedEnumAnalyticsFailureReasonNullableFilter<$PrismaModel>
+  }
+
+  export type EnumAnalyticsRunTriggerFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsRunTrigger | EnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    in?: $Enums.AnalyticsRunTrigger[] | ListEnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AnalyticsRunTrigger[] | ListEnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    not?: NestedEnumAnalyticsRunTriggerFilter<$PrismaModel> | $Enums.AnalyticsRunTrigger
+  }
+
+  export type EnumAnalyticsRunOutcomeNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsRunOutcome | EnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    in?: $Enums.AnalyticsRunOutcome[] | ListEnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.AnalyticsRunOutcome[] | ListEnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumAnalyticsRunOutcomeNullableFilter<$PrismaModel> | $Enums.AnalyticsRunOutcome | null
+  }
+
+  export type AnalyticsRefreshRunCountOrderByAggregateInput = {
+    id?: SortOrder
+    definitionVersion?: SortOrder
+    trigger?: SortOrder
+    startedAt?: SortOrder
+    finishedAt?: SortOrder
+    outcome?: SortOrder
+    candidateSchools?: SortOrder
+    readSchools?: SortOrder
+    notProvisionedSchools?: SortOrder
+    unreadableSchools?: SortOrder
+    unreadableTimeout?: SortOrder
+    unreadablePoolCapacity?: SortOrder
+    unreadableSchemaError?: SortOrder
+    unreadableConnection?: SortOrder
+    unreadableUnknown?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type AnalyticsRefreshRunAvgOrderByAggregateInput = {
+    definitionVersion?: SortOrder
+    candidateSchools?: SortOrder
+    readSchools?: SortOrder
+    notProvisionedSchools?: SortOrder
+    unreadableSchools?: SortOrder
+    unreadableTimeout?: SortOrder
+    unreadablePoolCapacity?: SortOrder
+    unreadableSchemaError?: SortOrder
+    unreadableConnection?: SortOrder
+    unreadableUnknown?: SortOrder
+  }
+
+  export type AnalyticsRefreshRunMaxOrderByAggregateInput = {
+    id?: SortOrder
+    definitionVersion?: SortOrder
+    trigger?: SortOrder
+    startedAt?: SortOrder
+    finishedAt?: SortOrder
+    outcome?: SortOrder
+    candidateSchools?: SortOrder
+    readSchools?: SortOrder
+    notProvisionedSchools?: SortOrder
+    unreadableSchools?: SortOrder
+    unreadableTimeout?: SortOrder
+    unreadablePoolCapacity?: SortOrder
+    unreadableSchemaError?: SortOrder
+    unreadableConnection?: SortOrder
+    unreadableUnknown?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type AnalyticsRefreshRunMinOrderByAggregateInput = {
+    id?: SortOrder
+    definitionVersion?: SortOrder
+    trigger?: SortOrder
+    startedAt?: SortOrder
+    finishedAt?: SortOrder
+    outcome?: SortOrder
+    candidateSchools?: SortOrder
+    readSchools?: SortOrder
+    notProvisionedSchools?: SortOrder
+    unreadableSchools?: SortOrder
+    unreadableTimeout?: SortOrder
+    unreadablePoolCapacity?: SortOrder
+    unreadableSchemaError?: SortOrder
+    unreadableConnection?: SortOrder
+    unreadableUnknown?: SortOrder
+    createdAt?: SortOrder
+  }
+
+  export type AnalyticsRefreshRunSumOrderByAggregateInput = {
+    definitionVersion?: SortOrder
+    candidateSchools?: SortOrder
+    readSchools?: SortOrder
+    notProvisionedSchools?: SortOrder
+    unreadableSchools?: SortOrder
+    unreadableTimeout?: SortOrder
+    unreadablePoolCapacity?: SortOrder
+    unreadableSchemaError?: SortOrder
+    unreadableConnection?: SortOrder
+    unreadableUnknown?: SortOrder
+  }
+
+  export type EnumAnalyticsRunTriggerWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsRunTrigger | EnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    in?: $Enums.AnalyticsRunTrigger[] | ListEnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AnalyticsRunTrigger[] | ListEnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    not?: NestedEnumAnalyticsRunTriggerWithAggregatesFilter<$PrismaModel> | $Enums.AnalyticsRunTrigger
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumAnalyticsRunTriggerFilter<$PrismaModel>
+    _max?: NestedEnumAnalyticsRunTriggerFilter<$PrismaModel>
+  }
+
+  export type EnumAnalyticsRunOutcomeNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsRunOutcome | EnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    in?: $Enums.AnalyticsRunOutcome[] | ListEnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.AnalyticsRunOutcome[] | ListEnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumAnalyticsRunOutcomeNullableWithAggregatesFilter<$PrismaModel> | $Enums.AnalyticsRunOutcome | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumAnalyticsRunOutcomeNullableFilter<$PrismaModel>
+    _max?: NestedEnumAnalyticsRunOutcomeNullableFilter<$PrismaModel>
+  }
+
   export type UserSchoolCreateNestedManyWithoutSchoolInput = {
     create?: XOR<UserSchoolCreateWithoutSchoolInput, UserSchoolUncheckedCreateWithoutSchoolInput> | UserSchoolCreateWithoutSchoolInput[] | UserSchoolUncheckedCreateWithoutSchoolInput[]
     connectOrCreate?: UserSchoolCreateOrConnectWithoutSchoolInput | UserSchoolCreateOrConnectWithoutSchoolInput[]
@@ -61981,6 +65591,13 @@ export namespace Prisma {
     connect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
   }
 
+  export type AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput = {
+    create?: XOR<AnalyticsSchoolMetricCreateWithoutSchoolInput, AnalyticsSchoolMetricUncheckedCreateWithoutSchoolInput> | AnalyticsSchoolMetricCreateWithoutSchoolInput[] | AnalyticsSchoolMetricUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: AnalyticsSchoolMetricCreateOrConnectWithoutSchoolInput | AnalyticsSchoolMetricCreateOrConnectWithoutSchoolInput[]
+    createMany?: AnalyticsSchoolMetricCreateManySchoolInputEnvelope
+    connect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+  }
+
   export type UserSchoolUncheckedCreateNestedManyWithoutSchoolInput = {
     create?: XOR<UserSchoolCreateWithoutSchoolInput, UserSchoolUncheckedCreateWithoutSchoolInput> | UserSchoolCreateWithoutSchoolInput[] | UserSchoolUncheckedCreateWithoutSchoolInput[]
     connectOrCreate?: UserSchoolCreateOrConnectWithoutSchoolInput | UserSchoolCreateOrConnectWithoutSchoolInput[]
@@ -62049,6 +65666,13 @@ export namespace Prisma {
     connectOrCreate?: SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput | SchoolTimezoneHistoryCreateOrConnectWithoutSchoolInput[]
     createMany?: SchoolTimezoneHistoryCreateManySchoolInputEnvelope
     connect?: SchoolTimezoneHistoryWhereUniqueInput | SchoolTimezoneHistoryWhereUniqueInput[]
+  }
+
+  export type AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput = {
+    create?: XOR<AnalyticsSchoolMetricCreateWithoutSchoolInput, AnalyticsSchoolMetricUncheckedCreateWithoutSchoolInput> | AnalyticsSchoolMetricCreateWithoutSchoolInput[] | AnalyticsSchoolMetricUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: AnalyticsSchoolMetricCreateOrConnectWithoutSchoolInput | AnalyticsSchoolMetricCreateOrConnectWithoutSchoolInput[]
+    createMany?: AnalyticsSchoolMetricCreateManySchoolInputEnvelope
+    connect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
   }
 
   export type StringFieldUpdateOperationsInput = {
@@ -62227,6 +65851,20 @@ export namespace Prisma {
     deleteMany?: SchoolTimezoneHistoryScalarWhereInput | SchoolTimezoneHistoryScalarWhereInput[]
   }
 
+  export type AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput = {
+    create?: XOR<AnalyticsSchoolMetricCreateWithoutSchoolInput, AnalyticsSchoolMetricUncheckedCreateWithoutSchoolInput> | AnalyticsSchoolMetricCreateWithoutSchoolInput[] | AnalyticsSchoolMetricUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: AnalyticsSchoolMetricCreateOrConnectWithoutSchoolInput | AnalyticsSchoolMetricCreateOrConnectWithoutSchoolInput[]
+    upsert?: AnalyticsSchoolMetricUpsertWithWhereUniqueWithoutSchoolInput | AnalyticsSchoolMetricUpsertWithWhereUniqueWithoutSchoolInput[]
+    createMany?: AnalyticsSchoolMetricCreateManySchoolInputEnvelope
+    set?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    disconnect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    delete?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    connect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    update?: AnalyticsSchoolMetricUpdateWithWhereUniqueWithoutSchoolInput | AnalyticsSchoolMetricUpdateWithWhereUniqueWithoutSchoolInput[]
+    updateMany?: AnalyticsSchoolMetricUpdateManyWithWhereWithoutSchoolInput | AnalyticsSchoolMetricUpdateManyWithWhereWithoutSchoolInput[]
+    deleteMany?: AnalyticsSchoolMetricScalarWhereInput | AnalyticsSchoolMetricScalarWhereInput[]
+  }
+
   export type UserSchoolUncheckedUpdateManyWithoutSchoolNestedInput = {
     create?: XOR<UserSchoolCreateWithoutSchoolInput, UserSchoolUncheckedCreateWithoutSchoolInput> | UserSchoolCreateWithoutSchoolInput[] | UserSchoolUncheckedCreateWithoutSchoolInput[]
     connectOrCreate?: UserSchoolCreateOrConnectWithoutSchoolInput | UserSchoolCreateOrConnectWithoutSchoolInput[]
@@ -62365,6 +66003,20 @@ export namespace Prisma {
     update?: SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput | SchoolTimezoneHistoryUpdateWithWhereUniqueWithoutSchoolInput[]
     updateMany?: SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput | SchoolTimezoneHistoryUpdateManyWithWhereWithoutSchoolInput[]
     deleteMany?: SchoolTimezoneHistoryScalarWhereInput | SchoolTimezoneHistoryScalarWhereInput[]
+  }
+
+  export type AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput = {
+    create?: XOR<AnalyticsSchoolMetricCreateWithoutSchoolInput, AnalyticsSchoolMetricUncheckedCreateWithoutSchoolInput> | AnalyticsSchoolMetricCreateWithoutSchoolInput[] | AnalyticsSchoolMetricUncheckedCreateWithoutSchoolInput[]
+    connectOrCreate?: AnalyticsSchoolMetricCreateOrConnectWithoutSchoolInput | AnalyticsSchoolMetricCreateOrConnectWithoutSchoolInput[]
+    upsert?: AnalyticsSchoolMetricUpsertWithWhereUniqueWithoutSchoolInput | AnalyticsSchoolMetricUpsertWithWhereUniqueWithoutSchoolInput[]
+    createMany?: AnalyticsSchoolMetricCreateManySchoolInputEnvelope
+    set?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    disconnect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    delete?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    connect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    update?: AnalyticsSchoolMetricUpdateWithWhereUniqueWithoutSchoolInput | AnalyticsSchoolMetricUpdateWithWhereUniqueWithoutSchoolInput[]
+    updateMany?: AnalyticsSchoolMetricUpdateManyWithWhereWithoutSchoolInput | AnalyticsSchoolMetricUpdateManyWithWhereWithoutSchoolInput[]
+    deleteMany?: AnalyticsSchoolMetricScalarWhereInput | AnalyticsSchoolMetricScalarWhereInput[]
   }
 
   export type SchoolCreateNestedOneWithoutTimezoneHistoryInput = {
@@ -63911,6 +67563,94 @@ export namespace Prisma {
     set?: $Enums.LedgerAccountType
   }
 
+  export type SchoolCreateNestedOneWithoutAnalyticsMetricsInput = {
+    create?: XOR<SchoolCreateWithoutAnalyticsMetricsInput, SchoolUncheckedCreateWithoutAnalyticsMetricsInput>
+    connectOrCreate?: SchoolCreateOrConnectWithoutAnalyticsMetricsInput
+    connect?: SchoolWhereUniqueInput
+  }
+
+  export type AnalyticsRefreshRunCreateNestedOneWithoutMetricsInput = {
+    create?: XOR<AnalyticsRefreshRunCreateWithoutMetricsInput, AnalyticsRefreshRunUncheckedCreateWithoutMetricsInput>
+    connectOrCreate?: AnalyticsRefreshRunCreateOrConnectWithoutMetricsInput
+    connect?: AnalyticsRefreshRunWhereUniqueInput
+  }
+
+  export type EnumAnalyticsMetricRowStatusFieldUpdateOperationsInput = {
+    set?: $Enums.AnalyticsMetricRowStatus
+  }
+
+  export type NullableEnumAnalyticsFailureReasonFieldUpdateOperationsInput = {
+    set?: $Enums.AnalyticsFailureReason | null
+  }
+
+  export type SchoolUpdateOneRequiredWithoutAnalyticsMetricsNestedInput = {
+    create?: XOR<SchoolCreateWithoutAnalyticsMetricsInput, SchoolUncheckedCreateWithoutAnalyticsMetricsInput>
+    connectOrCreate?: SchoolCreateOrConnectWithoutAnalyticsMetricsInput
+    upsert?: SchoolUpsertWithoutAnalyticsMetricsInput
+    connect?: SchoolWhereUniqueInput
+    update?: XOR<XOR<SchoolUpdateToOneWithWhereWithoutAnalyticsMetricsInput, SchoolUpdateWithoutAnalyticsMetricsInput>, SchoolUncheckedUpdateWithoutAnalyticsMetricsInput>
+  }
+
+  export type AnalyticsRefreshRunUpdateOneWithoutMetricsNestedInput = {
+    create?: XOR<AnalyticsRefreshRunCreateWithoutMetricsInput, AnalyticsRefreshRunUncheckedCreateWithoutMetricsInput>
+    connectOrCreate?: AnalyticsRefreshRunCreateOrConnectWithoutMetricsInput
+    upsert?: AnalyticsRefreshRunUpsertWithoutMetricsInput
+    disconnect?: AnalyticsRefreshRunWhereInput | boolean
+    delete?: AnalyticsRefreshRunWhereInput | boolean
+    connect?: AnalyticsRefreshRunWhereUniqueInput
+    update?: XOR<XOR<AnalyticsRefreshRunUpdateToOneWithWhereWithoutMetricsInput, AnalyticsRefreshRunUpdateWithoutMetricsInput>, AnalyticsRefreshRunUncheckedUpdateWithoutMetricsInput>
+  }
+
+  export type AnalyticsSchoolMetricCreateNestedManyWithoutRefreshRunInput = {
+    create?: XOR<AnalyticsSchoolMetricCreateWithoutRefreshRunInput, AnalyticsSchoolMetricUncheckedCreateWithoutRefreshRunInput> | AnalyticsSchoolMetricCreateWithoutRefreshRunInput[] | AnalyticsSchoolMetricUncheckedCreateWithoutRefreshRunInput[]
+    connectOrCreate?: AnalyticsSchoolMetricCreateOrConnectWithoutRefreshRunInput | AnalyticsSchoolMetricCreateOrConnectWithoutRefreshRunInput[]
+    createMany?: AnalyticsSchoolMetricCreateManyRefreshRunInputEnvelope
+    connect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+  }
+
+  export type AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutRefreshRunInput = {
+    create?: XOR<AnalyticsSchoolMetricCreateWithoutRefreshRunInput, AnalyticsSchoolMetricUncheckedCreateWithoutRefreshRunInput> | AnalyticsSchoolMetricCreateWithoutRefreshRunInput[] | AnalyticsSchoolMetricUncheckedCreateWithoutRefreshRunInput[]
+    connectOrCreate?: AnalyticsSchoolMetricCreateOrConnectWithoutRefreshRunInput | AnalyticsSchoolMetricCreateOrConnectWithoutRefreshRunInput[]
+    createMany?: AnalyticsSchoolMetricCreateManyRefreshRunInputEnvelope
+    connect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+  }
+
+  export type EnumAnalyticsRunTriggerFieldUpdateOperationsInput = {
+    set?: $Enums.AnalyticsRunTrigger
+  }
+
+  export type NullableEnumAnalyticsRunOutcomeFieldUpdateOperationsInput = {
+    set?: $Enums.AnalyticsRunOutcome | null
+  }
+
+  export type AnalyticsSchoolMetricUpdateManyWithoutRefreshRunNestedInput = {
+    create?: XOR<AnalyticsSchoolMetricCreateWithoutRefreshRunInput, AnalyticsSchoolMetricUncheckedCreateWithoutRefreshRunInput> | AnalyticsSchoolMetricCreateWithoutRefreshRunInput[] | AnalyticsSchoolMetricUncheckedCreateWithoutRefreshRunInput[]
+    connectOrCreate?: AnalyticsSchoolMetricCreateOrConnectWithoutRefreshRunInput | AnalyticsSchoolMetricCreateOrConnectWithoutRefreshRunInput[]
+    upsert?: AnalyticsSchoolMetricUpsertWithWhereUniqueWithoutRefreshRunInput | AnalyticsSchoolMetricUpsertWithWhereUniqueWithoutRefreshRunInput[]
+    createMany?: AnalyticsSchoolMetricCreateManyRefreshRunInputEnvelope
+    set?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    disconnect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    delete?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    connect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    update?: AnalyticsSchoolMetricUpdateWithWhereUniqueWithoutRefreshRunInput | AnalyticsSchoolMetricUpdateWithWhereUniqueWithoutRefreshRunInput[]
+    updateMany?: AnalyticsSchoolMetricUpdateManyWithWhereWithoutRefreshRunInput | AnalyticsSchoolMetricUpdateManyWithWhereWithoutRefreshRunInput[]
+    deleteMany?: AnalyticsSchoolMetricScalarWhereInput | AnalyticsSchoolMetricScalarWhereInput[]
+  }
+
+  export type AnalyticsSchoolMetricUncheckedUpdateManyWithoutRefreshRunNestedInput = {
+    create?: XOR<AnalyticsSchoolMetricCreateWithoutRefreshRunInput, AnalyticsSchoolMetricUncheckedCreateWithoutRefreshRunInput> | AnalyticsSchoolMetricCreateWithoutRefreshRunInput[] | AnalyticsSchoolMetricUncheckedCreateWithoutRefreshRunInput[]
+    connectOrCreate?: AnalyticsSchoolMetricCreateOrConnectWithoutRefreshRunInput | AnalyticsSchoolMetricCreateOrConnectWithoutRefreshRunInput[]
+    upsert?: AnalyticsSchoolMetricUpsertWithWhereUniqueWithoutRefreshRunInput | AnalyticsSchoolMetricUpsertWithWhereUniqueWithoutRefreshRunInput[]
+    createMany?: AnalyticsSchoolMetricCreateManyRefreshRunInputEnvelope
+    set?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    disconnect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    delete?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    connect?: AnalyticsSchoolMetricWhereUniqueInput | AnalyticsSchoolMetricWhereUniqueInput[]
+    update?: AnalyticsSchoolMetricUpdateWithWhereUniqueWithoutRefreshRunInput | AnalyticsSchoolMetricUpdateWithWhereUniqueWithoutRefreshRunInput[]
+    updateMany?: AnalyticsSchoolMetricUpdateManyWithWhereWithoutRefreshRunInput | AnalyticsSchoolMetricUpdateManyWithWhereWithoutRefreshRunInput[]
+    deleteMany?: AnalyticsSchoolMetricScalarWhereInput | AnalyticsSchoolMetricScalarWhereInput[]
+  }
+
   export type NestedStringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -64817,6 +68557,74 @@ export namespace Prisma {
     _max?: NestedEnumLedgerAccountTypeFilter<$PrismaModel>
   }
 
+  export type NestedEnumAnalyticsMetricRowStatusFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsMetricRowStatus | EnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.AnalyticsMetricRowStatus[] | ListEnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AnalyticsMetricRowStatus[] | ListEnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumAnalyticsMetricRowStatusFilter<$PrismaModel> | $Enums.AnalyticsMetricRowStatus
+  }
+
+  export type NestedEnumAnalyticsFailureReasonNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsFailureReason | EnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    in?: $Enums.AnalyticsFailureReason[] | ListEnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.AnalyticsFailureReason[] | ListEnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumAnalyticsFailureReasonNullableFilter<$PrismaModel> | $Enums.AnalyticsFailureReason | null
+  }
+
+  export type NestedEnumAnalyticsMetricRowStatusWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsMetricRowStatus | EnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    in?: $Enums.AnalyticsMetricRowStatus[] | ListEnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AnalyticsMetricRowStatus[] | ListEnumAnalyticsMetricRowStatusFieldRefInput<$PrismaModel>
+    not?: NestedEnumAnalyticsMetricRowStatusWithAggregatesFilter<$PrismaModel> | $Enums.AnalyticsMetricRowStatus
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumAnalyticsMetricRowStatusFilter<$PrismaModel>
+    _max?: NestedEnumAnalyticsMetricRowStatusFilter<$PrismaModel>
+  }
+
+  export type NestedEnumAnalyticsFailureReasonNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsFailureReason | EnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    in?: $Enums.AnalyticsFailureReason[] | ListEnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.AnalyticsFailureReason[] | ListEnumAnalyticsFailureReasonFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumAnalyticsFailureReasonNullableWithAggregatesFilter<$PrismaModel> | $Enums.AnalyticsFailureReason | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumAnalyticsFailureReasonNullableFilter<$PrismaModel>
+    _max?: NestedEnumAnalyticsFailureReasonNullableFilter<$PrismaModel>
+  }
+
+  export type NestedEnumAnalyticsRunTriggerFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsRunTrigger | EnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    in?: $Enums.AnalyticsRunTrigger[] | ListEnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AnalyticsRunTrigger[] | ListEnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    not?: NestedEnumAnalyticsRunTriggerFilter<$PrismaModel> | $Enums.AnalyticsRunTrigger
+  }
+
+  export type NestedEnumAnalyticsRunOutcomeNullableFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsRunOutcome | EnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    in?: $Enums.AnalyticsRunOutcome[] | ListEnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.AnalyticsRunOutcome[] | ListEnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumAnalyticsRunOutcomeNullableFilter<$PrismaModel> | $Enums.AnalyticsRunOutcome | null
+  }
+
+  export type NestedEnumAnalyticsRunTriggerWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsRunTrigger | EnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    in?: $Enums.AnalyticsRunTrigger[] | ListEnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    notIn?: $Enums.AnalyticsRunTrigger[] | ListEnumAnalyticsRunTriggerFieldRefInput<$PrismaModel>
+    not?: NestedEnumAnalyticsRunTriggerWithAggregatesFilter<$PrismaModel> | $Enums.AnalyticsRunTrigger
+    _count?: NestedIntFilter<$PrismaModel>
+    _min?: NestedEnumAnalyticsRunTriggerFilter<$PrismaModel>
+    _max?: NestedEnumAnalyticsRunTriggerFilter<$PrismaModel>
+  }
+
+  export type NestedEnumAnalyticsRunOutcomeNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: $Enums.AnalyticsRunOutcome | EnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    in?: $Enums.AnalyticsRunOutcome[] | ListEnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    notIn?: $Enums.AnalyticsRunOutcome[] | ListEnumAnalyticsRunOutcomeFieldRefInput<$PrismaModel> | null
+    not?: NestedEnumAnalyticsRunOutcomeNullableWithAggregatesFilter<$PrismaModel> | $Enums.AnalyticsRunOutcome | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedEnumAnalyticsRunOutcomeNullableFilter<$PrismaModel>
+    _max?: NestedEnumAnalyticsRunOutcomeNullableFilter<$PrismaModel>
+  }
+
   export type UserSchoolCreateWithoutSchoolInput = {
     createdAt?: Date | string
     user: UserCreateNestedOneWithoutSchoolsInput
@@ -65247,6 +69055,46 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type AnalyticsSchoolMetricCreateWithoutSchoolInput = {
+    id?: string
+    metricKey: string
+    persona?: $Enums.Persona | null
+    definitionVersion: number
+    value?: number | null
+    asOf?: Date | string | null
+    status?: $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    refreshRun?: AnalyticsRefreshRunCreateNestedOneWithoutMetricsInput
+  }
+
+  export type AnalyticsSchoolMetricUncheckedCreateWithoutSchoolInput = {
+    id?: string
+    metricKey: string
+    persona?: $Enums.Persona | null
+    definitionVersion: number
+    value?: number | null
+    asOf?: Date | string | null
+    status?: $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: Date | string | null
+    refreshRunId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type AnalyticsSchoolMetricCreateOrConnectWithoutSchoolInput = {
+    where: AnalyticsSchoolMetricWhereUniqueInput
+    create: XOR<AnalyticsSchoolMetricCreateWithoutSchoolInput, AnalyticsSchoolMetricUncheckedCreateWithoutSchoolInput>
+  }
+
+  export type AnalyticsSchoolMetricCreateManySchoolInputEnvelope = {
+    data: AnalyticsSchoolMetricCreateManySchoolInput | AnalyticsSchoolMetricCreateManySchoolInput[]
+    skipDuplicates?: boolean
+  }
+
   export type UserSchoolUpsertWithWhereUniqueWithoutSchoolInput = {
     where: UserSchoolWhereUniqueInput
     update: XOR<UserSchoolUpdateWithoutSchoolInput, UserSchoolUncheckedUpdateWithoutSchoolInput>
@@ -65609,6 +69457,41 @@ export namespace Prisma {
     createdAt?: DateTimeFilter<"SchoolTimezoneHistory"> | Date | string
   }
 
+  export type AnalyticsSchoolMetricUpsertWithWhereUniqueWithoutSchoolInput = {
+    where: AnalyticsSchoolMetricWhereUniqueInput
+    update: XOR<AnalyticsSchoolMetricUpdateWithoutSchoolInput, AnalyticsSchoolMetricUncheckedUpdateWithoutSchoolInput>
+    create: XOR<AnalyticsSchoolMetricCreateWithoutSchoolInput, AnalyticsSchoolMetricUncheckedCreateWithoutSchoolInput>
+  }
+
+  export type AnalyticsSchoolMetricUpdateWithWhereUniqueWithoutSchoolInput = {
+    where: AnalyticsSchoolMetricWhereUniqueInput
+    data: XOR<AnalyticsSchoolMetricUpdateWithoutSchoolInput, AnalyticsSchoolMetricUncheckedUpdateWithoutSchoolInput>
+  }
+
+  export type AnalyticsSchoolMetricUpdateManyWithWhereWithoutSchoolInput = {
+    where: AnalyticsSchoolMetricScalarWhereInput
+    data: XOR<AnalyticsSchoolMetricUpdateManyMutationInput, AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolInput>
+  }
+
+  export type AnalyticsSchoolMetricScalarWhereInput = {
+    AND?: AnalyticsSchoolMetricScalarWhereInput | AnalyticsSchoolMetricScalarWhereInput[]
+    OR?: AnalyticsSchoolMetricScalarWhereInput[]
+    NOT?: AnalyticsSchoolMetricScalarWhereInput | AnalyticsSchoolMetricScalarWhereInput[]
+    id?: StringFilter<"AnalyticsSchoolMetric"> | string
+    schoolId?: StringFilter<"AnalyticsSchoolMetric"> | string
+    metricKey?: StringFilter<"AnalyticsSchoolMetric"> | string
+    persona?: EnumPersonaNullableFilter<"AnalyticsSchoolMetric"> | $Enums.Persona | null
+    definitionVersion?: IntFilter<"AnalyticsSchoolMetric"> | number
+    value?: IntNullableFilter<"AnalyticsSchoolMetric"> | number | null
+    asOf?: DateTimeNullableFilter<"AnalyticsSchoolMetric"> | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFilter<"AnalyticsSchoolMetric"> | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: EnumAnalyticsFailureReasonNullableFilter<"AnalyticsSchoolMetric"> | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: DateTimeNullableFilter<"AnalyticsSchoolMetric"> | Date | string | null
+    refreshRunId?: StringNullableFilter<"AnalyticsSchoolMetric"> | string | null
+    createdAt?: DateTimeFilter<"AnalyticsSchoolMetric"> | Date | string
+    updatedAt?: DateTimeFilter<"AnalyticsSchoolMetric"> | Date | string
+  }
+
   export type SchoolCreateWithoutTimezoneHistoryInput = {
     id?: string
     name: string
@@ -65655,6 +69538,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutTimezoneHistoryInput = {
@@ -65703,6 +69587,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutTimezoneHistoryInput = {
@@ -65767,6 +69652,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutTimezoneHistoryInput = {
@@ -65815,6 +69701,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolCreateWithoutDocumentsInput = {
@@ -65863,6 +69750,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutDocumentsInput = {
@@ -65911,6 +69799,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutDocumentsInput = {
@@ -65975,6 +69864,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutDocumentsInput = {
@@ -66023,6 +69913,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlatformMemberCreateWithoutUserInput = {
@@ -66480,6 +70371,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutUserSchoolsInput = {
@@ -66528,6 +70420,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutUserSchoolsInput = {
@@ -66657,6 +70550,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutUserSchoolsInput = {
@@ -66705,6 +70599,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type UserCreateWithoutOtpsInput = {
@@ -67338,6 +71233,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutSubscriptionsInput = {
@@ -67386,6 +71282,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutSubscriptionsInput = {
@@ -67596,6 +71493,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutSubscriptionsInput = {
@@ -67644,6 +71542,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlanUpsertWithoutSubscriptionsInput = {
@@ -67921,6 +71820,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutSubscriptionInvoicesInput = {
@@ -67969,6 +71869,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutSubscriptionInvoicesInput = {
@@ -68197,6 +72098,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutSubscriptionInvoicesInput = {
@@ -68245,6 +72147,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlanUpsertWithoutInvoicesInput = {
@@ -68681,6 +72584,7 @@ export namespace Prisma {
     feedback?: FeedbackCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutPaymentMethodsInput = {
@@ -68729,6 +72633,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutPaymentMethodsInput = {
@@ -68793,6 +72698,7 @@ export namespace Prisma {
     feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutPaymentMethodsInput = {
@@ -68841,6 +72747,7 @@ export namespace Prisma {
     feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlatformRolePermissionCreateWithoutRoleInput = {
@@ -69960,6 +73867,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutEntitlementOverridesInput = {
@@ -70008,6 +73916,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutEntitlementOverridesInput = {
@@ -70111,6 +74020,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutEntitlementOverridesInput = {
@@ -70159,6 +74069,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type FeatureDefinitionUpsertWithoutOverridesInput = {
@@ -70252,6 +74163,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutAuditLogsInput = {
@@ -70300,6 +74212,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutAuditLogsInput = {
@@ -70364,6 +74277,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutAuditLogsInput = {
@@ -70412,6 +74326,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type PlatformNotificationRecipientCreateWithoutNotificationInput = {
@@ -70559,6 +74474,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutPlatformNotificationRecipientsInput = {
@@ -70607,6 +74523,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutPlatformNotificationRecipientsInput = {
@@ -70710,6 +74627,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutPlatformNotificationRecipientsInput = {
@@ -70758,6 +74676,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput
   }
 
   export type UserCreateWithoutFeedbackInput = {
@@ -70865,6 +74784,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolUncheckedCreateWithoutFeedbackInput = {
@@ -70913,6 +74833,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
     paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedCreateNestedManyWithoutSchoolInput
   }
 
   export type SchoolCreateOrConnectWithoutFeedbackInput = {
@@ -71042,6 +74963,7 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUpdateManyWithoutSchoolNestedInput
   }
 
   export type SchoolUncheckedUpdateWithoutFeedbackInput = {
@@ -71090,6 +75012,367 @@ export namespace Prisma {
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
     timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
+    analyticsMetrics?: AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolNestedInput
+  }
+
+  export type SchoolCreateWithoutAnalyticsMetricsInput = {
+    id?: string
+    name: string
+    subdomain: string
+    customDomain?: string | null
+    customDomainVerifiedAt?: Date | string | null
+    email: string
+    phone?: string | null
+    website?: string | null
+    logoUrl?: string | null
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    country?: string
+    timezone?: string
+    schoolCategory?: $Enums.SchoolCategory
+    schoolOwnership?: $Enums.SchoolOwnership
+    status?: $Enums.SchoolStatus
+    verificationStatus?: $Enums.VerificationStatus
+    verificationNote?: string | null
+    verifiedAt?: Date | string | null
+    verifiedById?: string | null
+    activatedAt?: Date | string | null
+    isActive?: boolean
+    suspendedAt?: Date | string | null
+    suspensionReason?: string | null
+    deletedAt?: Date | string | null
+    schemaName?: string | null
+    schemaProvisionedAt?: Date | string | null
+    paystackSubaccountCode?: string | null
+    paystackSubaccountId?: string | null
+    settlementBankCode?: string | null
+    settlementAccountNumber?: string | null
+    settlementAccountName?: string | null
+    settlementAccountLast4?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    userSchools?: UserSchoolCreateNestedManyWithoutSchoolInput
+    subscriptions?: SubscriptionCreateNestedManyWithoutSchoolInput
+    documents?: SchoolDocumentCreateNestedManyWithoutSchoolInput
+    auditLogs?: AuditLogCreateNestedManyWithoutSchoolInput
+    platformNotificationRecipients?: PlatformNotificationRecipientCreateNestedManyWithoutSchoolInput
+    entitlementOverrides?: SchoolEntitlementOverrideCreateNestedManyWithoutSchoolInput
+    feedback?: FeedbackCreateNestedManyWithoutSchoolInput
+    subscriptionInvoices?: SubscriptionInvoiceCreateNestedManyWithoutSchoolInput
+    paymentMethods?: PaymentMethodCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryCreateNestedManyWithoutSchoolInput
+  }
+
+  export type SchoolUncheckedCreateWithoutAnalyticsMetricsInput = {
+    id?: string
+    name: string
+    subdomain: string
+    customDomain?: string | null
+    customDomainVerifiedAt?: Date | string | null
+    email: string
+    phone?: string | null
+    website?: string | null
+    logoUrl?: string | null
+    address?: string | null
+    city?: string | null
+    state?: string | null
+    country?: string
+    timezone?: string
+    schoolCategory?: $Enums.SchoolCategory
+    schoolOwnership?: $Enums.SchoolOwnership
+    status?: $Enums.SchoolStatus
+    verificationStatus?: $Enums.VerificationStatus
+    verificationNote?: string | null
+    verifiedAt?: Date | string | null
+    verifiedById?: string | null
+    activatedAt?: Date | string | null
+    isActive?: boolean
+    suspendedAt?: Date | string | null
+    suspensionReason?: string | null
+    deletedAt?: Date | string | null
+    schemaName?: string | null
+    schemaProvisionedAt?: Date | string | null
+    paystackSubaccountCode?: string | null
+    paystackSubaccountId?: string | null
+    settlementBankCode?: string | null
+    settlementAccountNumber?: string | null
+    settlementAccountName?: string | null
+    settlementAccountLast4?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    userSchools?: UserSchoolUncheckedCreateNestedManyWithoutSchoolInput
+    subscriptions?: SubscriptionUncheckedCreateNestedManyWithoutSchoolInput
+    documents?: SchoolDocumentUncheckedCreateNestedManyWithoutSchoolInput
+    auditLogs?: AuditLogUncheckedCreateNestedManyWithoutSchoolInput
+    platformNotificationRecipients?: PlatformNotificationRecipientUncheckedCreateNestedManyWithoutSchoolInput
+    entitlementOverrides?: SchoolEntitlementOverrideUncheckedCreateNestedManyWithoutSchoolInput
+    feedback?: FeedbackUncheckedCreateNestedManyWithoutSchoolInput
+    subscriptionInvoices?: SubscriptionInvoiceUncheckedCreateNestedManyWithoutSchoolInput
+    paymentMethods?: PaymentMethodUncheckedCreateNestedManyWithoutSchoolInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedCreateNestedManyWithoutSchoolInput
+  }
+
+  export type SchoolCreateOrConnectWithoutAnalyticsMetricsInput = {
+    where: SchoolWhereUniqueInput
+    create: XOR<SchoolCreateWithoutAnalyticsMetricsInput, SchoolUncheckedCreateWithoutAnalyticsMetricsInput>
+  }
+
+  export type AnalyticsRefreshRunCreateWithoutMetricsInput = {
+    id?: string
+    definitionVersion: number
+    trigger: $Enums.AnalyticsRunTrigger
+    startedAt: Date | string
+    finishedAt?: Date | string | null
+    outcome?: $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: number
+    readSchools?: number
+    notProvisionedSchools?: number
+    unreadableSchools?: number
+    unreadableTimeout?: number
+    unreadablePoolCapacity?: number
+    unreadableSchemaError?: number
+    unreadableConnection?: number
+    unreadableUnknown?: number
+    createdAt?: Date | string
+  }
+
+  export type AnalyticsRefreshRunUncheckedCreateWithoutMetricsInput = {
+    id?: string
+    definitionVersion: number
+    trigger: $Enums.AnalyticsRunTrigger
+    startedAt: Date | string
+    finishedAt?: Date | string | null
+    outcome?: $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: number
+    readSchools?: number
+    notProvisionedSchools?: number
+    unreadableSchools?: number
+    unreadableTimeout?: number
+    unreadablePoolCapacity?: number
+    unreadableSchemaError?: number
+    unreadableConnection?: number
+    unreadableUnknown?: number
+    createdAt?: Date | string
+  }
+
+  export type AnalyticsRefreshRunCreateOrConnectWithoutMetricsInput = {
+    where: AnalyticsRefreshRunWhereUniqueInput
+    create: XOR<AnalyticsRefreshRunCreateWithoutMetricsInput, AnalyticsRefreshRunUncheckedCreateWithoutMetricsInput>
+  }
+
+  export type SchoolUpsertWithoutAnalyticsMetricsInput = {
+    update: XOR<SchoolUpdateWithoutAnalyticsMetricsInput, SchoolUncheckedUpdateWithoutAnalyticsMetricsInput>
+    create: XOR<SchoolCreateWithoutAnalyticsMetricsInput, SchoolUncheckedCreateWithoutAnalyticsMetricsInput>
+    where?: SchoolWhereInput
+  }
+
+  export type SchoolUpdateToOneWithWhereWithoutAnalyticsMetricsInput = {
+    where?: SchoolWhereInput
+    data: XOR<SchoolUpdateWithoutAnalyticsMetricsInput, SchoolUncheckedUpdateWithoutAnalyticsMetricsInput>
+  }
+
+  export type SchoolUpdateWithoutAnalyticsMetricsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    subdomain?: StringFieldUpdateOperationsInput | string
+    customDomain?: NullableStringFieldUpdateOperationsInput | string | null
+    customDomainVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    schoolCategory?: EnumSchoolCategoryFieldUpdateOperationsInput | $Enums.SchoolCategory
+    schoolOwnership?: EnumSchoolOwnershipFieldUpdateOperationsInput | $Enums.SchoolOwnership
+    status?: EnumSchoolStatusFieldUpdateOperationsInput | $Enums.SchoolStatus
+    verificationStatus?: EnumVerificationStatusFieldUpdateOperationsInput | $Enums.VerificationStatus
+    verificationNote?: NullableStringFieldUpdateOperationsInput | string | null
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    verifiedById?: NullableStringFieldUpdateOperationsInput | string | null
+    activatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    suspendedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    suspensionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    schemaName?: NullableStringFieldUpdateOperationsInput | string | null
+    schemaProvisionedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    paystackSubaccountCode?: NullableStringFieldUpdateOperationsInput | string | null
+    paystackSubaccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementBankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountLast4?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    userSchools?: UserSchoolUpdateManyWithoutSchoolNestedInput
+    subscriptions?: SubscriptionUpdateManyWithoutSchoolNestedInput
+    documents?: SchoolDocumentUpdateManyWithoutSchoolNestedInput
+    auditLogs?: AuditLogUpdateManyWithoutSchoolNestedInput
+    platformNotificationRecipients?: PlatformNotificationRecipientUpdateManyWithoutSchoolNestedInput
+    entitlementOverrides?: SchoolEntitlementOverrideUpdateManyWithoutSchoolNestedInput
+    feedback?: FeedbackUpdateManyWithoutSchoolNestedInput
+    subscriptionInvoices?: SubscriptionInvoiceUpdateManyWithoutSchoolNestedInput
+    paymentMethods?: PaymentMethodUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUpdateManyWithoutSchoolNestedInput
+  }
+
+  export type SchoolUncheckedUpdateWithoutAnalyticsMetricsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    name?: StringFieldUpdateOperationsInput | string
+    subdomain?: StringFieldUpdateOperationsInput | string
+    customDomain?: NullableStringFieldUpdateOperationsInput | string | null
+    customDomainVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    email?: StringFieldUpdateOperationsInput | string
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    website?: NullableStringFieldUpdateOperationsInput | string | null
+    logoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    address?: NullableStringFieldUpdateOperationsInput | string | null
+    city?: NullableStringFieldUpdateOperationsInput | string | null
+    state?: NullableStringFieldUpdateOperationsInput | string | null
+    country?: StringFieldUpdateOperationsInput | string
+    timezone?: StringFieldUpdateOperationsInput | string
+    schoolCategory?: EnumSchoolCategoryFieldUpdateOperationsInput | $Enums.SchoolCategory
+    schoolOwnership?: EnumSchoolOwnershipFieldUpdateOperationsInput | $Enums.SchoolOwnership
+    status?: EnumSchoolStatusFieldUpdateOperationsInput | $Enums.SchoolStatus
+    verificationStatus?: EnumVerificationStatusFieldUpdateOperationsInput | $Enums.VerificationStatus
+    verificationNote?: NullableStringFieldUpdateOperationsInput | string | null
+    verifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    verifiedById?: NullableStringFieldUpdateOperationsInput | string | null
+    activatedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    suspendedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    suspensionReason?: NullableStringFieldUpdateOperationsInput | string | null
+    deletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    schemaName?: NullableStringFieldUpdateOperationsInput | string | null
+    schemaProvisionedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    paystackSubaccountCode?: NullableStringFieldUpdateOperationsInput | string | null
+    paystackSubaccountId?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementBankCode?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountNumber?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountName?: NullableStringFieldUpdateOperationsInput | string | null
+    settlementAccountLast4?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    userSchools?: UserSchoolUncheckedUpdateManyWithoutSchoolNestedInput
+    subscriptions?: SubscriptionUncheckedUpdateManyWithoutSchoolNestedInput
+    documents?: SchoolDocumentUncheckedUpdateManyWithoutSchoolNestedInput
+    auditLogs?: AuditLogUncheckedUpdateManyWithoutSchoolNestedInput
+    platformNotificationRecipients?: PlatformNotificationRecipientUncheckedUpdateManyWithoutSchoolNestedInput
+    entitlementOverrides?: SchoolEntitlementOverrideUncheckedUpdateManyWithoutSchoolNestedInput
+    feedback?: FeedbackUncheckedUpdateManyWithoutSchoolNestedInput
+    subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
+    paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+    timezoneHistory?: SchoolTimezoneHistoryUncheckedUpdateManyWithoutSchoolNestedInput
+  }
+
+  export type AnalyticsRefreshRunUpsertWithoutMetricsInput = {
+    update: XOR<AnalyticsRefreshRunUpdateWithoutMetricsInput, AnalyticsRefreshRunUncheckedUpdateWithoutMetricsInput>
+    create: XOR<AnalyticsRefreshRunCreateWithoutMetricsInput, AnalyticsRefreshRunUncheckedCreateWithoutMetricsInput>
+    where?: AnalyticsRefreshRunWhereInput
+  }
+
+  export type AnalyticsRefreshRunUpdateToOneWithWhereWithoutMetricsInput = {
+    where?: AnalyticsRefreshRunWhereInput
+    data: XOR<AnalyticsRefreshRunUpdateWithoutMetricsInput, AnalyticsRefreshRunUncheckedUpdateWithoutMetricsInput>
+  }
+
+  export type AnalyticsRefreshRunUpdateWithoutMetricsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    trigger?: EnumAnalyticsRunTriggerFieldUpdateOperationsInput | $Enums.AnalyticsRunTrigger
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    outcome?: NullableEnumAnalyticsRunOutcomeFieldUpdateOperationsInput | $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: IntFieldUpdateOperationsInput | number
+    readSchools?: IntFieldUpdateOperationsInput | number
+    notProvisionedSchools?: IntFieldUpdateOperationsInput | number
+    unreadableSchools?: IntFieldUpdateOperationsInput | number
+    unreadableTimeout?: IntFieldUpdateOperationsInput | number
+    unreadablePoolCapacity?: IntFieldUpdateOperationsInput | number
+    unreadableSchemaError?: IntFieldUpdateOperationsInput | number
+    unreadableConnection?: IntFieldUpdateOperationsInput | number
+    unreadableUnknown?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AnalyticsRefreshRunUncheckedUpdateWithoutMetricsInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    trigger?: EnumAnalyticsRunTriggerFieldUpdateOperationsInput | $Enums.AnalyticsRunTrigger
+    startedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    finishedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    outcome?: NullableEnumAnalyticsRunOutcomeFieldUpdateOperationsInput | $Enums.AnalyticsRunOutcome | null
+    candidateSchools?: IntFieldUpdateOperationsInput | number
+    readSchools?: IntFieldUpdateOperationsInput | number
+    notProvisionedSchools?: IntFieldUpdateOperationsInput | number
+    unreadableSchools?: IntFieldUpdateOperationsInput | number
+    unreadableTimeout?: IntFieldUpdateOperationsInput | number
+    unreadablePoolCapacity?: IntFieldUpdateOperationsInput | number
+    unreadableSchemaError?: IntFieldUpdateOperationsInput | number
+    unreadableConnection?: IntFieldUpdateOperationsInput | number
+    unreadableUnknown?: IntFieldUpdateOperationsInput | number
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AnalyticsSchoolMetricCreateWithoutRefreshRunInput = {
+    id?: string
+    metricKey: string
+    persona?: $Enums.Persona | null
+    definitionVersion: number
+    value?: number | null
+    asOf?: Date | string | null
+    status?: $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    school: SchoolCreateNestedOneWithoutAnalyticsMetricsInput
+  }
+
+  export type AnalyticsSchoolMetricUncheckedCreateWithoutRefreshRunInput = {
+    id?: string
+    schoolId: string
+    metricKey: string
+    persona?: $Enums.Persona | null
+    definitionVersion: number
+    value?: number | null
+    asOf?: Date | string | null
+    status?: $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type AnalyticsSchoolMetricCreateOrConnectWithoutRefreshRunInput = {
+    where: AnalyticsSchoolMetricWhereUniqueInput
+    create: XOR<AnalyticsSchoolMetricCreateWithoutRefreshRunInput, AnalyticsSchoolMetricUncheckedCreateWithoutRefreshRunInput>
+  }
+
+  export type AnalyticsSchoolMetricCreateManyRefreshRunInputEnvelope = {
+    data: AnalyticsSchoolMetricCreateManyRefreshRunInput | AnalyticsSchoolMetricCreateManyRefreshRunInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type AnalyticsSchoolMetricUpsertWithWhereUniqueWithoutRefreshRunInput = {
+    where: AnalyticsSchoolMetricWhereUniqueInput
+    update: XOR<AnalyticsSchoolMetricUpdateWithoutRefreshRunInput, AnalyticsSchoolMetricUncheckedUpdateWithoutRefreshRunInput>
+    create: XOR<AnalyticsSchoolMetricCreateWithoutRefreshRunInput, AnalyticsSchoolMetricUncheckedCreateWithoutRefreshRunInput>
+  }
+
+  export type AnalyticsSchoolMetricUpdateWithWhereUniqueWithoutRefreshRunInput = {
+    where: AnalyticsSchoolMetricWhereUniqueInput
+    data: XOR<AnalyticsSchoolMetricUpdateWithoutRefreshRunInput, AnalyticsSchoolMetricUncheckedUpdateWithoutRefreshRunInput>
+  }
+
+  export type AnalyticsSchoolMetricUpdateManyWithWhereWithoutRefreshRunInput = {
+    where: AnalyticsSchoolMetricScalarWhereInput
+    data: XOR<AnalyticsSchoolMetricUpdateManyMutationInput, AnalyticsSchoolMetricUncheckedUpdateManyWithoutRefreshRunInput>
   }
 
   export type UserSchoolCreateManySchoolInput = {
@@ -71252,6 +75535,21 @@ export namespace Prisma {
     effectiveTo?: Date | string | null
     changedById?: string | null
     createdAt?: Date | string
+  }
+
+  export type AnalyticsSchoolMetricCreateManySchoolInput = {
+    id?: string
+    metricKey: string
+    persona?: $Enums.Persona | null
+    definitionVersion: number
+    value?: number | null
+    asOf?: Date | string | null
+    status?: $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: Date | string | null
+    refreshRunId?: string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
   }
 
   export type UserSchoolUpdateWithoutSchoolInput = {
@@ -71744,6 +76042,51 @@ export namespace Prisma {
     effectiveTo?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     changedById?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AnalyticsSchoolMetricUpdateWithoutSchoolInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    metricKey?: StringFieldUpdateOperationsInput | string
+    persona?: NullableEnumPersonaFieldUpdateOperationsInput | $Enums.Persona | null
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    value?: NullableIntFieldUpdateOperationsInput | number | null
+    asOf?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFieldUpdateOperationsInput | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: NullableEnumAnalyticsFailureReasonFieldUpdateOperationsInput | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    refreshRun?: AnalyticsRefreshRunUpdateOneWithoutMetricsNestedInput
+  }
+
+  export type AnalyticsSchoolMetricUncheckedUpdateWithoutSchoolInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    metricKey?: StringFieldUpdateOperationsInput | string
+    persona?: NullableEnumPersonaFieldUpdateOperationsInput | $Enums.Persona | null
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    value?: NullableIntFieldUpdateOperationsInput | number | null
+    asOf?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFieldUpdateOperationsInput | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: NullableEnumAnalyticsFailureReasonFieldUpdateOperationsInput | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    refreshRunId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AnalyticsSchoolMetricUncheckedUpdateManyWithoutSchoolInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    metricKey?: StringFieldUpdateOperationsInput | string
+    persona?: NullableEnumPersonaFieldUpdateOperationsInput | $Enums.Persona | null
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    value?: NullableIntFieldUpdateOperationsInput | number | null
+    asOf?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFieldUpdateOperationsInput | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: NullableEnumAnalyticsFailureReasonFieldUpdateOperationsInput | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    refreshRunId?: NullableStringFieldUpdateOperationsInput | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
   export type UserSchoolCreateManyUserInput = {
@@ -72798,6 +77141,66 @@ export namespace Prisma {
     nextRetryAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     readAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     deliveredAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AnalyticsSchoolMetricCreateManyRefreshRunInput = {
+    id?: string
+    schoolId: string
+    metricKey: string
+    persona?: $Enums.Persona | null
+    definitionVersion: number
+    value?: number | null
+    asOf?: Date | string | null
+    status?: $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: Date | string | null
+    createdAt?: Date | string
+    updatedAt?: Date | string
+  }
+
+  export type AnalyticsSchoolMetricUpdateWithoutRefreshRunInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    metricKey?: StringFieldUpdateOperationsInput | string
+    persona?: NullableEnumPersonaFieldUpdateOperationsInput | $Enums.Persona | null
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    value?: NullableIntFieldUpdateOperationsInput | number | null
+    asOf?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFieldUpdateOperationsInput | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: NullableEnumAnalyticsFailureReasonFieldUpdateOperationsInput | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    school?: SchoolUpdateOneRequiredWithoutAnalyticsMetricsNestedInput
+  }
+
+  export type AnalyticsSchoolMetricUncheckedUpdateWithoutRefreshRunInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    metricKey?: StringFieldUpdateOperationsInput | string
+    persona?: NullableEnumPersonaFieldUpdateOperationsInput | $Enums.Persona | null
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    value?: NullableIntFieldUpdateOperationsInput | number | null
+    asOf?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFieldUpdateOperationsInput | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: NullableEnumAnalyticsFailureReasonFieldUpdateOperationsInput | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type AnalyticsSchoolMetricUncheckedUpdateManyWithoutRefreshRunInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    schoolId?: StringFieldUpdateOperationsInput | string
+    metricKey?: StringFieldUpdateOperationsInput | string
+    persona?: NullableEnumPersonaFieldUpdateOperationsInput | $Enums.Persona | null
+    definitionVersion?: IntFieldUpdateOperationsInput | number
+    value?: NullableIntFieldUpdateOperationsInput | number | null
+    asOf?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    status?: EnumAnalyticsMetricRowStatusFieldUpdateOperationsInput | $Enums.AnalyticsMetricRowStatus
+    lastFailureReason?: NullableEnumAnalyticsFailureReasonFieldUpdateOperationsInput | $Enums.AnalyticsFailureReason | null
+    lastAttemptAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }

@@ -318,6 +318,7 @@ model School {
   subscriptionInvoices           SubscriptionInvoice[]
   paymentMethods                 PaymentMethod[]
   timezoneHistory                SchoolTimezoneHistory[]
+  analyticsMetrics               AnalyticsSchoolMetric[]
 
   // Indexes
   @@index([status])
@@ -1175,4 +1176,83 @@ model LedgerAccountTemplate {
   updatedAt  DateTime          @updatedAt
 
   @@index([isActive])
+}
+
+// ===== PLATFORM ANALYTICS READ MODEL (R5.2 S6.1) =====
+// Persistence only. Design: docs/audit/analytics-s6-materialized-read-model-design.md; contract: docs/audit/analytics-s6-1-persistence.md.
+// PUBLIC schema only. No tenant data, schema names or per-school history. Metric definitions live in code, not in a table.
+// CHECK constraints and the two partial unique indexes on AnalyticsSchoolMetric are declared in the migration SQL only:
+// Prisma models neither CHECKs nor partial indexes.
+
+enum AnalyticsMetricRowStatus {
+  ok
+  last_attempt_failed
+}
+
+enum AnalyticsFailureReason {
+  timeout
+  pool_capacity
+  schema_error
+  connection_error
+  unknown
+}
+
+enum AnalyticsRunTrigger {
+  schedule
+  operator
+}
+
+enum AnalyticsRunOutcome {
+  complete
+  partial
+  aborted
+}
+
+/// One current aggregate value per school x metric x (persona) x definition version. No history (owner decision A5).
+model AnalyticsSchoolMetric {
+  id                String                   @id @default(uuid())
+  schoolId          String
+  metricKey         String
+  persona           Persona?
+  definitionVersion Int
+  value             Int?
+  asOf              DateTime?
+  status            AnalyticsMetricRowStatus @default(ok)
+  lastFailureReason AnalyticsFailureReason?
+  lastAttemptAt     DateTime?
+  refreshRunId      String?
+  createdAt         DateTime                 @default(now())
+  updatedAt         DateTime                 @updatedAt
+
+  school     School               @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  refreshRun AnalyticsRefreshRun? @relation(fields: [refreshRunId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId])
+  @@index([definitionVersion, metricKey])
+  @@index([refreshRunId])
+}
+
+/// Aggregate summary of one refresh run. Counts and closed reason codes only: no school ids, schema names, per-school values or raw errors.
+/// Retained 30 days (purge is S6.3 work). Lease fields are S6.3 work and are intentionally absent.
+model AnalyticsRefreshRun {
+  id                     String               @id @default(uuid())
+  definitionVersion      Int
+  trigger                AnalyticsRunTrigger
+  startedAt              DateTime
+  finishedAt             DateTime?
+  outcome                AnalyticsRunOutcome?
+  candidateSchools       Int                  @default(0)
+  readSchools            Int                  @default(0)
+  notProvisionedSchools  Int                  @default(0)
+  unreadableSchools      Int                  @default(0)
+  unreadableTimeout      Int                  @default(0)
+  unreadablePoolCapacity Int                  @default(0)
+  unreadableSchemaError  Int                  @default(0)
+  unreadableConnection   Int                  @default(0)
+  unreadableUnknown      Int                  @default(0)
+  createdAt              DateTime             @default(now())
+
+  metrics AnalyticsSchoolMetric[]
+
+  @@index([startedAt])
 }
