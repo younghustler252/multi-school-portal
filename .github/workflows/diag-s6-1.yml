@@ -1,0 +1,138 @@
+name: diag-s6-1
+on:
+  push:
+    branches: [diag/s6-1-client]
+permissions:
+  contents: write
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_USER: schoolos_ci, POSTGRES_PASSWORD: schoolos_ci, POSTGRES_DB: schoolos_test }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U schoolos_ci -d schoolos_test" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      PUBLIC_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+      PGPASSWORD: schoolos_ci
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: feat/analytics-s6-1-read-model-persistence, fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version-file: .nvmrc, cache: npm }
+      - run: npm ci
+      - name: Versions
+        run: |
+          npx prisma --version | head -5 || true
+          psql -h localhost -U schoolos_ci -d schoolos_test -Atc "select version()"
+      - name: Migrate deploy (all migrations, public)
+        run: npm run prisma:migrate:deploy:public -w apps/api
+      - name: Drift check - migration vs prisma/public.prisma (exit 0 = identical)
+        working-directory: apps/api
+        run: |
+          set +e
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/public.prisma --script --exit-code --config prisma.public.config.ts
+          echo "DRIFT_EXIT=$?"
+      - name: Rollback evidence on the real public tables
+        run: |
+          Q="psql -h localhost -U schoolos_ci -d schoolos_test -At"
+          cnt() { $Q -c "select (select count(*) from information_schema.tables where table_schema='public' and table_name like 'Analytics%') as tables, (select count(*) from pg_type t join pg_namespace n on n.oid=t.typnamespace where n.nspname='public' and t.typname like 'Analytics%' and t.typtype='e') as enums, (select count(*) from pg_class r join pg_namespace n on n.oid=r.relnamespace where n.nspname='public' and r.relname like 'Analytics%') as relations"; }
+          echo "AFTER UP (tables|enums|relations incl. indexes):"; cnt
+          $Q -c "select count(*) from information_schema.tables where table_schema='public'" | sed 's/^/public tables before rollback: /'
+          $Q -f apps/api/prisma/rollbacks/20261229120000_analytics_read_model_persistence.down.sql
+          echo "AFTER DOWN:"; cnt
+          $Q -c "select count(*) from information_schema.tables where table_schema='public'" | sed 's/^/public tables after rollback: /'
+          (cd apps/api && npx prisma migrate resolve --rolled-back 20261229120000_analytics_read_model_persistence --config prisma.public.config.ts)
+          npm run prisma:migrate:deploy:public -w apps/api
+          echo "AFTER RE-APPLY:"; cnt
+          (cd apps/api && npx prisma migrate diff --from-config-datasource --to-schema prisma/public.prisma --script --exit-code --config prisma.public.config.ts; echo "DRIFT_EXIT_AFTER_REAPPLY=$?")
+      - name: Generate clients and show diff against committed
+        run: |
+          npm run prisma:generate -w apps/api
+          git status --short | head -20
+          git diff --stat -- apps/api/src/generated | tail -5
+      - name: Prisma validate
+        working-directory: apps/api
+        run: npx prisma validate --schema prisma/public.prisma && echo VALIDATE_OK
+      - name: Typecheck, budget, tests
+        run: |
+          npm run typecheck -w apps/api 2>&1 | tail -15; echo "TYPECHECK_EXIT=${PIPESTATUS[0]}"
+          npm run check:db-budget -w apps/api 2>&1 | tail -25; echo "BUDGET_EXIT=${PIPESTATUS[0]}"
+        env: { TEST_DATABASE_URL: "postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test" }
+      - name: Read-model tests
+        working-directory: apps/api
+        env:
+          TEST_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+          TENANT_DATABASE_URL: postgresql://schoolos_ci:schoolos_ci@localhost:5432/schoolos_test
+        run: npx tsx --import ./tests/setup/env.ts --test --test-timeout=120000 --test-reporter=spec tests/analytics/read-model-persistence.db.test.ts tests/analytics/read-model-schema.static.test.ts tests/analytics/read-model-import-boundary.test.ts 2>&1 | tail -150
+      - name: Query plan evidence
+        run: |
+          cat > /tmp/plans.sql <<'PLANSEOF'
+          \set ON_ERROR_STOP on
+          \pset pager off
+          DROP SCHEMA IF EXISTS s6_1_plans CASCADE;
+          CREATE SCHEMA s6_1_plans;
+          SET search_path = s6_1_plans;
+          CREATE TYPE "Persona" AS ENUM ('STAFF','STUDENT','GUARDIAN');
+          CREATE TABLE "School" (id TEXT PRIMARY KEY);
+          \i apps/api/prisma/migrations/20261229120000_analytics_read_model_persistence/migration.sql
+          -- Representative population: 120 schools (the approved synthetic test target), plain metrics T-1, T-2, T-4 (has_data + one input) and T-3 by persona.
+          INSERT INTO "School" SELECT 'school-' || lpad(g::text, 4, '0') FROM generate_series(1,120) g;
+          INSERT INTO "AnalyticsRefreshRun" (id,"definitionVersion",trigger,"startedAt","finishedAt",outcome,"candidateSchools","readSchools")
+            SELECT 'run-' || g, 1, 'schedule', now() - (g || ' hours')::interval, now() - (g || ' hours')::interval + interval '3 minutes', 'complete', 120, 120 FROM generate_series(1,2880) g;  -- 30 days of 15-minute runs = 2,880
+          INSERT INTO "AnalyticsSchoolMetric" (id,"schoolId","metricKey",persona,"definitionVersion",value,"asOf","refreshRunId","updatedAt")
+            SELECT gen_random_uuid()::text, 'school-' || lpad(s::text,4,'0'), k, NULL, 1, s % 50, now(), 'run-1', now()
+            FROM generate_series(1,120) s, unnest(ARRAY['active_students','active_staff','has_data','payments_present']) k;
+          INSERT INTO "AnalyticsSchoolMetric" (id,"schoolId","metricKey",persona,"definitionVersion",value,"asOf","refreshRunId","updatedAt")
+            SELECT gen_random_uuid()::text, 'school-' || lpad(s::text,4,'0'), 'active_members', p::"Persona", 1, s % 30, now(), 'run-1', now()
+            FROM generate_series(1,120) s, unnest(ARRAY['STAFF','STUDENT','GUARDIAN']) p;
+          ANALYZE "AnalyticsSchoolMetric"; ANALYZE "AnalyticsRefreshRun"; ANALYZE "School";
+          SELECT 'rows' AS what, (SELECT count(*) FROM "AnalyticsSchoolMetric") AS metric_rows, (SELECT count(*) FROM "AnalyticsRefreshRun") AS run_rows;
+          SELECT indexname, pg_size_pretty(pg_relation_size(('s6_1_plans."' || indexname || '"')::regclass)) AS size FROM pg_indexes WHERE schemaname='s6_1_plans' AND tablename LIKE 'Analytics%' ORDER BY indexname;
+          SELECT 'table size' AS what, pg_size_pretty(pg_total_relation_size('"AnalyticsSchoolMetric"')) AS metric_total, pg_size_pretty(pg_total_relation_size('"AnalyticsRefreshRun"')) AS run_total;
+
+          \echo === Q1 lookup of one school x metric (no persona), natural plan
+          EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) SELECT value,"asOf",status FROM "AnalyticsSchoolMetric" WHERE "schoolId"='school-0007' AND "metricKey"='active_students' AND "definitionVersion"=1 AND persona IS NULL;
+          \echo === Q2 lookup with persona, natural plan
+          EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) SELECT value,"asOf",status FROM "AnalyticsSchoolMetric" WHERE "schoolId"='school-0007' AND "metricKey"='active_members' AND "definitionVersion"=1 AND persona='STAFF';
+          \echo === Q3 conditional upsert (S6.3 pattern), no persona, executed then rolled back
+          BEGIN;
+          EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) INSERT INTO "AnalyticsSchoolMetric" (id,"schoolId","metricKey",persona,"definitionVersion",value,"asOf","updatedAt") VALUES ('x','school-0007','active_students',NULL,1,99,now() + interval '1 minute',now())
+           ON CONFLICT ("schoolId","metricKey","definitionVersion") WHERE persona IS NULL DO UPDATE SET value=EXCLUDED.value,"asOf"=EXCLUDED."asOf","updatedAt"=now() WHERE "AnalyticsSchoolMetric"."asOf" < EXCLUDED."asOf";
+          ROLLBACK;
+          \echo === Q4 conditional upsert, persona dimension, executed then rolled back
+          BEGIN;
+          EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) INSERT INTO "AnalyticsSchoolMetric" (id,"schoolId","metricKey",persona,"definitionVersion",value,"asOf","updatedAt") VALUES ('y','school-0007','active_members','STAFF',1,99,now() + interval '1 minute',now())
+           ON CONFLICT ("schoolId","metricKey","definitionVersion",persona) WHERE persona IS NOT NULL DO UPDATE SET value=EXCLUDED.value,"asOf"=EXCLUDED."asOf","updatedAt"=now() WHERE "AnalyticsSchoolMetric"."asOf" < EXCLUDED."asOf";
+          ROLLBACK;
+          \echo === Q5 platform read: one metric across all schools, current version, natural plan
+          EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) SELECT "schoolId",value,"asOf",status FROM "AnalyticsSchoolMetric" WHERE "definitionVersion"=1 AND "metricKey"='active_students';
+          \echo === Q6 platform read: all rows of the current version, natural plan
+          EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) SELECT "metricKey",persona,value,"asOf",status,"schoolId" FROM "AnalyticsSchoolMetric" WHERE "definitionVersion"=1;
+          \echo === Q7 per-school cleanup (deactivated school), natural plan, rolled back
+          BEGIN;
+          EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) DELETE FROM "AnalyticsSchoolMetric" WHERE "schoolId"='school-0009';
+          ROLLBACK;
+          \echo === Q8 cleanup of schools that are no longer candidates (anti-join on School), natural plan, rolled back
+          BEGIN;
+          EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) DELETE FROM "AnalyticsSchoolMetric" m WHERE NOT EXISTS (SELECT 1 FROM "School" s WHERE s.id = m."schoolId");
+          ROLLBACK;
+          \echo === Q9 30-day run purge, natural plan, rolled back
+          BEGIN;
+          EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) DELETE FROM "AnalyticsRefreshRun" WHERE "startedAt" < now() - interval '30 days';
+          ROLLBACK;
+          \echo === Q10 latest run, natural plan
+          EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, TIMING OFF) SELECT * FROM "AnalyticsRefreshRun" ORDER BY "startedAt" DESC LIMIT 1;
+          DROP SCHEMA s6_1_plans CASCADE;
+          PLANSEOF
+          psql -h localhost -U schoolos_ci -d schoolos_test -v ON_ERROR_STOP=1 -f /tmp/plans.sql
+      - name: Publish generated client to diag output branch
+        run: |
+          git config user.name "diag"; git config user.email "diag@example.invalid"
+          git checkout -q -B diag/s6-1-client-out
+          git add apps/api/src/generated
+          git commit -q -m "diag: regenerated prisma clients" || echo "nothing to commit"
+          git push -f origin diag/s6-1-client-out
