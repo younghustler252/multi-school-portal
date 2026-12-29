@@ -181,6 +181,6 @@ describe("S6.2 readers reconcile exactly with direct SQL on synthetic PostgreSQL
     it("a reader result never contains an id, name or schema name of any seeded school", async () => {
         const text = JSON.stringify(await Promise.all(Object.keys(MIX).map(k => readVia(schools[k]))));
         for (const s of Object.values(schools)) assert.ok(!text.includes(s.schemaName) && !text.includes(s.schoolId));
-        assert.doesNotMatch(text, /Pupil|Staff"|user-|entity-|test_school/);
+        assert.doesNotMatch(text, /Pupil|user-|entity-|test_school|SENTINEL/);
     });
 });
