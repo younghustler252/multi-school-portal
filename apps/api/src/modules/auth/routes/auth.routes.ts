@@ -1,3 +1,5 @@
+import { MfaController } from "../mfa/mfa.controller";
+import { MfaEnrolStartDto, MfaEnrolConfirmDto, MfaVerifyDto, MfaCodeDto } from "../mfa/mfa.dto";
 import { Router }          from "express";
 import { container }       from "../../../container";
 import { AuthController }  from "../controllers/auth.controller";
@@ -33,6 +35,15 @@ router.post("/reset-password",  otpLimiter,  validate(ResetPasswordDto),  (q, s,
 
 // ── Public: sessions ──────────────────────────────────────────────────────
 router.post("/login",   authLimiter, validate(LoginDto), (q, s, n) => ctrl().login(q, s, n));
+/*
+| PLATFORM-ADMIN MFA. The first three continue a password sign-in (admin address only); the other two need a signed-in admin.
+*/
+const mfa = () => container.resolve<MfaController>("mfaController");
+router.post("/mfa/enrol/start",   authLimiter, validate(MfaEnrolStartDto),   (q, s, n) => mfa().startEnrolment(q, s, n));
+router.post("/mfa/enrol/confirm", authLimiter, validate(MfaEnrolConfirmDto), (q, s, n) => mfa().confirmEnrolment(q, s, n));
+router.post("/mfa/verify",        authLimiter, validate(MfaVerifyDto),       (q, s, n) => mfa().verify(q, s, n));
+router.post("/mfa/recovery-codes", authLimiter, authenticate, validate(MfaCodeDto), (q, s, n) => mfa().regenerateRecoveryCodes(q, s, n));
+router.post("/mfa/admins/:userId/grant", authLimiter, authenticate, requirePermission("platform.users.manage"), validate(MfaCodeDto), (q, s, n) => mfa().issueAdminGrant(q, s, n));
 router.post("/refresh", authLimiter,                     (q, s, n) => ctrl().refreshToken(q, s, n));
 // Needs no access token: the refresh token identifies the session (works after the access token expired)
 router.post("/logout",  authLimiter,                     (q, s, n) => ctrl().logout(q, s, n));

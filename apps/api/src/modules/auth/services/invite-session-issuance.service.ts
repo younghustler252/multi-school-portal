@@ -93,6 +93,7 @@ export class InviteSessionIssuanceService {
         if (await tx.refreshToken.findUnique({ where: { id: tokenId }, select: { id: true } })) throw authErrors.sessionAlreadyIssued();
         await hooks.beforeIssue?.(tx);
         const tokens = await this.sessions.issue({
+            proof: { kind: "school" },
             userId: a.userId, schoolId: a.schoolId, membershipId: a.membershipId, mustChangePassword: user.mustChangePassword,
             ip: meta.ip, userAgent: meta.userAgent, tokenId,
         }, { tx });

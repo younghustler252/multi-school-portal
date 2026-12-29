@@ -162,6 +162,8 @@ export class AuthController {
         try {
             const auth = authOf(req);
             if (auth.impersonatedBy) throw authErrors.personaUnavailable(); // no profile switching while impersonating
+            // An impersonation session must not turn into an ordinary one that no longer depends on the administrator's MFA.
+            if (auth.impersonatedBy) throw authErrors.badRequest("Stop impersonating before switching profiles");
             const r = await this.d.switchPersonaUseCase.execute(
                 auth.userId, requireSchoolHost(req), req.body.persona, metaOf(req),
             );
