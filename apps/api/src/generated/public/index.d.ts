@@ -193,6 +193,26 @@ export type Feedback = $Result.DefaultSelection<Prisma.$FeedbackPayload>
  * 
  */
 export type LedgerAccountTemplate = $Result.DefaultSelection<Prisma.$LedgerAccountTemplatePayload>
+/**
+ * Model UserMfa
+ * 
+ */
+export type UserMfa = $Result.DefaultSelection<Prisma.$UserMfaPayload>
+/**
+ * Model MfaRecoveryCode
+ * 
+ */
+export type MfaRecoveryCode = $Result.DefaultSelection<Prisma.$MfaRecoveryCodePayload>
+/**
+ * Model MfaEnrolmentGrant
+ * 
+ */
+export type MfaEnrolmentGrant = $Result.DefaultSelection<Prisma.$MfaEnrolmentGrantPayload>
+/**
+ * Model PlatformSecurityState
+ * 
+ */
+export type PlatformSecurityState = $Result.DefaultSelection<Prisma.$PlatformSecurityStatePayload>
 
 /**
  * Enums
@@ -1216,6 +1236,46 @@ export class PrismaClient<
     * ```
     */
   get ledgerAccountTemplate(): Prisma.LedgerAccountTemplateDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.userMfa`: Exposes CRUD operations for the **UserMfa** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more UserMfas
+    * const userMfas = await prisma.userMfa.findMany()
+    * ```
+    */
+  get userMfa(): Prisma.UserMfaDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.mfaRecoveryCode`: Exposes CRUD operations for the **MfaRecoveryCode** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more MfaRecoveryCodes
+    * const mfaRecoveryCodes = await prisma.mfaRecoveryCode.findMany()
+    * ```
+    */
+  get mfaRecoveryCode(): Prisma.MfaRecoveryCodeDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.mfaEnrolmentGrant`: Exposes CRUD operations for the **MfaEnrolmentGrant** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more MfaEnrolmentGrants
+    * const mfaEnrolmentGrants = await prisma.mfaEnrolmentGrant.findMany()
+    * ```
+    */
+  get mfaEnrolmentGrant(): Prisma.MfaEnrolmentGrantDelegate<ExtArgs, ClientOptions>;
+
+  /**
+   * `prisma.platformSecurityState`: Exposes CRUD operations for the **PlatformSecurityState** model.
+    * Example usage:
+    * ```ts
+    * // Fetch zero or more PlatformSecurityStates
+    * const platformSecurityStates = await prisma.platformSecurityState.findMany()
+    * ```
+    */
+  get platformSecurityState(): Prisma.PlatformSecurityStateDelegate<ExtArgs, ClientOptions>;
 }
 
 export namespace Prisma {
@@ -1698,7 +1758,11 @@ export namespace Prisma {
     PlatformNotificationRecipient: 'PlatformNotificationRecipient',
     PlatformSettings: 'PlatformSettings',
     Feedback: 'Feedback',
-    LedgerAccountTemplate: 'LedgerAccountTemplate'
+    LedgerAccountTemplate: 'LedgerAccountTemplate',
+    UserMfa: 'UserMfa',
+    MfaRecoveryCode: 'MfaRecoveryCode',
+    MfaEnrolmentGrant: 'MfaEnrolmentGrant',
+    PlatformSecurityState: 'PlatformSecurityState'
   };
 
   export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -1714,7 +1778,7 @@ export namespace Prisma {
       omit: GlobalOmitOptions
     }
     meta: {
-      modelProps: "school" | "schoolDocument" | "user" | "userSchool" | "otp" | "refreshToken" | "invite" | "plan" | "subscription" | "coupon" | "subscriptionInvoice" | "subscriptionInvoiceItem" | "paymentAttempt" | "capturedPaymentException" | "paymentMethod" | "webhookEvent" | "billingNotice" | "platformSequence" | "platformRole" | "platformRolePermission" | "platformMember" | "platformMemberRole" | "permissionDefinition" | "roleTemplate" | "roleTemplatePermission" | "featureDefinition" | "planEntitlement" | "schoolEntitlementOverride" | "settingDefinition" | "messageTemplate" | "auditLog" | "platformNotification" | "platformNotificationRecipient" | "platformSettings" | "feedback" | "ledgerAccountTemplate"
+      modelProps: "school" | "schoolDocument" | "user" | "userSchool" | "otp" | "refreshToken" | "invite" | "plan" | "subscription" | "coupon" | "subscriptionInvoice" | "subscriptionInvoiceItem" | "paymentAttempt" | "capturedPaymentException" | "paymentMethod" | "webhookEvent" | "billingNotice" | "platformSequence" | "platformRole" | "platformRolePermission" | "platformMember" | "platformMemberRole" | "permissionDefinition" | "roleTemplate" | "roleTemplatePermission" | "featureDefinition" | "planEntitlement" | "schoolEntitlementOverride" | "settingDefinition" | "messageTemplate" | "auditLog" | "platformNotification" | "platformNotificationRecipient" | "platformSettings" | "feedback" | "ledgerAccountTemplate" | "userMfa" | "mfaRecoveryCode" | "mfaEnrolmentGrant" | "platformSecurityState"
       txIsolationLevel: Prisma.TransactionIsolationLevel
     }
     model: {
@@ -4382,6 +4446,302 @@ export namespace Prisma {
           }
         }
       }
+      UserMfa: {
+        payload: Prisma.$UserMfaPayload<ExtArgs>
+        fields: Prisma.UserMfaFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.UserMfaFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserMfaPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.UserMfaFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserMfaPayload>
+          }
+          findFirst: {
+            args: Prisma.UserMfaFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserMfaPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.UserMfaFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserMfaPayload>
+          }
+          findMany: {
+            args: Prisma.UserMfaFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserMfaPayload>[]
+          }
+          create: {
+            args: Prisma.UserMfaCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserMfaPayload>
+          }
+          createMany: {
+            args: Prisma.UserMfaCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.UserMfaCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserMfaPayload>[]
+          }
+          delete: {
+            args: Prisma.UserMfaDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserMfaPayload>
+          }
+          update: {
+            args: Prisma.UserMfaUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserMfaPayload>
+          }
+          deleteMany: {
+            args: Prisma.UserMfaDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.UserMfaUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.UserMfaUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserMfaPayload>[]
+          }
+          upsert: {
+            args: Prisma.UserMfaUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$UserMfaPayload>
+          }
+          aggregate: {
+            args: Prisma.UserMfaAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateUserMfa>
+          }
+          groupBy: {
+            args: Prisma.UserMfaGroupByArgs<ExtArgs>
+            result: $Utils.Optional<UserMfaGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.UserMfaCountArgs<ExtArgs>
+            result: $Utils.Optional<UserMfaCountAggregateOutputType> | number
+          }
+        }
+      }
+      MfaRecoveryCode: {
+        payload: Prisma.$MfaRecoveryCodePayload<ExtArgs>
+        fields: Prisma.MfaRecoveryCodeFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.MfaRecoveryCodeFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaRecoveryCodePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.MfaRecoveryCodeFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaRecoveryCodePayload>
+          }
+          findFirst: {
+            args: Prisma.MfaRecoveryCodeFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaRecoveryCodePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.MfaRecoveryCodeFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaRecoveryCodePayload>
+          }
+          findMany: {
+            args: Prisma.MfaRecoveryCodeFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaRecoveryCodePayload>[]
+          }
+          create: {
+            args: Prisma.MfaRecoveryCodeCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaRecoveryCodePayload>
+          }
+          createMany: {
+            args: Prisma.MfaRecoveryCodeCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.MfaRecoveryCodeCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaRecoveryCodePayload>[]
+          }
+          delete: {
+            args: Prisma.MfaRecoveryCodeDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaRecoveryCodePayload>
+          }
+          update: {
+            args: Prisma.MfaRecoveryCodeUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaRecoveryCodePayload>
+          }
+          deleteMany: {
+            args: Prisma.MfaRecoveryCodeDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.MfaRecoveryCodeUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.MfaRecoveryCodeUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaRecoveryCodePayload>[]
+          }
+          upsert: {
+            args: Prisma.MfaRecoveryCodeUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaRecoveryCodePayload>
+          }
+          aggregate: {
+            args: Prisma.MfaRecoveryCodeAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateMfaRecoveryCode>
+          }
+          groupBy: {
+            args: Prisma.MfaRecoveryCodeGroupByArgs<ExtArgs>
+            result: $Utils.Optional<MfaRecoveryCodeGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.MfaRecoveryCodeCountArgs<ExtArgs>
+            result: $Utils.Optional<MfaRecoveryCodeCountAggregateOutputType> | number
+          }
+        }
+      }
+      MfaEnrolmentGrant: {
+        payload: Prisma.$MfaEnrolmentGrantPayload<ExtArgs>
+        fields: Prisma.MfaEnrolmentGrantFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.MfaEnrolmentGrantFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaEnrolmentGrantPayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.MfaEnrolmentGrantFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaEnrolmentGrantPayload>
+          }
+          findFirst: {
+            args: Prisma.MfaEnrolmentGrantFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaEnrolmentGrantPayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.MfaEnrolmentGrantFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaEnrolmentGrantPayload>
+          }
+          findMany: {
+            args: Prisma.MfaEnrolmentGrantFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaEnrolmentGrantPayload>[]
+          }
+          create: {
+            args: Prisma.MfaEnrolmentGrantCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaEnrolmentGrantPayload>
+          }
+          createMany: {
+            args: Prisma.MfaEnrolmentGrantCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.MfaEnrolmentGrantCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaEnrolmentGrantPayload>[]
+          }
+          delete: {
+            args: Prisma.MfaEnrolmentGrantDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaEnrolmentGrantPayload>
+          }
+          update: {
+            args: Prisma.MfaEnrolmentGrantUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaEnrolmentGrantPayload>
+          }
+          deleteMany: {
+            args: Prisma.MfaEnrolmentGrantDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.MfaEnrolmentGrantUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.MfaEnrolmentGrantUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaEnrolmentGrantPayload>[]
+          }
+          upsert: {
+            args: Prisma.MfaEnrolmentGrantUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$MfaEnrolmentGrantPayload>
+          }
+          aggregate: {
+            args: Prisma.MfaEnrolmentGrantAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregateMfaEnrolmentGrant>
+          }
+          groupBy: {
+            args: Prisma.MfaEnrolmentGrantGroupByArgs<ExtArgs>
+            result: $Utils.Optional<MfaEnrolmentGrantGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.MfaEnrolmentGrantCountArgs<ExtArgs>
+            result: $Utils.Optional<MfaEnrolmentGrantCountAggregateOutputType> | number
+          }
+        }
+      }
+      PlatformSecurityState: {
+        payload: Prisma.$PlatformSecurityStatePayload<ExtArgs>
+        fields: Prisma.PlatformSecurityStateFieldRefs
+        operations: {
+          findUnique: {
+            args: Prisma.PlatformSecurityStateFindUniqueArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformSecurityStatePayload> | null
+          }
+          findUniqueOrThrow: {
+            args: Prisma.PlatformSecurityStateFindUniqueOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformSecurityStatePayload>
+          }
+          findFirst: {
+            args: Prisma.PlatformSecurityStateFindFirstArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformSecurityStatePayload> | null
+          }
+          findFirstOrThrow: {
+            args: Prisma.PlatformSecurityStateFindFirstOrThrowArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformSecurityStatePayload>
+          }
+          findMany: {
+            args: Prisma.PlatformSecurityStateFindManyArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformSecurityStatePayload>[]
+          }
+          create: {
+            args: Prisma.PlatformSecurityStateCreateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformSecurityStatePayload>
+          }
+          createMany: {
+            args: Prisma.PlatformSecurityStateCreateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          createManyAndReturn: {
+            args: Prisma.PlatformSecurityStateCreateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformSecurityStatePayload>[]
+          }
+          delete: {
+            args: Prisma.PlatformSecurityStateDeleteArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformSecurityStatePayload>
+          }
+          update: {
+            args: Prisma.PlatformSecurityStateUpdateArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformSecurityStatePayload>
+          }
+          deleteMany: {
+            args: Prisma.PlatformSecurityStateDeleteManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateMany: {
+            args: Prisma.PlatformSecurityStateUpdateManyArgs<ExtArgs>
+            result: BatchPayload
+          }
+          updateManyAndReturn: {
+            args: Prisma.PlatformSecurityStateUpdateManyAndReturnArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformSecurityStatePayload>[]
+          }
+          upsert: {
+            args: Prisma.PlatformSecurityStateUpsertArgs<ExtArgs>
+            result: $Utils.PayloadToResult<Prisma.$PlatformSecurityStatePayload>
+          }
+          aggregate: {
+            args: Prisma.PlatformSecurityStateAggregateArgs<ExtArgs>
+            result: $Utils.Optional<AggregatePlatformSecurityState>
+          }
+          groupBy: {
+            args: Prisma.PlatformSecurityStateGroupByArgs<ExtArgs>
+            result: $Utils.Optional<PlatformSecurityStateGroupByOutputType>[]
+          }
+          count: {
+            args: Prisma.PlatformSecurityStateCountArgs<ExtArgs>
+            result: $Utils.Optional<PlatformSecurityStateCountAggregateOutputType> | number
+          }
+        }
+      }
     }
   } & {
     other: {
@@ -4541,6 +4901,10 @@ export namespace Prisma {
     platformSettings?: PlatformSettingsOmit
     feedback?: FeedbackOmit
     ledgerAccountTemplate?: LedgerAccountTemplateOmit
+    userMfa?: UserMfaOmit
+    mfaRecoveryCode?: MfaRecoveryCodeOmit
+    mfaEnrolmentGrant?: MfaEnrolmentGrantOmit
+    platformSecurityState?: PlatformSecurityStateOmit
   }
 
   /* Types for Logging */
@@ -4729,6 +5093,7 @@ export namespace Prisma {
     otps: number
     invitesSent: number
     feedback: number
+    mfaRecoveryCodes: number
   }
 
   export type UserCountOutputTypeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
@@ -4737,6 +5102,7 @@ export namespace Prisma {
     otps?: boolean | UserCountOutputTypeCountOtpsArgs
     invitesSent?: boolean | UserCountOutputTypeCountInvitesSentArgs
     feedback?: boolean | UserCountOutputTypeCountFeedbackArgs
+    mfaRecoveryCodes?: boolean | UserCountOutputTypeCountMfaRecoveryCodesArgs
   }
 
   // Custom InputTypes
@@ -4783,6 +5149,13 @@ export namespace Prisma {
    */
   export type UserCountOutputTypeCountFeedbackArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     where?: FeedbackWhereInput
+  }
+
+  /**
+   * UserCountOutputType without action
+   */
+  export type UserCountOutputTypeCountMfaRecoveryCodesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: MfaRecoveryCodeWhereInput
   }
 
 
@@ -8374,6 +8747,9 @@ export namespace Prisma {
     otps?: boolean | User$otpsArgs<ExtArgs>
     invitesSent?: boolean | User$invitesSentArgs<ExtArgs>
     feedback?: boolean | User$feedbackArgs<ExtArgs>
+    mfa?: boolean | User$mfaArgs<ExtArgs>
+    mfaRecoveryCodes?: boolean | User$mfaRecoveryCodesArgs<ExtArgs>
+    mfaGrant?: boolean | User$mfaGrantArgs<ExtArgs>
     _count?: boolean | UserCountOutputTypeDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["user"]>
 
@@ -8451,6 +8827,9 @@ export namespace Prisma {
     otps?: boolean | User$otpsArgs<ExtArgs>
     invitesSent?: boolean | User$invitesSentArgs<ExtArgs>
     feedback?: boolean | User$feedbackArgs<ExtArgs>
+    mfa?: boolean | User$mfaArgs<ExtArgs>
+    mfaRecoveryCodes?: boolean | User$mfaRecoveryCodesArgs<ExtArgs>
+    mfaGrant?: boolean | User$mfaGrantArgs<ExtArgs>
     _count?: boolean | UserCountOutputTypeDefaultArgs<ExtArgs>
   }
   export type UserIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {}
@@ -8465,6 +8844,9 @@ export namespace Prisma {
       otps: Prisma.$OtpPayload<ExtArgs>[]
       invitesSent: Prisma.$InvitePayload<ExtArgs>[]
       feedback: Prisma.$FeedbackPayload<ExtArgs>[]
+      mfa: Prisma.$UserMfaPayload<ExtArgs> | null
+      mfaRecoveryCodes: Prisma.$MfaRecoveryCodePayload<ExtArgs>[]
+      mfaGrant: Prisma.$MfaEnrolmentGrantPayload<ExtArgs> | null
     }
     scalars: $Extensions.GetPayloadResult<{
       id: string
@@ -8889,6 +9271,9 @@ export namespace Prisma {
     otps<T extends User$otpsArgs<ExtArgs> = {}>(args?: Subset<T, User$otpsArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$OtpPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     invitesSent<T extends User$invitesSentArgs<ExtArgs> = {}>(args?: Subset<T, User$invitesSentArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$InvitePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
     feedback<T extends User$feedbackArgs<ExtArgs> = {}>(args?: Subset<T, User$feedbackArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$FeedbackPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    mfa<T extends User$mfaArgs<ExtArgs> = {}>(args?: Subset<T, User$mfaArgs<ExtArgs>>): Prisma__UserMfaClient<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+    mfaRecoveryCodes<T extends User$mfaRecoveryCodesArgs<ExtArgs> = {}>(args?: Subset<T, User$mfaRecoveryCodesArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+    mfaGrant<T extends User$mfaGrantArgs<ExtArgs> = {}>(args?: Subset<T, User$mfaGrantArgs<ExtArgs>>): Prisma__MfaEnrolmentGrantClient<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
     /**
      * Attaches callbacks for the resolution and/or rejection of the Promise.
      * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -9466,6 +9851,68 @@ export namespace Prisma {
     take?: number
     skip?: number
     distinct?: FeedbackScalarFieldEnum | FeedbackScalarFieldEnum[]
+  }
+
+  /**
+   * User.mfa
+   */
+  export type User$mfaArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaInclude<ExtArgs> | null
+    where?: UserMfaWhereInput
+  }
+
+  /**
+   * User.mfaRecoveryCodes
+   */
+  export type User$mfaRecoveryCodesArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeInclude<ExtArgs> | null
+    where?: MfaRecoveryCodeWhereInput
+    orderBy?: MfaRecoveryCodeOrderByWithRelationInput | MfaRecoveryCodeOrderByWithRelationInput[]
+    cursor?: MfaRecoveryCodeWhereUniqueInput
+    take?: number
+    skip?: number
+    distinct?: MfaRecoveryCodeScalarFieldEnum | MfaRecoveryCodeScalarFieldEnum[]
+  }
+
+  /**
+   * User.mfaGrant
+   */
+  export type User$mfaGrantArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantInclude<ExtArgs> | null
+    where?: MfaEnrolmentGrantWhereInput
   }
 
   /**
@@ -11674,8 +12121,20 @@ export namespace Prisma {
 
   export type AggregateRefreshToken = {
     _count: RefreshTokenCountAggregateOutputType | null
+    _avg: RefreshTokenAvgAggregateOutputType | null
+    _sum: RefreshTokenSumAggregateOutputType | null
     _min: RefreshTokenMinAggregateOutputType | null
     _max: RefreshTokenMaxAggregateOutputType | null
+  }
+
+  export type RefreshTokenAvgAggregateOutputType = {
+    mfaVersion: number | null
+    impersonatorMfaVersion: number | null
+  }
+
+  export type RefreshTokenSumAggregateOutputType = {
+    mfaVersion: number | null
+    impersonatorMfaVersion: number | null
   }
 
   export type RefreshTokenMinAggregateOutputType = {
@@ -11686,6 +12145,9 @@ export namespace Prisma {
     schoolId: string | null
     membershipId: string | null
     impersonatorId: string | null
+    mfaVerifiedAt: Date | null
+    mfaVersion: number | null
+    impersonatorMfaVersion: number | null
     userAgent: string | null
     ipAddress: string | null
     lastUsedAt: Date | null
@@ -11703,6 +12165,9 @@ export namespace Prisma {
     schoolId: string | null
     membershipId: string | null
     impersonatorId: string | null
+    mfaVerifiedAt: Date | null
+    mfaVersion: number | null
+    impersonatorMfaVersion: number | null
     userAgent: string | null
     ipAddress: string | null
     lastUsedAt: Date | null
@@ -11720,6 +12185,9 @@ export namespace Prisma {
     schoolId: number
     membershipId: number
     impersonatorId: number
+    mfaVerifiedAt: number
+    mfaVersion: number
+    impersonatorMfaVersion: number
     userAgent: number
     ipAddress: number
     lastUsedAt: number
@@ -11731,6 +12199,16 @@ export namespace Prisma {
   }
 
 
+  export type RefreshTokenAvgAggregateInputType = {
+    mfaVersion?: true
+    impersonatorMfaVersion?: true
+  }
+
+  export type RefreshTokenSumAggregateInputType = {
+    mfaVersion?: true
+    impersonatorMfaVersion?: true
+  }
+
   export type RefreshTokenMinAggregateInputType = {
     id?: true
     userId?: true
@@ -11739,6 +12217,9 @@ export namespace Prisma {
     schoolId?: true
     membershipId?: true
     impersonatorId?: true
+    mfaVerifiedAt?: true
+    mfaVersion?: true
+    impersonatorMfaVersion?: true
     userAgent?: true
     ipAddress?: true
     lastUsedAt?: true
@@ -11756,6 +12237,9 @@ export namespace Prisma {
     schoolId?: true
     membershipId?: true
     impersonatorId?: true
+    mfaVerifiedAt?: true
+    mfaVersion?: true
+    impersonatorMfaVersion?: true
     userAgent?: true
     ipAddress?: true
     lastUsedAt?: true
@@ -11773,6 +12257,9 @@ export namespace Prisma {
     schoolId?: true
     membershipId?: true
     impersonatorId?: true
+    mfaVerifiedAt?: true
+    mfaVersion?: true
+    impersonatorMfaVersion?: true
     userAgent?: true
     ipAddress?: true
     lastUsedAt?: true
@@ -11821,6 +12308,18 @@ export namespace Prisma {
     /**
      * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
      * 
+     * Select which fields to average
+    **/
+    _avg?: RefreshTokenAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: RefreshTokenSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
      * Select which fields to find the minimum value
     **/
     _min?: RefreshTokenMinAggregateInputType
@@ -11851,6 +12350,8 @@ export namespace Prisma {
     take?: number
     skip?: number
     _count?: RefreshTokenCountAggregateInputType | true
+    _avg?: RefreshTokenAvgAggregateInputType
+    _sum?: RefreshTokenSumAggregateInputType
     _min?: RefreshTokenMinAggregateInputType
     _max?: RefreshTokenMaxAggregateInputType
   }
@@ -11863,6 +12364,9 @@ export namespace Prisma {
     schoolId: string | null
     membershipId: string | null
     impersonatorId: string | null
+    mfaVerifiedAt: Date | null
+    mfaVersion: number | null
+    impersonatorMfaVersion: number | null
     userAgent: string | null
     ipAddress: string | null
     lastUsedAt: Date | null
@@ -11871,6 +12375,8 @@ export namespace Prisma {
     expiresAt: Date
     createdAt: Date
     _count: RefreshTokenCountAggregateOutputType | null
+    _avg: RefreshTokenAvgAggregateOutputType | null
+    _sum: RefreshTokenSumAggregateOutputType | null
     _min: RefreshTokenMinAggregateOutputType | null
     _max: RefreshTokenMaxAggregateOutputType | null
   }
@@ -11897,6 +12403,9 @@ export namespace Prisma {
     schoolId?: boolean
     membershipId?: boolean
     impersonatorId?: boolean
+    mfaVerifiedAt?: boolean
+    mfaVersion?: boolean
+    impersonatorMfaVersion?: boolean
     userAgent?: boolean
     ipAddress?: boolean
     lastUsedAt?: boolean
@@ -11915,6 +12424,9 @@ export namespace Prisma {
     schoolId?: boolean
     membershipId?: boolean
     impersonatorId?: boolean
+    mfaVerifiedAt?: boolean
+    mfaVersion?: boolean
+    impersonatorMfaVersion?: boolean
     userAgent?: boolean
     ipAddress?: boolean
     lastUsedAt?: boolean
@@ -11933,6 +12445,9 @@ export namespace Prisma {
     schoolId?: boolean
     membershipId?: boolean
     impersonatorId?: boolean
+    mfaVerifiedAt?: boolean
+    mfaVersion?: boolean
+    impersonatorMfaVersion?: boolean
     userAgent?: boolean
     ipAddress?: boolean
     lastUsedAt?: boolean
@@ -11951,6 +12466,9 @@ export namespace Prisma {
     schoolId?: boolean
     membershipId?: boolean
     impersonatorId?: boolean
+    mfaVerifiedAt?: boolean
+    mfaVersion?: boolean
+    impersonatorMfaVersion?: boolean
     userAgent?: boolean
     ipAddress?: boolean
     lastUsedAt?: boolean
@@ -11960,7 +12478,7 @@ export namespace Prisma {
     createdAt?: boolean
   }
 
-  export type RefreshTokenOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "token" | "familyId" | "schoolId" | "membershipId" | "impersonatorId" | "userAgent" | "ipAddress" | "lastUsedAt" | "revokedAt" | "replacedById" | "expiresAt" | "createdAt", ExtArgs["result"]["refreshToken"]>
+  export type RefreshTokenOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "token" | "familyId" | "schoolId" | "membershipId" | "impersonatorId" | "mfaVerifiedAt" | "mfaVersion" | "impersonatorMfaVersion" | "userAgent" | "ipAddress" | "lastUsedAt" | "revokedAt" | "replacedById" | "expiresAt" | "createdAt", ExtArgs["result"]["refreshToken"]>
   export type RefreshTokenInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     user?: boolean | UserDefaultArgs<ExtArgs>
   }
@@ -11984,6 +12502,9 @@ export namespace Prisma {
       schoolId: string | null
       membershipId: string | null
       impersonatorId: string | null
+      mfaVerifiedAt: Date | null
+      mfaVersion: number | null
+      impersonatorMfaVersion: number | null
       userAgent: string | null
       ipAddress: string | null
       lastUsedAt: Date | null
@@ -12422,6 +12943,9 @@ export namespace Prisma {
     readonly schoolId: FieldRef<"RefreshToken", 'String'>
     readonly membershipId: FieldRef<"RefreshToken", 'String'>
     readonly impersonatorId: FieldRef<"RefreshToken", 'String'>
+    readonly mfaVerifiedAt: FieldRef<"RefreshToken", 'DateTime'>
+    readonly mfaVersion: FieldRef<"RefreshToken", 'Int'>
+    readonly impersonatorMfaVersion: FieldRef<"RefreshToken", 'Int'>
     readonly userAgent: FieldRef<"RefreshToken", 'String'>
     readonly ipAddress: FieldRef<"RefreshToken", 'String'>
     readonly lastUsedAt: FieldRef<"RefreshToken", 'DateTime'>
@@ -48435,6 +48959,4387 @@ export namespace Prisma {
 
 
   /**
+   * Model UserMfa
+   */
+
+  export type AggregateUserMfa = {
+    _count: UserMfaCountAggregateOutputType | null
+    _avg: UserMfaAvgAggregateOutputType | null
+    _sum: UserMfaSumAggregateOutputType | null
+    _min: UserMfaMinAggregateOutputType | null
+    _max: UserMfaMaxAggregateOutputType | null
+  }
+
+  export type UserMfaAvgAggregateOutputType = {
+    keyVersion: number | null
+    pendingGeneration: number | null
+    mfaVersion: number | null
+    lastUsedStep: number | null
+    attemptCount: number | null
+  }
+
+  export type UserMfaSumAggregateOutputType = {
+    keyVersion: number | null
+    pendingGeneration: number | null
+    mfaVersion: number | null
+    lastUsedStep: number | null
+    attemptCount: number | null
+  }
+
+  export type UserMfaMinAggregateOutputType = {
+    userId: string | null
+    secret: string | null
+    keyVersion: number | null
+    confirmedAt: Date | null
+    firstConfirmedAt: Date | null
+    pendingSecret: string | null
+    pendingExpiresAt: Date | null
+    pendingGeneration: number | null
+    mfaVersion: number | null
+    lastUsedStep: number | null
+    attemptCount: number | null
+    attemptWindowStart: Date | null
+    lastResetAt: Date | null
+  }
+
+  export type UserMfaMaxAggregateOutputType = {
+    userId: string | null
+    secret: string | null
+    keyVersion: number | null
+    confirmedAt: Date | null
+    firstConfirmedAt: Date | null
+    pendingSecret: string | null
+    pendingExpiresAt: Date | null
+    pendingGeneration: number | null
+    mfaVersion: number | null
+    lastUsedStep: number | null
+    attemptCount: number | null
+    attemptWindowStart: Date | null
+    lastResetAt: Date | null
+  }
+
+  export type UserMfaCountAggregateOutputType = {
+    userId: number
+    secret: number
+    keyVersion: number
+    confirmedAt: number
+    firstConfirmedAt: number
+    pendingSecret: number
+    pendingExpiresAt: number
+    pendingGeneration: number
+    mfaVersion: number
+    lastUsedStep: number
+    attemptCount: number
+    attemptWindowStart: number
+    lastResetAt: number
+    _all: number
+  }
+
+
+  export type UserMfaAvgAggregateInputType = {
+    keyVersion?: true
+    pendingGeneration?: true
+    mfaVersion?: true
+    lastUsedStep?: true
+    attemptCount?: true
+  }
+
+  export type UserMfaSumAggregateInputType = {
+    keyVersion?: true
+    pendingGeneration?: true
+    mfaVersion?: true
+    lastUsedStep?: true
+    attemptCount?: true
+  }
+
+  export type UserMfaMinAggregateInputType = {
+    userId?: true
+    secret?: true
+    keyVersion?: true
+    confirmedAt?: true
+    firstConfirmedAt?: true
+    pendingSecret?: true
+    pendingExpiresAt?: true
+    pendingGeneration?: true
+    mfaVersion?: true
+    lastUsedStep?: true
+    attemptCount?: true
+    attemptWindowStart?: true
+    lastResetAt?: true
+  }
+
+  export type UserMfaMaxAggregateInputType = {
+    userId?: true
+    secret?: true
+    keyVersion?: true
+    confirmedAt?: true
+    firstConfirmedAt?: true
+    pendingSecret?: true
+    pendingExpiresAt?: true
+    pendingGeneration?: true
+    mfaVersion?: true
+    lastUsedStep?: true
+    attemptCount?: true
+    attemptWindowStart?: true
+    lastResetAt?: true
+  }
+
+  export type UserMfaCountAggregateInputType = {
+    userId?: true
+    secret?: true
+    keyVersion?: true
+    confirmedAt?: true
+    firstConfirmedAt?: true
+    pendingSecret?: true
+    pendingExpiresAt?: true
+    pendingGeneration?: true
+    mfaVersion?: true
+    lastUsedStep?: true
+    attemptCount?: true
+    attemptWindowStart?: true
+    lastResetAt?: true
+    _all?: true
+  }
+
+  export type UserMfaAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which UserMfa to aggregate.
+     */
+    where?: UserMfaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of UserMfas to fetch.
+     */
+    orderBy?: UserMfaOrderByWithRelationInput | UserMfaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: UserMfaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` UserMfas from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` UserMfas.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned UserMfas
+    **/
+    _count?: true | UserMfaCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: UserMfaAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: UserMfaSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: UserMfaMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: UserMfaMaxAggregateInputType
+  }
+
+  export type GetUserMfaAggregateType<T extends UserMfaAggregateArgs> = {
+        [P in keyof T & keyof AggregateUserMfa]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateUserMfa[P]>
+      : GetScalarType<T[P], AggregateUserMfa[P]>
+  }
+
+
+
+
+  export type UserMfaGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: UserMfaWhereInput
+    orderBy?: UserMfaOrderByWithAggregationInput | UserMfaOrderByWithAggregationInput[]
+    by: UserMfaScalarFieldEnum[] | UserMfaScalarFieldEnum
+    having?: UserMfaScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: UserMfaCountAggregateInputType | true
+    _avg?: UserMfaAvgAggregateInputType
+    _sum?: UserMfaSumAggregateInputType
+    _min?: UserMfaMinAggregateInputType
+    _max?: UserMfaMaxAggregateInputType
+  }
+
+  export type UserMfaGroupByOutputType = {
+    userId: string
+    secret: string | null
+    keyVersion: number
+    confirmedAt: Date | null
+    firstConfirmedAt: Date | null
+    pendingSecret: string | null
+    pendingExpiresAt: Date | null
+    pendingGeneration: number | null
+    mfaVersion: number
+    lastUsedStep: number | null
+    attemptCount: number
+    attemptWindowStart: Date | null
+    lastResetAt: Date | null
+    _count: UserMfaCountAggregateOutputType | null
+    _avg: UserMfaAvgAggregateOutputType | null
+    _sum: UserMfaSumAggregateOutputType | null
+    _min: UserMfaMinAggregateOutputType | null
+    _max: UserMfaMaxAggregateOutputType | null
+  }
+
+  type GetUserMfaGroupByPayload<T extends UserMfaGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<UserMfaGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof UserMfaGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], UserMfaGroupByOutputType[P]>
+            : GetScalarType<T[P], UserMfaGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type UserMfaSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    userId?: boolean
+    secret?: boolean
+    keyVersion?: boolean
+    confirmedAt?: boolean
+    firstConfirmedAt?: boolean
+    pendingSecret?: boolean
+    pendingExpiresAt?: boolean
+    pendingGeneration?: boolean
+    mfaVersion?: boolean
+    lastUsedStep?: boolean
+    attemptCount?: boolean
+    attemptWindowStart?: boolean
+    lastResetAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["userMfa"]>
+
+  export type UserMfaSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    userId?: boolean
+    secret?: boolean
+    keyVersion?: boolean
+    confirmedAt?: boolean
+    firstConfirmedAt?: boolean
+    pendingSecret?: boolean
+    pendingExpiresAt?: boolean
+    pendingGeneration?: boolean
+    mfaVersion?: boolean
+    lastUsedStep?: boolean
+    attemptCount?: boolean
+    attemptWindowStart?: boolean
+    lastResetAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["userMfa"]>
+
+  export type UserMfaSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    userId?: boolean
+    secret?: boolean
+    keyVersion?: boolean
+    confirmedAt?: boolean
+    firstConfirmedAt?: boolean
+    pendingSecret?: boolean
+    pendingExpiresAt?: boolean
+    pendingGeneration?: boolean
+    mfaVersion?: boolean
+    lastUsedStep?: boolean
+    attemptCount?: boolean
+    attemptWindowStart?: boolean
+    lastResetAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["userMfa"]>
+
+  export type UserMfaSelectScalar = {
+    userId?: boolean
+    secret?: boolean
+    keyVersion?: boolean
+    confirmedAt?: boolean
+    firstConfirmedAt?: boolean
+    pendingSecret?: boolean
+    pendingExpiresAt?: boolean
+    pendingGeneration?: boolean
+    mfaVersion?: boolean
+    lastUsedStep?: boolean
+    attemptCount?: boolean
+    attemptWindowStart?: boolean
+    lastResetAt?: boolean
+  }
+
+  export type UserMfaOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"userId" | "secret" | "keyVersion" | "confirmedAt" | "firstConfirmedAt" | "pendingSecret" | "pendingExpiresAt" | "pendingGeneration" | "mfaVersion" | "lastUsedStep" | "attemptCount" | "attemptWindowStart" | "lastResetAt", ExtArgs["result"]["userMfa"]>
+  export type UserMfaInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type UserMfaIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type UserMfaIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+
+  export type $UserMfaPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "UserMfa"
+    objects: {
+      user: Prisma.$UserPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      userId: string
+      secret: string | null
+      keyVersion: number
+      confirmedAt: Date | null
+      firstConfirmedAt: Date | null
+      pendingSecret: string | null
+      pendingExpiresAt: Date | null
+      pendingGeneration: number | null
+      mfaVersion: number
+      lastUsedStep: number | null
+      attemptCount: number
+      attemptWindowStart: Date | null
+      lastResetAt: Date | null
+    }, ExtArgs["result"]["userMfa"]>
+    composites: {}
+  }
+
+  type UserMfaGetPayload<S extends boolean | null | undefined | UserMfaDefaultArgs> = $Result.GetResult<Prisma.$UserMfaPayload, S>
+
+  type UserMfaCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<UserMfaFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: UserMfaCountAggregateInputType | true
+    }
+
+  export interface UserMfaDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['UserMfa'], meta: { name: 'UserMfa' } }
+    /**
+     * Find zero or one UserMfa that matches the filter.
+     * @param {UserMfaFindUniqueArgs} args - Arguments to find a UserMfa
+     * @example
+     * // Get one UserMfa
+     * const userMfa = await prisma.userMfa.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends UserMfaFindUniqueArgs>(args: SelectSubset<T, UserMfaFindUniqueArgs<ExtArgs>>): Prisma__UserMfaClient<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one UserMfa that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {UserMfaFindUniqueOrThrowArgs} args - Arguments to find a UserMfa
+     * @example
+     * // Get one UserMfa
+     * const userMfa = await prisma.userMfa.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends UserMfaFindUniqueOrThrowArgs>(args: SelectSubset<T, UserMfaFindUniqueOrThrowArgs<ExtArgs>>): Prisma__UserMfaClient<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first UserMfa that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserMfaFindFirstArgs} args - Arguments to find a UserMfa
+     * @example
+     * // Get one UserMfa
+     * const userMfa = await prisma.userMfa.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends UserMfaFindFirstArgs>(args?: SelectSubset<T, UserMfaFindFirstArgs<ExtArgs>>): Prisma__UserMfaClient<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first UserMfa that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserMfaFindFirstOrThrowArgs} args - Arguments to find a UserMfa
+     * @example
+     * // Get one UserMfa
+     * const userMfa = await prisma.userMfa.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends UserMfaFindFirstOrThrowArgs>(args?: SelectSubset<T, UserMfaFindFirstOrThrowArgs<ExtArgs>>): Prisma__UserMfaClient<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more UserMfas that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserMfaFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all UserMfas
+     * const userMfas = await prisma.userMfa.findMany()
+     * 
+     * // Get first 10 UserMfas
+     * const userMfas = await prisma.userMfa.findMany({ take: 10 })
+     * 
+     * // Only select the `userId`
+     * const userMfaWithUserIdOnly = await prisma.userMfa.findMany({ select: { userId: true } })
+     * 
+     */
+    findMany<T extends UserMfaFindManyArgs>(args?: SelectSubset<T, UserMfaFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a UserMfa.
+     * @param {UserMfaCreateArgs} args - Arguments to create a UserMfa.
+     * @example
+     * // Create one UserMfa
+     * const UserMfa = await prisma.userMfa.create({
+     *   data: {
+     *     // ... data to create a UserMfa
+     *   }
+     * })
+     * 
+     */
+    create<T extends UserMfaCreateArgs>(args: SelectSubset<T, UserMfaCreateArgs<ExtArgs>>): Prisma__UserMfaClient<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many UserMfas.
+     * @param {UserMfaCreateManyArgs} args - Arguments to create many UserMfas.
+     * @example
+     * // Create many UserMfas
+     * const userMfa = await prisma.userMfa.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends UserMfaCreateManyArgs>(args?: SelectSubset<T, UserMfaCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many UserMfas and returns the data saved in the database.
+     * @param {UserMfaCreateManyAndReturnArgs} args - Arguments to create many UserMfas.
+     * @example
+     * // Create many UserMfas
+     * const userMfa = await prisma.userMfa.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many UserMfas and only return the `userId`
+     * const userMfaWithUserIdOnly = await prisma.userMfa.createManyAndReturn({
+     *   select: { userId: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends UserMfaCreateManyAndReturnArgs>(args?: SelectSubset<T, UserMfaCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a UserMfa.
+     * @param {UserMfaDeleteArgs} args - Arguments to delete one UserMfa.
+     * @example
+     * // Delete one UserMfa
+     * const UserMfa = await prisma.userMfa.delete({
+     *   where: {
+     *     // ... filter to delete one UserMfa
+     *   }
+     * })
+     * 
+     */
+    delete<T extends UserMfaDeleteArgs>(args: SelectSubset<T, UserMfaDeleteArgs<ExtArgs>>): Prisma__UserMfaClient<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one UserMfa.
+     * @param {UserMfaUpdateArgs} args - Arguments to update one UserMfa.
+     * @example
+     * // Update one UserMfa
+     * const userMfa = await prisma.userMfa.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends UserMfaUpdateArgs>(args: SelectSubset<T, UserMfaUpdateArgs<ExtArgs>>): Prisma__UserMfaClient<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more UserMfas.
+     * @param {UserMfaDeleteManyArgs} args - Arguments to filter UserMfas to delete.
+     * @example
+     * // Delete a few UserMfas
+     * const { count } = await prisma.userMfa.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends UserMfaDeleteManyArgs>(args?: SelectSubset<T, UserMfaDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more UserMfas.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserMfaUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many UserMfas
+     * const userMfa = await prisma.userMfa.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends UserMfaUpdateManyArgs>(args: SelectSubset<T, UserMfaUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more UserMfas and returns the data updated in the database.
+     * @param {UserMfaUpdateManyAndReturnArgs} args - Arguments to update many UserMfas.
+     * @example
+     * // Update many UserMfas
+     * const userMfa = await prisma.userMfa.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more UserMfas and only return the `userId`
+     * const userMfaWithUserIdOnly = await prisma.userMfa.updateManyAndReturn({
+     *   select: { userId: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends UserMfaUpdateManyAndReturnArgs>(args: SelectSubset<T, UserMfaUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one UserMfa.
+     * @param {UserMfaUpsertArgs} args - Arguments to update or create a UserMfa.
+     * @example
+     * // Update or create a UserMfa
+     * const userMfa = await prisma.userMfa.upsert({
+     *   create: {
+     *     // ... data to create a UserMfa
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the UserMfa we want to update
+     *   }
+     * })
+     */
+    upsert<T extends UserMfaUpsertArgs>(args: SelectSubset<T, UserMfaUpsertArgs<ExtArgs>>): Prisma__UserMfaClient<$Result.GetResult<Prisma.$UserMfaPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of UserMfas.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserMfaCountArgs} args - Arguments to filter UserMfas to count.
+     * @example
+     * // Count the number of UserMfas
+     * const count = await prisma.userMfa.count({
+     *   where: {
+     *     // ... the filter for the UserMfas we want to count
+     *   }
+     * })
+    **/
+    count<T extends UserMfaCountArgs>(
+      args?: Subset<T, UserMfaCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], UserMfaCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a UserMfa.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserMfaAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends UserMfaAggregateArgs>(args: Subset<T, UserMfaAggregateArgs>): Prisma.PrismaPromise<GetUserMfaAggregateType<T>>
+
+    /**
+     * Group by UserMfa.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {UserMfaGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends UserMfaGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: UserMfaGroupByArgs['orderBy'] }
+        : { orderBy?: UserMfaGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, UserMfaGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetUserMfaGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the UserMfa model
+   */
+  readonly fields: UserMfaFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for UserMfa.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__UserMfaClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the UserMfa model
+   */
+  interface UserMfaFieldRefs {
+    readonly userId: FieldRef<"UserMfa", 'String'>
+    readonly secret: FieldRef<"UserMfa", 'String'>
+    readonly keyVersion: FieldRef<"UserMfa", 'Int'>
+    readonly confirmedAt: FieldRef<"UserMfa", 'DateTime'>
+    readonly firstConfirmedAt: FieldRef<"UserMfa", 'DateTime'>
+    readonly pendingSecret: FieldRef<"UserMfa", 'String'>
+    readonly pendingExpiresAt: FieldRef<"UserMfa", 'DateTime'>
+    readonly pendingGeneration: FieldRef<"UserMfa", 'Int'>
+    readonly mfaVersion: FieldRef<"UserMfa", 'Int'>
+    readonly lastUsedStep: FieldRef<"UserMfa", 'Int'>
+    readonly attemptCount: FieldRef<"UserMfa", 'Int'>
+    readonly attemptWindowStart: FieldRef<"UserMfa", 'DateTime'>
+    readonly lastResetAt: FieldRef<"UserMfa", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * UserMfa findUnique
+   */
+  export type UserMfaFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaInclude<ExtArgs> | null
+    /**
+     * Filter, which UserMfa to fetch.
+     */
+    where: UserMfaWhereUniqueInput
+  }
+
+  /**
+   * UserMfa findUniqueOrThrow
+   */
+  export type UserMfaFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaInclude<ExtArgs> | null
+    /**
+     * Filter, which UserMfa to fetch.
+     */
+    where: UserMfaWhereUniqueInput
+  }
+
+  /**
+   * UserMfa findFirst
+   */
+  export type UserMfaFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaInclude<ExtArgs> | null
+    /**
+     * Filter, which UserMfa to fetch.
+     */
+    where?: UserMfaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of UserMfas to fetch.
+     */
+    orderBy?: UserMfaOrderByWithRelationInput | UserMfaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for UserMfas.
+     */
+    cursor?: UserMfaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` UserMfas from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` UserMfas.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of UserMfas.
+     */
+    distinct?: UserMfaScalarFieldEnum | UserMfaScalarFieldEnum[]
+  }
+
+  /**
+   * UserMfa findFirstOrThrow
+   */
+  export type UserMfaFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaInclude<ExtArgs> | null
+    /**
+     * Filter, which UserMfa to fetch.
+     */
+    where?: UserMfaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of UserMfas to fetch.
+     */
+    orderBy?: UserMfaOrderByWithRelationInput | UserMfaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for UserMfas.
+     */
+    cursor?: UserMfaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` UserMfas from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` UserMfas.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of UserMfas.
+     */
+    distinct?: UserMfaScalarFieldEnum | UserMfaScalarFieldEnum[]
+  }
+
+  /**
+   * UserMfa findMany
+   */
+  export type UserMfaFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaInclude<ExtArgs> | null
+    /**
+     * Filter, which UserMfas to fetch.
+     */
+    where?: UserMfaWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of UserMfas to fetch.
+     */
+    orderBy?: UserMfaOrderByWithRelationInput | UserMfaOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing UserMfas.
+     */
+    cursor?: UserMfaWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` UserMfas from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` UserMfas.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of UserMfas.
+     */
+    distinct?: UserMfaScalarFieldEnum | UserMfaScalarFieldEnum[]
+  }
+
+  /**
+   * UserMfa create
+   */
+  export type UserMfaCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaInclude<ExtArgs> | null
+    /**
+     * The data needed to create a UserMfa.
+     */
+    data: XOR<UserMfaCreateInput, UserMfaUncheckedCreateInput>
+  }
+
+  /**
+   * UserMfa createMany
+   */
+  export type UserMfaCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many UserMfas.
+     */
+    data: UserMfaCreateManyInput | UserMfaCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * UserMfa createManyAndReturn
+   */
+  export type UserMfaCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * The data used to create many UserMfas.
+     */
+    data: UserMfaCreateManyInput | UserMfaCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * UserMfa update
+   */
+  export type UserMfaUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaInclude<ExtArgs> | null
+    /**
+     * The data needed to update a UserMfa.
+     */
+    data: XOR<UserMfaUpdateInput, UserMfaUncheckedUpdateInput>
+    /**
+     * Choose, which UserMfa to update.
+     */
+    where: UserMfaWhereUniqueInput
+  }
+
+  /**
+   * UserMfa updateMany
+   */
+  export type UserMfaUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update UserMfas.
+     */
+    data: XOR<UserMfaUpdateManyMutationInput, UserMfaUncheckedUpdateManyInput>
+    /**
+     * Filter which UserMfas to update
+     */
+    where?: UserMfaWhereInput
+    /**
+     * Limit how many UserMfas to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * UserMfa updateManyAndReturn
+   */
+  export type UserMfaUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * The data used to update UserMfas.
+     */
+    data: XOR<UserMfaUpdateManyMutationInput, UserMfaUncheckedUpdateManyInput>
+    /**
+     * Filter which UserMfas to update
+     */
+    where?: UserMfaWhereInput
+    /**
+     * Limit how many UserMfas to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * UserMfa upsert
+   */
+  export type UserMfaUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaInclude<ExtArgs> | null
+    /**
+     * The filter to search for the UserMfa to update in case it exists.
+     */
+    where: UserMfaWhereUniqueInput
+    /**
+     * In case the UserMfa found by the `where` argument doesn't exist, create a new UserMfa with this data.
+     */
+    create: XOR<UserMfaCreateInput, UserMfaUncheckedCreateInput>
+    /**
+     * In case the UserMfa was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<UserMfaUpdateInput, UserMfaUncheckedUpdateInput>
+  }
+
+  /**
+   * UserMfa delete
+   */
+  export type UserMfaDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaInclude<ExtArgs> | null
+    /**
+     * Filter which UserMfa to delete.
+     */
+    where: UserMfaWhereUniqueInput
+  }
+
+  /**
+   * UserMfa deleteMany
+   */
+  export type UserMfaDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which UserMfas to delete
+     */
+    where?: UserMfaWhereInput
+    /**
+     * Limit how many UserMfas to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * UserMfa without action
+   */
+  export type UserMfaDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the UserMfa
+     */
+    select?: UserMfaSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the UserMfa
+     */
+    omit?: UserMfaOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: UserMfaInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model MfaRecoveryCode
+   */
+
+  export type AggregateMfaRecoveryCode = {
+    _count: MfaRecoveryCodeCountAggregateOutputType | null
+    _min: MfaRecoveryCodeMinAggregateOutputType | null
+    _max: MfaRecoveryCodeMaxAggregateOutputType | null
+  }
+
+  export type MfaRecoveryCodeMinAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    codeHash: string | null
+    usedAt: Date | null
+  }
+
+  export type MfaRecoveryCodeMaxAggregateOutputType = {
+    id: string | null
+    userId: string | null
+    codeHash: string | null
+    usedAt: Date | null
+  }
+
+  export type MfaRecoveryCodeCountAggregateOutputType = {
+    id: number
+    userId: number
+    codeHash: number
+    usedAt: number
+    _all: number
+  }
+
+
+  export type MfaRecoveryCodeMinAggregateInputType = {
+    id?: true
+    userId?: true
+    codeHash?: true
+    usedAt?: true
+  }
+
+  export type MfaRecoveryCodeMaxAggregateInputType = {
+    id?: true
+    userId?: true
+    codeHash?: true
+    usedAt?: true
+  }
+
+  export type MfaRecoveryCodeCountAggregateInputType = {
+    id?: true
+    userId?: true
+    codeHash?: true
+    usedAt?: true
+    _all?: true
+  }
+
+  export type MfaRecoveryCodeAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which MfaRecoveryCode to aggregate.
+     */
+    where?: MfaRecoveryCodeWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MfaRecoveryCodes to fetch.
+     */
+    orderBy?: MfaRecoveryCodeOrderByWithRelationInput | MfaRecoveryCodeOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: MfaRecoveryCodeWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MfaRecoveryCodes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MfaRecoveryCodes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned MfaRecoveryCodes
+    **/
+    _count?: true | MfaRecoveryCodeCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: MfaRecoveryCodeMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: MfaRecoveryCodeMaxAggregateInputType
+  }
+
+  export type GetMfaRecoveryCodeAggregateType<T extends MfaRecoveryCodeAggregateArgs> = {
+        [P in keyof T & keyof AggregateMfaRecoveryCode]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateMfaRecoveryCode[P]>
+      : GetScalarType<T[P], AggregateMfaRecoveryCode[P]>
+  }
+
+
+
+
+  export type MfaRecoveryCodeGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: MfaRecoveryCodeWhereInput
+    orderBy?: MfaRecoveryCodeOrderByWithAggregationInput | MfaRecoveryCodeOrderByWithAggregationInput[]
+    by: MfaRecoveryCodeScalarFieldEnum[] | MfaRecoveryCodeScalarFieldEnum
+    having?: MfaRecoveryCodeScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: MfaRecoveryCodeCountAggregateInputType | true
+    _min?: MfaRecoveryCodeMinAggregateInputType
+    _max?: MfaRecoveryCodeMaxAggregateInputType
+  }
+
+  export type MfaRecoveryCodeGroupByOutputType = {
+    id: string
+    userId: string
+    codeHash: string
+    usedAt: Date | null
+    _count: MfaRecoveryCodeCountAggregateOutputType | null
+    _min: MfaRecoveryCodeMinAggregateOutputType | null
+    _max: MfaRecoveryCodeMaxAggregateOutputType | null
+  }
+
+  type GetMfaRecoveryCodeGroupByPayload<T extends MfaRecoveryCodeGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<MfaRecoveryCodeGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof MfaRecoveryCodeGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], MfaRecoveryCodeGroupByOutputType[P]>
+            : GetScalarType<T[P], MfaRecoveryCodeGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type MfaRecoveryCodeSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    codeHash?: boolean
+    usedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mfaRecoveryCode"]>
+
+  export type MfaRecoveryCodeSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    codeHash?: boolean
+    usedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mfaRecoveryCode"]>
+
+  export type MfaRecoveryCodeSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    userId?: boolean
+    codeHash?: boolean
+    usedAt?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mfaRecoveryCode"]>
+
+  export type MfaRecoveryCodeSelectScalar = {
+    id?: boolean
+    userId?: boolean
+    codeHash?: boolean
+    usedAt?: boolean
+  }
+
+  export type MfaRecoveryCodeOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "userId" | "codeHash" | "usedAt", ExtArgs["result"]["mfaRecoveryCode"]>
+  export type MfaRecoveryCodeInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type MfaRecoveryCodeIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type MfaRecoveryCodeIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+
+  export type $MfaRecoveryCodePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "MfaRecoveryCode"
+    objects: {
+      user: Prisma.$UserPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      id: string
+      userId: string
+      codeHash: string
+      usedAt: Date | null
+    }, ExtArgs["result"]["mfaRecoveryCode"]>
+    composites: {}
+  }
+
+  type MfaRecoveryCodeGetPayload<S extends boolean | null | undefined | MfaRecoveryCodeDefaultArgs> = $Result.GetResult<Prisma.$MfaRecoveryCodePayload, S>
+
+  type MfaRecoveryCodeCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<MfaRecoveryCodeFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: MfaRecoveryCodeCountAggregateInputType | true
+    }
+
+  export interface MfaRecoveryCodeDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['MfaRecoveryCode'], meta: { name: 'MfaRecoveryCode' } }
+    /**
+     * Find zero or one MfaRecoveryCode that matches the filter.
+     * @param {MfaRecoveryCodeFindUniqueArgs} args - Arguments to find a MfaRecoveryCode
+     * @example
+     * // Get one MfaRecoveryCode
+     * const mfaRecoveryCode = await prisma.mfaRecoveryCode.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends MfaRecoveryCodeFindUniqueArgs>(args: SelectSubset<T, MfaRecoveryCodeFindUniqueArgs<ExtArgs>>): Prisma__MfaRecoveryCodeClient<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one MfaRecoveryCode that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {MfaRecoveryCodeFindUniqueOrThrowArgs} args - Arguments to find a MfaRecoveryCode
+     * @example
+     * // Get one MfaRecoveryCode
+     * const mfaRecoveryCode = await prisma.mfaRecoveryCode.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends MfaRecoveryCodeFindUniqueOrThrowArgs>(args: SelectSubset<T, MfaRecoveryCodeFindUniqueOrThrowArgs<ExtArgs>>): Prisma__MfaRecoveryCodeClient<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first MfaRecoveryCode that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaRecoveryCodeFindFirstArgs} args - Arguments to find a MfaRecoveryCode
+     * @example
+     * // Get one MfaRecoveryCode
+     * const mfaRecoveryCode = await prisma.mfaRecoveryCode.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends MfaRecoveryCodeFindFirstArgs>(args?: SelectSubset<T, MfaRecoveryCodeFindFirstArgs<ExtArgs>>): Prisma__MfaRecoveryCodeClient<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first MfaRecoveryCode that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaRecoveryCodeFindFirstOrThrowArgs} args - Arguments to find a MfaRecoveryCode
+     * @example
+     * // Get one MfaRecoveryCode
+     * const mfaRecoveryCode = await prisma.mfaRecoveryCode.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends MfaRecoveryCodeFindFirstOrThrowArgs>(args?: SelectSubset<T, MfaRecoveryCodeFindFirstOrThrowArgs<ExtArgs>>): Prisma__MfaRecoveryCodeClient<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more MfaRecoveryCodes that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaRecoveryCodeFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all MfaRecoveryCodes
+     * const mfaRecoveryCodes = await prisma.mfaRecoveryCode.findMany()
+     * 
+     * // Get first 10 MfaRecoveryCodes
+     * const mfaRecoveryCodes = await prisma.mfaRecoveryCode.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const mfaRecoveryCodeWithIdOnly = await prisma.mfaRecoveryCode.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends MfaRecoveryCodeFindManyArgs>(args?: SelectSubset<T, MfaRecoveryCodeFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a MfaRecoveryCode.
+     * @param {MfaRecoveryCodeCreateArgs} args - Arguments to create a MfaRecoveryCode.
+     * @example
+     * // Create one MfaRecoveryCode
+     * const MfaRecoveryCode = await prisma.mfaRecoveryCode.create({
+     *   data: {
+     *     // ... data to create a MfaRecoveryCode
+     *   }
+     * })
+     * 
+     */
+    create<T extends MfaRecoveryCodeCreateArgs>(args: SelectSubset<T, MfaRecoveryCodeCreateArgs<ExtArgs>>): Prisma__MfaRecoveryCodeClient<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many MfaRecoveryCodes.
+     * @param {MfaRecoveryCodeCreateManyArgs} args - Arguments to create many MfaRecoveryCodes.
+     * @example
+     * // Create many MfaRecoveryCodes
+     * const mfaRecoveryCode = await prisma.mfaRecoveryCode.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends MfaRecoveryCodeCreateManyArgs>(args?: SelectSubset<T, MfaRecoveryCodeCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many MfaRecoveryCodes and returns the data saved in the database.
+     * @param {MfaRecoveryCodeCreateManyAndReturnArgs} args - Arguments to create many MfaRecoveryCodes.
+     * @example
+     * // Create many MfaRecoveryCodes
+     * const mfaRecoveryCode = await prisma.mfaRecoveryCode.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many MfaRecoveryCodes and only return the `id`
+     * const mfaRecoveryCodeWithIdOnly = await prisma.mfaRecoveryCode.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends MfaRecoveryCodeCreateManyAndReturnArgs>(args?: SelectSubset<T, MfaRecoveryCodeCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a MfaRecoveryCode.
+     * @param {MfaRecoveryCodeDeleteArgs} args - Arguments to delete one MfaRecoveryCode.
+     * @example
+     * // Delete one MfaRecoveryCode
+     * const MfaRecoveryCode = await prisma.mfaRecoveryCode.delete({
+     *   where: {
+     *     // ... filter to delete one MfaRecoveryCode
+     *   }
+     * })
+     * 
+     */
+    delete<T extends MfaRecoveryCodeDeleteArgs>(args: SelectSubset<T, MfaRecoveryCodeDeleteArgs<ExtArgs>>): Prisma__MfaRecoveryCodeClient<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one MfaRecoveryCode.
+     * @param {MfaRecoveryCodeUpdateArgs} args - Arguments to update one MfaRecoveryCode.
+     * @example
+     * // Update one MfaRecoveryCode
+     * const mfaRecoveryCode = await prisma.mfaRecoveryCode.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends MfaRecoveryCodeUpdateArgs>(args: SelectSubset<T, MfaRecoveryCodeUpdateArgs<ExtArgs>>): Prisma__MfaRecoveryCodeClient<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more MfaRecoveryCodes.
+     * @param {MfaRecoveryCodeDeleteManyArgs} args - Arguments to filter MfaRecoveryCodes to delete.
+     * @example
+     * // Delete a few MfaRecoveryCodes
+     * const { count } = await prisma.mfaRecoveryCode.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends MfaRecoveryCodeDeleteManyArgs>(args?: SelectSubset<T, MfaRecoveryCodeDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more MfaRecoveryCodes.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaRecoveryCodeUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many MfaRecoveryCodes
+     * const mfaRecoveryCode = await prisma.mfaRecoveryCode.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends MfaRecoveryCodeUpdateManyArgs>(args: SelectSubset<T, MfaRecoveryCodeUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more MfaRecoveryCodes and returns the data updated in the database.
+     * @param {MfaRecoveryCodeUpdateManyAndReturnArgs} args - Arguments to update many MfaRecoveryCodes.
+     * @example
+     * // Update many MfaRecoveryCodes
+     * const mfaRecoveryCode = await prisma.mfaRecoveryCode.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more MfaRecoveryCodes and only return the `id`
+     * const mfaRecoveryCodeWithIdOnly = await prisma.mfaRecoveryCode.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends MfaRecoveryCodeUpdateManyAndReturnArgs>(args: SelectSubset<T, MfaRecoveryCodeUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one MfaRecoveryCode.
+     * @param {MfaRecoveryCodeUpsertArgs} args - Arguments to update or create a MfaRecoveryCode.
+     * @example
+     * // Update or create a MfaRecoveryCode
+     * const mfaRecoveryCode = await prisma.mfaRecoveryCode.upsert({
+     *   create: {
+     *     // ... data to create a MfaRecoveryCode
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the MfaRecoveryCode we want to update
+     *   }
+     * })
+     */
+    upsert<T extends MfaRecoveryCodeUpsertArgs>(args: SelectSubset<T, MfaRecoveryCodeUpsertArgs<ExtArgs>>): Prisma__MfaRecoveryCodeClient<$Result.GetResult<Prisma.$MfaRecoveryCodePayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of MfaRecoveryCodes.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaRecoveryCodeCountArgs} args - Arguments to filter MfaRecoveryCodes to count.
+     * @example
+     * // Count the number of MfaRecoveryCodes
+     * const count = await prisma.mfaRecoveryCode.count({
+     *   where: {
+     *     // ... the filter for the MfaRecoveryCodes we want to count
+     *   }
+     * })
+    **/
+    count<T extends MfaRecoveryCodeCountArgs>(
+      args?: Subset<T, MfaRecoveryCodeCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], MfaRecoveryCodeCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a MfaRecoveryCode.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaRecoveryCodeAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends MfaRecoveryCodeAggregateArgs>(args: Subset<T, MfaRecoveryCodeAggregateArgs>): Prisma.PrismaPromise<GetMfaRecoveryCodeAggregateType<T>>
+
+    /**
+     * Group by MfaRecoveryCode.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaRecoveryCodeGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends MfaRecoveryCodeGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: MfaRecoveryCodeGroupByArgs['orderBy'] }
+        : { orderBy?: MfaRecoveryCodeGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, MfaRecoveryCodeGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetMfaRecoveryCodeGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the MfaRecoveryCode model
+   */
+  readonly fields: MfaRecoveryCodeFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for MfaRecoveryCode.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__MfaRecoveryCodeClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the MfaRecoveryCode model
+   */
+  interface MfaRecoveryCodeFieldRefs {
+    readonly id: FieldRef<"MfaRecoveryCode", 'String'>
+    readonly userId: FieldRef<"MfaRecoveryCode", 'String'>
+    readonly codeHash: FieldRef<"MfaRecoveryCode", 'String'>
+    readonly usedAt: FieldRef<"MfaRecoveryCode", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * MfaRecoveryCode findUnique
+   */
+  export type MfaRecoveryCodeFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeInclude<ExtArgs> | null
+    /**
+     * Filter, which MfaRecoveryCode to fetch.
+     */
+    where: MfaRecoveryCodeWhereUniqueInput
+  }
+
+  /**
+   * MfaRecoveryCode findUniqueOrThrow
+   */
+  export type MfaRecoveryCodeFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeInclude<ExtArgs> | null
+    /**
+     * Filter, which MfaRecoveryCode to fetch.
+     */
+    where: MfaRecoveryCodeWhereUniqueInput
+  }
+
+  /**
+   * MfaRecoveryCode findFirst
+   */
+  export type MfaRecoveryCodeFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeInclude<ExtArgs> | null
+    /**
+     * Filter, which MfaRecoveryCode to fetch.
+     */
+    where?: MfaRecoveryCodeWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MfaRecoveryCodes to fetch.
+     */
+    orderBy?: MfaRecoveryCodeOrderByWithRelationInput | MfaRecoveryCodeOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for MfaRecoveryCodes.
+     */
+    cursor?: MfaRecoveryCodeWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MfaRecoveryCodes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MfaRecoveryCodes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MfaRecoveryCodes.
+     */
+    distinct?: MfaRecoveryCodeScalarFieldEnum | MfaRecoveryCodeScalarFieldEnum[]
+  }
+
+  /**
+   * MfaRecoveryCode findFirstOrThrow
+   */
+  export type MfaRecoveryCodeFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeInclude<ExtArgs> | null
+    /**
+     * Filter, which MfaRecoveryCode to fetch.
+     */
+    where?: MfaRecoveryCodeWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MfaRecoveryCodes to fetch.
+     */
+    orderBy?: MfaRecoveryCodeOrderByWithRelationInput | MfaRecoveryCodeOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for MfaRecoveryCodes.
+     */
+    cursor?: MfaRecoveryCodeWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MfaRecoveryCodes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MfaRecoveryCodes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MfaRecoveryCodes.
+     */
+    distinct?: MfaRecoveryCodeScalarFieldEnum | MfaRecoveryCodeScalarFieldEnum[]
+  }
+
+  /**
+   * MfaRecoveryCode findMany
+   */
+  export type MfaRecoveryCodeFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeInclude<ExtArgs> | null
+    /**
+     * Filter, which MfaRecoveryCodes to fetch.
+     */
+    where?: MfaRecoveryCodeWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MfaRecoveryCodes to fetch.
+     */
+    orderBy?: MfaRecoveryCodeOrderByWithRelationInput | MfaRecoveryCodeOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing MfaRecoveryCodes.
+     */
+    cursor?: MfaRecoveryCodeWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MfaRecoveryCodes from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MfaRecoveryCodes.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MfaRecoveryCodes.
+     */
+    distinct?: MfaRecoveryCodeScalarFieldEnum | MfaRecoveryCodeScalarFieldEnum[]
+  }
+
+  /**
+   * MfaRecoveryCode create
+   */
+  export type MfaRecoveryCodeCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeInclude<ExtArgs> | null
+    /**
+     * The data needed to create a MfaRecoveryCode.
+     */
+    data: XOR<MfaRecoveryCodeCreateInput, MfaRecoveryCodeUncheckedCreateInput>
+  }
+
+  /**
+   * MfaRecoveryCode createMany
+   */
+  export type MfaRecoveryCodeCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many MfaRecoveryCodes.
+     */
+    data: MfaRecoveryCodeCreateManyInput | MfaRecoveryCodeCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * MfaRecoveryCode createManyAndReturn
+   */
+  export type MfaRecoveryCodeCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * The data used to create many MfaRecoveryCodes.
+     */
+    data: MfaRecoveryCodeCreateManyInput | MfaRecoveryCodeCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * MfaRecoveryCode update
+   */
+  export type MfaRecoveryCodeUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeInclude<ExtArgs> | null
+    /**
+     * The data needed to update a MfaRecoveryCode.
+     */
+    data: XOR<MfaRecoveryCodeUpdateInput, MfaRecoveryCodeUncheckedUpdateInput>
+    /**
+     * Choose, which MfaRecoveryCode to update.
+     */
+    where: MfaRecoveryCodeWhereUniqueInput
+  }
+
+  /**
+   * MfaRecoveryCode updateMany
+   */
+  export type MfaRecoveryCodeUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update MfaRecoveryCodes.
+     */
+    data: XOR<MfaRecoveryCodeUpdateManyMutationInput, MfaRecoveryCodeUncheckedUpdateManyInput>
+    /**
+     * Filter which MfaRecoveryCodes to update
+     */
+    where?: MfaRecoveryCodeWhereInput
+    /**
+     * Limit how many MfaRecoveryCodes to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * MfaRecoveryCode updateManyAndReturn
+   */
+  export type MfaRecoveryCodeUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * The data used to update MfaRecoveryCodes.
+     */
+    data: XOR<MfaRecoveryCodeUpdateManyMutationInput, MfaRecoveryCodeUncheckedUpdateManyInput>
+    /**
+     * Filter which MfaRecoveryCodes to update
+     */
+    where?: MfaRecoveryCodeWhereInput
+    /**
+     * Limit how many MfaRecoveryCodes to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * MfaRecoveryCode upsert
+   */
+  export type MfaRecoveryCodeUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeInclude<ExtArgs> | null
+    /**
+     * The filter to search for the MfaRecoveryCode to update in case it exists.
+     */
+    where: MfaRecoveryCodeWhereUniqueInput
+    /**
+     * In case the MfaRecoveryCode found by the `where` argument doesn't exist, create a new MfaRecoveryCode with this data.
+     */
+    create: XOR<MfaRecoveryCodeCreateInput, MfaRecoveryCodeUncheckedCreateInput>
+    /**
+     * In case the MfaRecoveryCode was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<MfaRecoveryCodeUpdateInput, MfaRecoveryCodeUncheckedUpdateInput>
+  }
+
+  /**
+   * MfaRecoveryCode delete
+   */
+  export type MfaRecoveryCodeDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeInclude<ExtArgs> | null
+    /**
+     * Filter which MfaRecoveryCode to delete.
+     */
+    where: MfaRecoveryCodeWhereUniqueInput
+  }
+
+  /**
+   * MfaRecoveryCode deleteMany
+   */
+  export type MfaRecoveryCodeDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which MfaRecoveryCodes to delete
+     */
+    where?: MfaRecoveryCodeWhereInput
+    /**
+     * Limit how many MfaRecoveryCodes to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * MfaRecoveryCode without action
+   */
+  export type MfaRecoveryCodeDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaRecoveryCode
+     */
+    select?: MfaRecoveryCodeSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaRecoveryCode
+     */
+    omit?: MfaRecoveryCodeOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaRecoveryCodeInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model MfaEnrolmentGrant
+   */
+
+  export type AggregateMfaEnrolmentGrant = {
+    _count: MfaEnrolmentGrantCountAggregateOutputType | null
+    _min: MfaEnrolmentGrantMinAggregateOutputType | null
+    _max: MfaEnrolmentGrantMaxAggregateOutputType | null
+  }
+
+  export type MfaEnrolmentGrantMinAggregateOutputType = {
+    userId: string | null
+    codeHash: string | null
+    kind: string | null
+    expiresAt: Date | null
+    createdById: string | null
+  }
+
+  export type MfaEnrolmentGrantMaxAggregateOutputType = {
+    userId: string | null
+    codeHash: string | null
+    kind: string | null
+    expiresAt: Date | null
+    createdById: string | null
+  }
+
+  export type MfaEnrolmentGrantCountAggregateOutputType = {
+    userId: number
+    codeHash: number
+    kind: number
+    expiresAt: number
+    createdById: number
+    _all: number
+  }
+
+
+  export type MfaEnrolmentGrantMinAggregateInputType = {
+    userId?: true
+    codeHash?: true
+    kind?: true
+    expiresAt?: true
+    createdById?: true
+  }
+
+  export type MfaEnrolmentGrantMaxAggregateInputType = {
+    userId?: true
+    codeHash?: true
+    kind?: true
+    expiresAt?: true
+    createdById?: true
+  }
+
+  export type MfaEnrolmentGrantCountAggregateInputType = {
+    userId?: true
+    codeHash?: true
+    kind?: true
+    expiresAt?: true
+    createdById?: true
+    _all?: true
+  }
+
+  export type MfaEnrolmentGrantAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which MfaEnrolmentGrant to aggregate.
+     */
+    where?: MfaEnrolmentGrantWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MfaEnrolmentGrants to fetch.
+     */
+    orderBy?: MfaEnrolmentGrantOrderByWithRelationInput | MfaEnrolmentGrantOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: MfaEnrolmentGrantWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MfaEnrolmentGrants from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MfaEnrolmentGrants.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned MfaEnrolmentGrants
+    **/
+    _count?: true | MfaEnrolmentGrantCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: MfaEnrolmentGrantMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: MfaEnrolmentGrantMaxAggregateInputType
+  }
+
+  export type GetMfaEnrolmentGrantAggregateType<T extends MfaEnrolmentGrantAggregateArgs> = {
+        [P in keyof T & keyof AggregateMfaEnrolmentGrant]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregateMfaEnrolmentGrant[P]>
+      : GetScalarType<T[P], AggregateMfaEnrolmentGrant[P]>
+  }
+
+
+
+
+  export type MfaEnrolmentGrantGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: MfaEnrolmentGrantWhereInput
+    orderBy?: MfaEnrolmentGrantOrderByWithAggregationInput | MfaEnrolmentGrantOrderByWithAggregationInput[]
+    by: MfaEnrolmentGrantScalarFieldEnum[] | MfaEnrolmentGrantScalarFieldEnum
+    having?: MfaEnrolmentGrantScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: MfaEnrolmentGrantCountAggregateInputType | true
+    _min?: MfaEnrolmentGrantMinAggregateInputType
+    _max?: MfaEnrolmentGrantMaxAggregateInputType
+  }
+
+  export type MfaEnrolmentGrantGroupByOutputType = {
+    userId: string
+    codeHash: string
+    kind: string
+    expiresAt: Date
+    createdById: string | null
+    _count: MfaEnrolmentGrantCountAggregateOutputType | null
+    _min: MfaEnrolmentGrantMinAggregateOutputType | null
+    _max: MfaEnrolmentGrantMaxAggregateOutputType | null
+  }
+
+  type GetMfaEnrolmentGrantGroupByPayload<T extends MfaEnrolmentGrantGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<MfaEnrolmentGrantGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof MfaEnrolmentGrantGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], MfaEnrolmentGrantGroupByOutputType[P]>
+            : GetScalarType<T[P], MfaEnrolmentGrantGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type MfaEnrolmentGrantSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    userId?: boolean
+    codeHash?: boolean
+    kind?: boolean
+    expiresAt?: boolean
+    createdById?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mfaEnrolmentGrant"]>
+
+  export type MfaEnrolmentGrantSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    userId?: boolean
+    codeHash?: boolean
+    kind?: boolean
+    expiresAt?: boolean
+    createdById?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mfaEnrolmentGrant"]>
+
+  export type MfaEnrolmentGrantSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    userId?: boolean
+    codeHash?: boolean
+    kind?: boolean
+    expiresAt?: boolean
+    createdById?: boolean
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }, ExtArgs["result"]["mfaEnrolmentGrant"]>
+
+  export type MfaEnrolmentGrantSelectScalar = {
+    userId?: boolean
+    codeHash?: boolean
+    kind?: boolean
+    expiresAt?: boolean
+    createdById?: boolean
+  }
+
+  export type MfaEnrolmentGrantOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"userId" | "codeHash" | "kind" | "expiresAt" | "createdById", ExtArgs["result"]["mfaEnrolmentGrant"]>
+  export type MfaEnrolmentGrantInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type MfaEnrolmentGrantIncludeCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+  export type MfaEnrolmentGrantIncludeUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    user?: boolean | UserDefaultArgs<ExtArgs>
+  }
+
+  export type $MfaEnrolmentGrantPayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "MfaEnrolmentGrant"
+    objects: {
+      user: Prisma.$UserPayload<ExtArgs>
+    }
+    scalars: $Extensions.GetPayloadResult<{
+      userId: string
+      codeHash: string
+      kind: string
+      expiresAt: Date
+      createdById: string | null
+    }, ExtArgs["result"]["mfaEnrolmentGrant"]>
+    composites: {}
+  }
+
+  type MfaEnrolmentGrantGetPayload<S extends boolean | null | undefined | MfaEnrolmentGrantDefaultArgs> = $Result.GetResult<Prisma.$MfaEnrolmentGrantPayload, S>
+
+  type MfaEnrolmentGrantCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<MfaEnrolmentGrantFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: MfaEnrolmentGrantCountAggregateInputType | true
+    }
+
+  export interface MfaEnrolmentGrantDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['MfaEnrolmentGrant'], meta: { name: 'MfaEnrolmentGrant' } }
+    /**
+     * Find zero or one MfaEnrolmentGrant that matches the filter.
+     * @param {MfaEnrolmentGrantFindUniqueArgs} args - Arguments to find a MfaEnrolmentGrant
+     * @example
+     * // Get one MfaEnrolmentGrant
+     * const mfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends MfaEnrolmentGrantFindUniqueArgs>(args: SelectSubset<T, MfaEnrolmentGrantFindUniqueArgs<ExtArgs>>): Prisma__MfaEnrolmentGrantClient<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one MfaEnrolmentGrant that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {MfaEnrolmentGrantFindUniqueOrThrowArgs} args - Arguments to find a MfaEnrolmentGrant
+     * @example
+     * // Get one MfaEnrolmentGrant
+     * const mfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends MfaEnrolmentGrantFindUniqueOrThrowArgs>(args: SelectSubset<T, MfaEnrolmentGrantFindUniqueOrThrowArgs<ExtArgs>>): Prisma__MfaEnrolmentGrantClient<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first MfaEnrolmentGrant that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaEnrolmentGrantFindFirstArgs} args - Arguments to find a MfaEnrolmentGrant
+     * @example
+     * // Get one MfaEnrolmentGrant
+     * const mfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends MfaEnrolmentGrantFindFirstArgs>(args?: SelectSubset<T, MfaEnrolmentGrantFindFirstArgs<ExtArgs>>): Prisma__MfaEnrolmentGrantClient<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first MfaEnrolmentGrant that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaEnrolmentGrantFindFirstOrThrowArgs} args - Arguments to find a MfaEnrolmentGrant
+     * @example
+     * // Get one MfaEnrolmentGrant
+     * const mfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends MfaEnrolmentGrantFindFirstOrThrowArgs>(args?: SelectSubset<T, MfaEnrolmentGrantFindFirstOrThrowArgs<ExtArgs>>): Prisma__MfaEnrolmentGrantClient<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more MfaEnrolmentGrants that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaEnrolmentGrantFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all MfaEnrolmentGrants
+     * const mfaEnrolmentGrants = await prisma.mfaEnrolmentGrant.findMany()
+     * 
+     * // Get first 10 MfaEnrolmentGrants
+     * const mfaEnrolmentGrants = await prisma.mfaEnrolmentGrant.findMany({ take: 10 })
+     * 
+     * // Only select the `userId`
+     * const mfaEnrolmentGrantWithUserIdOnly = await prisma.mfaEnrolmentGrant.findMany({ select: { userId: true } })
+     * 
+     */
+    findMany<T extends MfaEnrolmentGrantFindManyArgs>(args?: SelectSubset<T, MfaEnrolmentGrantFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a MfaEnrolmentGrant.
+     * @param {MfaEnrolmentGrantCreateArgs} args - Arguments to create a MfaEnrolmentGrant.
+     * @example
+     * // Create one MfaEnrolmentGrant
+     * const MfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.create({
+     *   data: {
+     *     // ... data to create a MfaEnrolmentGrant
+     *   }
+     * })
+     * 
+     */
+    create<T extends MfaEnrolmentGrantCreateArgs>(args: SelectSubset<T, MfaEnrolmentGrantCreateArgs<ExtArgs>>): Prisma__MfaEnrolmentGrantClient<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many MfaEnrolmentGrants.
+     * @param {MfaEnrolmentGrantCreateManyArgs} args - Arguments to create many MfaEnrolmentGrants.
+     * @example
+     * // Create many MfaEnrolmentGrants
+     * const mfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends MfaEnrolmentGrantCreateManyArgs>(args?: SelectSubset<T, MfaEnrolmentGrantCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many MfaEnrolmentGrants and returns the data saved in the database.
+     * @param {MfaEnrolmentGrantCreateManyAndReturnArgs} args - Arguments to create many MfaEnrolmentGrants.
+     * @example
+     * // Create many MfaEnrolmentGrants
+     * const mfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many MfaEnrolmentGrants and only return the `userId`
+     * const mfaEnrolmentGrantWithUserIdOnly = await prisma.mfaEnrolmentGrant.createManyAndReturn({
+     *   select: { userId: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends MfaEnrolmentGrantCreateManyAndReturnArgs>(args?: SelectSubset<T, MfaEnrolmentGrantCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a MfaEnrolmentGrant.
+     * @param {MfaEnrolmentGrantDeleteArgs} args - Arguments to delete one MfaEnrolmentGrant.
+     * @example
+     * // Delete one MfaEnrolmentGrant
+     * const MfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.delete({
+     *   where: {
+     *     // ... filter to delete one MfaEnrolmentGrant
+     *   }
+     * })
+     * 
+     */
+    delete<T extends MfaEnrolmentGrantDeleteArgs>(args: SelectSubset<T, MfaEnrolmentGrantDeleteArgs<ExtArgs>>): Prisma__MfaEnrolmentGrantClient<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one MfaEnrolmentGrant.
+     * @param {MfaEnrolmentGrantUpdateArgs} args - Arguments to update one MfaEnrolmentGrant.
+     * @example
+     * // Update one MfaEnrolmentGrant
+     * const mfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends MfaEnrolmentGrantUpdateArgs>(args: SelectSubset<T, MfaEnrolmentGrantUpdateArgs<ExtArgs>>): Prisma__MfaEnrolmentGrantClient<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more MfaEnrolmentGrants.
+     * @param {MfaEnrolmentGrantDeleteManyArgs} args - Arguments to filter MfaEnrolmentGrants to delete.
+     * @example
+     * // Delete a few MfaEnrolmentGrants
+     * const { count } = await prisma.mfaEnrolmentGrant.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends MfaEnrolmentGrantDeleteManyArgs>(args?: SelectSubset<T, MfaEnrolmentGrantDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more MfaEnrolmentGrants.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaEnrolmentGrantUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many MfaEnrolmentGrants
+     * const mfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends MfaEnrolmentGrantUpdateManyArgs>(args: SelectSubset<T, MfaEnrolmentGrantUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more MfaEnrolmentGrants and returns the data updated in the database.
+     * @param {MfaEnrolmentGrantUpdateManyAndReturnArgs} args - Arguments to update many MfaEnrolmentGrants.
+     * @example
+     * // Update many MfaEnrolmentGrants
+     * const mfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more MfaEnrolmentGrants and only return the `userId`
+     * const mfaEnrolmentGrantWithUserIdOnly = await prisma.mfaEnrolmentGrant.updateManyAndReturn({
+     *   select: { userId: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends MfaEnrolmentGrantUpdateManyAndReturnArgs>(args: SelectSubset<T, MfaEnrolmentGrantUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one MfaEnrolmentGrant.
+     * @param {MfaEnrolmentGrantUpsertArgs} args - Arguments to update or create a MfaEnrolmentGrant.
+     * @example
+     * // Update or create a MfaEnrolmentGrant
+     * const mfaEnrolmentGrant = await prisma.mfaEnrolmentGrant.upsert({
+     *   create: {
+     *     // ... data to create a MfaEnrolmentGrant
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the MfaEnrolmentGrant we want to update
+     *   }
+     * })
+     */
+    upsert<T extends MfaEnrolmentGrantUpsertArgs>(args: SelectSubset<T, MfaEnrolmentGrantUpsertArgs<ExtArgs>>): Prisma__MfaEnrolmentGrantClient<$Result.GetResult<Prisma.$MfaEnrolmentGrantPayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of MfaEnrolmentGrants.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaEnrolmentGrantCountArgs} args - Arguments to filter MfaEnrolmentGrants to count.
+     * @example
+     * // Count the number of MfaEnrolmentGrants
+     * const count = await prisma.mfaEnrolmentGrant.count({
+     *   where: {
+     *     // ... the filter for the MfaEnrolmentGrants we want to count
+     *   }
+     * })
+    **/
+    count<T extends MfaEnrolmentGrantCountArgs>(
+      args?: Subset<T, MfaEnrolmentGrantCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], MfaEnrolmentGrantCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a MfaEnrolmentGrant.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaEnrolmentGrantAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends MfaEnrolmentGrantAggregateArgs>(args: Subset<T, MfaEnrolmentGrantAggregateArgs>): Prisma.PrismaPromise<GetMfaEnrolmentGrantAggregateType<T>>
+
+    /**
+     * Group by MfaEnrolmentGrant.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {MfaEnrolmentGrantGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends MfaEnrolmentGrantGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: MfaEnrolmentGrantGroupByArgs['orderBy'] }
+        : { orderBy?: MfaEnrolmentGrantGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, MfaEnrolmentGrantGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetMfaEnrolmentGrantGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the MfaEnrolmentGrant model
+   */
+  readonly fields: MfaEnrolmentGrantFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for MfaEnrolmentGrant.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__MfaEnrolmentGrantClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    user<T extends UserDefaultArgs<ExtArgs> = {}>(args?: Subset<T, UserDefaultArgs<ExtArgs>>): Prisma__UserClient<$Result.GetResult<Prisma.$UserPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | Null, Null, ExtArgs, GlobalOmitOptions>
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the MfaEnrolmentGrant model
+   */
+  interface MfaEnrolmentGrantFieldRefs {
+    readonly userId: FieldRef<"MfaEnrolmentGrant", 'String'>
+    readonly codeHash: FieldRef<"MfaEnrolmentGrant", 'String'>
+    readonly kind: FieldRef<"MfaEnrolmentGrant", 'String'>
+    readonly expiresAt: FieldRef<"MfaEnrolmentGrant", 'DateTime'>
+    readonly createdById: FieldRef<"MfaEnrolmentGrant", 'String'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * MfaEnrolmentGrant findUnique
+   */
+  export type MfaEnrolmentGrantFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantInclude<ExtArgs> | null
+    /**
+     * Filter, which MfaEnrolmentGrant to fetch.
+     */
+    where: MfaEnrolmentGrantWhereUniqueInput
+  }
+
+  /**
+   * MfaEnrolmentGrant findUniqueOrThrow
+   */
+  export type MfaEnrolmentGrantFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantInclude<ExtArgs> | null
+    /**
+     * Filter, which MfaEnrolmentGrant to fetch.
+     */
+    where: MfaEnrolmentGrantWhereUniqueInput
+  }
+
+  /**
+   * MfaEnrolmentGrant findFirst
+   */
+  export type MfaEnrolmentGrantFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantInclude<ExtArgs> | null
+    /**
+     * Filter, which MfaEnrolmentGrant to fetch.
+     */
+    where?: MfaEnrolmentGrantWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MfaEnrolmentGrants to fetch.
+     */
+    orderBy?: MfaEnrolmentGrantOrderByWithRelationInput | MfaEnrolmentGrantOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for MfaEnrolmentGrants.
+     */
+    cursor?: MfaEnrolmentGrantWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MfaEnrolmentGrants from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MfaEnrolmentGrants.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MfaEnrolmentGrants.
+     */
+    distinct?: MfaEnrolmentGrantScalarFieldEnum | MfaEnrolmentGrantScalarFieldEnum[]
+  }
+
+  /**
+   * MfaEnrolmentGrant findFirstOrThrow
+   */
+  export type MfaEnrolmentGrantFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantInclude<ExtArgs> | null
+    /**
+     * Filter, which MfaEnrolmentGrant to fetch.
+     */
+    where?: MfaEnrolmentGrantWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MfaEnrolmentGrants to fetch.
+     */
+    orderBy?: MfaEnrolmentGrantOrderByWithRelationInput | MfaEnrolmentGrantOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for MfaEnrolmentGrants.
+     */
+    cursor?: MfaEnrolmentGrantWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MfaEnrolmentGrants from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MfaEnrolmentGrants.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MfaEnrolmentGrants.
+     */
+    distinct?: MfaEnrolmentGrantScalarFieldEnum | MfaEnrolmentGrantScalarFieldEnum[]
+  }
+
+  /**
+   * MfaEnrolmentGrant findMany
+   */
+  export type MfaEnrolmentGrantFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantInclude<ExtArgs> | null
+    /**
+     * Filter, which MfaEnrolmentGrants to fetch.
+     */
+    where?: MfaEnrolmentGrantWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of MfaEnrolmentGrants to fetch.
+     */
+    orderBy?: MfaEnrolmentGrantOrderByWithRelationInput | MfaEnrolmentGrantOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing MfaEnrolmentGrants.
+     */
+    cursor?: MfaEnrolmentGrantWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` MfaEnrolmentGrants from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` MfaEnrolmentGrants.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of MfaEnrolmentGrants.
+     */
+    distinct?: MfaEnrolmentGrantScalarFieldEnum | MfaEnrolmentGrantScalarFieldEnum[]
+  }
+
+  /**
+   * MfaEnrolmentGrant create
+   */
+  export type MfaEnrolmentGrantCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantInclude<ExtArgs> | null
+    /**
+     * The data needed to create a MfaEnrolmentGrant.
+     */
+    data: XOR<MfaEnrolmentGrantCreateInput, MfaEnrolmentGrantUncheckedCreateInput>
+  }
+
+  /**
+   * MfaEnrolmentGrant createMany
+   */
+  export type MfaEnrolmentGrantCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many MfaEnrolmentGrants.
+     */
+    data: MfaEnrolmentGrantCreateManyInput | MfaEnrolmentGrantCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * MfaEnrolmentGrant createManyAndReturn
+   */
+  export type MfaEnrolmentGrantCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * The data used to create many MfaEnrolmentGrants.
+     */
+    data: MfaEnrolmentGrantCreateManyInput | MfaEnrolmentGrantCreateManyInput[]
+    skipDuplicates?: boolean
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantIncludeCreateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * MfaEnrolmentGrant update
+   */
+  export type MfaEnrolmentGrantUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantInclude<ExtArgs> | null
+    /**
+     * The data needed to update a MfaEnrolmentGrant.
+     */
+    data: XOR<MfaEnrolmentGrantUpdateInput, MfaEnrolmentGrantUncheckedUpdateInput>
+    /**
+     * Choose, which MfaEnrolmentGrant to update.
+     */
+    where: MfaEnrolmentGrantWhereUniqueInput
+  }
+
+  /**
+   * MfaEnrolmentGrant updateMany
+   */
+  export type MfaEnrolmentGrantUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update MfaEnrolmentGrants.
+     */
+    data: XOR<MfaEnrolmentGrantUpdateManyMutationInput, MfaEnrolmentGrantUncheckedUpdateManyInput>
+    /**
+     * Filter which MfaEnrolmentGrants to update
+     */
+    where?: MfaEnrolmentGrantWhereInput
+    /**
+     * Limit how many MfaEnrolmentGrants to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * MfaEnrolmentGrant updateManyAndReturn
+   */
+  export type MfaEnrolmentGrantUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * The data used to update MfaEnrolmentGrants.
+     */
+    data: XOR<MfaEnrolmentGrantUpdateManyMutationInput, MfaEnrolmentGrantUncheckedUpdateManyInput>
+    /**
+     * Filter which MfaEnrolmentGrants to update
+     */
+    where?: MfaEnrolmentGrantWhereInput
+    /**
+     * Limit how many MfaEnrolmentGrants to update.
+     */
+    limit?: number
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantIncludeUpdateManyAndReturn<ExtArgs> | null
+  }
+
+  /**
+   * MfaEnrolmentGrant upsert
+   */
+  export type MfaEnrolmentGrantUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantInclude<ExtArgs> | null
+    /**
+     * The filter to search for the MfaEnrolmentGrant to update in case it exists.
+     */
+    where: MfaEnrolmentGrantWhereUniqueInput
+    /**
+     * In case the MfaEnrolmentGrant found by the `where` argument doesn't exist, create a new MfaEnrolmentGrant with this data.
+     */
+    create: XOR<MfaEnrolmentGrantCreateInput, MfaEnrolmentGrantUncheckedCreateInput>
+    /**
+     * In case the MfaEnrolmentGrant was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<MfaEnrolmentGrantUpdateInput, MfaEnrolmentGrantUncheckedUpdateInput>
+  }
+
+  /**
+   * MfaEnrolmentGrant delete
+   */
+  export type MfaEnrolmentGrantDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantInclude<ExtArgs> | null
+    /**
+     * Filter which MfaEnrolmentGrant to delete.
+     */
+    where: MfaEnrolmentGrantWhereUniqueInput
+  }
+
+  /**
+   * MfaEnrolmentGrant deleteMany
+   */
+  export type MfaEnrolmentGrantDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which MfaEnrolmentGrants to delete
+     */
+    where?: MfaEnrolmentGrantWhereInput
+    /**
+     * Limit how many MfaEnrolmentGrants to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * MfaEnrolmentGrant without action
+   */
+  export type MfaEnrolmentGrantDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the MfaEnrolmentGrant
+     */
+    select?: MfaEnrolmentGrantSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the MfaEnrolmentGrant
+     */
+    omit?: MfaEnrolmentGrantOmit<ExtArgs> | null
+    /**
+     * Choose, which related nodes to fetch as well
+     */
+    include?: MfaEnrolmentGrantInclude<ExtArgs> | null
+  }
+
+
+  /**
+   * Model PlatformSecurityState
+   */
+
+  export type AggregatePlatformSecurityState = {
+    _count: PlatformSecurityStateCountAggregateOutputType | null
+    _avg: PlatformSecurityStateAvgAggregateOutputType | null
+    _sum: PlatformSecurityStateSumAggregateOutputType | null
+    _min: PlatformSecurityStateMinAggregateOutputType | null
+    _max: PlatformSecurityStateMaxAggregateOutputType | null
+  }
+
+  export type PlatformSecurityStateAvgAggregateOutputType = {
+    id: number | null
+    grantGeneration: number | null
+  }
+
+  export type PlatformSecurityStateSumAggregateOutputType = {
+    id: number | null
+    grantGeneration: number | null
+  }
+
+  export type PlatformSecurityStateMinAggregateOutputType = {
+    id: number | null
+    bootstrapTargetUserId: string | null
+    grantHash: string | null
+    grantExpiresAt: Date | null
+    grantGeneration: number | null
+    bootstrapCompletedAt: Date | null
+  }
+
+  export type PlatformSecurityStateMaxAggregateOutputType = {
+    id: number | null
+    bootstrapTargetUserId: string | null
+    grantHash: string | null
+    grantExpiresAt: Date | null
+    grantGeneration: number | null
+    bootstrapCompletedAt: Date | null
+  }
+
+  export type PlatformSecurityStateCountAggregateOutputType = {
+    id: number
+    bootstrapTargetUserId: number
+    grantHash: number
+    grantExpiresAt: number
+    grantGeneration: number
+    bootstrapCompletedAt: number
+    _all: number
+  }
+
+
+  export type PlatformSecurityStateAvgAggregateInputType = {
+    id?: true
+    grantGeneration?: true
+  }
+
+  export type PlatformSecurityStateSumAggregateInputType = {
+    id?: true
+    grantGeneration?: true
+  }
+
+  export type PlatformSecurityStateMinAggregateInputType = {
+    id?: true
+    bootstrapTargetUserId?: true
+    grantHash?: true
+    grantExpiresAt?: true
+    grantGeneration?: true
+    bootstrapCompletedAt?: true
+  }
+
+  export type PlatformSecurityStateMaxAggregateInputType = {
+    id?: true
+    bootstrapTargetUserId?: true
+    grantHash?: true
+    grantExpiresAt?: true
+    grantGeneration?: true
+    bootstrapCompletedAt?: true
+  }
+
+  export type PlatformSecurityStateCountAggregateInputType = {
+    id?: true
+    bootstrapTargetUserId?: true
+    grantHash?: true
+    grantExpiresAt?: true
+    grantGeneration?: true
+    bootstrapCompletedAt?: true
+    _all?: true
+  }
+
+  export type PlatformSecurityStateAggregateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PlatformSecurityState to aggregate.
+     */
+    where?: PlatformSecurityStateWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PlatformSecurityStates to fetch.
+     */
+    orderBy?: PlatformSecurityStateOrderByWithRelationInput | PlatformSecurityStateOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the start position
+     */
+    cursor?: PlatformSecurityStateWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PlatformSecurityStates from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PlatformSecurityStates.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Count returned PlatformSecurityStates
+    **/
+    _count?: true | PlatformSecurityStateCountAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to average
+    **/
+    _avg?: PlatformSecurityStateAvgAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to sum
+    **/
+    _sum?: PlatformSecurityStateSumAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the minimum value
+    **/
+    _min?: PlatformSecurityStateMinAggregateInputType
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/aggregations Aggregation Docs}
+     * 
+     * Select which fields to find the maximum value
+    **/
+    _max?: PlatformSecurityStateMaxAggregateInputType
+  }
+
+  export type GetPlatformSecurityStateAggregateType<T extends PlatformSecurityStateAggregateArgs> = {
+        [P in keyof T & keyof AggregatePlatformSecurityState]: P extends '_count' | 'count'
+      ? T[P] extends true
+        ? number
+        : GetScalarType<T[P], AggregatePlatformSecurityState[P]>
+      : GetScalarType<T[P], AggregatePlatformSecurityState[P]>
+  }
+
+
+
+
+  export type PlatformSecurityStateGroupByArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    where?: PlatformSecurityStateWhereInput
+    orderBy?: PlatformSecurityStateOrderByWithAggregationInput | PlatformSecurityStateOrderByWithAggregationInput[]
+    by: PlatformSecurityStateScalarFieldEnum[] | PlatformSecurityStateScalarFieldEnum
+    having?: PlatformSecurityStateScalarWhereWithAggregatesInput
+    take?: number
+    skip?: number
+    _count?: PlatformSecurityStateCountAggregateInputType | true
+    _avg?: PlatformSecurityStateAvgAggregateInputType
+    _sum?: PlatformSecurityStateSumAggregateInputType
+    _min?: PlatformSecurityStateMinAggregateInputType
+    _max?: PlatformSecurityStateMaxAggregateInputType
+  }
+
+  export type PlatformSecurityStateGroupByOutputType = {
+    id: number
+    bootstrapTargetUserId: string | null
+    grantHash: string | null
+    grantExpiresAt: Date | null
+    grantGeneration: number
+    bootstrapCompletedAt: Date | null
+    _count: PlatformSecurityStateCountAggregateOutputType | null
+    _avg: PlatformSecurityStateAvgAggregateOutputType | null
+    _sum: PlatformSecurityStateSumAggregateOutputType | null
+    _min: PlatformSecurityStateMinAggregateOutputType | null
+    _max: PlatformSecurityStateMaxAggregateOutputType | null
+  }
+
+  type GetPlatformSecurityStateGroupByPayload<T extends PlatformSecurityStateGroupByArgs> = Prisma.PrismaPromise<
+    Array<
+      PickEnumerable<PlatformSecurityStateGroupByOutputType, T['by']> &
+        {
+          [P in ((keyof T) & (keyof PlatformSecurityStateGroupByOutputType))]: P extends '_count'
+            ? T[P] extends boolean
+              ? number
+              : GetScalarType<T[P], PlatformSecurityStateGroupByOutputType[P]>
+            : GetScalarType<T[P], PlatformSecurityStateGroupByOutputType[P]>
+        }
+      >
+    >
+
+
+  export type PlatformSecurityStateSelect<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    bootstrapTargetUserId?: boolean
+    grantHash?: boolean
+    grantExpiresAt?: boolean
+    grantGeneration?: boolean
+    bootstrapCompletedAt?: boolean
+  }, ExtArgs["result"]["platformSecurityState"]>
+
+  export type PlatformSecurityStateSelectCreateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    bootstrapTargetUserId?: boolean
+    grantHash?: boolean
+    grantExpiresAt?: boolean
+    grantGeneration?: boolean
+    bootstrapCompletedAt?: boolean
+  }, ExtArgs["result"]["platformSecurityState"]>
+
+  export type PlatformSecurityStateSelectUpdateManyAndReturn<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetSelect<{
+    id?: boolean
+    bootstrapTargetUserId?: boolean
+    grantHash?: boolean
+    grantExpiresAt?: boolean
+    grantGeneration?: boolean
+    bootstrapCompletedAt?: boolean
+  }, ExtArgs["result"]["platformSecurityState"]>
+
+  export type PlatformSecurityStateSelectScalar = {
+    id?: boolean
+    bootstrapTargetUserId?: boolean
+    grantHash?: boolean
+    grantExpiresAt?: boolean
+    grantGeneration?: boolean
+    bootstrapCompletedAt?: boolean
+  }
+
+  export type PlatformSecurityStateOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "bootstrapTargetUserId" | "grantHash" | "grantExpiresAt" | "grantGeneration" | "bootstrapCompletedAt", ExtArgs["result"]["platformSecurityState"]>
+
+  export type $PlatformSecurityStatePayload<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    name: "PlatformSecurityState"
+    objects: {}
+    scalars: $Extensions.GetPayloadResult<{
+      id: number
+      bootstrapTargetUserId: string | null
+      grantHash: string | null
+      grantExpiresAt: Date | null
+      grantGeneration: number
+      bootstrapCompletedAt: Date | null
+    }, ExtArgs["result"]["platformSecurityState"]>
+    composites: {}
+  }
+
+  type PlatformSecurityStateGetPayload<S extends boolean | null | undefined | PlatformSecurityStateDefaultArgs> = $Result.GetResult<Prisma.$PlatformSecurityStatePayload, S>
+
+  type PlatformSecurityStateCountArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> =
+    Omit<PlatformSecurityStateFindManyArgs, 'select' | 'include' | 'distinct' | 'omit'> & {
+      select?: PlatformSecurityStateCountAggregateInputType | true
+    }
+
+  export interface PlatformSecurityStateDelegate<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> {
+    [K: symbol]: { types: Prisma.TypeMap<ExtArgs>['model']['PlatformSecurityState'], meta: { name: 'PlatformSecurityState' } }
+    /**
+     * Find zero or one PlatformSecurityState that matches the filter.
+     * @param {PlatformSecurityStateFindUniqueArgs} args - Arguments to find a PlatformSecurityState
+     * @example
+     * // Get one PlatformSecurityState
+     * const platformSecurityState = await prisma.platformSecurityState.findUnique({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUnique<T extends PlatformSecurityStateFindUniqueArgs>(args: SelectSubset<T, PlatformSecurityStateFindUniqueArgs<ExtArgs>>): Prisma__PlatformSecurityStateClient<$Result.GetResult<Prisma.$PlatformSecurityStatePayload<ExtArgs>, T, "findUnique", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find one PlatformSecurityState that matches the filter or throw an error with `error.code='P2025'`
+     * if no matches were found.
+     * @param {PlatformSecurityStateFindUniqueOrThrowArgs} args - Arguments to find a PlatformSecurityState
+     * @example
+     * // Get one PlatformSecurityState
+     * const platformSecurityState = await prisma.platformSecurityState.findUniqueOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findUniqueOrThrow<T extends PlatformSecurityStateFindUniqueOrThrowArgs>(args: SelectSubset<T, PlatformSecurityStateFindUniqueOrThrowArgs<ExtArgs>>): Prisma__PlatformSecurityStateClient<$Result.GetResult<Prisma.$PlatformSecurityStatePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PlatformSecurityState that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformSecurityStateFindFirstArgs} args - Arguments to find a PlatformSecurityState
+     * @example
+     * // Get one PlatformSecurityState
+     * const platformSecurityState = await prisma.platformSecurityState.findFirst({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirst<T extends PlatformSecurityStateFindFirstArgs>(args?: SelectSubset<T, PlatformSecurityStateFindFirstArgs<ExtArgs>>): Prisma__PlatformSecurityStateClient<$Result.GetResult<Prisma.$PlatformSecurityStatePayload<ExtArgs>, T, "findFirst", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find the first PlatformSecurityState that matches the filter or
+     * throw `PrismaKnownClientError` with `P2025` code if no matches were found.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformSecurityStateFindFirstOrThrowArgs} args - Arguments to find a PlatformSecurityState
+     * @example
+     * // Get one PlatformSecurityState
+     * const platformSecurityState = await prisma.platformSecurityState.findFirstOrThrow({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     */
+    findFirstOrThrow<T extends PlatformSecurityStateFindFirstOrThrowArgs>(args?: SelectSubset<T, PlatformSecurityStateFindFirstOrThrowArgs<ExtArgs>>): Prisma__PlatformSecurityStateClient<$Result.GetResult<Prisma.$PlatformSecurityStatePayload<ExtArgs>, T, "findFirstOrThrow", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Find zero or more PlatformSecurityStates that matches the filter.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformSecurityStateFindManyArgs} args - Arguments to filter and select certain fields only.
+     * @example
+     * // Get all PlatformSecurityStates
+     * const platformSecurityStates = await prisma.platformSecurityState.findMany()
+     * 
+     * // Get first 10 PlatformSecurityStates
+     * const platformSecurityStates = await prisma.platformSecurityState.findMany({ take: 10 })
+     * 
+     * // Only select the `id`
+     * const platformSecurityStateWithIdOnly = await prisma.platformSecurityState.findMany({ select: { id: true } })
+     * 
+     */
+    findMany<T extends PlatformSecurityStateFindManyArgs>(args?: SelectSubset<T, PlatformSecurityStateFindManyArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PlatformSecurityStatePayload<ExtArgs>, T, "findMany", GlobalOmitOptions>>
+
+    /**
+     * Create a PlatformSecurityState.
+     * @param {PlatformSecurityStateCreateArgs} args - Arguments to create a PlatformSecurityState.
+     * @example
+     * // Create one PlatformSecurityState
+     * const PlatformSecurityState = await prisma.platformSecurityState.create({
+     *   data: {
+     *     // ... data to create a PlatformSecurityState
+     *   }
+     * })
+     * 
+     */
+    create<T extends PlatformSecurityStateCreateArgs>(args: SelectSubset<T, PlatformSecurityStateCreateArgs<ExtArgs>>): Prisma__PlatformSecurityStateClient<$Result.GetResult<Prisma.$PlatformSecurityStatePayload<ExtArgs>, T, "create", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Create many PlatformSecurityStates.
+     * @param {PlatformSecurityStateCreateManyArgs} args - Arguments to create many PlatformSecurityStates.
+     * @example
+     * // Create many PlatformSecurityStates
+     * const platformSecurityState = await prisma.platformSecurityState.createMany({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     *     
+     */
+    createMany<T extends PlatformSecurityStateCreateManyArgs>(args?: SelectSubset<T, PlatformSecurityStateCreateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Create many PlatformSecurityStates and returns the data saved in the database.
+     * @param {PlatformSecurityStateCreateManyAndReturnArgs} args - Arguments to create many PlatformSecurityStates.
+     * @example
+     * // Create many PlatformSecurityStates
+     * const platformSecurityState = await prisma.platformSecurityState.createManyAndReturn({
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Create many PlatformSecurityStates and only return the `id`
+     * const platformSecurityStateWithIdOnly = await prisma.platformSecurityState.createManyAndReturn({
+     *   select: { id: true },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    createManyAndReturn<T extends PlatformSecurityStateCreateManyAndReturnArgs>(args?: SelectSubset<T, PlatformSecurityStateCreateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PlatformSecurityStatePayload<ExtArgs>, T, "createManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Delete a PlatformSecurityState.
+     * @param {PlatformSecurityStateDeleteArgs} args - Arguments to delete one PlatformSecurityState.
+     * @example
+     * // Delete one PlatformSecurityState
+     * const PlatformSecurityState = await prisma.platformSecurityState.delete({
+     *   where: {
+     *     // ... filter to delete one PlatformSecurityState
+     *   }
+     * })
+     * 
+     */
+    delete<T extends PlatformSecurityStateDeleteArgs>(args: SelectSubset<T, PlatformSecurityStateDeleteArgs<ExtArgs>>): Prisma__PlatformSecurityStateClient<$Result.GetResult<Prisma.$PlatformSecurityStatePayload<ExtArgs>, T, "delete", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Update one PlatformSecurityState.
+     * @param {PlatformSecurityStateUpdateArgs} args - Arguments to update one PlatformSecurityState.
+     * @example
+     * // Update one PlatformSecurityState
+     * const platformSecurityState = await prisma.platformSecurityState.update({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    update<T extends PlatformSecurityStateUpdateArgs>(args: SelectSubset<T, PlatformSecurityStateUpdateArgs<ExtArgs>>): Prisma__PlatformSecurityStateClient<$Result.GetResult<Prisma.$PlatformSecurityStatePayload<ExtArgs>, T, "update", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+    /**
+     * Delete zero or more PlatformSecurityStates.
+     * @param {PlatformSecurityStateDeleteManyArgs} args - Arguments to filter PlatformSecurityStates to delete.
+     * @example
+     * // Delete a few PlatformSecurityStates
+     * const { count } = await prisma.platformSecurityState.deleteMany({
+     *   where: {
+     *     // ... provide filter here
+     *   }
+     * })
+     * 
+     */
+    deleteMany<T extends PlatformSecurityStateDeleteManyArgs>(args?: SelectSubset<T, PlatformSecurityStateDeleteManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PlatformSecurityStates.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformSecurityStateUpdateManyArgs} args - Arguments to update one or more rows.
+     * @example
+     * // Update many PlatformSecurityStates
+     * const platformSecurityState = await prisma.platformSecurityState.updateMany({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: {
+     *     // ... provide data here
+     *   }
+     * })
+     * 
+     */
+    updateMany<T extends PlatformSecurityStateUpdateManyArgs>(args: SelectSubset<T, PlatformSecurityStateUpdateManyArgs<ExtArgs>>): Prisma.PrismaPromise<BatchPayload>
+
+    /**
+     * Update zero or more PlatformSecurityStates and returns the data updated in the database.
+     * @param {PlatformSecurityStateUpdateManyAndReturnArgs} args - Arguments to update many PlatformSecurityStates.
+     * @example
+     * // Update many PlatformSecurityStates
+     * const platformSecurityState = await prisma.platformSecurityState.updateManyAndReturn({
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * 
+     * // Update zero or more PlatformSecurityStates and only return the `id`
+     * const platformSecurityStateWithIdOnly = await prisma.platformSecurityState.updateManyAndReturn({
+     *   select: { id: true },
+     *   where: {
+     *     // ... provide filter here
+     *   },
+     *   data: [
+     *     // ... provide data here
+     *   ]
+     * })
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * 
+     */
+    updateManyAndReturn<T extends PlatformSecurityStateUpdateManyAndReturnArgs>(args: SelectSubset<T, PlatformSecurityStateUpdateManyAndReturnArgs<ExtArgs>>): Prisma.PrismaPromise<$Result.GetResult<Prisma.$PlatformSecurityStatePayload<ExtArgs>, T, "updateManyAndReturn", GlobalOmitOptions>>
+
+    /**
+     * Create or update one PlatformSecurityState.
+     * @param {PlatformSecurityStateUpsertArgs} args - Arguments to update or create a PlatformSecurityState.
+     * @example
+     * // Update or create a PlatformSecurityState
+     * const platformSecurityState = await prisma.platformSecurityState.upsert({
+     *   create: {
+     *     // ... data to create a PlatformSecurityState
+     *   },
+     *   update: {
+     *     // ... in case it already exists, update
+     *   },
+     *   where: {
+     *     // ... the filter for the PlatformSecurityState we want to update
+     *   }
+     * })
+     */
+    upsert<T extends PlatformSecurityStateUpsertArgs>(args: SelectSubset<T, PlatformSecurityStateUpsertArgs<ExtArgs>>): Prisma__PlatformSecurityStateClient<$Result.GetResult<Prisma.$PlatformSecurityStatePayload<ExtArgs>, T, "upsert", GlobalOmitOptions>, never, ExtArgs, GlobalOmitOptions>
+
+
+    /**
+     * Count the number of PlatformSecurityStates.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformSecurityStateCountArgs} args - Arguments to filter PlatformSecurityStates to count.
+     * @example
+     * // Count the number of PlatformSecurityStates
+     * const count = await prisma.platformSecurityState.count({
+     *   where: {
+     *     // ... the filter for the PlatformSecurityStates we want to count
+     *   }
+     * })
+    **/
+    count<T extends PlatformSecurityStateCountArgs>(
+      args?: Subset<T, PlatformSecurityStateCountArgs>,
+    ): Prisma.PrismaPromise<
+      T extends $Utils.Record<'select', any>
+        ? T['select'] extends true
+          ? number
+          : GetScalarType<T['select'], PlatformSecurityStateCountAggregateOutputType>
+        : number
+    >
+
+    /**
+     * Allows you to perform aggregations operations on a PlatformSecurityState.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformSecurityStateAggregateArgs} args - Select which aggregations you would like to apply and on what fields.
+     * @example
+     * // Ordered by age ascending
+     * // Where email contains prisma.io
+     * // Limited to the 10 users
+     * const aggregations = await prisma.user.aggregate({
+     *   _avg: {
+     *     age: true,
+     *   },
+     *   where: {
+     *     email: {
+     *       contains: "prisma.io",
+     *     },
+     *   },
+     *   orderBy: {
+     *     age: "asc",
+     *   },
+     *   take: 10,
+     * })
+    **/
+    aggregate<T extends PlatformSecurityStateAggregateArgs>(args: Subset<T, PlatformSecurityStateAggregateArgs>): Prisma.PrismaPromise<GetPlatformSecurityStateAggregateType<T>>
+
+    /**
+     * Group by PlatformSecurityState.
+     * Note, that providing `undefined` is treated as the value not being there.
+     * Read more here: https://pris.ly/d/null-undefined
+     * @param {PlatformSecurityStateGroupByArgs} args - Group by arguments.
+     * @example
+     * // Group by city, order by createdAt, get count
+     * const result = await prisma.user.groupBy({
+     *   by: ['city', 'createdAt'],
+     *   orderBy: {
+     *     createdAt: true
+     *   },
+     *   _count: {
+     *     _all: true
+     *   },
+     * })
+     * 
+    **/
+    groupBy<
+      T extends PlatformSecurityStateGroupByArgs,
+      HasSelectOrTake extends Or<
+        Extends<'skip', Keys<T>>,
+        Extends<'take', Keys<T>>
+      >,
+      OrderByArg extends True extends HasSelectOrTake
+        ? { orderBy: PlatformSecurityStateGroupByArgs['orderBy'] }
+        : { orderBy?: PlatformSecurityStateGroupByArgs['orderBy'] },
+      OrderFields extends ExcludeUnderscoreKeys<Keys<MaybeTupleToUnion<T['orderBy']>>>,
+      ByFields extends MaybeTupleToUnion<T['by']>,
+      ByValid extends Has<ByFields, OrderFields>,
+      HavingFields extends GetHavingFields<T['having']>,
+      HavingValid extends Has<ByFields, HavingFields>,
+      ByEmpty extends T['by'] extends never[] ? True : False,
+      InputErrors extends ByEmpty extends True
+      ? `Error: "by" must not be empty.`
+      : HavingValid extends False
+      ? {
+          [P in HavingFields]: P extends ByFields
+            ? never
+            : P extends string
+            ? `Error: Field "${P}" used in "having" needs to be provided in "by".`
+            : [
+                Error,
+                'Field ',
+                P,
+                ` in "having" needs to be provided in "by"`,
+              ]
+        }[HavingFields]
+      : 'take' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "take", you also need to provide "orderBy"'
+      : 'skip' extends Keys<T>
+      ? 'orderBy' extends Keys<T>
+        ? ByValid extends True
+          ? {}
+          : {
+              [P in OrderFields]: P extends ByFields
+                ? never
+                : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+            }[OrderFields]
+        : 'Error: If you provide "skip", you also need to provide "orderBy"'
+      : ByValid extends True
+      ? {}
+      : {
+          [P in OrderFields]: P extends ByFields
+            ? never
+            : `Error: Field "${P}" in "orderBy" needs to be provided in "by"`
+        }[OrderFields]
+    >(args: SubsetIntersection<T, PlatformSecurityStateGroupByArgs, OrderByArg> & InputErrors): {} extends InputErrors ? GetPlatformSecurityStateGroupByPayload<T> : Prisma.PrismaPromise<InputErrors>
+  /**
+   * Fields of the PlatformSecurityState model
+   */
+  readonly fields: PlatformSecurityStateFieldRefs;
+  }
+
+  /**
+   * The delegate class that acts as a "Promise-like" for PlatformSecurityState.
+   * Why is this prefixed with `Prisma__`?
+   * Because we want to prevent naming conflicts as mentioned in
+   * https://github.com/prisma/prisma-client-js/issues/707
+   */
+  export interface Prisma__PlatformSecurityStateClient<T, Null = never, ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs, GlobalOmitOptions = {}> extends Prisma.PrismaPromise<T> {
+    readonly [Symbol.toStringTag]: "PrismaPromise"
+    /**
+     * Attaches callbacks for the resolution and/or rejection of the Promise.
+     * @param onfulfilled The callback to execute when the Promise is resolved.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of which ever callback is executed.
+     */
+    then<TResult1 = T, TResult2 = never>(onfulfilled?: ((value: T) => TResult1 | PromiseLike<TResult1>) | undefined | null, onrejected?: ((reason: any) => TResult2 | PromiseLike<TResult2>) | undefined | null): $Utils.JsPromise<TResult1 | TResult2>
+    /**
+     * Attaches a callback for only the rejection of the Promise.
+     * @param onrejected The callback to execute when the Promise is rejected.
+     * @returns A Promise for the completion of the callback.
+     */
+    catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | undefined | null): $Utils.JsPromise<T | TResult>
+    /**
+     * Attaches a callback that is invoked when the Promise is settled (fulfilled or rejected). The
+     * resolved value cannot be modified from the callback.
+     * @param onfinally The callback to execute when the Promise is settled (fulfilled or rejected).
+     * @returns A Promise for the completion of the callback.
+     */
+    finally(onfinally?: (() => void) | undefined | null): $Utils.JsPromise<T>
+  }
+
+
+
+
+  /**
+   * Fields of the PlatformSecurityState model
+   */
+  interface PlatformSecurityStateFieldRefs {
+    readonly id: FieldRef<"PlatformSecurityState", 'Int'>
+    readonly bootstrapTargetUserId: FieldRef<"PlatformSecurityState", 'String'>
+    readonly grantHash: FieldRef<"PlatformSecurityState", 'String'>
+    readonly grantExpiresAt: FieldRef<"PlatformSecurityState", 'DateTime'>
+    readonly grantGeneration: FieldRef<"PlatformSecurityState", 'Int'>
+    readonly bootstrapCompletedAt: FieldRef<"PlatformSecurityState", 'DateTime'>
+  }
+    
+
+  // Custom InputTypes
+  /**
+   * PlatformSecurityState findUnique
+   */
+  export type PlatformSecurityStateFindUniqueArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+    /**
+     * Filter, which PlatformSecurityState to fetch.
+     */
+    where: PlatformSecurityStateWhereUniqueInput
+  }
+
+  /**
+   * PlatformSecurityState findUniqueOrThrow
+   */
+  export type PlatformSecurityStateFindUniqueOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+    /**
+     * Filter, which PlatformSecurityState to fetch.
+     */
+    where: PlatformSecurityStateWhereUniqueInput
+  }
+
+  /**
+   * PlatformSecurityState findFirst
+   */
+  export type PlatformSecurityStateFindFirstArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+    /**
+     * Filter, which PlatformSecurityState to fetch.
+     */
+    where?: PlatformSecurityStateWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PlatformSecurityStates to fetch.
+     */
+    orderBy?: PlatformSecurityStateOrderByWithRelationInput | PlatformSecurityStateOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PlatformSecurityStates.
+     */
+    cursor?: PlatformSecurityStateWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PlatformSecurityStates from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PlatformSecurityStates.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PlatformSecurityStates.
+     */
+    distinct?: PlatformSecurityStateScalarFieldEnum | PlatformSecurityStateScalarFieldEnum[]
+  }
+
+  /**
+   * PlatformSecurityState findFirstOrThrow
+   */
+  export type PlatformSecurityStateFindFirstOrThrowArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+    /**
+     * Filter, which PlatformSecurityState to fetch.
+     */
+    where?: PlatformSecurityStateWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PlatformSecurityStates to fetch.
+     */
+    orderBy?: PlatformSecurityStateOrderByWithRelationInput | PlatformSecurityStateOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for searching for PlatformSecurityStates.
+     */
+    cursor?: PlatformSecurityStateWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PlatformSecurityStates from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PlatformSecurityStates.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PlatformSecurityStates.
+     */
+    distinct?: PlatformSecurityStateScalarFieldEnum | PlatformSecurityStateScalarFieldEnum[]
+  }
+
+  /**
+   * PlatformSecurityState findMany
+   */
+  export type PlatformSecurityStateFindManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+    /**
+     * Filter, which PlatformSecurityStates to fetch.
+     */
+    where?: PlatformSecurityStateWhereInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/sorting Sorting Docs}
+     * 
+     * Determine the order of PlatformSecurityStates to fetch.
+     */
+    orderBy?: PlatformSecurityStateOrderByWithRelationInput | PlatformSecurityStateOrderByWithRelationInput[]
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination#cursor-based-pagination Cursor Docs}
+     * 
+     * Sets the position for listing PlatformSecurityStates.
+     */
+    cursor?: PlatformSecurityStateWhereUniqueInput
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Take `±n` PlatformSecurityStates from the position of the cursor.
+     */
+    take?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/pagination Pagination Docs}
+     * 
+     * Skip the first `n` PlatformSecurityStates.
+     */
+    skip?: number
+    /**
+     * {@link https://www.prisma.io/docs/concepts/components/prisma-client/distinct Distinct Docs}
+     * 
+     * Filter by unique combinations of PlatformSecurityStates.
+     */
+    distinct?: PlatformSecurityStateScalarFieldEnum | PlatformSecurityStateScalarFieldEnum[]
+  }
+
+  /**
+   * PlatformSecurityState create
+   */
+  export type PlatformSecurityStateCreateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+    /**
+     * The data needed to create a PlatformSecurityState.
+     */
+    data?: XOR<PlatformSecurityStateCreateInput, PlatformSecurityStateUncheckedCreateInput>
+  }
+
+  /**
+   * PlatformSecurityState createMany
+   */
+  export type PlatformSecurityStateCreateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to create many PlatformSecurityStates.
+     */
+    data: PlatformSecurityStateCreateManyInput | PlatformSecurityStateCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PlatformSecurityState createManyAndReturn
+   */
+  export type PlatformSecurityStateCreateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelectCreateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+    /**
+     * The data used to create many PlatformSecurityStates.
+     */
+    data: PlatformSecurityStateCreateManyInput | PlatformSecurityStateCreateManyInput[]
+    skipDuplicates?: boolean
+  }
+
+  /**
+   * PlatformSecurityState update
+   */
+  export type PlatformSecurityStateUpdateArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+    /**
+     * The data needed to update a PlatformSecurityState.
+     */
+    data: XOR<PlatformSecurityStateUpdateInput, PlatformSecurityStateUncheckedUpdateInput>
+    /**
+     * Choose, which PlatformSecurityState to update.
+     */
+    where: PlatformSecurityStateWhereUniqueInput
+  }
+
+  /**
+   * PlatformSecurityState updateMany
+   */
+  export type PlatformSecurityStateUpdateManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * The data used to update PlatformSecurityStates.
+     */
+    data: XOR<PlatformSecurityStateUpdateManyMutationInput, PlatformSecurityStateUncheckedUpdateManyInput>
+    /**
+     * Filter which PlatformSecurityStates to update
+     */
+    where?: PlatformSecurityStateWhereInput
+    /**
+     * Limit how many PlatformSecurityStates to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PlatformSecurityState updateManyAndReturn
+   */
+  export type PlatformSecurityStateUpdateManyAndReturnArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelectUpdateManyAndReturn<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+    /**
+     * The data used to update PlatformSecurityStates.
+     */
+    data: XOR<PlatformSecurityStateUpdateManyMutationInput, PlatformSecurityStateUncheckedUpdateManyInput>
+    /**
+     * Filter which PlatformSecurityStates to update
+     */
+    where?: PlatformSecurityStateWhereInput
+    /**
+     * Limit how many PlatformSecurityStates to update.
+     */
+    limit?: number
+  }
+
+  /**
+   * PlatformSecurityState upsert
+   */
+  export type PlatformSecurityStateUpsertArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+    /**
+     * The filter to search for the PlatformSecurityState to update in case it exists.
+     */
+    where: PlatformSecurityStateWhereUniqueInput
+    /**
+     * In case the PlatformSecurityState found by the `where` argument doesn't exist, create a new PlatformSecurityState with this data.
+     */
+    create: XOR<PlatformSecurityStateCreateInput, PlatformSecurityStateUncheckedCreateInput>
+    /**
+     * In case the PlatformSecurityState was found with the provided `where` argument, update it with this data.
+     */
+    update: XOR<PlatformSecurityStateUpdateInput, PlatformSecurityStateUncheckedUpdateInput>
+  }
+
+  /**
+   * PlatformSecurityState delete
+   */
+  export type PlatformSecurityStateDeleteArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+    /**
+     * Filter which PlatformSecurityState to delete.
+     */
+    where: PlatformSecurityStateWhereUniqueInput
+  }
+
+  /**
+   * PlatformSecurityState deleteMany
+   */
+  export type PlatformSecurityStateDeleteManyArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Filter which PlatformSecurityStates to delete
+     */
+    where?: PlatformSecurityStateWhereInput
+    /**
+     * Limit how many PlatformSecurityStates to delete.
+     */
+    limit?: number
+  }
+
+  /**
+   * PlatformSecurityState without action
+   */
+  export type PlatformSecurityStateDefaultArgs<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
+    /**
+     * Select specific fields to fetch from the PlatformSecurityState
+     */
+    select?: PlatformSecurityStateSelect<ExtArgs> | null
+    /**
+     * Omit specific fields from the PlatformSecurityState
+     */
+    omit?: PlatformSecurityStateOmit<ExtArgs> | null
+  }
+
+
+  /**
    * Enums
    */
 
@@ -48568,6 +53473,9 @@ export namespace Prisma {
     schoolId: 'schoolId',
     membershipId: 'membershipId',
     impersonatorId: 'impersonatorId',
+    mfaVerifiedAt: 'mfaVerifiedAt',
+    mfaVersion: 'mfaVersion',
+    impersonatorMfaVersion: 'impersonatorMfaVersion',
     userAgent: 'userAgent',
     ipAddress: 'ipAddress',
     lastUsedAt: 'lastUsedAt',
@@ -49138,6 +54046,58 @@ export namespace Prisma {
   };
 
   export type LedgerAccountTemplateScalarFieldEnum = (typeof LedgerAccountTemplateScalarFieldEnum)[keyof typeof LedgerAccountTemplateScalarFieldEnum]
+
+
+  export const UserMfaScalarFieldEnum: {
+    userId: 'userId',
+    secret: 'secret',
+    keyVersion: 'keyVersion',
+    confirmedAt: 'confirmedAt',
+    firstConfirmedAt: 'firstConfirmedAt',
+    pendingSecret: 'pendingSecret',
+    pendingExpiresAt: 'pendingExpiresAt',
+    pendingGeneration: 'pendingGeneration',
+    mfaVersion: 'mfaVersion',
+    lastUsedStep: 'lastUsedStep',
+    attemptCount: 'attemptCount',
+    attemptWindowStart: 'attemptWindowStart',
+    lastResetAt: 'lastResetAt'
+  };
+
+  export type UserMfaScalarFieldEnum = (typeof UserMfaScalarFieldEnum)[keyof typeof UserMfaScalarFieldEnum]
+
+
+  export const MfaRecoveryCodeScalarFieldEnum: {
+    id: 'id',
+    userId: 'userId',
+    codeHash: 'codeHash',
+    usedAt: 'usedAt'
+  };
+
+  export type MfaRecoveryCodeScalarFieldEnum = (typeof MfaRecoveryCodeScalarFieldEnum)[keyof typeof MfaRecoveryCodeScalarFieldEnum]
+
+
+  export const MfaEnrolmentGrantScalarFieldEnum: {
+    userId: 'userId',
+    codeHash: 'codeHash',
+    kind: 'kind',
+    expiresAt: 'expiresAt',
+    createdById: 'createdById'
+  };
+
+  export type MfaEnrolmentGrantScalarFieldEnum = (typeof MfaEnrolmentGrantScalarFieldEnum)[keyof typeof MfaEnrolmentGrantScalarFieldEnum]
+
+
+  export const PlatformSecurityStateScalarFieldEnum: {
+    id: 'id',
+    bootstrapTargetUserId: 'bootstrapTargetUserId',
+    grantHash: 'grantHash',
+    grantExpiresAt: 'grantExpiresAt',
+    grantGeneration: 'grantGeneration',
+    bootstrapCompletedAt: 'bootstrapCompletedAt'
+  };
+
+  export type PlatformSecurityStateScalarFieldEnum = (typeof PlatformSecurityStateScalarFieldEnum)[keyof typeof PlatformSecurityStateScalarFieldEnum]
 
 
   export const SortOrder: {
@@ -50178,6 +55138,9 @@ export namespace Prisma {
     otps?: OtpListRelationFilter
     invitesSent?: InviteListRelationFilter
     feedback?: FeedbackListRelationFilter
+    mfa?: XOR<UserMfaNullableScalarRelationFilter, UserMfaWhereInput> | null
+    mfaRecoveryCodes?: MfaRecoveryCodeListRelationFilter
+    mfaGrant?: XOR<MfaEnrolmentGrantNullableScalarRelationFilter, MfaEnrolmentGrantWhereInput> | null
   }
 
   export type UserOrderByWithRelationInput = {
@@ -50206,6 +55169,9 @@ export namespace Prisma {
     otps?: OtpOrderByRelationAggregateInput
     invitesSent?: InviteOrderByRelationAggregateInput
     feedback?: FeedbackOrderByRelationAggregateInput
+    mfa?: UserMfaOrderByWithRelationInput
+    mfaRecoveryCodes?: MfaRecoveryCodeOrderByRelationAggregateInput
+    mfaGrant?: MfaEnrolmentGrantOrderByWithRelationInput
   }
 
   export type UserWhereUniqueInput = Prisma.AtLeast<{
@@ -50237,6 +55203,9 @@ export namespace Prisma {
     otps?: OtpListRelationFilter
     invitesSent?: InviteListRelationFilter
     feedback?: FeedbackListRelationFilter
+    mfa?: XOR<UserMfaNullableScalarRelationFilter, UserMfaWhereInput> | null
+    mfaRecoveryCodes?: MfaRecoveryCodeListRelationFilter
+    mfaGrant?: XOR<MfaEnrolmentGrantNullableScalarRelationFilter, MfaEnrolmentGrantWhereInput> | null
   }, "id" | "email">
 
   export type UserOrderByWithAggregationInput = {
@@ -50423,6 +55392,9 @@ export namespace Prisma {
     schoolId?: StringNullableFilter<"RefreshToken"> | string | null
     membershipId?: StringNullableFilter<"RefreshToken"> | string | null
     impersonatorId?: StringNullableFilter<"RefreshToken"> | string | null
+    mfaVerifiedAt?: DateTimeNullableFilter<"RefreshToken"> | Date | string | null
+    mfaVersion?: IntNullableFilter<"RefreshToken"> | number | null
+    impersonatorMfaVersion?: IntNullableFilter<"RefreshToken"> | number | null
     userAgent?: StringNullableFilter<"RefreshToken"> | string | null
     ipAddress?: StringNullableFilter<"RefreshToken"> | string | null
     lastUsedAt?: DateTimeNullableFilter<"RefreshToken"> | Date | string | null
@@ -50441,6 +55413,9 @@ export namespace Prisma {
     schoolId?: SortOrderInput | SortOrder
     membershipId?: SortOrderInput | SortOrder
     impersonatorId?: SortOrderInput | SortOrder
+    mfaVerifiedAt?: SortOrderInput | SortOrder
+    mfaVersion?: SortOrderInput | SortOrder
+    impersonatorMfaVersion?: SortOrderInput | SortOrder
     userAgent?: SortOrderInput | SortOrder
     ipAddress?: SortOrderInput | SortOrder
     lastUsedAt?: SortOrderInput | SortOrder
@@ -50462,6 +55437,9 @@ export namespace Prisma {
     schoolId?: StringNullableFilter<"RefreshToken"> | string | null
     membershipId?: StringNullableFilter<"RefreshToken"> | string | null
     impersonatorId?: StringNullableFilter<"RefreshToken"> | string | null
+    mfaVerifiedAt?: DateTimeNullableFilter<"RefreshToken"> | Date | string | null
+    mfaVersion?: IntNullableFilter<"RefreshToken"> | number | null
+    impersonatorMfaVersion?: IntNullableFilter<"RefreshToken"> | number | null
     userAgent?: StringNullableFilter<"RefreshToken"> | string | null
     ipAddress?: StringNullableFilter<"RefreshToken"> | string | null
     lastUsedAt?: DateTimeNullableFilter<"RefreshToken"> | Date | string | null
@@ -50480,6 +55458,9 @@ export namespace Prisma {
     schoolId?: SortOrderInput | SortOrder
     membershipId?: SortOrderInput | SortOrder
     impersonatorId?: SortOrderInput | SortOrder
+    mfaVerifiedAt?: SortOrderInput | SortOrder
+    mfaVersion?: SortOrderInput | SortOrder
+    impersonatorMfaVersion?: SortOrderInput | SortOrder
     userAgent?: SortOrderInput | SortOrder
     ipAddress?: SortOrderInput | SortOrder
     lastUsedAt?: SortOrderInput | SortOrder
@@ -50488,8 +55469,10 @@ export namespace Prisma {
     expiresAt?: SortOrder
     createdAt?: SortOrder
     _count?: RefreshTokenCountOrderByAggregateInput
+    _avg?: RefreshTokenAvgOrderByAggregateInput
     _max?: RefreshTokenMaxOrderByAggregateInput
     _min?: RefreshTokenMinOrderByAggregateInput
+    _sum?: RefreshTokenSumOrderByAggregateInput
   }
 
   export type RefreshTokenScalarWhereWithAggregatesInput = {
@@ -50503,6 +55486,9 @@ export namespace Prisma {
     schoolId?: StringNullableWithAggregatesFilter<"RefreshToken"> | string | null
     membershipId?: StringNullableWithAggregatesFilter<"RefreshToken"> | string | null
     impersonatorId?: StringNullableWithAggregatesFilter<"RefreshToken"> | string | null
+    mfaVerifiedAt?: DateTimeNullableWithAggregatesFilter<"RefreshToken"> | Date | string | null
+    mfaVersion?: IntNullableWithAggregatesFilter<"RefreshToken"> | number | null
+    impersonatorMfaVersion?: IntNullableWithAggregatesFilter<"RefreshToken"> | number | null
     userAgent?: StringNullableWithAggregatesFilter<"RefreshToken"> | string | null
     ipAddress?: StringNullableWithAggregatesFilter<"RefreshToken"> | string | null
     lastUsedAt?: DateTimeNullableWithAggregatesFilter<"RefreshToken"> | Date | string | null
@@ -53399,6 +58385,268 @@ export namespace Prisma {
     updatedAt?: DateTimeWithAggregatesFilter<"LedgerAccountTemplate"> | Date | string
   }
 
+  export type UserMfaWhereInput = {
+    AND?: UserMfaWhereInput | UserMfaWhereInput[]
+    OR?: UserMfaWhereInput[]
+    NOT?: UserMfaWhereInput | UserMfaWhereInput[]
+    userId?: StringFilter<"UserMfa"> | string
+    secret?: StringNullableFilter<"UserMfa"> | string | null
+    keyVersion?: IntFilter<"UserMfa"> | number
+    confirmedAt?: DateTimeNullableFilter<"UserMfa"> | Date | string | null
+    firstConfirmedAt?: DateTimeNullableFilter<"UserMfa"> | Date | string | null
+    pendingSecret?: StringNullableFilter<"UserMfa"> | string | null
+    pendingExpiresAt?: DateTimeNullableFilter<"UserMfa"> | Date | string | null
+    pendingGeneration?: IntNullableFilter<"UserMfa"> | number | null
+    mfaVersion?: IntFilter<"UserMfa"> | number
+    lastUsedStep?: IntNullableFilter<"UserMfa"> | number | null
+    attemptCount?: IntFilter<"UserMfa"> | number
+    attemptWindowStart?: DateTimeNullableFilter<"UserMfa"> | Date | string | null
+    lastResetAt?: DateTimeNullableFilter<"UserMfa"> | Date | string | null
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }
+
+  export type UserMfaOrderByWithRelationInput = {
+    userId?: SortOrder
+    secret?: SortOrderInput | SortOrder
+    keyVersion?: SortOrder
+    confirmedAt?: SortOrderInput | SortOrder
+    firstConfirmedAt?: SortOrderInput | SortOrder
+    pendingSecret?: SortOrderInput | SortOrder
+    pendingExpiresAt?: SortOrderInput | SortOrder
+    pendingGeneration?: SortOrderInput | SortOrder
+    mfaVersion?: SortOrder
+    lastUsedStep?: SortOrderInput | SortOrder
+    attemptCount?: SortOrder
+    attemptWindowStart?: SortOrderInput | SortOrder
+    lastResetAt?: SortOrderInput | SortOrder
+    user?: UserOrderByWithRelationInput
+  }
+
+  export type UserMfaWhereUniqueInput = Prisma.AtLeast<{
+    userId?: string
+    AND?: UserMfaWhereInput | UserMfaWhereInput[]
+    OR?: UserMfaWhereInput[]
+    NOT?: UserMfaWhereInput | UserMfaWhereInput[]
+    secret?: StringNullableFilter<"UserMfa"> | string | null
+    keyVersion?: IntFilter<"UserMfa"> | number
+    confirmedAt?: DateTimeNullableFilter<"UserMfa"> | Date | string | null
+    firstConfirmedAt?: DateTimeNullableFilter<"UserMfa"> | Date | string | null
+    pendingSecret?: StringNullableFilter<"UserMfa"> | string | null
+    pendingExpiresAt?: DateTimeNullableFilter<"UserMfa"> | Date | string | null
+    pendingGeneration?: IntNullableFilter<"UserMfa"> | number | null
+    mfaVersion?: IntFilter<"UserMfa"> | number
+    lastUsedStep?: IntNullableFilter<"UserMfa"> | number | null
+    attemptCount?: IntFilter<"UserMfa"> | number
+    attemptWindowStart?: DateTimeNullableFilter<"UserMfa"> | Date | string | null
+    lastResetAt?: DateTimeNullableFilter<"UserMfa"> | Date | string | null
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }, "userId">
+
+  export type UserMfaOrderByWithAggregationInput = {
+    userId?: SortOrder
+    secret?: SortOrderInput | SortOrder
+    keyVersion?: SortOrder
+    confirmedAt?: SortOrderInput | SortOrder
+    firstConfirmedAt?: SortOrderInput | SortOrder
+    pendingSecret?: SortOrderInput | SortOrder
+    pendingExpiresAt?: SortOrderInput | SortOrder
+    pendingGeneration?: SortOrderInput | SortOrder
+    mfaVersion?: SortOrder
+    lastUsedStep?: SortOrderInput | SortOrder
+    attemptCount?: SortOrder
+    attemptWindowStart?: SortOrderInput | SortOrder
+    lastResetAt?: SortOrderInput | SortOrder
+    _count?: UserMfaCountOrderByAggregateInput
+    _avg?: UserMfaAvgOrderByAggregateInput
+    _max?: UserMfaMaxOrderByAggregateInput
+    _min?: UserMfaMinOrderByAggregateInput
+    _sum?: UserMfaSumOrderByAggregateInput
+  }
+
+  export type UserMfaScalarWhereWithAggregatesInput = {
+    AND?: UserMfaScalarWhereWithAggregatesInput | UserMfaScalarWhereWithAggregatesInput[]
+    OR?: UserMfaScalarWhereWithAggregatesInput[]
+    NOT?: UserMfaScalarWhereWithAggregatesInput | UserMfaScalarWhereWithAggregatesInput[]
+    userId?: StringWithAggregatesFilter<"UserMfa"> | string
+    secret?: StringNullableWithAggregatesFilter<"UserMfa"> | string | null
+    keyVersion?: IntWithAggregatesFilter<"UserMfa"> | number
+    confirmedAt?: DateTimeNullableWithAggregatesFilter<"UserMfa"> | Date | string | null
+    firstConfirmedAt?: DateTimeNullableWithAggregatesFilter<"UserMfa"> | Date | string | null
+    pendingSecret?: StringNullableWithAggregatesFilter<"UserMfa"> | string | null
+    pendingExpiresAt?: DateTimeNullableWithAggregatesFilter<"UserMfa"> | Date | string | null
+    pendingGeneration?: IntNullableWithAggregatesFilter<"UserMfa"> | number | null
+    mfaVersion?: IntWithAggregatesFilter<"UserMfa"> | number
+    lastUsedStep?: IntNullableWithAggregatesFilter<"UserMfa"> | number | null
+    attemptCount?: IntWithAggregatesFilter<"UserMfa"> | number
+    attemptWindowStart?: DateTimeNullableWithAggregatesFilter<"UserMfa"> | Date | string | null
+    lastResetAt?: DateTimeNullableWithAggregatesFilter<"UserMfa"> | Date | string | null
+  }
+
+  export type MfaRecoveryCodeWhereInput = {
+    AND?: MfaRecoveryCodeWhereInput | MfaRecoveryCodeWhereInput[]
+    OR?: MfaRecoveryCodeWhereInput[]
+    NOT?: MfaRecoveryCodeWhereInput | MfaRecoveryCodeWhereInput[]
+    id?: StringFilter<"MfaRecoveryCode"> | string
+    userId?: StringFilter<"MfaRecoveryCode"> | string
+    codeHash?: StringFilter<"MfaRecoveryCode"> | string
+    usedAt?: DateTimeNullableFilter<"MfaRecoveryCode"> | Date | string | null
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }
+
+  export type MfaRecoveryCodeOrderByWithRelationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    codeHash?: SortOrder
+    usedAt?: SortOrderInput | SortOrder
+    user?: UserOrderByWithRelationInput
+  }
+
+  export type MfaRecoveryCodeWhereUniqueInput = Prisma.AtLeast<{
+    id?: string
+    userId_codeHash?: MfaRecoveryCodeUserIdCodeHashCompoundUniqueInput
+    AND?: MfaRecoveryCodeWhereInput | MfaRecoveryCodeWhereInput[]
+    OR?: MfaRecoveryCodeWhereInput[]
+    NOT?: MfaRecoveryCodeWhereInput | MfaRecoveryCodeWhereInput[]
+    userId?: StringFilter<"MfaRecoveryCode"> | string
+    codeHash?: StringFilter<"MfaRecoveryCode"> | string
+    usedAt?: DateTimeNullableFilter<"MfaRecoveryCode"> | Date | string | null
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }, "id" | "userId_codeHash">
+
+  export type MfaRecoveryCodeOrderByWithAggregationInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    codeHash?: SortOrder
+    usedAt?: SortOrderInput | SortOrder
+    _count?: MfaRecoveryCodeCountOrderByAggregateInput
+    _max?: MfaRecoveryCodeMaxOrderByAggregateInput
+    _min?: MfaRecoveryCodeMinOrderByAggregateInput
+  }
+
+  export type MfaRecoveryCodeScalarWhereWithAggregatesInput = {
+    AND?: MfaRecoveryCodeScalarWhereWithAggregatesInput | MfaRecoveryCodeScalarWhereWithAggregatesInput[]
+    OR?: MfaRecoveryCodeScalarWhereWithAggregatesInput[]
+    NOT?: MfaRecoveryCodeScalarWhereWithAggregatesInput | MfaRecoveryCodeScalarWhereWithAggregatesInput[]
+    id?: StringWithAggregatesFilter<"MfaRecoveryCode"> | string
+    userId?: StringWithAggregatesFilter<"MfaRecoveryCode"> | string
+    codeHash?: StringWithAggregatesFilter<"MfaRecoveryCode"> | string
+    usedAt?: DateTimeNullableWithAggregatesFilter<"MfaRecoveryCode"> | Date | string | null
+  }
+
+  export type MfaEnrolmentGrantWhereInput = {
+    AND?: MfaEnrolmentGrantWhereInput | MfaEnrolmentGrantWhereInput[]
+    OR?: MfaEnrolmentGrantWhereInput[]
+    NOT?: MfaEnrolmentGrantWhereInput | MfaEnrolmentGrantWhereInput[]
+    userId?: StringFilter<"MfaEnrolmentGrant"> | string
+    codeHash?: StringFilter<"MfaEnrolmentGrant"> | string
+    kind?: StringFilter<"MfaEnrolmentGrant"> | string
+    expiresAt?: DateTimeFilter<"MfaEnrolmentGrant"> | Date | string
+    createdById?: StringNullableFilter<"MfaEnrolmentGrant"> | string | null
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }
+
+  export type MfaEnrolmentGrantOrderByWithRelationInput = {
+    userId?: SortOrder
+    codeHash?: SortOrder
+    kind?: SortOrder
+    expiresAt?: SortOrder
+    createdById?: SortOrderInput | SortOrder
+    user?: UserOrderByWithRelationInput
+  }
+
+  export type MfaEnrolmentGrantWhereUniqueInput = Prisma.AtLeast<{
+    userId?: string
+    AND?: MfaEnrolmentGrantWhereInput | MfaEnrolmentGrantWhereInput[]
+    OR?: MfaEnrolmentGrantWhereInput[]
+    NOT?: MfaEnrolmentGrantWhereInput | MfaEnrolmentGrantWhereInput[]
+    codeHash?: StringFilter<"MfaEnrolmentGrant"> | string
+    kind?: StringFilter<"MfaEnrolmentGrant"> | string
+    expiresAt?: DateTimeFilter<"MfaEnrolmentGrant"> | Date | string
+    createdById?: StringNullableFilter<"MfaEnrolmentGrant"> | string | null
+    user?: XOR<UserScalarRelationFilter, UserWhereInput>
+  }, "userId">
+
+  export type MfaEnrolmentGrantOrderByWithAggregationInput = {
+    userId?: SortOrder
+    codeHash?: SortOrder
+    kind?: SortOrder
+    expiresAt?: SortOrder
+    createdById?: SortOrderInput | SortOrder
+    _count?: MfaEnrolmentGrantCountOrderByAggregateInput
+    _max?: MfaEnrolmentGrantMaxOrderByAggregateInput
+    _min?: MfaEnrolmentGrantMinOrderByAggregateInput
+  }
+
+  export type MfaEnrolmentGrantScalarWhereWithAggregatesInput = {
+    AND?: MfaEnrolmentGrantScalarWhereWithAggregatesInput | MfaEnrolmentGrantScalarWhereWithAggregatesInput[]
+    OR?: MfaEnrolmentGrantScalarWhereWithAggregatesInput[]
+    NOT?: MfaEnrolmentGrantScalarWhereWithAggregatesInput | MfaEnrolmentGrantScalarWhereWithAggregatesInput[]
+    userId?: StringWithAggregatesFilter<"MfaEnrolmentGrant"> | string
+    codeHash?: StringWithAggregatesFilter<"MfaEnrolmentGrant"> | string
+    kind?: StringWithAggregatesFilter<"MfaEnrolmentGrant"> | string
+    expiresAt?: DateTimeWithAggregatesFilter<"MfaEnrolmentGrant"> | Date | string
+    createdById?: StringNullableWithAggregatesFilter<"MfaEnrolmentGrant"> | string | null
+  }
+
+  export type PlatformSecurityStateWhereInput = {
+    AND?: PlatformSecurityStateWhereInput | PlatformSecurityStateWhereInput[]
+    OR?: PlatformSecurityStateWhereInput[]
+    NOT?: PlatformSecurityStateWhereInput | PlatformSecurityStateWhereInput[]
+    id?: IntFilter<"PlatformSecurityState"> | number
+    bootstrapTargetUserId?: StringNullableFilter<"PlatformSecurityState"> | string | null
+    grantHash?: StringNullableFilter<"PlatformSecurityState"> | string | null
+    grantExpiresAt?: DateTimeNullableFilter<"PlatformSecurityState"> | Date | string | null
+    grantGeneration?: IntFilter<"PlatformSecurityState"> | number
+    bootstrapCompletedAt?: DateTimeNullableFilter<"PlatformSecurityState"> | Date | string | null
+  }
+
+  export type PlatformSecurityStateOrderByWithRelationInput = {
+    id?: SortOrder
+    bootstrapTargetUserId?: SortOrderInput | SortOrder
+    grantHash?: SortOrderInput | SortOrder
+    grantExpiresAt?: SortOrderInput | SortOrder
+    grantGeneration?: SortOrder
+    bootstrapCompletedAt?: SortOrderInput | SortOrder
+  }
+
+  export type PlatformSecurityStateWhereUniqueInput = Prisma.AtLeast<{
+    id?: number
+    AND?: PlatformSecurityStateWhereInput | PlatformSecurityStateWhereInput[]
+    OR?: PlatformSecurityStateWhereInput[]
+    NOT?: PlatformSecurityStateWhereInput | PlatformSecurityStateWhereInput[]
+    bootstrapTargetUserId?: StringNullableFilter<"PlatformSecurityState"> | string | null
+    grantHash?: StringNullableFilter<"PlatformSecurityState"> | string | null
+    grantExpiresAt?: DateTimeNullableFilter<"PlatformSecurityState"> | Date | string | null
+    grantGeneration?: IntFilter<"PlatformSecurityState"> | number
+    bootstrapCompletedAt?: DateTimeNullableFilter<"PlatformSecurityState"> | Date | string | null
+  }, "id">
+
+  export type PlatformSecurityStateOrderByWithAggregationInput = {
+    id?: SortOrder
+    bootstrapTargetUserId?: SortOrderInput | SortOrder
+    grantHash?: SortOrderInput | SortOrder
+    grantExpiresAt?: SortOrderInput | SortOrder
+    grantGeneration?: SortOrder
+    bootstrapCompletedAt?: SortOrderInput | SortOrder
+    _count?: PlatformSecurityStateCountOrderByAggregateInput
+    _avg?: PlatformSecurityStateAvgOrderByAggregateInput
+    _max?: PlatformSecurityStateMaxOrderByAggregateInput
+    _min?: PlatformSecurityStateMinOrderByAggregateInput
+    _sum?: PlatformSecurityStateSumOrderByAggregateInput
+  }
+
+  export type PlatformSecurityStateScalarWhereWithAggregatesInput = {
+    AND?: PlatformSecurityStateScalarWhereWithAggregatesInput | PlatformSecurityStateScalarWhereWithAggregatesInput[]
+    OR?: PlatformSecurityStateScalarWhereWithAggregatesInput[]
+    NOT?: PlatformSecurityStateScalarWhereWithAggregatesInput | PlatformSecurityStateScalarWhereWithAggregatesInput[]
+    id?: IntWithAggregatesFilter<"PlatformSecurityState"> | number
+    bootstrapTargetUserId?: StringNullableWithAggregatesFilter<"PlatformSecurityState"> | string | null
+    grantHash?: StringNullableWithAggregatesFilter<"PlatformSecurityState"> | string | null
+    grantExpiresAt?: DateTimeNullableWithAggregatesFilter<"PlatformSecurityState"> | Date | string | null
+    grantGeneration?: IntWithAggregatesFilter<"PlatformSecurityState"> | number
+    bootstrapCompletedAt?: DateTimeNullableWithAggregatesFilter<"PlatformSecurityState"> | Date | string | null
+  }
+
   export type SchoolCreateInput = {
     id?: string
     name: string
@@ -53866,6 +59114,9 @@ export namespace Prisma {
     otps?: OtpCreateNestedManyWithoutUserInput
     invitesSent?: InviteCreateNestedManyWithoutSentByInput
     feedback?: FeedbackCreateNestedManyWithoutUserInput
+    mfa?: UserMfaCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantCreateNestedOneWithoutUserInput
   }
 
   export type UserUncheckedCreateInput = {
@@ -53894,6 +59145,9 @@ export namespace Prisma {
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     invitesSent?: InviteUncheckedCreateNestedManyWithoutSentByInput
     feedback?: FeedbackUncheckedCreateNestedManyWithoutUserInput
+    mfa?: UserMfaUncheckedCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedCreateNestedOneWithoutUserInput
   }
 
   export type UserUpdateInput = {
@@ -53922,6 +59176,9 @@ export namespace Prisma {
     otps?: OtpUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUpdateManyWithoutSentByNestedInput
     feedback?: FeedbackUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUpdateOneWithoutUserNestedInput
   }
 
   export type UserUncheckedUpdateInput = {
@@ -53950,6 +59207,9 @@ export namespace Prisma {
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUncheckedUpdateManyWithoutSentByNestedInput
     feedback?: FeedbackUncheckedUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUncheckedUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedUpdateOneWithoutUserNestedInput
   }
 
   export type UserCreateManyInput = {
@@ -54141,6 +59401,9 @@ export namespace Prisma {
     schoolId?: string | null
     membershipId?: string | null
     impersonatorId?: string | null
+    mfaVerifiedAt?: Date | string | null
+    mfaVersion?: number | null
+    impersonatorMfaVersion?: number | null
     userAgent?: string | null
     ipAddress?: string | null
     lastUsedAt?: Date | string | null
@@ -54159,6 +59422,9 @@ export namespace Prisma {
     schoolId?: string | null
     membershipId?: string | null
     impersonatorId?: string | null
+    mfaVerifiedAt?: Date | string | null
+    mfaVersion?: number | null
+    impersonatorMfaVersion?: number | null
     userAgent?: string | null
     ipAddress?: string | null
     lastUsedAt?: Date | string | null
@@ -54175,6 +59441,9 @@ export namespace Prisma {
     schoolId?: NullableStringFieldUpdateOperationsInput | string | null
     membershipId?: NullableStringFieldUpdateOperationsInput | string | null
     impersonatorId?: NullableStringFieldUpdateOperationsInput | string | null
+    mfaVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    impersonatorMfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
     userAgent?: NullableStringFieldUpdateOperationsInput | string | null
     ipAddress?: NullableStringFieldUpdateOperationsInput | string | null
     lastUsedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -54193,6 +59462,9 @@ export namespace Prisma {
     schoolId?: NullableStringFieldUpdateOperationsInput | string | null
     membershipId?: NullableStringFieldUpdateOperationsInput | string | null
     impersonatorId?: NullableStringFieldUpdateOperationsInput | string | null
+    mfaVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    impersonatorMfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
     userAgent?: NullableStringFieldUpdateOperationsInput | string | null
     ipAddress?: NullableStringFieldUpdateOperationsInput | string | null
     lastUsedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -54210,6 +59482,9 @@ export namespace Prisma {
     schoolId?: string | null
     membershipId?: string | null
     impersonatorId?: string | null
+    mfaVerifiedAt?: Date | string | null
+    mfaVersion?: number | null
+    impersonatorMfaVersion?: number | null
     userAgent?: string | null
     ipAddress?: string | null
     lastUsedAt?: Date | string | null
@@ -54226,6 +59501,9 @@ export namespace Prisma {
     schoolId?: NullableStringFieldUpdateOperationsInput | string | null
     membershipId?: NullableStringFieldUpdateOperationsInput | string | null
     impersonatorId?: NullableStringFieldUpdateOperationsInput | string | null
+    mfaVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    impersonatorMfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
     userAgent?: NullableStringFieldUpdateOperationsInput | string | null
     ipAddress?: NullableStringFieldUpdateOperationsInput | string | null
     lastUsedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -54243,6 +59521,9 @@ export namespace Prisma {
     schoolId?: NullableStringFieldUpdateOperationsInput | string | null
     membershipId?: NullableStringFieldUpdateOperationsInput | string | null
     impersonatorId?: NullableStringFieldUpdateOperationsInput | string | null
+    mfaVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    impersonatorMfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
     userAgent?: NullableStringFieldUpdateOperationsInput | string | null
     ipAddress?: NullableStringFieldUpdateOperationsInput | string | null
     lastUsedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -57581,6 +62862,283 @@ export namespace Prisma {
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
   }
 
+  export type UserMfaCreateInput = {
+    secret?: string | null
+    keyVersion?: number
+    confirmedAt?: Date | string | null
+    firstConfirmedAt?: Date | string | null
+    pendingSecret?: string | null
+    pendingExpiresAt?: Date | string | null
+    pendingGeneration?: number | null
+    mfaVersion?: number
+    lastUsedStep?: number | null
+    attemptCount?: number
+    attemptWindowStart?: Date | string | null
+    lastResetAt?: Date | string | null
+    user: UserCreateNestedOneWithoutMfaInput
+  }
+
+  export type UserMfaUncheckedCreateInput = {
+    userId: string
+    secret?: string | null
+    keyVersion?: number
+    confirmedAt?: Date | string | null
+    firstConfirmedAt?: Date | string | null
+    pendingSecret?: string | null
+    pendingExpiresAt?: Date | string | null
+    pendingGeneration?: number | null
+    mfaVersion?: number
+    lastUsedStep?: number | null
+    attemptCount?: number
+    attemptWindowStart?: Date | string | null
+    lastResetAt?: Date | string | null
+  }
+
+  export type UserMfaUpdateInput = {
+    secret?: NullableStringFieldUpdateOperationsInput | string | null
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstConfirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    pendingExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingGeneration?: NullableIntFieldUpdateOperationsInput | number | null
+    mfaVersion?: IntFieldUpdateOperationsInput | number
+    lastUsedStep?: NullableIntFieldUpdateOperationsInput | number | null
+    attemptCount?: IntFieldUpdateOperationsInput | number
+    attemptWindowStart?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    user?: UserUpdateOneRequiredWithoutMfaNestedInput
+  }
+
+  export type UserMfaUncheckedUpdateInput = {
+    userId?: StringFieldUpdateOperationsInput | string
+    secret?: NullableStringFieldUpdateOperationsInput | string | null
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstConfirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    pendingExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingGeneration?: NullableIntFieldUpdateOperationsInput | number | null
+    mfaVersion?: IntFieldUpdateOperationsInput | number
+    lastUsedStep?: NullableIntFieldUpdateOperationsInput | number | null
+    attemptCount?: IntFieldUpdateOperationsInput | number
+    attemptWindowStart?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type UserMfaCreateManyInput = {
+    userId: string
+    secret?: string | null
+    keyVersion?: number
+    confirmedAt?: Date | string | null
+    firstConfirmedAt?: Date | string | null
+    pendingSecret?: string | null
+    pendingExpiresAt?: Date | string | null
+    pendingGeneration?: number | null
+    mfaVersion?: number
+    lastUsedStep?: number | null
+    attemptCount?: number
+    attemptWindowStart?: Date | string | null
+    lastResetAt?: Date | string | null
+  }
+
+  export type UserMfaUpdateManyMutationInput = {
+    secret?: NullableStringFieldUpdateOperationsInput | string | null
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstConfirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    pendingExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingGeneration?: NullableIntFieldUpdateOperationsInput | number | null
+    mfaVersion?: IntFieldUpdateOperationsInput | number
+    lastUsedStep?: NullableIntFieldUpdateOperationsInput | number | null
+    attemptCount?: IntFieldUpdateOperationsInput | number
+    attemptWindowStart?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type UserMfaUncheckedUpdateManyInput = {
+    userId?: StringFieldUpdateOperationsInput | string
+    secret?: NullableStringFieldUpdateOperationsInput | string | null
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstConfirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    pendingExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingGeneration?: NullableIntFieldUpdateOperationsInput | number | null
+    mfaVersion?: IntFieldUpdateOperationsInput | number
+    lastUsedStep?: NullableIntFieldUpdateOperationsInput | number | null
+    attemptCount?: IntFieldUpdateOperationsInput | number
+    attemptWindowStart?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type MfaRecoveryCodeCreateInput = {
+    id?: string
+    codeHash: string
+    usedAt?: Date | string | null
+    user: UserCreateNestedOneWithoutMfaRecoveryCodesInput
+  }
+
+  export type MfaRecoveryCodeUncheckedCreateInput = {
+    id?: string
+    userId: string
+    codeHash: string
+    usedAt?: Date | string | null
+  }
+
+  export type MfaRecoveryCodeUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    user?: UserUpdateOneRequiredWithoutMfaRecoveryCodesNestedInput
+  }
+
+  export type MfaRecoveryCodeUncheckedUpdateInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type MfaRecoveryCodeCreateManyInput = {
+    id?: string
+    userId: string
+    codeHash: string
+    usedAt?: Date | string | null
+  }
+
+  export type MfaRecoveryCodeUpdateManyMutationInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type MfaRecoveryCodeUncheckedUpdateManyInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    userId?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type MfaEnrolmentGrantCreateInput = {
+    codeHash: string
+    kind: string
+    expiresAt: Date | string
+    createdById?: string | null
+    user: UserCreateNestedOneWithoutMfaGrantInput
+  }
+
+  export type MfaEnrolmentGrantUncheckedCreateInput = {
+    userId: string
+    codeHash: string
+    kind: string
+    expiresAt: Date | string
+    createdById?: string | null
+  }
+
+  export type MfaEnrolmentGrantUpdateInput = {
+    codeHash?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+    user?: UserUpdateOneRequiredWithoutMfaGrantNestedInput
+  }
+
+  export type MfaEnrolmentGrantUncheckedUpdateInput = {
+    userId?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type MfaEnrolmentGrantCreateManyInput = {
+    userId: string
+    codeHash: string
+    kind: string
+    expiresAt: Date | string
+    createdById?: string | null
+  }
+
+  export type MfaEnrolmentGrantUpdateManyMutationInput = {
+    codeHash?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type MfaEnrolmentGrantUncheckedUpdateManyInput = {
+    userId?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type PlatformSecurityStateCreateInput = {
+    id?: number
+    bootstrapTargetUserId?: string | null
+    grantHash?: string | null
+    grantExpiresAt?: Date | string | null
+    grantGeneration?: number
+    bootstrapCompletedAt?: Date | string | null
+  }
+
+  export type PlatformSecurityStateUncheckedCreateInput = {
+    id?: number
+    bootstrapTargetUserId?: string | null
+    grantHash?: string | null
+    grantExpiresAt?: Date | string | null
+    grantGeneration?: number
+    bootstrapCompletedAt?: Date | string | null
+  }
+
+  export type PlatformSecurityStateUpdateInput = {
+    id?: IntFieldUpdateOperationsInput | number
+    bootstrapTargetUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    grantHash?: NullableStringFieldUpdateOperationsInput | string | null
+    grantExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    grantGeneration?: IntFieldUpdateOperationsInput | number
+    bootstrapCompletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type PlatformSecurityStateUncheckedUpdateInput = {
+    id?: IntFieldUpdateOperationsInput | number
+    bootstrapTargetUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    grantHash?: NullableStringFieldUpdateOperationsInput | string | null
+    grantExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    grantGeneration?: IntFieldUpdateOperationsInput | number
+    bootstrapCompletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type PlatformSecurityStateCreateManyInput = {
+    id?: number
+    bootstrapTargetUserId?: string | null
+    grantHash?: string | null
+    grantExpiresAt?: Date | string | null
+    grantGeneration?: number
+    bootstrapCompletedAt?: Date | string | null
+  }
+
+  export type PlatformSecurityStateUpdateManyMutationInput = {
+    id?: IntFieldUpdateOperationsInput | number
+    bootstrapTargetUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    grantHash?: NullableStringFieldUpdateOperationsInput | string | null
+    grantExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    grantGeneration?: IntFieldUpdateOperationsInput | number
+    bootstrapCompletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type PlatformSecurityStateUncheckedUpdateManyInput = {
+    id?: IntFieldUpdateOperationsInput | number
+    bootstrapTargetUserId?: NullableStringFieldUpdateOperationsInput | string | null
+    grantHash?: NullableStringFieldUpdateOperationsInput | string | null
+    grantExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    grantGeneration?: IntFieldUpdateOperationsInput | number
+    bootstrapCompletedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
   export type StringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -58184,6 +63742,22 @@ export namespace Prisma {
     none?: InviteWhereInput
   }
 
+  export type UserMfaNullableScalarRelationFilter = {
+    is?: UserMfaWhereInput | null
+    isNot?: UserMfaWhereInput | null
+  }
+
+  export type MfaRecoveryCodeListRelationFilter = {
+    every?: MfaRecoveryCodeWhereInput
+    some?: MfaRecoveryCodeWhereInput
+    none?: MfaRecoveryCodeWhereInput
+  }
+
+  export type MfaEnrolmentGrantNullableScalarRelationFilter = {
+    is?: MfaEnrolmentGrantWhereInput | null
+    isNot?: MfaEnrolmentGrantWhereInput | null
+  }
+
   export type RefreshTokenOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
@@ -58193,6 +63767,10 @@ export namespace Prisma {
   }
 
   export type InviteOrderByRelationAggregateInput = {
+    _count?: SortOrder
+  }
+
+  export type MfaRecoveryCodeOrderByRelationAggregateInput = {
     _count?: SortOrder
   }
 
@@ -58372,6 +63950,17 @@ export namespace Prisma {
     _max?: NestedEnumOtpTypeFilter<$PrismaModel>
   }
 
+  export type IntNullableFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntNullableFilter<$PrismaModel> | number | null
+  }
+
   export type RefreshTokenCountOrderByAggregateInput = {
     id?: SortOrder
     userId?: SortOrder
@@ -58380,6 +63969,9 @@ export namespace Prisma {
     schoolId?: SortOrder
     membershipId?: SortOrder
     impersonatorId?: SortOrder
+    mfaVerifiedAt?: SortOrder
+    mfaVersion?: SortOrder
+    impersonatorMfaVersion?: SortOrder
     userAgent?: SortOrder
     ipAddress?: SortOrder
     lastUsedAt?: SortOrder
@@ -58387,6 +63979,11 @@ export namespace Prisma {
     replacedById?: SortOrder
     expiresAt?: SortOrder
     createdAt?: SortOrder
+  }
+
+  export type RefreshTokenAvgOrderByAggregateInput = {
+    mfaVersion?: SortOrder
+    impersonatorMfaVersion?: SortOrder
   }
 
   export type RefreshTokenMaxOrderByAggregateInput = {
@@ -58397,6 +63994,9 @@ export namespace Prisma {
     schoolId?: SortOrder
     membershipId?: SortOrder
     impersonatorId?: SortOrder
+    mfaVerifiedAt?: SortOrder
+    mfaVersion?: SortOrder
+    impersonatorMfaVersion?: SortOrder
     userAgent?: SortOrder
     ipAddress?: SortOrder
     lastUsedAt?: SortOrder
@@ -58414,6 +64014,9 @@ export namespace Prisma {
     schoolId?: SortOrder
     membershipId?: SortOrder
     impersonatorId?: SortOrder
+    mfaVerifiedAt?: SortOrder
+    mfaVersion?: SortOrder
+    impersonatorMfaVersion?: SortOrder
     userAgent?: SortOrder
     ipAddress?: SortOrder
     lastUsedAt?: SortOrder
@@ -58421,6 +64024,27 @@ export namespace Prisma {
     replacedById?: SortOrder
     expiresAt?: SortOrder
     createdAt?: SortOrder
+  }
+
+  export type RefreshTokenSumOrderByAggregateInput = {
+    mfaVersion?: SortOrder
+    impersonatorMfaVersion?: SortOrder
+  }
+
+  export type IntNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntNullableWithAggregatesFilter<$PrismaModel> | number | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedFloatNullableFilter<$PrismaModel>
+    _sum?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedIntNullableFilter<$PrismaModel>
+    _max?: NestedIntNullableFilter<$PrismaModel>
   }
 
   export type EnumPersonaFilter<$PrismaModel = never> = {
@@ -58621,17 +64245,6 @@ export namespace Prisma {
     not?: NestedEnumBillingCycleFilter<$PrismaModel> | $Enums.BillingCycle
   }
 
-  export type IntNullableFilter<$PrismaModel = never> = {
-    equals?: number | IntFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListIntFieldRefInput<$PrismaModel> | null
-    lt?: number | IntFieldRefInput<$PrismaModel>
-    lte?: number | IntFieldRefInput<$PrismaModel>
-    gt?: number | IntFieldRefInput<$PrismaModel>
-    gte?: number | IntFieldRefInput<$PrismaModel>
-    not?: NestedIntNullableFilter<$PrismaModel> | number | null
-  }
-
   export type PlanScalarRelationFilter = {
     is?: PlanWhereInput
     isNot?: PlanWhereInput
@@ -58744,22 +64357,6 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumBillingCycleFilter<$PrismaModel>
     _max?: NestedEnumBillingCycleFilter<$PrismaModel>
-  }
-
-  export type IntNullableWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: number | IntFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListIntFieldRefInput<$PrismaModel> | null
-    lt?: number | IntFieldRefInput<$PrismaModel>
-    lte?: number | IntFieldRefInput<$PrismaModel>
-    gt?: number | IntFieldRefInput<$PrismaModel>
-    gte?: number | IntFieldRefInput<$PrismaModel>
-    not?: NestedIntNullableWithAggregatesFilter<$PrismaModel> | number | null
-    _count?: NestedIntNullableFilter<$PrismaModel>
-    _avg?: NestedFloatNullableFilter<$PrismaModel>
-    _sum?: NestedIntNullableFilter<$PrismaModel>
-    _min?: NestedIntNullableFilter<$PrismaModel>
-    _max?: NestedIntNullableFilter<$PrismaModel>
   }
 
   export type EnumDiscountTypeFilter<$PrismaModel = never> = {
@@ -60815,6 +66412,157 @@ export namespace Prisma {
     _max?: NestedEnumLedgerAccountTypeFilter<$PrismaModel>
   }
 
+  export type UserMfaCountOrderByAggregateInput = {
+    userId?: SortOrder
+    secret?: SortOrder
+    keyVersion?: SortOrder
+    confirmedAt?: SortOrder
+    firstConfirmedAt?: SortOrder
+    pendingSecret?: SortOrder
+    pendingExpiresAt?: SortOrder
+    pendingGeneration?: SortOrder
+    mfaVersion?: SortOrder
+    lastUsedStep?: SortOrder
+    attemptCount?: SortOrder
+    attemptWindowStart?: SortOrder
+    lastResetAt?: SortOrder
+  }
+
+  export type UserMfaAvgOrderByAggregateInput = {
+    keyVersion?: SortOrder
+    pendingGeneration?: SortOrder
+    mfaVersion?: SortOrder
+    lastUsedStep?: SortOrder
+    attemptCount?: SortOrder
+  }
+
+  export type UserMfaMaxOrderByAggregateInput = {
+    userId?: SortOrder
+    secret?: SortOrder
+    keyVersion?: SortOrder
+    confirmedAt?: SortOrder
+    firstConfirmedAt?: SortOrder
+    pendingSecret?: SortOrder
+    pendingExpiresAt?: SortOrder
+    pendingGeneration?: SortOrder
+    mfaVersion?: SortOrder
+    lastUsedStep?: SortOrder
+    attemptCount?: SortOrder
+    attemptWindowStart?: SortOrder
+    lastResetAt?: SortOrder
+  }
+
+  export type UserMfaMinOrderByAggregateInput = {
+    userId?: SortOrder
+    secret?: SortOrder
+    keyVersion?: SortOrder
+    confirmedAt?: SortOrder
+    firstConfirmedAt?: SortOrder
+    pendingSecret?: SortOrder
+    pendingExpiresAt?: SortOrder
+    pendingGeneration?: SortOrder
+    mfaVersion?: SortOrder
+    lastUsedStep?: SortOrder
+    attemptCount?: SortOrder
+    attemptWindowStart?: SortOrder
+    lastResetAt?: SortOrder
+  }
+
+  export type UserMfaSumOrderByAggregateInput = {
+    keyVersion?: SortOrder
+    pendingGeneration?: SortOrder
+    mfaVersion?: SortOrder
+    lastUsedStep?: SortOrder
+    attemptCount?: SortOrder
+  }
+
+  export type MfaRecoveryCodeUserIdCodeHashCompoundUniqueInput = {
+    userId: string
+    codeHash: string
+  }
+
+  export type MfaRecoveryCodeCountOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    codeHash?: SortOrder
+    usedAt?: SortOrder
+  }
+
+  export type MfaRecoveryCodeMaxOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    codeHash?: SortOrder
+    usedAt?: SortOrder
+  }
+
+  export type MfaRecoveryCodeMinOrderByAggregateInput = {
+    id?: SortOrder
+    userId?: SortOrder
+    codeHash?: SortOrder
+    usedAt?: SortOrder
+  }
+
+  export type MfaEnrolmentGrantCountOrderByAggregateInput = {
+    userId?: SortOrder
+    codeHash?: SortOrder
+    kind?: SortOrder
+    expiresAt?: SortOrder
+    createdById?: SortOrder
+  }
+
+  export type MfaEnrolmentGrantMaxOrderByAggregateInput = {
+    userId?: SortOrder
+    codeHash?: SortOrder
+    kind?: SortOrder
+    expiresAt?: SortOrder
+    createdById?: SortOrder
+  }
+
+  export type MfaEnrolmentGrantMinOrderByAggregateInput = {
+    userId?: SortOrder
+    codeHash?: SortOrder
+    kind?: SortOrder
+    expiresAt?: SortOrder
+    createdById?: SortOrder
+  }
+
+  export type PlatformSecurityStateCountOrderByAggregateInput = {
+    id?: SortOrder
+    bootstrapTargetUserId?: SortOrder
+    grantHash?: SortOrder
+    grantExpiresAt?: SortOrder
+    grantGeneration?: SortOrder
+    bootstrapCompletedAt?: SortOrder
+  }
+
+  export type PlatformSecurityStateAvgOrderByAggregateInput = {
+    id?: SortOrder
+    grantGeneration?: SortOrder
+  }
+
+  export type PlatformSecurityStateMaxOrderByAggregateInput = {
+    id?: SortOrder
+    bootstrapTargetUserId?: SortOrder
+    grantHash?: SortOrder
+    grantExpiresAt?: SortOrder
+    grantGeneration?: SortOrder
+    bootstrapCompletedAt?: SortOrder
+  }
+
+  export type PlatformSecurityStateMinOrderByAggregateInput = {
+    id?: SortOrder
+    bootstrapTargetUserId?: SortOrder
+    grantHash?: SortOrder
+    grantExpiresAt?: SortOrder
+    grantGeneration?: SortOrder
+    bootstrapCompletedAt?: SortOrder
+  }
+
+  export type PlatformSecurityStateSumOrderByAggregateInput = {
+    id?: SortOrder
+    grantGeneration?: SortOrder
+  }
+
   export type UserSchoolCreateNestedManyWithoutSchoolInput = {
     create?: XOR<UserSchoolCreateWithoutSchoolInput, UserSchoolUncheckedCreateWithoutSchoolInput> | UserSchoolCreateWithoutSchoolInput[] | UserSchoolUncheckedCreateWithoutSchoolInput[]
     connectOrCreate?: UserSchoolCreateOrConnectWithoutSchoolInput | UserSchoolCreateOrConnectWithoutSchoolInput[]
@@ -61296,6 +67044,25 @@ export namespace Prisma {
     connect?: FeedbackWhereUniqueInput | FeedbackWhereUniqueInput[]
   }
 
+  export type UserMfaCreateNestedOneWithoutUserInput = {
+    create?: XOR<UserMfaCreateWithoutUserInput, UserMfaUncheckedCreateWithoutUserInput>
+    connectOrCreate?: UserMfaCreateOrConnectWithoutUserInput
+    connect?: UserMfaWhereUniqueInput
+  }
+
+  export type MfaRecoveryCodeCreateNestedManyWithoutUserInput = {
+    create?: XOR<MfaRecoveryCodeCreateWithoutUserInput, MfaRecoveryCodeUncheckedCreateWithoutUserInput> | MfaRecoveryCodeCreateWithoutUserInput[] | MfaRecoveryCodeUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: MfaRecoveryCodeCreateOrConnectWithoutUserInput | MfaRecoveryCodeCreateOrConnectWithoutUserInput[]
+    createMany?: MfaRecoveryCodeCreateManyUserInputEnvelope
+    connect?: MfaRecoveryCodeWhereUniqueInput | MfaRecoveryCodeWhereUniqueInput[]
+  }
+
+  export type MfaEnrolmentGrantCreateNestedOneWithoutUserInput = {
+    create?: XOR<MfaEnrolmentGrantCreateWithoutUserInput, MfaEnrolmentGrantUncheckedCreateWithoutUserInput>
+    connectOrCreate?: MfaEnrolmentGrantCreateOrConnectWithoutUserInput
+    connect?: MfaEnrolmentGrantWhereUniqueInput
+  }
+
   export type PlatformMemberUncheckedCreateNestedOneWithoutUserInput = {
     create?: XOR<PlatformMemberCreateWithoutUserInput, PlatformMemberUncheckedCreateWithoutUserInput>
     connectOrCreate?: PlatformMemberCreateOrConnectWithoutUserInput
@@ -61335,6 +67102,25 @@ export namespace Prisma {
     connectOrCreate?: FeedbackCreateOrConnectWithoutUserInput | FeedbackCreateOrConnectWithoutUserInput[]
     createMany?: FeedbackCreateManyUserInputEnvelope
     connect?: FeedbackWhereUniqueInput | FeedbackWhereUniqueInput[]
+  }
+
+  export type UserMfaUncheckedCreateNestedOneWithoutUserInput = {
+    create?: XOR<UserMfaCreateWithoutUserInput, UserMfaUncheckedCreateWithoutUserInput>
+    connectOrCreate?: UserMfaCreateOrConnectWithoutUserInput
+    connect?: UserMfaWhereUniqueInput
+  }
+
+  export type MfaRecoveryCodeUncheckedCreateNestedManyWithoutUserInput = {
+    create?: XOR<MfaRecoveryCodeCreateWithoutUserInput, MfaRecoveryCodeUncheckedCreateWithoutUserInput> | MfaRecoveryCodeCreateWithoutUserInput[] | MfaRecoveryCodeUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: MfaRecoveryCodeCreateOrConnectWithoutUserInput | MfaRecoveryCodeCreateOrConnectWithoutUserInput[]
+    createMany?: MfaRecoveryCodeCreateManyUserInputEnvelope
+    connect?: MfaRecoveryCodeWhereUniqueInput | MfaRecoveryCodeWhereUniqueInput[]
+  }
+
+  export type MfaEnrolmentGrantUncheckedCreateNestedOneWithoutUserInput = {
+    create?: XOR<MfaEnrolmentGrantCreateWithoutUserInput, MfaEnrolmentGrantUncheckedCreateWithoutUserInput>
+    connectOrCreate?: MfaEnrolmentGrantCreateOrConnectWithoutUserInput
+    connect?: MfaEnrolmentGrantWhereUniqueInput
   }
 
   export type IntFieldUpdateOperationsInput = {
@@ -61425,6 +67211,40 @@ export namespace Prisma {
     deleteMany?: FeedbackScalarWhereInput | FeedbackScalarWhereInput[]
   }
 
+  export type UserMfaUpdateOneWithoutUserNestedInput = {
+    create?: XOR<UserMfaCreateWithoutUserInput, UserMfaUncheckedCreateWithoutUserInput>
+    connectOrCreate?: UserMfaCreateOrConnectWithoutUserInput
+    upsert?: UserMfaUpsertWithoutUserInput
+    disconnect?: UserMfaWhereInput | boolean
+    delete?: UserMfaWhereInput | boolean
+    connect?: UserMfaWhereUniqueInput
+    update?: XOR<XOR<UserMfaUpdateToOneWithWhereWithoutUserInput, UserMfaUpdateWithoutUserInput>, UserMfaUncheckedUpdateWithoutUserInput>
+  }
+
+  export type MfaRecoveryCodeUpdateManyWithoutUserNestedInput = {
+    create?: XOR<MfaRecoveryCodeCreateWithoutUserInput, MfaRecoveryCodeUncheckedCreateWithoutUserInput> | MfaRecoveryCodeCreateWithoutUserInput[] | MfaRecoveryCodeUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: MfaRecoveryCodeCreateOrConnectWithoutUserInput | MfaRecoveryCodeCreateOrConnectWithoutUserInput[]
+    upsert?: MfaRecoveryCodeUpsertWithWhereUniqueWithoutUserInput | MfaRecoveryCodeUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: MfaRecoveryCodeCreateManyUserInputEnvelope
+    set?: MfaRecoveryCodeWhereUniqueInput | MfaRecoveryCodeWhereUniqueInput[]
+    disconnect?: MfaRecoveryCodeWhereUniqueInput | MfaRecoveryCodeWhereUniqueInput[]
+    delete?: MfaRecoveryCodeWhereUniqueInput | MfaRecoveryCodeWhereUniqueInput[]
+    connect?: MfaRecoveryCodeWhereUniqueInput | MfaRecoveryCodeWhereUniqueInput[]
+    update?: MfaRecoveryCodeUpdateWithWhereUniqueWithoutUserInput | MfaRecoveryCodeUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: MfaRecoveryCodeUpdateManyWithWhereWithoutUserInput | MfaRecoveryCodeUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: MfaRecoveryCodeScalarWhereInput | MfaRecoveryCodeScalarWhereInput[]
+  }
+
+  export type MfaEnrolmentGrantUpdateOneWithoutUserNestedInput = {
+    create?: XOR<MfaEnrolmentGrantCreateWithoutUserInput, MfaEnrolmentGrantUncheckedCreateWithoutUserInput>
+    connectOrCreate?: MfaEnrolmentGrantCreateOrConnectWithoutUserInput
+    upsert?: MfaEnrolmentGrantUpsertWithoutUserInput
+    disconnect?: MfaEnrolmentGrantWhereInput | boolean
+    delete?: MfaEnrolmentGrantWhereInput | boolean
+    connect?: MfaEnrolmentGrantWhereUniqueInput
+    update?: XOR<XOR<MfaEnrolmentGrantUpdateToOneWithWhereWithoutUserInput, MfaEnrolmentGrantUpdateWithoutUserInput>, MfaEnrolmentGrantUncheckedUpdateWithoutUserInput>
+  }
+
   export type PlatformMemberUncheckedUpdateOneWithoutUserNestedInput = {
     create?: XOR<PlatformMemberCreateWithoutUserInput, PlatformMemberUncheckedCreateWithoutUserInput>
     connectOrCreate?: PlatformMemberCreateOrConnectWithoutUserInput
@@ -61505,6 +67325,40 @@ export namespace Prisma {
     deleteMany?: FeedbackScalarWhereInput | FeedbackScalarWhereInput[]
   }
 
+  export type UserMfaUncheckedUpdateOneWithoutUserNestedInput = {
+    create?: XOR<UserMfaCreateWithoutUserInput, UserMfaUncheckedCreateWithoutUserInput>
+    connectOrCreate?: UserMfaCreateOrConnectWithoutUserInput
+    upsert?: UserMfaUpsertWithoutUserInput
+    disconnect?: UserMfaWhereInput | boolean
+    delete?: UserMfaWhereInput | boolean
+    connect?: UserMfaWhereUniqueInput
+    update?: XOR<XOR<UserMfaUpdateToOneWithWhereWithoutUserInput, UserMfaUpdateWithoutUserInput>, UserMfaUncheckedUpdateWithoutUserInput>
+  }
+
+  export type MfaRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput = {
+    create?: XOR<MfaRecoveryCodeCreateWithoutUserInput, MfaRecoveryCodeUncheckedCreateWithoutUserInput> | MfaRecoveryCodeCreateWithoutUserInput[] | MfaRecoveryCodeUncheckedCreateWithoutUserInput[]
+    connectOrCreate?: MfaRecoveryCodeCreateOrConnectWithoutUserInput | MfaRecoveryCodeCreateOrConnectWithoutUserInput[]
+    upsert?: MfaRecoveryCodeUpsertWithWhereUniqueWithoutUserInput | MfaRecoveryCodeUpsertWithWhereUniqueWithoutUserInput[]
+    createMany?: MfaRecoveryCodeCreateManyUserInputEnvelope
+    set?: MfaRecoveryCodeWhereUniqueInput | MfaRecoveryCodeWhereUniqueInput[]
+    disconnect?: MfaRecoveryCodeWhereUniqueInput | MfaRecoveryCodeWhereUniqueInput[]
+    delete?: MfaRecoveryCodeWhereUniqueInput | MfaRecoveryCodeWhereUniqueInput[]
+    connect?: MfaRecoveryCodeWhereUniqueInput | MfaRecoveryCodeWhereUniqueInput[]
+    update?: MfaRecoveryCodeUpdateWithWhereUniqueWithoutUserInput | MfaRecoveryCodeUpdateWithWhereUniqueWithoutUserInput[]
+    updateMany?: MfaRecoveryCodeUpdateManyWithWhereWithoutUserInput | MfaRecoveryCodeUpdateManyWithWhereWithoutUserInput[]
+    deleteMany?: MfaRecoveryCodeScalarWhereInput | MfaRecoveryCodeScalarWhereInput[]
+  }
+
+  export type MfaEnrolmentGrantUncheckedUpdateOneWithoutUserNestedInput = {
+    create?: XOR<MfaEnrolmentGrantCreateWithoutUserInput, MfaEnrolmentGrantUncheckedCreateWithoutUserInput>
+    connectOrCreate?: MfaEnrolmentGrantCreateOrConnectWithoutUserInput
+    upsert?: MfaEnrolmentGrantUpsertWithoutUserInput
+    disconnect?: MfaEnrolmentGrantWhereInput | boolean
+    delete?: MfaEnrolmentGrantWhereInput | boolean
+    connect?: MfaEnrolmentGrantWhereUniqueInput
+    update?: XOR<XOR<MfaEnrolmentGrantUpdateToOneWithWhereWithoutUserInput, MfaEnrolmentGrantUpdateWithoutUserInput>, MfaEnrolmentGrantUncheckedUpdateWithoutUserInput>
+  }
+
   export type UserCreateNestedOneWithoutSchoolsInput = {
     create?: XOR<UserCreateWithoutSchoolsInput, UserUncheckedCreateWithoutSchoolsInput>
     connectOrCreate?: UserCreateOrConnectWithoutSchoolsInput
@@ -61555,6 +67409,14 @@ export namespace Prisma {
     create?: XOR<UserCreateWithoutRefreshTokensInput, UserUncheckedCreateWithoutRefreshTokensInput>
     connectOrCreate?: UserCreateOrConnectWithoutRefreshTokensInput
     connect?: UserWhereUniqueInput
+  }
+
+  export type NullableIntFieldUpdateOperationsInput = {
+    set?: number | null
+    increment?: number
+    decrement?: number
+    multiply?: number
+    divide?: number
   }
 
   export type UserUpdateOneRequiredWithoutRefreshTokensNestedInput = {
@@ -61751,14 +67613,6 @@ export namespace Prisma {
 
   export type EnumBillingCycleFieldUpdateOperationsInput = {
     set?: $Enums.BillingCycle
-  }
-
-  export type NullableIntFieldUpdateOperationsInput = {
-    set?: number | null
-    increment?: number
-    decrement?: number
-    multiply?: number
-    divide?: number
   }
 
   export type SchoolUpdateOneRequiredWithoutSubscriptionsNestedInput = {
@@ -62763,6 +68617,48 @@ export namespace Prisma {
     set?: $Enums.LedgerAccountType
   }
 
+  export type UserCreateNestedOneWithoutMfaInput = {
+    create?: XOR<UserCreateWithoutMfaInput, UserUncheckedCreateWithoutMfaInput>
+    connectOrCreate?: UserCreateOrConnectWithoutMfaInput
+    connect?: UserWhereUniqueInput
+  }
+
+  export type UserUpdateOneRequiredWithoutMfaNestedInput = {
+    create?: XOR<UserCreateWithoutMfaInput, UserUncheckedCreateWithoutMfaInput>
+    connectOrCreate?: UserCreateOrConnectWithoutMfaInput
+    upsert?: UserUpsertWithoutMfaInput
+    connect?: UserWhereUniqueInput
+    update?: XOR<XOR<UserUpdateToOneWithWhereWithoutMfaInput, UserUpdateWithoutMfaInput>, UserUncheckedUpdateWithoutMfaInput>
+  }
+
+  export type UserCreateNestedOneWithoutMfaRecoveryCodesInput = {
+    create?: XOR<UserCreateWithoutMfaRecoveryCodesInput, UserUncheckedCreateWithoutMfaRecoveryCodesInput>
+    connectOrCreate?: UserCreateOrConnectWithoutMfaRecoveryCodesInput
+    connect?: UserWhereUniqueInput
+  }
+
+  export type UserUpdateOneRequiredWithoutMfaRecoveryCodesNestedInput = {
+    create?: XOR<UserCreateWithoutMfaRecoveryCodesInput, UserUncheckedCreateWithoutMfaRecoveryCodesInput>
+    connectOrCreate?: UserCreateOrConnectWithoutMfaRecoveryCodesInput
+    upsert?: UserUpsertWithoutMfaRecoveryCodesInput
+    connect?: UserWhereUniqueInput
+    update?: XOR<XOR<UserUpdateToOneWithWhereWithoutMfaRecoveryCodesInput, UserUpdateWithoutMfaRecoveryCodesInput>, UserUncheckedUpdateWithoutMfaRecoveryCodesInput>
+  }
+
+  export type UserCreateNestedOneWithoutMfaGrantInput = {
+    create?: XOR<UserCreateWithoutMfaGrantInput, UserUncheckedCreateWithoutMfaGrantInput>
+    connectOrCreate?: UserCreateOrConnectWithoutMfaGrantInput
+    connect?: UserWhereUniqueInput
+  }
+
+  export type UserUpdateOneRequiredWithoutMfaGrantNestedInput = {
+    create?: XOR<UserCreateWithoutMfaGrantInput, UserUncheckedCreateWithoutMfaGrantInput>
+    connectOrCreate?: UserCreateOrConnectWithoutMfaGrantInput
+    upsert?: UserUpsertWithoutMfaGrantInput
+    connect?: UserWhereUniqueInput
+    update?: XOR<XOR<UserUpdateToOneWithWhereWithoutMfaGrantInput, UserUpdateWithoutMfaGrantInput>, UserUncheckedUpdateWithoutMfaGrantInput>
+  }
+
   export type NestedStringFilter<$PrismaModel = never> = {
     equals?: string | StringFieldRefInput<$PrismaModel>
     in?: string[] | ListStringFieldRefInput<$PrismaModel>
@@ -63096,6 +68992,33 @@ export namespace Prisma {
     _max?: NestedEnumOtpTypeFilter<$PrismaModel>
   }
 
+  export type NestedIntNullableWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel> | null
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntNullableWithAggregatesFilter<$PrismaModel> | number | null
+    _count?: NestedIntNullableFilter<$PrismaModel>
+    _avg?: NestedFloatNullableFilter<$PrismaModel>
+    _sum?: NestedIntNullableFilter<$PrismaModel>
+    _min?: NestedIntNullableFilter<$PrismaModel>
+    _max?: NestedIntNullableFilter<$PrismaModel>
+  }
+
+  export type NestedFloatNullableFilter<$PrismaModel = never> = {
+    equals?: number | FloatFieldRefInput<$PrismaModel> | null
+    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
+    lt?: number | FloatFieldRefInput<$PrismaModel>
+    lte?: number | FloatFieldRefInput<$PrismaModel>
+    gt?: number | FloatFieldRefInput<$PrismaModel>
+    gte?: number | FloatFieldRefInput<$PrismaModel>
+    not?: NestedFloatNullableFilter<$PrismaModel> | number | null
+  }
+
   export type NestedEnumPersonaFilter<$PrismaModel = never> = {
     equals?: $Enums.Persona | EnumPersonaFieldRefInput<$PrismaModel>
     in?: $Enums.Persona[] | ListEnumPersonaFieldRefInput<$PrismaModel>
@@ -63162,33 +69085,6 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumBillingCycleFilter<$PrismaModel>
     _max?: NestedEnumBillingCycleFilter<$PrismaModel>
-  }
-
-  export type NestedIntNullableWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: number | IntFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListIntFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListIntFieldRefInput<$PrismaModel> | null
-    lt?: number | IntFieldRefInput<$PrismaModel>
-    lte?: number | IntFieldRefInput<$PrismaModel>
-    gt?: number | IntFieldRefInput<$PrismaModel>
-    gte?: number | IntFieldRefInput<$PrismaModel>
-    not?: NestedIntNullableWithAggregatesFilter<$PrismaModel> | number | null
-    _count?: NestedIntNullableFilter<$PrismaModel>
-    _avg?: NestedFloatNullableFilter<$PrismaModel>
-    _sum?: NestedIntNullableFilter<$PrismaModel>
-    _min?: NestedIntNullableFilter<$PrismaModel>
-    _max?: NestedIntNullableFilter<$PrismaModel>
-  }
-
-  export type NestedFloatNullableFilter<$PrismaModel = never> = {
-    equals?: number | FloatFieldRefInput<$PrismaModel> | null
-    in?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel> | null
-    lt?: number | FloatFieldRefInput<$PrismaModel>
-    lte?: number | FloatFieldRefInput<$PrismaModel>
-    gt?: number | FloatFieldRefInput<$PrismaModel>
-    gte?: number | FloatFieldRefInput<$PrismaModel>
-    not?: NestedFloatNullableFilter<$PrismaModel> | number | null
   }
 
   export type NestedEnumDiscountTypeFilter<$PrismaModel = never> = {
@@ -64673,6 +70569,9 @@ export namespace Prisma {
     schoolId?: string | null
     membershipId?: string | null
     impersonatorId?: string | null
+    mfaVerifiedAt?: Date | string | null
+    mfaVersion?: number | null
+    impersonatorMfaVersion?: number | null
     userAgent?: string | null
     ipAddress?: string | null
     lastUsedAt?: Date | string | null
@@ -64689,6 +70588,9 @@ export namespace Prisma {
     schoolId?: string | null
     membershipId?: string | null
     impersonatorId?: string | null
+    mfaVerifiedAt?: Date | string | null
+    mfaVersion?: number | null
+    impersonatorMfaVersion?: number | null
     userAgent?: string | null
     ipAddress?: string | null
     lastUsedAt?: Date | string | null
@@ -64830,6 +70732,82 @@ export namespace Prisma {
     skipDuplicates?: boolean
   }
 
+  export type UserMfaCreateWithoutUserInput = {
+    secret?: string | null
+    keyVersion?: number
+    confirmedAt?: Date | string | null
+    firstConfirmedAt?: Date | string | null
+    pendingSecret?: string | null
+    pendingExpiresAt?: Date | string | null
+    pendingGeneration?: number | null
+    mfaVersion?: number
+    lastUsedStep?: number | null
+    attemptCount?: number
+    attemptWindowStart?: Date | string | null
+    lastResetAt?: Date | string | null
+  }
+
+  export type UserMfaUncheckedCreateWithoutUserInput = {
+    secret?: string | null
+    keyVersion?: number
+    confirmedAt?: Date | string | null
+    firstConfirmedAt?: Date | string | null
+    pendingSecret?: string | null
+    pendingExpiresAt?: Date | string | null
+    pendingGeneration?: number | null
+    mfaVersion?: number
+    lastUsedStep?: number | null
+    attemptCount?: number
+    attemptWindowStart?: Date | string | null
+    lastResetAt?: Date | string | null
+  }
+
+  export type UserMfaCreateOrConnectWithoutUserInput = {
+    where: UserMfaWhereUniqueInput
+    create: XOR<UserMfaCreateWithoutUserInput, UserMfaUncheckedCreateWithoutUserInput>
+  }
+
+  export type MfaRecoveryCodeCreateWithoutUserInput = {
+    id?: string
+    codeHash: string
+    usedAt?: Date | string | null
+  }
+
+  export type MfaRecoveryCodeUncheckedCreateWithoutUserInput = {
+    id?: string
+    codeHash: string
+    usedAt?: Date | string | null
+  }
+
+  export type MfaRecoveryCodeCreateOrConnectWithoutUserInput = {
+    where: MfaRecoveryCodeWhereUniqueInput
+    create: XOR<MfaRecoveryCodeCreateWithoutUserInput, MfaRecoveryCodeUncheckedCreateWithoutUserInput>
+  }
+
+  export type MfaRecoveryCodeCreateManyUserInputEnvelope = {
+    data: MfaRecoveryCodeCreateManyUserInput | MfaRecoveryCodeCreateManyUserInput[]
+    skipDuplicates?: boolean
+  }
+
+  export type MfaEnrolmentGrantCreateWithoutUserInput = {
+    codeHash: string
+    kind: string
+    expiresAt: Date | string
+    createdById?: string | null
+  }
+
+  export type MfaEnrolmentGrantUncheckedCreateWithoutUserInput = {
+    codeHash: string
+    kind: string
+    expiresAt: Date | string
+    createdById?: string | null
+  }
+
+  export type MfaEnrolmentGrantCreateOrConnectWithoutUserInput = {
+    where: MfaEnrolmentGrantWhereUniqueInput
+    create: XOR<MfaEnrolmentGrantCreateWithoutUserInput, MfaEnrolmentGrantUncheckedCreateWithoutUserInput>
+  }
+
   export type PlatformMemberUpsertWithoutUserInput = {
     update: XOR<PlatformMemberUpdateWithoutUserInput, PlatformMemberUncheckedUpdateWithoutUserInput>
     create: XOR<PlatformMemberCreateWithoutUserInput, PlatformMemberUncheckedCreateWithoutUserInput>
@@ -64900,6 +70878,9 @@ export namespace Prisma {
     schoolId?: StringNullableFilter<"RefreshToken"> | string | null
     membershipId?: StringNullableFilter<"RefreshToken"> | string | null
     impersonatorId?: StringNullableFilter<"RefreshToken"> | string | null
+    mfaVerifiedAt?: DateTimeNullableFilter<"RefreshToken"> | Date | string | null
+    mfaVersion?: IntNullableFilter<"RefreshToken"> | number | null
+    impersonatorMfaVersion?: IntNullableFilter<"RefreshToken"> | number | null
     userAgent?: StringNullableFilter<"RefreshToken"> | string | null
     ipAddress?: StringNullableFilter<"RefreshToken"> | string | null
     lastUsedAt?: DateTimeNullableFilter<"RefreshToken"> | Date | string | null
@@ -64999,6 +70980,98 @@ export namespace Prisma {
     data: XOR<FeedbackUpdateManyMutationInput, FeedbackUncheckedUpdateManyWithoutUserInput>
   }
 
+  export type UserMfaUpsertWithoutUserInput = {
+    update: XOR<UserMfaUpdateWithoutUserInput, UserMfaUncheckedUpdateWithoutUserInput>
+    create: XOR<UserMfaCreateWithoutUserInput, UserMfaUncheckedCreateWithoutUserInput>
+    where?: UserMfaWhereInput
+  }
+
+  export type UserMfaUpdateToOneWithWhereWithoutUserInput = {
+    where?: UserMfaWhereInput
+    data: XOR<UserMfaUpdateWithoutUserInput, UserMfaUncheckedUpdateWithoutUserInput>
+  }
+
+  export type UserMfaUpdateWithoutUserInput = {
+    secret?: NullableStringFieldUpdateOperationsInput | string | null
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstConfirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    pendingExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingGeneration?: NullableIntFieldUpdateOperationsInput | number | null
+    mfaVersion?: IntFieldUpdateOperationsInput | number
+    lastUsedStep?: NullableIntFieldUpdateOperationsInput | number | null
+    attemptCount?: IntFieldUpdateOperationsInput | number
+    attemptWindowStart?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type UserMfaUncheckedUpdateWithoutUserInput = {
+    secret?: NullableStringFieldUpdateOperationsInput | string | null
+    keyVersion?: IntFieldUpdateOperationsInput | number
+    confirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    firstConfirmedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingSecret?: NullableStringFieldUpdateOperationsInput | string | null
+    pendingExpiresAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    pendingGeneration?: NullableIntFieldUpdateOperationsInput | number | null
+    mfaVersion?: IntFieldUpdateOperationsInput | number
+    lastUsedStep?: NullableIntFieldUpdateOperationsInput | number | null
+    attemptCount?: IntFieldUpdateOperationsInput | number
+    attemptWindowStart?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastResetAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type MfaRecoveryCodeUpsertWithWhereUniqueWithoutUserInput = {
+    where: MfaRecoveryCodeWhereUniqueInput
+    update: XOR<MfaRecoveryCodeUpdateWithoutUserInput, MfaRecoveryCodeUncheckedUpdateWithoutUserInput>
+    create: XOR<MfaRecoveryCodeCreateWithoutUserInput, MfaRecoveryCodeUncheckedCreateWithoutUserInput>
+  }
+
+  export type MfaRecoveryCodeUpdateWithWhereUniqueWithoutUserInput = {
+    where: MfaRecoveryCodeWhereUniqueInput
+    data: XOR<MfaRecoveryCodeUpdateWithoutUserInput, MfaRecoveryCodeUncheckedUpdateWithoutUserInput>
+  }
+
+  export type MfaRecoveryCodeUpdateManyWithWhereWithoutUserInput = {
+    where: MfaRecoveryCodeScalarWhereInput
+    data: XOR<MfaRecoveryCodeUpdateManyMutationInput, MfaRecoveryCodeUncheckedUpdateManyWithoutUserInput>
+  }
+
+  export type MfaRecoveryCodeScalarWhereInput = {
+    AND?: MfaRecoveryCodeScalarWhereInput | MfaRecoveryCodeScalarWhereInput[]
+    OR?: MfaRecoveryCodeScalarWhereInput[]
+    NOT?: MfaRecoveryCodeScalarWhereInput | MfaRecoveryCodeScalarWhereInput[]
+    id?: StringFilter<"MfaRecoveryCode"> | string
+    userId?: StringFilter<"MfaRecoveryCode"> | string
+    codeHash?: StringFilter<"MfaRecoveryCode"> | string
+    usedAt?: DateTimeNullableFilter<"MfaRecoveryCode"> | Date | string | null
+  }
+
+  export type MfaEnrolmentGrantUpsertWithoutUserInput = {
+    update: XOR<MfaEnrolmentGrantUpdateWithoutUserInput, MfaEnrolmentGrantUncheckedUpdateWithoutUserInput>
+    create: XOR<MfaEnrolmentGrantCreateWithoutUserInput, MfaEnrolmentGrantUncheckedCreateWithoutUserInput>
+    where?: MfaEnrolmentGrantWhereInput
+  }
+
+  export type MfaEnrolmentGrantUpdateToOneWithWhereWithoutUserInput = {
+    where?: MfaEnrolmentGrantWhereInput
+    data: XOR<MfaEnrolmentGrantUpdateWithoutUserInput, MfaEnrolmentGrantUncheckedUpdateWithoutUserInput>
+  }
+
+  export type MfaEnrolmentGrantUpdateWithoutUserInput = {
+    codeHash?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
+  export type MfaEnrolmentGrantUncheckedUpdateWithoutUserInput = {
+    codeHash?: StringFieldUpdateOperationsInput | string
+    kind?: StringFieldUpdateOperationsInput | string
+    expiresAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    createdById?: NullableStringFieldUpdateOperationsInput | string | null
+  }
+
   export type UserCreateWithoutSchoolsInput = {
     id?: string
     email: string
@@ -65024,6 +71097,9 @@ export namespace Prisma {
     otps?: OtpCreateNestedManyWithoutUserInput
     invitesSent?: InviteCreateNestedManyWithoutSentByInput
     feedback?: FeedbackCreateNestedManyWithoutUserInput
+    mfa?: UserMfaCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantCreateNestedOneWithoutUserInput
   }
 
   export type UserUncheckedCreateWithoutSchoolsInput = {
@@ -65051,6 +71127,9 @@ export namespace Prisma {
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     invitesSent?: InviteUncheckedCreateNestedManyWithoutSentByInput
     feedback?: FeedbackUncheckedCreateNestedManyWithoutUserInput
+    mfa?: UserMfaUncheckedCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedCreateNestedOneWithoutUserInput
   }
 
   export type UserCreateOrConnectWithoutSchoolsInput = {
@@ -65193,6 +71272,9 @@ export namespace Prisma {
     otps?: OtpUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUpdateManyWithoutSentByNestedInput
     feedback?: FeedbackUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUpdateOneWithoutUserNestedInput
   }
 
   export type UserUncheckedUpdateWithoutSchoolsInput = {
@@ -65220,6 +71302,9 @@ export namespace Prisma {
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUncheckedUpdateManyWithoutSentByNestedInput
     feedback?: FeedbackUncheckedUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUncheckedUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedUpdateOneWithoutUserNestedInput
   }
 
   export type SchoolUpsertWithoutUserSchoolsInput = {
@@ -65352,6 +71437,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenCreateNestedManyWithoutUserInput
     invitesSent?: InviteCreateNestedManyWithoutSentByInput
     feedback?: FeedbackCreateNestedManyWithoutUserInput
+    mfa?: UserMfaCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantCreateNestedOneWithoutUserInput
   }
 
   export type UserUncheckedCreateWithoutOtpsInput = {
@@ -65379,6 +71467,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenUncheckedCreateNestedManyWithoutUserInput
     invitesSent?: InviteUncheckedCreateNestedManyWithoutSentByInput
     feedback?: FeedbackUncheckedCreateNestedManyWithoutUserInput
+    mfa?: UserMfaUncheckedCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedCreateNestedOneWithoutUserInput
   }
 
   export type UserCreateOrConnectWithoutOtpsInput = {
@@ -65422,6 +71513,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUpdateManyWithoutSentByNestedInput
     feedback?: FeedbackUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUpdateOneWithoutUserNestedInput
   }
 
   export type UserUncheckedUpdateWithoutOtpsInput = {
@@ -65449,6 +71543,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUncheckedUpdateManyWithoutSentByNestedInput
     feedback?: FeedbackUncheckedUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUncheckedUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedUpdateOneWithoutUserNestedInput
   }
 
   export type UserCreateWithoutRefreshTokensInput = {
@@ -65476,6 +71573,9 @@ export namespace Prisma {
     otps?: OtpCreateNestedManyWithoutUserInput
     invitesSent?: InviteCreateNestedManyWithoutSentByInput
     feedback?: FeedbackCreateNestedManyWithoutUserInput
+    mfa?: UserMfaCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantCreateNestedOneWithoutUserInput
   }
 
   export type UserUncheckedCreateWithoutRefreshTokensInput = {
@@ -65503,6 +71603,9 @@ export namespace Prisma {
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     invitesSent?: InviteUncheckedCreateNestedManyWithoutSentByInput
     feedback?: FeedbackUncheckedCreateNestedManyWithoutUserInput
+    mfa?: UserMfaUncheckedCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedCreateNestedOneWithoutUserInput
   }
 
   export type UserCreateOrConnectWithoutRefreshTokensInput = {
@@ -65546,6 +71649,9 @@ export namespace Prisma {
     otps?: OtpUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUpdateManyWithoutSentByNestedInput
     feedback?: FeedbackUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUpdateOneWithoutUserNestedInput
   }
 
   export type UserUncheckedUpdateWithoutRefreshTokensInput = {
@@ -65573,6 +71679,9 @@ export namespace Prisma {
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUncheckedUpdateManyWithoutSentByNestedInput
     feedback?: FeedbackUncheckedUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUncheckedUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedUpdateOneWithoutUserNestedInput
   }
 
   export type UserCreateWithoutInvitesSentInput = {
@@ -65600,6 +71709,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     feedback?: FeedbackCreateNestedManyWithoutUserInput
+    mfa?: UserMfaCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantCreateNestedOneWithoutUserInput
   }
 
   export type UserUncheckedCreateWithoutInvitesSentInput = {
@@ -65627,6 +71739,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     feedback?: FeedbackUncheckedCreateNestedManyWithoutUserInput
+    mfa?: UserMfaUncheckedCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedCreateNestedOneWithoutUserInput
   }
 
   export type UserCreateOrConnectWithoutInvitesSentInput = {
@@ -65670,6 +71785,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     feedback?: FeedbackUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUpdateOneWithoutUserNestedInput
   }
 
   export type UserUncheckedUpdateWithoutInvitesSentInput = {
@@ -65697,6 +71815,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     feedback?: FeedbackUncheckedUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUncheckedUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedUpdateOneWithoutUserNestedInput
   }
 
   export type SubscriptionCreateWithoutPlanInput = {
@@ -67722,6 +73843,9 @@ export namespace Prisma {
     otps?: OtpCreateNestedManyWithoutUserInput
     invitesSent?: InviteCreateNestedManyWithoutSentByInput
     feedback?: FeedbackCreateNestedManyWithoutUserInput
+    mfa?: UserMfaCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantCreateNestedOneWithoutUserInput
   }
 
   export type UserUncheckedCreateWithoutPlatformMemberInput = {
@@ -67749,6 +73873,9 @@ export namespace Prisma {
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     invitesSent?: InviteUncheckedCreateNestedManyWithoutSentByInput
     feedback?: FeedbackUncheckedCreateNestedManyWithoutUserInput
+    mfa?: UserMfaUncheckedCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedCreateNestedOneWithoutUserInput
   }
 
   export type UserCreateOrConnectWithoutPlatformMemberInput = {
@@ -67814,6 +73941,9 @@ export namespace Prisma {
     otps?: OtpUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUpdateManyWithoutSentByNestedInput
     feedback?: FeedbackUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUpdateOneWithoutUserNestedInput
   }
 
   export type UserUncheckedUpdateWithoutPlatformMemberInput = {
@@ -67841,6 +73971,9 @@ export namespace Prisma {
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUncheckedUpdateManyWithoutSentByNestedInput
     feedback?: FeedbackUncheckedUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUncheckedUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedUpdateOneWithoutUserNestedInput
   }
 
   export type PlatformMemberRoleUpsertWithWhereUniqueWithoutMemberInput = {
@@ -69381,6 +75514,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenCreateNestedManyWithoutUserInput
     otps?: OtpCreateNestedManyWithoutUserInput
     invitesSent?: InviteCreateNestedManyWithoutSentByInput
+    mfa?: UserMfaCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantCreateNestedOneWithoutUserInput
   }
 
   export type UserUncheckedCreateWithoutFeedbackInput = {
@@ -69408,6 +75544,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenUncheckedCreateNestedManyWithoutUserInput
     otps?: OtpUncheckedCreateNestedManyWithoutUserInput
     invitesSent?: InviteUncheckedCreateNestedManyWithoutSentByInput
+    mfa?: UserMfaUncheckedCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedCreateNestedOneWithoutUserInput
   }
 
   export type UserCreateOrConnectWithoutFeedbackInput = {
@@ -69550,6 +75689,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenUpdateManyWithoutUserNestedInput
     otps?: OtpUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUpdateManyWithoutSentByNestedInput
+    mfa?: UserMfaUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUpdateOneWithoutUserNestedInput
   }
 
   export type UserUncheckedUpdateWithoutFeedbackInput = {
@@ -69577,6 +75719,9 @@ export namespace Prisma {
     refreshTokens?: RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
     otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
     invitesSent?: InviteUncheckedUpdateManyWithoutSentByNestedInput
+    mfa?: UserMfaUncheckedUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedUpdateOneWithoutUserNestedInput
   }
 
   export type SchoolUpsertWithoutFeedbackInput = {
@@ -69682,6 +75827,414 @@ export namespace Prisma {
     entitlementOverrides?: SchoolEntitlementOverrideUncheckedUpdateManyWithoutSchoolNestedInput
     subscriptionInvoices?: SubscriptionInvoiceUncheckedUpdateManyWithoutSchoolNestedInput
     paymentMethods?: PaymentMethodUncheckedUpdateManyWithoutSchoolNestedInput
+  }
+
+  export type UserCreateWithoutMfaInput = {
+    id?: string
+    email: string
+    passwordHash: string
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    photoUrl?: string | null
+    isActive?: boolean
+    isEmailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
+    lastSchoolId?: string | null
+    failedLoginCount?: number
+    lockedUntil?: Date | string | null
+    passwordChangedAt?: Date | string | null
+    mustChangePassword?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    platformMember?: PlatformMemberCreateNestedOneWithoutUserInput
+    schools?: UserSchoolCreateNestedManyWithoutUserInput
+    refreshTokens?: RefreshTokenCreateNestedManyWithoutUserInput
+    otps?: OtpCreateNestedManyWithoutUserInput
+    invitesSent?: InviteCreateNestedManyWithoutSentByInput
+    feedback?: FeedbackCreateNestedManyWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantCreateNestedOneWithoutUserInput
+  }
+
+  export type UserUncheckedCreateWithoutMfaInput = {
+    id?: string
+    email: string
+    passwordHash: string
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    photoUrl?: string | null
+    isActive?: boolean
+    isEmailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
+    lastSchoolId?: string | null
+    failedLoginCount?: number
+    lockedUntil?: Date | string | null
+    passwordChangedAt?: Date | string | null
+    mustChangePassword?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    platformMember?: PlatformMemberUncheckedCreateNestedOneWithoutUserInput
+    schools?: UserSchoolUncheckedCreateNestedManyWithoutUserInput
+    refreshTokens?: RefreshTokenUncheckedCreateNestedManyWithoutUserInput
+    otps?: OtpUncheckedCreateNestedManyWithoutUserInput
+    invitesSent?: InviteUncheckedCreateNestedManyWithoutSentByInput
+    feedback?: FeedbackUncheckedCreateNestedManyWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedCreateNestedOneWithoutUserInput
+  }
+
+  export type UserCreateOrConnectWithoutMfaInput = {
+    where: UserWhereUniqueInput
+    create: XOR<UserCreateWithoutMfaInput, UserUncheckedCreateWithoutMfaInput>
+  }
+
+  export type UserUpsertWithoutMfaInput = {
+    update: XOR<UserUpdateWithoutMfaInput, UserUncheckedUpdateWithoutMfaInput>
+    create: XOR<UserCreateWithoutMfaInput, UserUncheckedCreateWithoutMfaInput>
+    where?: UserWhereInput
+  }
+
+  export type UserUpdateToOneWithWhereWithoutMfaInput = {
+    where?: UserWhereInput
+    data: XOR<UserUpdateWithoutMfaInput, UserUncheckedUpdateWithoutMfaInput>
+  }
+
+  export type UserUpdateWithoutMfaInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    passwordHash?: StringFieldUpdateOperationsInput | string
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    photoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    isEmailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
+    lastSchoolId?: NullableStringFieldUpdateOperationsInput | string | null
+    failedLoginCount?: IntFieldUpdateOperationsInput | number
+    lockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    passwordChangedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    platformMember?: PlatformMemberUpdateOneWithoutUserNestedInput
+    schools?: UserSchoolUpdateManyWithoutUserNestedInput
+    refreshTokens?: RefreshTokenUpdateManyWithoutUserNestedInput
+    otps?: OtpUpdateManyWithoutUserNestedInput
+    invitesSent?: InviteUpdateManyWithoutSentByNestedInput
+    feedback?: FeedbackUpdateManyWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUpdateOneWithoutUserNestedInput
+  }
+
+  export type UserUncheckedUpdateWithoutMfaInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    passwordHash?: StringFieldUpdateOperationsInput | string
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    photoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    isEmailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
+    lastSchoolId?: NullableStringFieldUpdateOperationsInput | string | null
+    failedLoginCount?: IntFieldUpdateOperationsInput | number
+    lockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    passwordChangedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    platformMember?: PlatformMemberUncheckedUpdateOneWithoutUserNestedInput
+    schools?: UserSchoolUncheckedUpdateManyWithoutUserNestedInput
+    refreshTokens?: RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
+    otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
+    invitesSent?: InviteUncheckedUpdateManyWithoutSentByNestedInput
+    feedback?: FeedbackUncheckedUpdateManyWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedUpdateOneWithoutUserNestedInput
+  }
+
+  export type UserCreateWithoutMfaRecoveryCodesInput = {
+    id?: string
+    email: string
+    passwordHash: string
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    photoUrl?: string | null
+    isActive?: boolean
+    isEmailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
+    lastSchoolId?: string | null
+    failedLoginCount?: number
+    lockedUntil?: Date | string | null
+    passwordChangedAt?: Date | string | null
+    mustChangePassword?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    platformMember?: PlatformMemberCreateNestedOneWithoutUserInput
+    schools?: UserSchoolCreateNestedManyWithoutUserInput
+    refreshTokens?: RefreshTokenCreateNestedManyWithoutUserInput
+    otps?: OtpCreateNestedManyWithoutUserInput
+    invitesSent?: InviteCreateNestedManyWithoutSentByInput
+    feedback?: FeedbackCreateNestedManyWithoutUserInput
+    mfa?: UserMfaCreateNestedOneWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantCreateNestedOneWithoutUserInput
+  }
+
+  export type UserUncheckedCreateWithoutMfaRecoveryCodesInput = {
+    id?: string
+    email: string
+    passwordHash: string
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    photoUrl?: string | null
+    isActive?: boolean
+    isEmailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
+    lastSchoolId?: string | null
+    failedLoginCount?: number
+    lockedUntil?: Date | string | null
+    passwordChangedAt?: Date | string | null
+    mustChangePassword?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    platformMember?: PlatformMemberUncheckedCreateNestedOneWithoutUserInput
+    schools?: UserSchoolUncheckedCreateNestedManyWithoutUserInput
+    refreshTokens?: RefreshTokenUncheckedCreateNestedManyWithoutUserInput
+    otps?: OtpUncheckedCreateNestedManyWithoutUserInput
+    invitesSent?: InviteUncheckedCreateNestedManyWithoutSentByInput
+    feedback?: FeedbackUncheckedCreateNestedManyWithoutUserInput
+    mfa?: UserMfaUncheckedCreateNestedOneWithoutUserInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedCreateNestedOneWithoutUserInput
+  }
+
+  export type UserCreateOrConnectWithoutMfaRecoveryCodesInput = {
+    where: UserWhereUniqueInput
+    create: XOR<UserCreateWithoutMfaRecoveryCodesInput, UserUncheckedCreateWithoutMfaRecoveryCodesInput>
+  }
+
+  export type UserUpsertWithoutMfaRecoveryCodesInput = {
+    update: XOR<UserUpdateWithoutMfaRecoveryCodesInput, UserUncheckedUpdateWithoutMfaRecoveryCodesInput>
+    create: XOR<UserCreateWithoutMfaRecoveryCodesInput, UserUncheckedCreateWithoutMfaRecoveryCodesInput>
+    where?: UserWhereInput
+  }
+
+  export type UserUpdateToOneWithWhereWithoutMfaRecoveryCodesInput = {
+    where?: UserWhereInput
+    data: XOR<UserUpdateWithoutMfaRecoveryCodesInput, UserUncheckedUpdateWithoutMfaRecoveryCodesInput>
+  }
+
+  export type UserUpdateWithoutMfaRecoveryCodesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    passwordHash?: StringFieldUpdateOperationsInput | string
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    photoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    isEmailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
+    lastSchoolId?: NullableStringFieldUpdateOperationsInput | string | null
+    failedLoginCount?: IntFieldUpdateOperationsInput | number
+    lockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    passwordChangedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    platformMember?: PlatformMemberUpdateOneWithoutUserNestedInput
+    schools?: UserSchoolUpdateManyWithoutUserNestedInput
+    refreshTokens?: RefreshTokenUpdateManyWithoutUserNestedInput
+    otps?: OtpUpdateManyWithoutUserNestedInput
+    invitesSent?: InviteUpdateManyWithoutSentByNestedInput
+    feedback?: FeedbackUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUpdateOneWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUpdateOneWithoutUserNestedInput
+  }
+
+  export type UserUncheckedUpdateWithoutMfaRecoveryCodesInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    passwordHash?: StringFieldUpdateOperationsInput | string
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    photoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    isEmailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
+    lastSchoolId?: NullableStringFieldUpdateOperationsInput | string | null
+    failedLoginCount?: IntFieldUpdateOperationsInput | number
+    lockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    passwordChangedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    platformMember?: PlatformMemberUncheckedUpdateOneWithoutUserNestedInput
+    schools?: UserSchoolUncheckedUpdateManyWithoutUserNestedInput
+    refreshTokens?: RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
+    otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
+    invitesSent?: InviteUncheckedUpdateManyWithoutSentByNestedInput
+    feedback?: FeedbackUncheckedUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUncheckedUpdateOneWithoutUserNestedInput
+    mfaGrant?: MfaEnrolmentGrantUncheckedUpdateOneWithoutUserNestedInput
+  }
+
+  export type UserCreateWithoutMfaGrantInput = {
+    id?: string
+    email: string
+    passwordHash: string
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    photoUrl?: string | null
+    isActive?: boolean
+    isEmailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
+    lastSchoolId?: string | null
+    failedLoginCount?: number
+    lockedUntil?: Date | string | null
+    passwordChangedAt?: Date | string | null
+    mustChangePassword?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    platformMember?: PlatformMemberCreateNestedOneWithoutUserInput
+    schools?: UserSchoolCreateNestedManyWithoutUserInput
+    refreshTokens?: RefreshTokenCreateNestedManyWithoutUserInput
+    otps?: OtpCreateNestedManyWithoutUserInput
+    invitesSent?: InviteCreateNestedManyWithoutSentByInput
+    feedback?: FeedbackCreateNestedManyWithoutUserInput
+    mfa?: UserMfaCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeCreateNestedManyWithoutUserInput
+  }
+
+  export type UserUncheckedCreateWithoutMfaGrantInput = {
+    id?: string
+    email: string
+    passwordHash: string
+    firstName?: string | null
+    lastName?: string | null
+    phone?: string | null
+    photoUrl?: string | null
+    isActive?: boolean
+    isEmailVerified?: boolean
+    emailVerifiedAt?: Date | string | null
+    lastLoginAt?: Date | string | null
+    lastLoginIp?: string | null
+    lastSchoolId?: string | null
+    failedLoginCount?: number
+    lockedUntil?: Date | string | null
+    passwordChangedAt?: Date | string | null
+    mustChangePassword?: boolean
+    createdAt?: Date | string
+    updatedAt?: Date | string
+    platformMember?: PlatformMemberUncheckedCreateNestedOneWithoutUserInput
+    schools?: UserSchoolUncheckedCreateNestedManyWithoutUserInput
+    refreshTokens?: RefreshTokenUncheckedCreateNestedManyWithoutUserInput
+    otps?: OtpUncheckedCreateNestedManyWithoutUserInput
+    invitesSent?: InviteUncheckedCreateNestedManyWithoutSentByInput
+    feedback?: FeedbackUncheckedCreateNestedManyWithoutUserInput
+    mfa?: UserMfaUncheckedCreateNestedOneWithoutUserInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedCreateNestedManyWithoutUserInput
+  }
+
+  export type UserCreateOrConnectWithoutMfaGrantInput = {
+    where: UserWhereUniqueInput
+    create: XOR<UserCreateWithoutMfaGrantInput, UserUncheckedCreateWithoutMfaGrantInput>
+  }
+
+  export type UserUpsertWithoutMfaGrantInput = {
+    update: XOR<UserUpdateWithoutMfaGrantInput, UserUncheckedUpdateWithoutMfaGrantInput>
+    create: XOR<UserCreateWithoutMfaGrantInput, UserUncheckedCreateWithoutMfaGrantInput>
+    where?: UserWhereInput
+  }
+
+  export type UserUpdateToOneWithWhereWithoutMfaGrantInput = {
+    where?: UserWhereInput
+    data: XOR<UserUpdateWithoutMfaGrantInput, UserUncheckedUpdateWithoutMfaGrantInput>
+  }
+
+  export type UserUpdateWithoutMfaGrantInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    passwordHash?: StringFieldUpdateOperationsInput | string
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    photoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    isEmailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
+    lastSchoolId?: NullableStringFieldUpdateOperationsInput | string | null
+    failedLoginCount?: IntFieldUpdateOperationsInput | number
+    lockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    passwordChangedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    platformMember?: PlatformMemberUpdateOneWithoutUserNestedInput
+    schools?: UserSchoolUpdateManyWithoutUserNestedInput
+    refreshTokens?: RefreshTokenUpdateManyWithoutUserNestedInput
+    otps?: OtpUpdateManyWithoutUserNestedInput
+    invitesSent?: InviteUpdateManyWithoutSentByNestedInput
+    feedback?: FeedbackUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUpdateManyWithoutUserNestedInput
+  }
+
+  export type UserUncheckedUpdateWithoutMfaGrantInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    email?: StringFieldUpdateOperationsInput | string
+    passwordHash?: StringFieldUpdateOperationsInput | string
+    firstName?: NullableStringFieldUpdateOperationsInput | string | null
+    lastName?: NullableStringFieldUpdateOperationsInput | string | null
+    phone?: NullableStringFieldUpdateOperationsInput | string | null
+    photoUrl?: NullableStringFieldUpdateOperationsInput | string | null
+    isActive?: BoolFieldUpdateOperationsInput | boolean
+    isEmailVerified?: BoolFieldUpdateOperationsInput | boolean
+    emailVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    lastLoginIp?: NullableStringFieldUpdateOperationsInput | string | null
+    lastSchoolId?: NullableStringFieldUpdateOperationsInput | string | null
+    failedLoginCount?: IntFieldUpdateOperationsInput | number
+    lockedUntil?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    passwordChangedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mustChangePassword?: BoolFieldUpdateOperationsInput | boolean
+    createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    platformMember?: PlatformMemberUncheckedUpdateOneWithoutUserNestedInput
+    schools?: UserSchoolUncheckedUpdateManyWithoutUserNestedInput
+    refreshTokens?: RefreshTokenUncheckedUpdateManyWithoutUserNestedInput
+    otps?: OtpUncheckedUpdateManyWithoutUserNestedInput
+    invitesSent?: InviteUncheckedUpdateManyWithoutSentByNestedInput
+    feedback?: FeedbackUncheckedUpdateManyWithoutUserNestedInput
+    mfa?: UserMfaUncheckedUpdateOneWithoutUserNestedInput
+    mfaRecoveryCodes?: MfaRecoveryCodeUncheckedUpdateManyWithoutUserNestedInput
   }
 
   export type UserSchoolCreateManySchoolInput = {
@@ -70314,6 +76867,9 @@ export namespace Prisma {
     schoolId?: string | null
     membershipId?: string | null
     impersonatorId?: string | null
+    mfaVerifiedAt?: Date | string | null
+    mfaVersion?: number | null
+    impersonatorMfaVersion?: number | null
     userAgent?: string | null
     ipAddress?: string | null
     lastUsedAt?: Date | string | null
@@ -70369,6 +76925,12 @@ export namespace Prisma {
     updatedAt?: Date | string
   }
 
+  export type MfaRecoveryCodeCreateManyUserInput = {
+    id?: string
+    codeHash: string
+    usedAt?: Date | string | null
+  }
+
   export type UserSchoolUpdateWithoutUserInput = {
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     school?: SchoolUpdateOneRequiredWithoutUserSchoolsNestedInput
@@ -70391,6 +76953,9 @@ export namespace Prisma {
     schoolId?: NullableStringFieldUpdateOperationsInput | string | null
     membershipId?: NullableStringFieldUpdateOperationsInput | string | null
     impersonatorId?: NullableStringFieldUpdateOperationsInput | string | null
+    mfaVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    impersonatorMfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
     userAgent?: NullableStringFieldUpdateOperationsInput | string | null
     ipAddress?: NullableStringFieldUpdateOperationsInput | string | null
     lastUsedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -70407,6 +76972,9 @@ export namespace Prisma {
     schoolId?: NullableStringFieldUpdateOperationsInput | string | null
     membershipId?: NullableStringFieldUpdateOperationsInput | string | null
     impersonatorId?: NullableStringFieldUpdateOperationsInput | string | null
+    mfaVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    impersonatorMfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
     userAgent?: NullableStringFieldUpdateOperationsInput | string | null
     ipAddress?: NullableStringFieldUpdateOperationsInput | string | null
     lastUsedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -70423,6 +76991,9 @@ export namespace Prisma {
     schoolId?: NullableStringFieldUpdateOperationsInput | string | null
     membershipId?: NullableStringFieldUpdateOperationsInput | string | null
     impersonatorId?: NullableStringFieldUpdateOperationsInput | string | null
+    mfaVerifiedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+    mfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
+    impersonatorMfaVersion?: NullableIntFieldUpdateOperationsInput | number | null
     userAgent?: NullableStringFieldUpdateOperationsInput | string | null
     ipAddress?: NullableStringFieldUpdateOperationsInput | string | null
     lastUsedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
@@ -70568,6 +77139,24 @@ export namespace Prisma {
     response?: NullableStringFieldUpdateOperationsInput | string | null
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+  }
+
+  export type MfaRecoveryCodeUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type MfaRecoveryCodeUncheckedUpdateWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  }
+
+  export type MfaRecoveryCodeUncheckedUpdateManyWithoutUserInput = {
+    id?: StringFieldUpdateOperationsInput | string
+    codeHash?: StringFieldUpdateOperationsInput | string
+    usedAt?: NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   }
 
   export type SubscriptionCreateManyPlanInput = {
