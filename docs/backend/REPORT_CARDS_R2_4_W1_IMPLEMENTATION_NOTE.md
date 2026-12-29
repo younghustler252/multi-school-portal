@@ -1,6 +1,6 @@
 # Report Cards R2.4 W1: responsive released report-card web view (Issue #202)
 
-Status: implemented on `feature/report-cards-r2.4-w1-web-view`, PR open against `feature/report-cards`, awaiting owner review. No schema, migration or dependency change. W2 to W6 not started. R2.3 lifecycle untouched.
+Status: W1 implemented on `feature/report-cards-r2.4-w1-web-view`; PR open against `feature/report-cards`. No schema, migration or dependency change. The family-withdrawal interpretation below is OWNER-APPROVED by the S3/family-visibility decision on Issue #177 (owner decision: https://github.com/younghustler252/multi-school-portal/issues/177#issuecomment-8143446908). W2–W6 are included in the owner-directed consolidated R2.4 completion batch recorded on PR #209. R2.3 lifecycle untouched.
 
 ## Routes and DTOs (no new routes)
 | Route | Change |
@@ -18,11 +18,13 @@ Contract types: `ReleasedRevisionInfo`, `ReportCardHistory`, and `revision`, `am
 3. With `?revision=n`: only `released` or `superseded` revisions of that card with `releasedAt` set. Drafts, withdrawn, discarded and other cards' revisions give the same 404.
 4. The hand-listed projection (`released-report.view.ts`, `family-projection.ts`) builds the response.
 
-## Policy interpretation (needs owner confirmation)
-Superseded revisions are family-visible, labelled, only while the card has a current released revision. Withdrawing the current release hides the whole card from families, including history, which is a change from the earlier R2.2 test that kept history after a withdrawal. Nothing is deleted. Reverting is a one-line change in `ReportCardHistoryUseCase` and in `GetReportCardUseCase`. Showing superseded revisions after a withdrawal would need a per-revision visibility rule, which means schema work, so W1 does not do it.
+## Family visibility and withdrawal (OWNER-APPROVED)
+The S3/family-visibility decision on Issue #177 is authoritative. Previously released revisions remain family-visible by default and are labelled as superseded/potentially outdated after an amendment. A school may explicitly withdraw family visibility without deleting the immutable revision or its audit history.
+
+For W1, an explicit withdrawal of the report card's family visibility hides the whole card from family access, including its history and superseded revisions. The underlying revisions and audit records remain retained. This is the approved interpretation implemented here; it is not awaiting further owner confirmation and requires no additional schema rule. Family visibility remains scoped to the authenticated parent/student relationship and tenant.
 
 ## Canonical view model and W2 seam
-`services/released-report.view.ts`: `releasedContent(rev)`, `releaseBlock`, `releasedCardView`. Web, staff reads, preview and PDF all read through it. `frozenBrandingFor(rev)` is the single W2 seam and returns `null` in W1. Branding and template are still read live when a page is rendered.
+`services/released-report.view.ts`: `releasedContent(rev)`, `releaseBlock`, `releasedCardView`. Web, staff reads, preview and PDF all read through it. `frozenBrandingFor(rev)` is the single W2 seam and returns `null` in W1. Branding and template are still read live when a page is rendered until W2 is completed.
 
 ## Web
 `ReleasedReportView` (page), `ReportCardViewer` (states, optional PDF), `ReleasedReportList`, rewritten `ReportCardPreviewDialog` and `ChildReportCardsList`. Pages `family/report-cards`, `family/report-cards/[id]`, `learning/report-cards` (was a stub), `learning/report-cards/[id]`. Query keys include school and persona, and the pages reset on a school change.
