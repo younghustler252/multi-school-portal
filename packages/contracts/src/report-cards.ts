@@ -52,9 +52,22 @@ export interface ReportCardListItem {
     term: { id: string; name: string; session: string }; totalScore: number | null; averageScore: number | null; position: number | null; outOf: number | null;
     subjects: number; missingSubjects: number; publishedAt: string | null; stale?: boolean;
 }
+/** Which released revision a response shows. `current` is the one families see by default; `superseded` was replaced by a later release (show it labelled as possibly outdated). */
+export type ReleasedRevisionState = "current" | "superseded";
+export interface ReleasedRevisionInfo { number: number; state: ReleasedRevisionState; releasedAt: string | null; supersededAt: string | null; currentNumber: number }
+/** GET /report-cards/:id/history. Families get 404 once the card has no current released revision (withdrawn). */
+export interface ReportCardHistory {
+    id: string; student: { id: string; name: string }; term: { id: string; name: string; session: string }; current: number | null;
+    versions: { revision: number; current: boolean; state: ReleasedRevisionState; releasedAt: string | null; totalScore: number | null; averageScore: number | null; position: number | null; outOf: number | null; amended: boolean; amendedAt: string | null }[];
+}
+/**
+ * GET /report-cards/:id, optional ?revision=<n> (a released or superseded revision of that card). The content comes from a released revision only, for families AND staff;
+ * `revision` is present whenever the card has a released revision. Families see only the hand-listed fields.
+ */
 /** GET /report-cards/:id. Staff also get unpublishReason, stale, staleReason and a full `can`; families get can: { download }. */
 export interface ReportCardDetail extends Omit<ReportCardListItem, "subjects" | "missingSubjects"> {
     teacherRemark: string | null; principalRemark: string | null; generatedAt: string | null; snapshot: ReportCardSnapshot | null;
+    revision?: ReleasedRevisionInfo; amended?: boolean; amendedAt?: string | null;
     unpublishReason?: string | null; stale?: boolean; staleReason?: string | null;
     can: { download: boolean; editRemark?: boolean; editPrincipalRemark?: boolean; regenerate?: boolean; publish?: boolean; unpublish?: boolean };
 }

@@ -5,6 +5,7 @@ import type { ReportCardRevisionsRepository } from "../repositories/report-card-
 import type { ReportCardRenderer } from "../services/report-card-renderer.service";
 import type { PdfCacheService } from "../services/pdf-cache.service";
 import { isUsablePdf } from "../services/pdf-cache.service";
+import { releasedContent } from "../services/released-report.view";
 import { loadClassPdfItems } from "../services/class-pdf-items";
 import { cardsViewWhere, isFamily, mayViewClass } from "../services/report-card-scope";
 import { reportCardErrors } from "../domain/report-cards.errors";
@@ -62,18 +63,18 @@ export function bullClassPdfQueue(): ClassPdfQueuePort {
 const requestedFor = (access: Access, template?: string): string | undefined => (isFamily(access) ? undefined : template);
 
 async function loadCard(d: Dependencies, id: string, access: Access) {
-    const row = await d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id }, cardsViewWhere(access)] }, include: CARD_INCLUDE });
-    if (!row) throw reportCardErrors.notFound();
-    if (isFamily(access)) {
-        const rev = (await d.reportCardRevisionsRepository.currentReleased([row.id])).get(row.id);
-        if (!rev) throw reportCardErrors.notFound();
-        const snap = snapshotOf(rev);
-        if (!snap) throw reportCardErrors.noPdf();
-        return { row, snap, content: { teacherRemark: rev.teacherRemark, principalRemark: rev.principalRemark }, draft: false };
-    }
-    const snap = snapshotOf(row);
-    if (!snap) throw reportCardErrors.noPdf();
-    return { row, snap, content: { teacherRemark: row.teacherRemark, principalRemark: row.principalRemark }, draft: !isVisibleCard(row.status) };
+	const row = await d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id }, cardsViewWhere(access)] }, include: CARD_INCLUDE });
+	if (!row) throw reportCardErrors.notFound();
+	const rev = (await d.reportCardRevisionsRepository.currentReleased([row.id])).get(row.id);
+	if (isFamily(access) && !rev) throw reportCardErrors.notFound();
+	if (rev) {
+		const c = releasedContent(rev);
+		if (!c.snapshot) throw reportCardErrors.noPdf();
+		return { row, snap: c.snapshot, content: { teacherRemark: c.teacherRemark, principalRemark: c.principalRemark }, draft: false };
+	}
+	const snap = snapshotOf(row);
+	if (!snap) throw reportCardErrors.noPdf();
+	return { row, snap, content: { teacherRemark: row.teacherRemark, principalRemark: row.principalRemark }, draft: !isVisibleCard(row.status) };
 }
 
 /*

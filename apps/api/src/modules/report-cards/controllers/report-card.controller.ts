@@ -8,7 +8,7 @@ import { ClaimReviewUseCase, ApproveReviewUseCase, ReturnReviewUseCase, ReturnAp
 import { DeskOverviewUseCase, DeskQueueUseCase, ReviewWorkspaceUseCase } from "../usecases/desk.usecases";
 import { sendSuccess } from "../../../shared/utils/api-response";
 import { getAccess } from "../../../infrastructure/middleware/rbac.middleware";
-import { CardParams, TemplateQuery, ListCardsQuery, OverviewQuery, GenerateDto, RemarksDto, PublishDto, UnpublishDto, ClassPdfQuery, ClassPdfJobParams, ReviewReturnDto, ReassignReviewDto, ReviewActionDto, DeskOverviewQuery, DeskQueueQuery, ClarifyReviewDto } from "../dtos/report-card.dto";
+import { CardParams, RevisionQuery, TemplateQuery, ListCardsQuery, OverviewQuery, GenerateDto, RemarksDto, PublishDto, UnpublishDto, ClassPdfQuery, ClassPdfJobParams, ReviewReturnDto, ReassignReviewDto, ReviewActionDto, DeskOverviewQuery, DeskQueueQuery, ClarifyReviewDto } from "../dtos/report-card.dto";
 import { reportCardErrors } from "../domain/report-cards.errors";
 
 interface Dependencies {
@@ -49,7 +49,7 @@ export class ReportCardController {
         try { sendSuccess(res, await this.d.classOverviewUseCase.execute(OverviewQuery.parse(req.query), getAccess(req)), "Class report card overview retrieved successfully"); } catch (e) { next(e); }
     };
     get = async (req: Request, res: Response, next: NextFunction) => {
-        try { sendSuccess(res, await this.d.getReportCardUseCase.execute(idOf(req), getAccess(req)), "Report card retrieved successfully"); } catch (e) { next(e); }
+        try { sendSuccess(res, await this.d.getReportCardUseCase.execute(idOf(req), getAccess(req), RevisionQuery.parse(req.query).revision), "Report card retrieved successfully"); } catch (e) { next(e); }
     };
     history = async (req: Request, res: Response, next: NextFunction) => {
         try { sendSuccess(res, await this.d.reportCardHistoryUseCase.execute(idOf(req), getAccess(req)), "Report card history retrieved successfully"); } catch (e) { next(e); }
