@@ -1,5 +1,6 @@
 import { API } from "@/lib/api/api-client";
 import { ApiResponse } from "@/types/api-response";
+import type { ReportCardDetail, ReportCardHistory, ReportCardListItem } from "@schoolos/contracts";
 import {
 	ReportCardResponseData,
 	GenerateReportCardDto,
@@ -37,11 +38,16 @@ export const reportCardApi = {
 	send: (id: string): Promise<ApiResponse<null>> =>
 		API.post(`/report-cards/${id}/send`),
 
-	// Self-service — per handoff doc
-	getMine: (params: { termId?: string }): Promise<ApiResponse<ReportCardResponseData[]>> =>
-		API.get("/report-cards/me", { params }),
+	getReleased: (id: string, revision?: number): Promise<ApiResponse<ReportCardDetail>> =>
+		API.get(`/report-cards/${id}`, { params: revision ? { revision } : undefined }),
 
-	getMyChildren: (params: { studentId?: string; termId?: string }): Promise<ApiResponse<ReportCardResponseData[]>> =>
-		API.get("/report-cards/my-children", { params }),
+	history: (id: string): Promise<ApiResponse<ReportCardHistory>> =>
+		API.get(`/report-cards/${id}/history`),
+
+	listReleased: (params: { studentId?: string; termId?: string; limit?: number }): Promise<ApiResponse<ReportCardListItem[]>> =>
+		API.get("/report-cards", { params }),
+
+	downloadPdf: (id: string): Promise<Blob> =>
+		API.downloadFile(`/report-cards/${id}/pdf`),
 
 };
