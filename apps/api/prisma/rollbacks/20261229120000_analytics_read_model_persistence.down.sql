@@ -1,7 +1,8 @@
 -- Rollback for prisma/migrations/20261229120000_analytics_read_model_persistence. Not run by `prisma migrate deploy`.
 -- Drops only the objects that migration created. Order: dependent table first. Destroys the read-model rows (they are derived data
--- that the S6.3 refresh rebuilds). After running it against a database that has the migration recorded, mark the migration rolled back:
---   prisma migrate resolve --rolled-back 20261229120000_analytics_read_model_persistence
+-- that the S6.3 refresh rebuilds). Prisma cannot mark an applied migration as rolled back (`migrate resolve --rolled-back` refuses with P3012),
+-- so after running this file also remove the migration's bookkeeping row, otherwise `migrate deploy` will not re-apply it:
+--   DELETE FROM "_prisma_migrations" WHERE migration_name = '20261229120000_analytics_read_model_persistence';
 DROP TABLE "AnalyticsSchoolMetric";
 DROP TABLE "AnalyticsRefreshRun";
 DROP TYPE "AnalyticsMetricRowStatus";
