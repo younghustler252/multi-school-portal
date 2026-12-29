@@ -45,7 +45,7 @@ jobs:
           $Q -f apps/api/prisma/rollbacks/20261229120000_analytics_read_model_persistence.down.sql
           echo "AFTER DOWN:"; cnt
           $Q -c "select count(*) from information_schema.tables where table_schema='public'" | sed 's/^/public tables after rollback: /'
-          (cd apps/api && npx prisma migrate resolve --rolled-back 20261229120000_analytics_read_model_persistence --config prisma.public.config.ts)
+          $Q -c "DELETE FROM \"_prisma_migrations\" WHERE migration_name='20261229120000_analytics_read_model_persistence'"
           npm run prisma:migrate:deploy:public -w apps/api
           echo "AFTER RE-APPLY:"; cnt
           (cd apps/api && npx prisma migrate diff --from-config-datasource --to-schema prisma/public.prisma --script --exit-code --config prisma.public.config.ts; echo "DRIFT_EXIT_AFTER_REAPPLY=$?")
