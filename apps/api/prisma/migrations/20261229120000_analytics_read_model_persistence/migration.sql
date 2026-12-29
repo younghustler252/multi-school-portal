@@ -93,7 +93,8 @@ ALTER TABLE "AnalyticsSchoolMetric"
         OR ("status" = 'last_attempt_failed' AND "lastFailureReason" IS NOT NULL)
     );
 
--- Run summary: counts only; a run is finished exactly when it has an outcome; the coverage partition never exceeds the candidates.
+-- Run summary: counts only; a run is finished exactly when it has an outcome; the coverage partition never exceeds the candidates, and a
+-- `complete` run accounts for every candidate (partial and aborted runs may leave unprocessed candidates, so only <= holds for them).
 ALTER TABLE "AnalyticsRefreshRun"
     ADD CONSTRAINT "AnalyticsRefreshRun_version_chk" CHECK ("definitionVersion" >= 1),
     ADD CONSTRAINT "AnalyticsRefreshRun_finished_outcome_chk" CHECK (("finishedAt" IS NULL) = ("outcome" IS NULL)),
@@ -107,4 +108,8 @@ ALTER TABLE "AnalyticsRefreshRun"
     ),
     ADD CONSTRAINT "AnalyticsRefreshRun_partition_chk" CHECK (
         "readSchools" + "unreadableSchools" + "notProvisionedSchools" <= "candidateSchools"
+    ),
+    ADD CONSTRAINT "AnalyticsRefreshRun_complete_coverage_chk" CHECK (
+        "outcome" IS DISTINCT FROM 'complete'
+        OR "readSchools" + "unreadableSchools" + "notProvisionedSchools" = "candidateSchools"
     );

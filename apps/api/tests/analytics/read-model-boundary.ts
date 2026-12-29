@@ -6,6 +6,8 @@ export const API_ROOT = resolve(__dirname, "../..");
 export const READ_MODEL_DIR = "src/modules/analytics/read-model";
 /** The only directories allowed to use the read model: the S6.3 refresh module and the S6.4 platform-read module. Neither exists yet. */
 export const ALLOWED_DIRS = ["src/modules/analytics/refresh", "src/modules/analytics/platform-read"] as const;
+/** The one file exempt inside the read-model directory: the persistence implementation, which holds the two Prisma delegates. Nothing else there is exempt. */
+export const PERSISTENCE_IMPLEMENTATION = `${READ_MODEL_DIR}/read-model.persistence.ts`;
 
 /** Names that identify the persistence layer in code: Prisma delegates, model/type names and the raw-SQL table names. */
 const PERSISTENCE_NAMES = /\b(analyticsSchoolMetric|analyticsRefreshRun|AnalyticsSchoolMetric|AnalyticsRefreshRun)\b/;
@@ -19,7 +21,8 @@ const norm = (p: string) => p.split(sep).join("/");
 const isUnder = (file: string, dir: string) => file === dir || file.startsWith(dir + "/");
 
 export function isAllowedImporter(relFile: string): boolean {
-    return ALLOWED_DIRS.some(d => isUnder(norm(relFile), d)) || isUnder(norm(relFile), READ_MODEL_DIR);
+    const f = norm(relFile);
+    return f === PERSISTENCE_IMPLEMENTATION || ALLOWED_DIRS.some(d => isUnder(f, d));
 }
 
 /** Returns the violations for one file. `relFile` is relative to apps/api and uses either separator. */

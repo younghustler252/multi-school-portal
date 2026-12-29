@@ -36,7 +36,7 @@ describe("S6.1 read-model persistence (database)", { skip: dbTestsEnabled ? fals
         it("the declared constraints and indexes exist with the documented names", async () => {
             const c = await pool.query(`SELECT conname FROM pg_constraint WHERE conrelid IN ('public."AnalyticsSchoolMetric"'::regclass,'public."AnalyticsRefreshRun"'::regclass)`);
             const names = c.rows.map(r => r.conname);
-            for (const n of ["AnalyticsSchoolMetric_pkey", "AnalyticsSchoolMetric_schoolId_fkey", "AnalyticsSchoolMetric_refreshRunId_fkey", "AnalyticsSchoolMetric_key_format_chk", "AnalyticsSchoolMetric_version_chk", "AnalyticsSchoolMetric_value_chk", "AnalyticsSchoolMetric_value_asof_chk", "AnalyticsSchoolMetric_status_chk", "AnalyticsRefreshRun_pkey", "AnalyticsRefreshRun_version_chk", "AnalyticsRefreshRun_finished_outcome_chk", "AnalyticsRefreshRun_counts_chk", "AnalyticsRefreshRun_unreadable_sum_chk", "AnalyticsRefreshRun_partition_chk"]) assert.ok(names.includes(n), n);
+            for (const n of ["AnalyticsSchoolMetric_pkey", "AnalyticsSchoolMetric_schoolId_fkey", "AnalyticsSchoolMetric_refreshRunId_fkey", "AnalyticsSchoolMetric_key_format_chk", "AnalyticsSchoolMetric_version_chk", "AnalyticsSchoolMetric_value_chk", "AnalyticsSchoolMetric_value_asof_chk", "AnalyticsSchoolMetric_status_chk", "AnalyticsRefreshRun_pkey", "AnalyticsRefreshRun_version_chk", "AnalyticsRefreshRun_finished_outcome_chk", "AnalyticsRefreshRun_counts_chk", "AnalyticsRefreshRun_unreadable_sum_chk", "AnalyticsRefreshRun_partition_chk", "AnalyticsRefreshRun_complete_coverage_chk"]) assert.ok(names.includes(n), n);
             const i = await pool.query(`SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename IN ('AnalyticsSchoolMetric','AnalyticsRefreshRun')`);
             for (const n of ["AnalyticsSchoolMetric_current_nopersona_key", "AnalyticsSchoolMetric_current_persona_key", "AnalyticsSchoolMetric_schoolId_idx", "AnalyticsSchoolMetric_definitionVersion_metricKey_idx", "AnalyticsSchoolMetric_refreshRunId_idx", "AnalyticsRefreshRun_startedAt_idx"]) assert.ok(i.rows.some(r => r.indexname === n), n);
         });
@@ -176,6 +176,24 @@ describe("S6.1 read-model persistence (database)", { skip: dbTestsEnabled ? fals
                 await rejects(...run({ trigger: "api" }), "22P02", "trigger vocabulary");
                 await rejects(...run({ definitionVersion: 0 }), "23514", "version 0");
             });
+            it("a complete run must account for every candidate: equality accepted; a missing candidate, and over-counting, rejected", async () => {
+                const done = { finishedAt: "2026-12-29T10:05:00Z", outcome: "complete" };
+                await c.query(...run({ ...done, candidate: 120, read: 118, np: 1, unr: 1, t: 1 }));                     // 118 + 1 + 1 = 120
+                await c.query(...run({ ...done, candidate: 0 }));                                                       // empty population
+                await rejects(...run({ ...done, candidate: 120, read: 118, np: 1, unr: 0 }), "23514", "complete with one candidate unaccounted for");
+                await rejects(...run({ ...done, candidate: 120, read: 100 }), "23514", "complete with 20 candidates unaccounted for");
+                await rejects(...run({ ...done, candidate: 120, read: 121 }), "23514", "complete with more than the candidates");
+            });
+            it("partial and aborted runs may leave candidates unprocessed (<= still holds), but may not exceed the candidates", async () => {
+                for (const outcome of ["partial", "aborted"]) {
+                    const fin = { finishedAt: "2026-12-29T10:05:00Z", outcome };
+                    await c.query(...run({ ...fin, candidate: 120, read: 40, np: 2, unr: 3, t: 3 }));                   // 45 of 120 processed
+                    await c.query(...run({ ...fin, candidate: 120 }));                                                  // nothing processed
+                    await c.query(...run({ ...fin, candidate: 120, read: 120 }));                                       // all processed is also valid
+                    await rejects(...run({ ...fin, candidate: 120, read: 121 }), "23514", `${outcome} above candidates`);
+                }
+            });
+            it("a running run (no outcome) is not subject to the equality check", async () => { await c.query(...run({ candidate: 120, read: 10 })); });
             it("purging a run keeps the current metric rows and clears only their run pointer (30-day retention cannot delete current values)", async () => {
                 await c.query(`INSERT INTO "AnalyticsRefreshRun" (id,"definitionVersion",trigger,"startedAt") VALUES ('old-run',1,'schedule', now() - interval '40 days')`);
                 await c.query(`INSERT INTO "AnalyticsSchoolMetric" (id,"schoolId","metricKey","definitionVersion",value,"asOf","refreshRunId","updatedAt") VALUES ('linked','s1','linked_probe',1,3,$1,'old-run',now())`, [NOW]);

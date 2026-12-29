@@ -2,9 +2,9 @@
 // modules. Static tests; no database. The scanner is itself tested against synthetic offending files so a green result means something.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { API_ROOT, READ_MODEL_DIR, scanTree, stripComments, violationsFor } from "./read-model-boundary";
+import { ALLOWED_DIRS, API_ROOT, PERSISTENCE_IMPLEMENTATION, READ_MODEL_DIR, scanTree, stripComments, violationsFor } from "./read-model-boundary";
 
 const A = "src/modules/analytics";
 // Every access path the owner named as prohibited, plus the neighbours that sit next to them.
@@ -72,6 +72,40 @@ describe("read-model import boundary (A2)", () => {
 
     it("mentions in comments are not violations, so documentation cannot trip the check", () => {
         assert.deepEqual(violationsFor(`${A}/usecases/x.ts`, `// see read-model/read-model.persistence and AnalyticsSchoolMetric\n/* analyticsRefreshRun */\nconst a = 1;`), []);
+    });
+
+    describe("inside the read-model directory only the persistence implementation is exempt", () => {
+        const RM = `${A}/read-model`;
+        const USE_DELEGATES = "export const m = (c: any) => [c.analyticsSchoolMetric, c.analyticsRefreshRun];";
+        it("the exemption list is exactly the persistence file and the two consumer directories", () => {
+            assert.equal(PERSISTENCE_IMPLEMENTATION, `${RM}/read-model.persistence.ts`);
+            assert.deepEqual([...ALLOWED_DIRS], [`${A}/refresh`, `${A}/platform-read`]);
+        });
+        it("the persistence implementation may use the two delegates, the table names and import the generated public client type", () => {
+            assert.deepEqual(violationsFor(`${RM}/read-model.persistence.ts`, USE_DELEGATES + ' await q`SELECT 1 FROM "AnalyticsSchoolMetric"`;'), []);
+        });
+        for (const f of ["new-file.ts", "read-model.constants.ts", "index.ts", "helpers/deep.ts", "read-model.persistence.test.ts", "read-model.persistence.impl.ts", "read-model.persistence.ts.ts"]) {
+            it(`a file ${RM}/${f} cannot use the delegates, the models or the raw table names`, () => {
+                assert.ok(violationsFor(`${RM}/${f}`, USE_DELEGATES).length > 0, "delegates");
+                assert.ok(violationsFor(`${RM}/${f}`, "await q`SELECT * FROM \"AnalyticsRefreshRun\"`;").length > 0, "raw table");
+            });
+            it(`a file ${RM}/${f} cannot import the persistence implementation either`, () => {
+                const spec = f.includes("/") ? "../read-model.persistence" : "./read-model.persistence";
+                assert.ok(violationsFor(`${RM}/${f}`, `import { readModelStore } from "${spec}";`).length > 0);
+            });
+        }
+        it("read-model.constants.ts is not an unrestricted importer (it may not even import the persistence file)", () => {
+            assert.ok(violationsFor(`${RM}/read-model.constants.ts`, `import { readModelStore } from "./read-model.persistence";`).length > 0);
+        });
+        it("the two consumer directories stay allowed, similarly named directories stay denied", () => {
+            for (const ok of [`${A}/refresh/a.ts`, `${A}/refresh/deep/b.ts`, `${A}/platform-read/a.ts`]) assert.deepEqual(violationsFor(ok, USE_DELEGATES), [], ok);
+            for (const bad of [`${A}/refresh-x/a.ts`, `${A}/refreshing/a.ts`, `${A}/platform-reader/a.ts`, `${A}/platform-read-model/a.ts`, `${A}/read-model-extra/a.ts`, `${A}/read-model2/a.ts`, `${A}/platform/refresh/a.ts`]) assert.ok(violationsFor(bad, USE_DELEGATES).length > 0, bad);
+        });
+        it("the real read-model directory contains exactly the two known files, and only the persistence one touches the delegates", () => {
+            const files = (readdirSync(join(API_ROOT, RM), { recursive: true }) as string[]).sort();
+            assert.deepEqual(files, ["read-model.constants.ts", "read-model.persistence.ts"]);
+            assert.deepEqual(violationsFor(`${RM}/read-model.constants.ts`, readFileSync(join(API_ROOT, RM, "read-model.constants.ts"), "utf8")), []);
+        });
     });
 
     it("inside the read-model directory only the persistence file touches the Prisma delegates; the constants file is dependency-free", () => {

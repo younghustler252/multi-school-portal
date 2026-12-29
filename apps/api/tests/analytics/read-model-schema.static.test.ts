@@ -87,6 +87,14 @@ describe("S6.1 touches the public schema only", () => {
     });
 });
 
+describe("S6.1 run coverage invariants in the migration", () => {
+    const sql = code(up);
+    it("keeps the <= partition check and adds an equality check that applies to complete runs only", () => {
+        assert.match(sql, /"AnalyticsRefreshRun_partition_chk" CHECK \(\s*"readSchools" \+ "unreadableSchools" \+ "notProvisionedSchools" <= "candidateSchools"\s*\)/);
+        assert.match(sql, /"AnalyticsRefreshRun_complete_coverage_chk" CHECK \(\s*"outcome" IS DISTINCT FROM 'complete'\s*OR "readSchools" \+ "unreadableSchools" \+ "notProvisionedSchools" = "candidateSchools"\s*\)/);
+    });
+});
+
 describe("S6.1 rollback SQL", () => {
     it("drops exactly what the migration creates, dependants first, and nothing else", () => {
         const stmts = code(down).split(";").map(s => s.trim()).filter(Boolean);
@@ -95,6 +103,10 @@ describe("S6.1 rollback SQL", () => {
             'DROP TYPE "AnalyticsMetricRowStatus"', 'DROP TYPE "AnalyticsFailureReason"', 'DROP TYPE "AnalyticsRunTrigger"', 'DROP TYPE "AnalyticsRunOutcome"',
         ]);
         assert.doesNotMatch(code(down), /CASCADE|School"\s*;|Persona/);
+    });
+    it("is labelled as a disposable-database-only procedure, not a production runbook", () => {
+        assert.match(down, /DISPOSABLE-DATABASE-ONLY/);
+        assert.match(down, /NOT a production rollback runbook/);
     });
     it("is kept outside prisma/migrations so `migrate deploy` can never run it", () => {
         assert.ok(!existsSync(join(API_ROOT, "prisma/migrations", MIGRATION, "down.sql")));
