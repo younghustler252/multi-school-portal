@@ -45,12 +45,12 @@ Only `modules/analytics/refresh/**` (S6.3) and `modules/analytics/platform-read/
 
 ## 5. Evidence (CI run on a throwaway branch, PostgreSQL 16, Prisma 7.10.1)
 
-Throwaway workflow run RUN_ID on `diag/s6-1-client` (workflow not part of this PR), against the final head of this PR. **The rollback below is a disposable-database-only procedure that shows the migration is reversible in test. It is not a production rollback runbook and establishes no production rollback capability.**
+Throwaway workflow run 52472634714 on `diag/s6-1-client` (workflow not part of this PR), against the final head of this PR. **The rollback below is a disposable-database-only procedure that shows the migration is reversible in test. It is not a production rollback runbook and establishes no production rollback capability.**
 
 - `prisma migrate deploy` applies all migrations including this one; `prisma migrate diff --from-config-datasource --to-schema prisma/public.prisma --exit-code` returns **0** (no drift) after apply and again after the rollback/re-apply cycle. `prisma validate` OK.
 - **Up / down / up on the real public schema:** Analytics tables|enums|relations (incl. indexes) = 2|4|10 after up; `down.sql` -> 0|0|0, public table count 40 -> 38; after removing the `_prisma_migrations` row (`migrate resolve --rolled-back` refuses an applied migration with P3012), `migrate deploy` re-applies -> 2|4|10.
 - Typecheck exit 0. `npm run check:db-budget`: committed 448 of 472, headroom 24, **unchanged**; the manifest is untouched.
-- Read-model tests (static, boundary, database): TEST_COUNT tests, 0 failures. The database test also runs the migration and rollback in an isolated scratch schema, covers every constraint above in both accepting and rejecting directions (including a complete run with a missing candidate, rejected; and partial/aborted runs with unprocessed candidates, accepted), cascade and `SET NULL` behaviour, and confirms nothing named `Analytics*` exists outside `public`.
+- Read-model tests (static, boundary, database): 143 tests, 0 failures. The database test also runs the migration and rollback in an isolated scratch schema, covers every constraint above in both accepting and rejecting directions (including a complete run with a missing candidate, rejected; and partial/aborted runs with unprocessed candidates, accepted), cascade and `SET NULL` behaviour, and confirms nothing named `Analytics*` exists outside `public`.
 - No tenant change: no file under `prisma/tenant*` is modified; a static test also checks every migration statement touches only the two new tables, their enums, and FKs to `School`.
 - Committed client: regenerated with the CI toolchain (only six files under `src/generated/public` change); the CI "Committed Prisma clients are up to date" step guards it.
 
