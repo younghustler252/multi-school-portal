@@ -7,6 +7,12 @@ import type { PdfCacheService } from "../services/pdf-cache.service";
 import { isUsablePdf } from "../services/pdf-cache.service";
 import type { ReportSnapshotsRepository } from "../repositories/report-snapshots.repository";
 import { frozenPresentation, type FrozenPresentation } from "../services/report-card-renderer.service";
+import { AppError } from "../../../shared/errors/domain.errors";
+import { reportPdfControls, type ReportPdfControls } from "../services/report-pdf-controls";
+import { reportPdfMetrics } from "../services/report-pdf-metrics";
+import { TenantContext } from "../../../infrastructure/database/prisma/tenant.context";
+import type { ReportDocumentService } from "../services/report-document.service";
+import { documentFilename } from "./report-document.usecases";
 import { releasedContent } from "../services/released-report.view";
 import { loadClassPdfItems } from "../services/class-pdf-items";
 import { cardsViewWhere, isFamily, mayViewClass } from "../services/report-card-scope";
@@ -102,13 +108,23 @@ export class ReportCardPreviewUseCase {
 
 /* THE PDF of one card (report_cards.view for that card, plus the plan feature report_cards.pdf, checked on the route). Cached by content hash. */
 export class ReportCardPdfUseCase {
-    constructor(private readonly d: Dependencies) {}
-    async execute(id: string, schoolId: string, access: Access, template?: string): Promise<{ buffer: Buffer; filename: string; cached: boolean }> {
-        const { row, snap, content, draft } = await loadCard(this.d, id, access);
-        const { buffer, cached } = await this.d.reportCardRenderer.cardPdf(schoolId, row.termId, row.id, snap, content, draft, requestedFor(access, template));
-        const safe = `${snap.student.firstName}-${snap.student.lastName}-${snap.term}`.replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
-        return { buffer, filename: `${safe || "report-card"}.pdf`, cached };
-    }
+	constructor(private readonly d: Dependencies & { reportDocumentService?: ReportDocumentService }) {}
+	async execute(id: string, schoolId: string, access: Access, template?: string, actor: { userId: string | null } = { userId: null }): Promise<{ buffer: Buffer; filename: string; cached: boolean } | { pending: true; state: string }> {
+		const { row, snap, content, draft, frozen, revision } = await loadCard(this.d, id, access);
+		const requested = requestedFor(access, template);
+		if (revision && !requested && this.d.reportDocumentService) {
+			const ready = await this.d.reportDocumentService.bytes(revision.id);
+			if (ready) return { buffer: ready.bytes, filename: documentFilename(row, revision), cached: true };
+			const r = await this.d.reportDocumentService.request({ revision, schoolId, tenantSchema: TenantContext.getSchema(), userId: actor.userId });
+			if (r.state !== "ready") return { pending: true, state: r.state };
+			const again = await this.d.reportDocumentService.bytes(revision.id);
+			if (again) return { buffer: again.bytes, filename: documentFilename(row, revision), cached: true };
+			return { pending: true, state: "pending" };
+		}
+		const { buffer, cached } = await this.d.reportCardRenderer.cardPdf(schoolId, row.termId, row.id, snap, content, draft, requested, frozen);
+		const safe = `${snap.student.firstName}-${snap.student.lastName}-${snap.term}`.replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+		return { buffer, filename: `${safe || "report-card"}.pdf`, cached };
+	}
 }
 
 const safeFilename = (name: string): string => `${name.replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "class"}-report-cards.pdf`;
@@ -127,7 +143,7 @@ type ClassPdfResult =
 | and once "done" the SAME class-pdf request (now a cache hit) returns the PDF.
 */
 export class ClassPdfUseCase {
-    constructor(private readonly d: Dependencies & { classPdfQueue: ClassPdfQueuePort; pdfCacheService: PdfCacheService }) {}
+    constructor(private readonly d: Dependencies & { classPdfQueue: ClassPdfQueuePort; pdfCacheService: PdfCacheService; controls?: ReportPdfControls }) {}
     async execute(query: ClassPdfQueryType, schoolId: string, tenantSchema: string, access: Access): Promise<ClassPdfResult> {
         if (isFamily(access)) throw reportCardErrors.notAllowed("download a whole class's report cards");
         const repo = this.d.reportCardsRepository;
@@ -138,6 +154,8 @@ export class ClassPdfUseCase {
         if (!mayViewClass(access, cls.classTeacherId, cls.branchId)) throw reportCardErrors.cannotSee();
 
         const { items } = await loadClassPdfItems(repo, termId, query.classId, query.include, { revisions: this.d.reportCardRevisionsRepository, snapshots: this.d.reportSnapshotsRepository });
+        const limit = (this.d.controls ?? reportPdfControls()).classMaxCards;
+        if (limit !== null && items.length > limit) { reportPdfMetrics.inc("report_pdf_requests", { kind: "class", outcome: "rejected", reason: "class_size" }); throw new AppError("This class has too many report cards for one PDF. Ask your administrator to raise the limit", 413, true, "REPORT_PDF_CLASS_TOO_LARGE"); }
         const filename = safeFilename(cls.name);
 
         const { hash, folder, templateName } = await this.d.reportCardRenderer.classPdfKey(schoolId, termId, query.classId, items, query.template);

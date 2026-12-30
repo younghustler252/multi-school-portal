@@ -14,9 +14,9 @@ export class TemplateAssignmentsRepository {
 	}
 	async upsert(a: { scopeType: AssignmentScope; scopeId: string; termId: string; templateKey: string; actorId: string | null }): Promise<TemplateAssignment> {
 		const [row] = await this.db.$queryRawUnsafe<TemplateAssignment[]>(
-			`INSERT INTO "ReportTemplateAssignment" ("id", "scopeType", "scopeId", "termId", "templateKey", "createdById") VALUES ($1, $2, $3, $4, $5, $6)
-			 ON CONFLICT ("scopeType", "scopeId", "termId") DO UPDATE SET "templateKey" = EXCLUDED."templateKey", "updatedAt" = CURRENT_TIMESTAMP RETURNING ${COLUMNS}`,
-			randomUUID(), a.scopeType, a.scopeId, a.termId, a.templateKey, a.actorId);
+			`INSERT INTO "ReportTemplateAssignment" ("id", "scopeType", "scopeId", "termId", "templateKey", "createdById", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
+			 ON CONFLICT ("scopeType", "scopeId", "termId") DO UPDATE SET "templateKey" = EXCLUDED."templateKey", "updatedAt" = EXCLUDED."updatedAt" RETURNING ${COLUMNS}`,
+			randomUUID(), a.scopeType, a.scopeId, a.termId, a.templateKey, a.actorId, new Date());
 		return row;
 	}
 	async remove(id: string): Promise<boolean> {

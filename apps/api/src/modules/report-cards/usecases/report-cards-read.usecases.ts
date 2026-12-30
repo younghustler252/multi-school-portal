@@ -8,10 +8,11 @@ import { reportCardErrors } from "../domain/report-cards.errors";
 import type { ReportCardRevisionsRepository } from "../repositories/report-card-revisions.repository";
 import { isEditableCard, isVisibleCard, nextCardStatus, staleness } from "../domain/report-card.policy";
 import { familyCard, familyHistory, familyListRow } from "../services/family-projection";
+import type { ReportDocumentsRepository } from "../repositories/report-documents.repository";
 import { releasedCardView } from "../services/released-report.view";
 import { ListCardsQueryType, OverviewQueryType } from "../dtos/report-card.dto";
 
-interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardBuilder: ReportCardBuilder; reportCardRevisionsRepository: ReportCardRevisionsRepository }
+interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardBuilder: ReportCardBuilder; reportCardRevisionsRepository: ReportCardRevisionsRepository; reportDocumentsRepository?: ReportDocumentsRepository }
 
 const nameOf = (s: { firstName: string; lastName: string }) => `${s.firstName} ${s.lastName}`.trim();
 
@@ -78,8 +79,9 @@ export class GetReportCardUseCase {
             shown = await revs.releasedRevisionNumbered(row.id, revisionNumber);
             if (!shown || shown.reportCardId !== row.id) throw reportCardErrors.notFound();
         } else if (!current && revisionNumber !== undefined) throw reportCardErrors.notFound();
-        if (isFamily(access)) return familyCard(row, shown!, current!);
-        const released = current ? releasedCardView(row, shown!, current, row.status) : null;
+        const document = shown && this.d.reportDocumentsRepository ? { state: (await this.d.reportDocumentsRepository.byRevision(shown.id))?.state ?? "not_requested" } : undefined;
+        if (isFamily(access)) return { ...familyCard(row, shown!, current!), ...(document ? { document } : {}) };
+        const released = current ? { ...releasedCardView(row, shown!, current, row.status), ...(document ? { document } : {}) } : null;
         const snap = released ? released.snapshot : snapshotOf(row);
         const base = released ?? {
             id: row.id, status: row.status, student: { id: row.student.id, name: nameOf(row.student), admissionNumber: row.student.admissionNumber },

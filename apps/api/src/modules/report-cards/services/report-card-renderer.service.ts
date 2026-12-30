@@ -186,6 +186,12 @@ export class ReportCardRenderer {
         );
     }
 
+    /** The school's live look (no staff override), for a revision released before frozen snapshots existed. */
+    async liveLook(schoolId: string): Promise<{ templateKey: ReportCardTemplateName; ctx: Pick<ReportCardTemplateData, "school" | "branding" | "letterhead"> }> {
+        const { ctx, settings } = await this.context(schoolId);
+        return { templateKey: (await this.resolve(schoolId, undefined, settings)).name, ctx };
+    }
+
     html(template: ReportCardTemplateName, data: ReportCardTemplateData): string { return this.d.pdfGeneratorService.html(template, data); }
 
     async sample(schoolId: string, requested?: string) {

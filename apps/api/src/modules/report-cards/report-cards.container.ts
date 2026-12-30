@@ -1,4 +1,8 @@
 import { asClass, asFunction } from "awilix";
+import { ReportDocumentsRepository } from "./repositories/report-documents.repository";
+import { reportPdfControls } from "./services/report-pdf-controls";
+import { ReportDocumentService } from "./services/report-document.service";
+import { RequestReportDocumentUseCase, ReportDocumentStatusUseCase, DownloadReportDocumentUseCase } from "./usecases/report-document.usecases";
 import { ReportSnapshotsRepository } from "./repositories/report-snapshots.repository";
 import { TemplateAssignmentsRepository } from "./repositories/template-assignments.repository";
 import { ReportsClassPlaces } from "./services/class-places";
@@ -62,6 +66,16 @@ export const registerReportCards = (container: AwilixContainer): void => {
         listTemplatesUseCase:         asClass(ListTemplatesUseCase).scoped(),
         templatePreviewUseCase:       asClass(TemplatePreviewUseCase).scoped(),
         classPdfQueue:                asFunction(bullClassPdfQueue).singleton(),
+        controls:                     asFunction(() => reportPdfControls()).singleton(),
+        reportDocumentsRepository:    asClass(ReportDocumentsRepository).scoped(),
+        documentQueue:                asFunction(() => ({ async enqueue(jobId: string, job: import("./services/report-document.service").DocumentJob) { const { enqueueReportDocument } = await import("../../infrastructure/jobs/queues/report-document.queue"); return enqueueReportDocument(jobId, job); } })).singleton(),
+        documentStore:                asFunction(({ storageService }) => ({ put: (path: string, bytes: Buffer) => storageService.putAt(path, bytes, "application/pdf"), get: (path: string) => storageService.download(path) })).singleton(),
+        documentRender:               asFunction(({ pdfGeneratorService, allowedImageHosts }) => ({ render: (key: string, data: never) => pdfGeneratorService.generateReportCardPdf(key, data, allowedImageHosts) })).singleton(),
+        liveContext:                  asFunction(({ reportCardRenderer }) => ({ context: (schoolId: string) => reportCardRenderer.liveLook(schoolId) })).scoped(),
+        reportDocumentService:        asClass(ReportDocumentService).scoped(),
+        requestReportDocumentUseCase: asClass(RequestReportDocumentUseCase).scoped(),
+        reportDocumentStatusUseCase:  asClass(ReportDocumentStatusUseCase).scoped(),
+        downloadReportDocumentUseCase: asClass(DownloadReportDocumentUseCase).scoped(),
         classPdfUseCase:              asClass(ClassPdfUseCase).scoped(),
         classPdfStatusUseCase:        asClass(ClassPdfStatusUseCase).scoped(),
         classPdfJobRunner:            asClass(ClassPdfJobRunner).scoped(),   // resolved by the worker, not by any route

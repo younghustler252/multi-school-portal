@@ -3,13 +3,15 @@
 
 import "./config/env";
 
+import { assertReportPdfControls, reportPdfControls } from "./modules/report-cards/services/report-pdf-controls";
 import { initContainer } from "./container";
 import { initWorkers } from "./infrastructure/jobs/index";
 import { initSentry } from "./infrastructure/monitoring/sentry";
 import { initSchedulers } from "./infrastructure/jobs/schedulers";
 
 const startWorker = async (): Promise<void> => {
-    initContainer();
+    assertReportPdfControls(reportPdfControls(), process.env.NODE_ENV === "production");
+initContainer();
 
     initSentry("worker");
 

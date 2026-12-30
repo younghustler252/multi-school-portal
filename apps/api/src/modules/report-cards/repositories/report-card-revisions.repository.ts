@@ -51,6 +51,7 @@ export class ReportCardRevisionsRepository {
 	slotOf(studentId: string, termId: string) { return this.db.reportCard.findUnique({ where: { studentId_termId: { studentId, termId } }, select: { id: true } }); }
 	createSlot(data: { studentId: string; termId: string; classId: string }) { return this.db.reportCard.create({ data: { ...data, status: "draft" }, select: { id: true } }); }
 
+	async byId(id: string): Promise<RevisionRow | null> { return (await this.revisions.findUnique({ where: { id } })) as unknown as RevisionRow | null; }
 	async latestRevision(reportCardId: string): Promise<RevisionRow | null> {
 		return (await this.revisions.findFirst({ where: { reportCardId }, orderBy: { revisionNumber: "desc" } })) as unknown as RevisionRow | null;
 	}
