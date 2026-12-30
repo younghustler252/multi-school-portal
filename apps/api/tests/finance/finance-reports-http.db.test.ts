@@ -83,7 +83,7 @@ describe("finance reports over HTTP on PostgreSQL (REM-060)", { skip: dbTestsEna
 
     describe("figures over real postings", () => {
         it("trial balance, income statement, balance sheet, cash flow, general ledger and the Ledger's cash book agree with what was posted", async () => {
-            const tb = r.j(await run("trial-balance", `asOf=${d(3, 31)}`)); const total = tb.rows.find((x: any) => x.name === "Total"); assert.deepEqual([total.debitKobo, total.creditKobo, tb.summary.balanced], [1_650_000, 1_650_000, true]);
+            const tb = r.j(await run("trial-balance", `asOf=${d(3, 31)}`)); const total = tb.rows.find((x: any) => x.name === "Total"); assert.deepEqual([total.debitKobo, total.creditKobo, tb.summary.balanced], [1_400_000, 1_400_000, true], "net positions: bank 1,150,000 + stationery 250,000 = tuition 1,000,000 + loan 400,000");
             const is = r.j(await run("income-statement", rangeQs)); assert.deepEqual([is.summary.totalIncomeKobo, is.summary.totalExpensesKobo, is.summary.surplusKobo], [1_000_000, 250_000, 750_000]);
             const bs = r.j(await run("balance-sheet", `asOf=${d(3, 31)}`)); assert.deepEqual([bs.summary.totalAssetsKobo, bs.summary.totalLiabilitiesAndEquityKobo, bs.summary.balanced], [1_150_000, 1_150_000, true]);
             const cf = r.j(await run("cash-flow", rangeQs)); assert.deepEqual([cf.summary.openingKobo, cf.summary.closingKobo, cf.summary.netChangeKobo, cf.summary.reconciles], [0, 1_150_000, 1_150_000, true]);
@@ -97,9 +97,9 @@ describe("finance reports over HTTP on PostgreSQL (REM-060)", { skip: dbTestsEna
         });
 
         it("amounts above the safe integer range travel as digit strings in JSON and as exact naira in the CSV", async () => {
-            const a = await r.newAccount("ASSET", { name: "Big asset" }), b = await r.newAccount("INCOME", { name: "Big income" }); await r.post(d(3, 20), 90_071_992_547_409_930_000n, a, b, "Huge");
-            const tb = r.j(await run("trial-balance", `asOf=${d(3, 31)}`)); const row = tb.rows.find((x: any) => x.name === "Big asset"); assert.equal(row.debitKobo, "90071992547409930000");
-            const csv = (await exp("trial-balance", `asOf=${d(3, 31)}`)).raw; assert.ok(csv.includes("900719925474099300.00"), "digits are exact in the file");
+            const a = await r.newAccount("ASSET", { name: "Big asset" }), b = await r.newAccount("INCOME", { name: "Big income" }); await r.post(d(3, 20), 9_000_000_000_000_000_000n, a, b, "Huge");          // 9e18: far above 2^53, and inside the database's 64-bit amount column
+            const tb = r.j(await run("trial-balance", `asOf=${d(3, 31)}`)); const row = tb.rows.find((x: any) => x.name === "Big asset"); assert.equal(row.debitKobo, "9000000000000000000");
+            const csv = (await exp("trial-balance", `asOf=${d(3, 31)}`)).raw; assert.ok(csv.includes("90000000000000000.00"), "digits are exact in the file");
         });
 
         it("the dashboard agrees with the books: cash, this month and the year to date come from posted journals", async () => {
@@ -119,7 +119,7 @@ describe("finance reports over HTTP on PostgreSQL (REM-060)", { skip: dbTestsEna
         it("export headers: text/csv with a BOM, an attachment file name from the report and date, no-store caching, CRLF line ends", async () => {
             const x = await exp("income-statement", rangeQs); assert.equal(x.status, 200);
             assert.match(String(x.headers["content-type"]), /^text\/csv; charset=utf-8/); assert.equal(x.headers["content-disposition"], `attachment; filename="income-statement-${d(3, 31)}.csv"`); assert.equal(x.headers["cache-control"], "no-store");
-            assert.ok(x.raw.startsWith("\uFEFFSection,Code,Account,Amount (NGN)\r\n")); assert.ok(x.raw.includes("Income,,Total income,10000.00"));
+            assert.ok(x.raw.startsWith("\uFEFFSection,Code,Account,Amount (NGN)\r\n")); assert.match(x.raw, /Income,[^,\r\n]*,Tuition income,10000\.00\r\n/, "the account line carries its amount in naira with two decimals");
         });
 
         it("spreadsheet formulas that come from account names and journal descriptions are defused in the files", async () => {
