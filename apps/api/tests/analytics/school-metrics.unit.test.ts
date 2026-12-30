@@ -256,8 +256,11 @@ describe("S6.2 readers are read-only, tenant-session-only and do not touch the r
         assert.equal(readSchoolMetrics.length, 1);
         assert.match(read("src/modules/analytics/school-metrics/school-metric.readers.ts"), /export async function readSchoolMetrics\(session: TenantReadSession\)/);
     });
-    it("S6.2 adds no route, container registration or export wiring (the metrics modules are imported by nothing in production code yet)", () => {
+    it("the metrics modules are imported ONLY by the S6.3 refresh and S6.4 platform-read modules (no route, controller, container registration or export wiring)", () => {
         const walk = (d: string, acc: string[] = []): string[] => { for (const e of readdirSync(d, { withFileTypes: true })) { const p = join(d, e.name); e.isDirectory() ? walk(p, acc) : p.endsWith(".ts") && acc.push(p); } return acc; };
-        for (const f of walk(join(API, "src"))) { if (f.startsWith(DIR) || f.includes("/generated/")) continue; assert.doesNotMatch(readFileSync(f, "utf8"), /school-metrics\/school-metric/, f); }
+        for (const f of walk(join(API, "src"))) {
+            if (f.startsWith(DIR) || f.includes("/generated/") || f.includes("/modules/analytics/refresh/") || f.includes("/modules/analytics/platform-read/")) continue;
+            assert.doesNotMatch(readFileSync(f, "utf8"), /school-metrics\/school-metric/, f);
+        }
     });
 });

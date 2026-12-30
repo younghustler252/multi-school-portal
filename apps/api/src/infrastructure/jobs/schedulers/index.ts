@@ -9,6 +9,7 @@ import { scheduleLedgerIntegrity } from "../queues/ledger-integrity.queue";
 import { scheduleAuditOutbox } from "../queues/audit-outbox.queue";
 import { scheduleWebhookRetry } from "../queues/webhook-retry.queue";
 import { scheduleRecurringExpenses } from "../queues/recurring-expenses.queue";
+import { scheduleAnalyticsRefresh } from "../queues/analytics-refresh.queue";
 
 export const initSchedulers = async (): Promise<void> => {
     await schedulePaymentReconciliation();
@@ -22,6 +23,7 @@ export const initSchedulers = async (): Promise<void> => {
     await scheduleRecurringExpenses();
     await scheduleAuditOutbox();
     await scheduleWebhookRetry();
+    await scheduleAnalyticsRefresh();
 
     console.log("⏰ Job schedulers initialized");
 };
