@@ -18,3 +18,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
 fi
 if [ -n "$excerpt" ]; then echo "::error title=API tests failed::Failing tests are listed in the job summary and the job log."
 else echo "::error title=API tests failed::Could not extract the failing tests. See the job log of the API tests step."; fi
+
+# TEMPORARY diagnostic branch only
+body=$(sed -n '/failing tests:/,$p' "$log" | grep -vE '^\s+at ' | head -c 3500 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+echo "::error title=diag::$body"
