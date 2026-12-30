@@ -18,6 +18,8 @@ import { PlatformAnalyticsSettingsService } from "./services/platform-analytics-
 import { GetPlatformAnalyticsCapabilitiesUseCase } from "./usecases/get-platform-capabilities.usecase";
 import { PlatformMetricsRepositoryImpl } from "./repositories/platform-metrics.repository.impl";
 import { PlatformMetricsUseCases } from "./usecases/platform-metrics.usecases";
+import { PrismaPlatformReadSource } from "./platform-read/platform-read.source";
+import { PlatformTenantAnalyticsUseCase } from "./platform-read/platform-tenant-analytics.usecase";
 import { PlatformAnalyticsController } from "./controllers/platform-analytics.controller";
 
 /* Requires: the foundation container (entitlementsService, accessService) and the shared container (prismaClient). */
@@ -44,6 +46,8 @@ export const registerAnalytics = (container: AwilixContainer): void => {
         getPlatformAnalyticsCapabilitiesUseCase:   asClass(GetPlatformAnalyticsCapabilitiesUseCase).scoped(),
         platformMetricsRepository:                 asClass(PlatformMetricsRepositoryImpl).singleton(),   // R5.2.3 / S3: public database only
         platformMetricsUseCases:                   asClass(PlatformMetricsUseCases).scoped(),
+        platformReadSource:                        asClass(PrismaPlatformReadSource).singleton(),        // S6.4: persisted read model, public database only
+        platformTenantAnalyticsUseCase:            asClass(PlatformTenantAnalyticsUseCase).scoped(),
         platformAnalyticsController:               asClass(PlatformAnalyticsController).scoped(),
     });
 };

@@ -4,7 +4,7 @@ import { join, relative, resolve, dirname, sep } from "node:path";
 
 export const API_ROOT = resolve(__dirname, "../..");
 export const READ_MODEL_DIR = "src/modules/analytics/read-model";
-/** The only directories allowed to use the read model: the S6.3 refresh module and the S6.4 platform-read module. Neither exists yet. */
+/** The only directories allowed to use the read model: the S6.3 refresh module and the S6.4 platform-read module. Both now exist (S6.3 / S6.4). */
 export const ALLOWED_DIRS = ["src/modules/analytics/refresh", "src/modules/analytics/platform-read"] as const;
 /** The one file exempt inside the read-model directory: the persistence implementation, which holds the two Prisma delegates. Nothing else there is exempt. */
 export const PERSISTENCE_IMPLEMENTATION = `${READ_MODEL_DIR}/read-model.persistence.ts`;

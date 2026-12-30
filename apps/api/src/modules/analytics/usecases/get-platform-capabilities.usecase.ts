@@ -15,7 +15,7 @@ import { PlatformAnalyticsSettingsService, PlatformReportingTimeZone } from "../
 | `not_requested` is NOT a capabilities reason; it is reserved for a later request-specific metric response (for example a tenant
 | section that was not asked for with include=tenant).
 |
-| S1 released nothing. S3 (R5.2.3) releases overview, schools and users (the platform-owned metrics); S4 (R5.2.4) releases subscriptions and revenue (both
+| S1 released nothing. S3 (R5.2.3) releases overview, schools and users (the platform-owned metrics); S6.4 releases `tenant` (GET /platform/analytics/tenant, the persisted aggregate read model); S4 (R5.2.4) releases subscriptions and revenue (both
 | behind platform.subscriptions.view, D2); every other area stays available:false. A later slice that ships an endpoint must change RELEASED here on purpose (and its tests); no area
 | becomes available by accident.
 */
@@ -30,7 +30,7 @@ export const PLATFORM_AREA_KEYS = [
 export type PlatformAreaKey = typeof PLATFORM_AREA_KEYS[number];
 
 /** Areas whose endpoint exists. S3: the platform-owned metric routes. S4: GET /platform/analytics/subscriptions serves both `subscriptions` and `revenue`. */
-const RELEASED: ReadonlySet<PlatformAreaKey> = new Set<PlatformAreaKey>(["overview", "schools", "users", "subscriptions", "revenue"]);
+const RELEASED: ReadonlySet<PlatformAreaKey> = new Set<PlatformAreaKey>(["overview", "schools", "users", "subscriptions", "revenue", "tenant"]);
 /** `subscriptions` and `revenue` also need platform.subscriptions.view (D2). Every other planned area is "not_released" in S1. */
 const NEEDS_SUBSCRIPTIONS_VIEW: ReadonlySet<PlatformAreaKey> = new Set<PlatformAreaKey>(["subscriptions", "revenue"]);
 /** Permanently not offered for now, with the reason from the R5.2 preparation report (P-7 trials; P-8, P-12, T-5, T-6 deferred). */
