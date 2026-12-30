@@ -234,7 +234,7 @@ Every figure group carries `basis: "snapshot" | "flow"` and `limitations` codes.
 
 ## GET /platform/analytics/tenant (R5.2 S6.4)
 
-Aggregate platform-wide school figures from the persisted read model (no tenant database is read on this request). Guard: `authenticate` then `requirePermission("platform.analytics.view")`; `Cache-Control: no-store`; one `platform.analytics.read` audit event (route `tenant`, outcome only). No query parameters (any is a 400). No per-school rows, identifiers, export or drill-down.
+Aggregate platform-wide school figures from the persisted read model (no tenant database is read on this request). Guard: `authenticate` then `requirePermission("platform.analytics.view")`; `Cache-Control: no-store`; one `platform.analytics.read` audit event (`newValue` is exactly `{ route: "tenant", outcome: "success"|"error" }`; no error code or message from an exception is ever recorded). No query parameters (any is a 400). No per-school rows, identifiers, export or drill-down.
 
 Response `data`: `generatedAt`, `asOf {oldest, newest}`, `freshness` (`fresh`|`stale`|`incomplete`), `definitionVersion`, `coverage {candidateSchools, readSchools, missingSchools, unreadableSchools, notProvisionedSchools, complete, staleSchools, unreadableByReason}`, `refresh {lastRunFinishedAt, lastRunOutcome}`, `suppression {minimumContributingSchools: 5}`, and `metrics` {`activeStudents`, `activeStaff`, `schoolsWithData`, `activeMemberships {STAFF, STUDENT, GUARDIAN}`}, each `{contributingSchools, suppressed, observed, total}`.
 

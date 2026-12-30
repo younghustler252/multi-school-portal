@@ -115,13 +115,24 @@ describe("S6.4 response privacy and audit (use case)", () => {
         assert.equal(events[0].action, "platform.analytics.read"); assert.equal(events[0].schoolId, null);
         assert.deepEqual(events[0].newValue, { route: "tenant", outcome: "success" });
     });
-    it("503 TENANT_AGGREGATION_UNAVAILABLE is audited as an error; an audit failure never fails the read", async () => {
+    it("503 TENANT_AGGREGATION_UNAVAILABLE is audited as outcome error with NO error code; an audit failure never fails the read", async () => {
         const events: any[] = [];
         const bad = new PlatformTenantAnalyticsUseCase({ platformReadSource: source(school("a", { noValue: true, fail: "timeout" }), 1), auditService: { log: async p => { events.push(p); } } });
         await assert.rejects(() => bad.execute(access, {}, NOW), (e: any) => e.statusCode === 503 && e.code === "TENANT_AGGREGATION_UNAVAILABLE" && !JSON.stringify(e.details).includes('"a"'));
-        assert.deepEqual(events[0].newValue, { route: "tenant", outcome: "error", errorCode: "TENANT_AGGREGATION_UNAVAILABLE" });
+        assert.deepEqual(events[0].newValue, { route: "tenant", outcome: "error" });
         const flaky = new PlatformTenantAnalyticsUseCase({ platformReadSource: source(many(6), 6), auditService: { log: async () => { throw new Error("audit down"); } } });
         assert.equal((await flaky.execute(access, {}, NOW)).freshness, "fresh");
+    });
+    it("REGRESSION: an arbitrary error code or message from a thrown exception can never enter the audit record", async () => {
+        const hostile = Object.assign(new Error("relation \"school_secret.Student\" does not exist"), { code: "SELECT * FROM school_secret; DROP -- " + "x".repeat(500) });
+        for (const thrown of [hostile, Object.assign(new Error("boom"), { code: "P2021" }), "plain string", { code: 42 }, null]) {
+            const events: any[] = [];
+            const uc = new PlatformTenantAnalyticsUseCase({ platformReadSource: { load: async () => { throw thrown; } }, auditService: { log: async p => { events.push(p); } } });
+            await assert.rejects(() => uc.execute(access, {}, NOW));
+            assert.equal(events.length, 1);
+            assert.deepEqual(events[0].newValue, { route: "tenant", outcome: "error" });
+            assert.doesNotMatch(JSON.stringify(events[0]), /school_secret|SELECT|P2021|errorCode|boom|xxxx/);
+        }
     });
     it("the read path imports no tenant client, context or pool (static)", async () => {
         const { readFileSync, readdirSync } = await import("node:fs");

@@ -58,4 +58,4 @@ The read path keeps serving stored rows until they age out (stale, then hard-sta
 ## Manual or operator action
 
 There is **no** user-facing refresh and **no** operator endpoint, script or trigger. Recovery is the automatic next sweep, the pause/flag above, or a worker restart. These are deployment/configuration actions, not data operations; no analytics rows are edited by hand.
-Do not add jobs to the queue from bull-board ("add job", "retry"): a human-triggered run would bypass the required security audit event and would be recorded as a scheduled run. If a human-triggered refresh is ever needed, it must be built with the approved audit event first (not part of S6.3-S6.5).
+The `analytics-refresh` queue is not registered in Bull Board (`bull-board.ts`), so its UI offers no add/retry action for it; do not register it there or add jobs by other means: a human-triggered run would bypass the required security audit event and would be recorded as a scheduled run. If a human-triggered refresh is ever needed, it must be built with the approved audit event first (not part of S6.3-S6.5).

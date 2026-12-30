@@ -105,7 +105,7 @@ describe("GET /api/v1/platform/analytics/tenant (real app)", { skip: dbTestsEnab
         const rows = await auditRows(ua);
         assert.equal(rows.length, 1); assert.equal(rows[0].schoolId, null); assert.equal(rows[0].module, "analytics");
         assert.equal(rows[0].newValue.route, "tenant"); assert.equal(rows[0].newValue.outcome, r.status === 200 ? "success" : "error");
-        assert.deepEqual(Object.keys(rows[0].newValue).filter(k => !["route", "outcome", "errorCode"].includes(k)), []);
+        assert.deepEqual(Object.keys(rows[0].newValue).filter(k => !["route", "outcome"].includes(k)), []);
     });
 
     it("the route accepts no query (schoolId, include, period, page => 400, unaudited) and exposes no sub-route, export or per-school path", async () => {
