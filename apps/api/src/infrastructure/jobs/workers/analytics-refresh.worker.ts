@@ -5,7 +5,7 @@ import { analyticsRefreshQueue } from "../queues/analytics-refresh.queue";
 import { createRefreshEngineDeps } from "../../../modules/analytics/refresh/create-refresh-engine";
 import { refreshEnabledByEnv, REFRESH_QUEUE_NAME } from "../../../modules/analytics/refresh/refresh.config";
 import { consoleRefreshSignals } from "../../../modules/analytics/refresh/refresh.signals";
-import { runAnalyticsRefreshJob, sentrySignals } from "../analytics-refresh.job";
+import { runAnalyticsRefreshJob, safeJobFailure, sentrySignals } from "../analytics-refresh.job";
 
 /* Thin wiring only; the behaviour is in modules/analytics/refresh (pure, tested) and analytics-refresh.job.ts. concurrency 1: one sweep at a time per process. */
 const control = {
@@ -20,8 +20,9 @@ export const analyticsRefreshWorker = new Worker(
     { connection: redisConnection, concurrency: 1 },
 );
 
-analyticsRefreshWorker.on("failed", (job, err) => {
-    console.error(`❌ Analytics refresh job failed: ${err.message}`);        // message already holds only a closed code
-    Sentry.captureMessage("Analytics refresh job failed", { level: "error", extra: { message: err.message } });
+analyticsRefreshWorker.on("failed", (_job, err) => {
+    const message = safeJobFailure(err);                                    // a closed-code message or a fixed text, never the raw error
+    console.error(`❌ ${message}`);
+    Sentry.captureMessage("Analytics refresh job failed", { level: "error", extra: { message } });
 });
 analyticsRefreshWorker.on("error", () => console.error("❌ Analytics refresh worker error"));

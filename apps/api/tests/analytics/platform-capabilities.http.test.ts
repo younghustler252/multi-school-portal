@@ -145,9 +145,9 @@ describe("GET /api/v1/platform/analytics/capabilities (real app)", { skip: dbTes
         assert.ok(["TENANT_MISMATCH", "PLATFORM_SESSION_IN_SCHOOL"].includes(r.body.code), `unexpected code ${r.body.code}`);
     });
 
-    it("only the S3 and S4 metric routes exist besides /capabilities: revenue, tenant, the root and every other path answer 404", async () => {
+    it("only the S3 and S4 metric routes exist besides /capabilities: revenue, the root and every other path answer 404", async () => {
         const token = platformToken("pm-full");
-        for (const p of ["revenue", "tenant", "", "stats"]) {
+        for (const p of ["revenue", "", "stats"]) {
             const r = await get("localhost", token, `/api/v1/platform/analytics${p ? `/${p}` : ""}`);
             assert.equal(r.status, 404, `/platform/analytics${p ? `/${p}` : ""} must not exist (no such route) (got ${r.status})`);
         }

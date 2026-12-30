@@ -26,4 +26,7 @@ for (const route of ["overview", "schools", "users"] as const)
 // Revenue (S4). Two independent permission checks, in this order; each missing key is its own 403.
 router.get("/subscriptions", authenticate, requirePermission("platform.analytics.view"), requirePermission("platform.subscriptions.view"), (q, s, n) => ctrl().subscriptions(q, s, n));
 
+// Tenant section (S6.4): aggregate read model only, no query parameters, same single permission as the other platform metrics.
+router.get("/tenant", authenticate, requirePermission("platform.analytics.view"), (q, s, n) => ctrl().tenant(q, s, n));
+
 export default router;

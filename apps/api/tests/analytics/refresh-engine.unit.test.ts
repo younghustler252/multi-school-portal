@@ -9,7 +9,7 @@ import { sanitizeSignal, type SignalEvent } from "../../src/modules/analytics/re
 import { TenantReadFailure } from "../../src/modules/analytics/tenant-aggregation/tenant-aggregation.errors";
 import type { LeaseResult, RefreshStore, RunCounts, TenantCandidate } from "../../src/modules/analytics/refresh/refresh.ports";
 import type { SchoolMetricValue } from "../../src/modules/analytics/school-metrics/school-metric.readings";
-import { runAnalyticsRefreshJob, sentrySignals } from "../../src/infrastructure/jobs/analytics-refresh.job";
+import { runAnalyticsRefreshJob, safeJobFailure, sentrySignals } from "../../src/infrastructure/jobs/analytics-refresh.job";
 
 const cand = (id: string, provisioned = true): TenantCandidate => ({ id, schemaName: provisioned ? `school_${id}` : null, provisioned });
 const values = (version = 1): SchoolMetricValue[] => METRIC_SLOTS.map(s => ({ metricKey: s.metricKey, persona: s.persona, definitionVersion: version, value: 1 }));
@@ -240,6 +240,12 @@ describe("S6.5 signals and job privacy", () => {
         const m = make({});
         m.deps.control = { enabled: async () => { throw Object.assign(new Error("password authentication failed for user \"app\" at db-host school_secret"), { code: "28P01" }); } };
         await assert.rejects(() => runAnalyticsRefreshJob({ data: { schoolId: "evil" } } as never, () => m.deps), (e: Error) => /^analytics refresh failed \((unknown|connection_error)\)$/.test(e.message) && !/secret|password|evil/.test(e.message));
+    });
+
+    it("failed-job handlers can only log a closed-code message or a fixed text", () => {
+        assert.equal(safeJobFailure(new Error("analytics refresh failed (timeout)")), "analytics refresh failed (timeout)");
+        assert.equal(safeJobFailure(new Error("password authentication failed for school_x")), "analytics refresh failed (unclassified)");
+        assert.equal(safeJobFailure("string"), "analytics refresh failed (unclassified)");
     });
 
     it("Sentry receives sanitized aggregates, and only for an aborted run", async () => {

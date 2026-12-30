@@ -31,3 +31,7 @@ export async function runAnalyticsRefreshJob(job: JobLike, build: (queueLagMs: n
         throw new Error(`analytics refresh failed (${toStoredFailure(error)})`);
     }
 }
+
+const SAFE_FAILURE = /^analytics refresh failed \((timeout|pool_capacity|schema_error|connection_error|unknown)\)$/;
+/** What a failed-job handler may log or send: the closed-code message this file creates, or a fixed generic text. Never anything else. */
+export const safeJobFailure = (err: unknown): string => (err instanceof Error && SAFE_FAILURE.test(err.message) ? err.message : "analytics refresh failed (unclassified)");

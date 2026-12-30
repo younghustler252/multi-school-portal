@@ -36,8 +36,8 @@ describe("PlatformAnalyticsSettingsService (D5: PlatformSettings.defaultTimezone
 });
 
 describe("GetPlatformAnalyticsCapabilitiesUseCase (availability metadata only)", () => {
-    const RELEASED_S3 = ["overview", "schools", "users", "subscriptions", "revenue"] as const;
-    it("S3 and S4 release exactly overview, schools, users, subscriptions and revenue (for a caller who holds both permissions); every other area is unavailable, with the documented keys and a reason from the closed vocabulary", async () => {
+    const RELEASED_S3 = ["overview", "schools", "users", "subscriptions", "revenue", "tenant"] as const;
+    it("S3, S4 and S6.4 release exactly overview, schools, users, subscriptions, revenue and tenant (for a caller who holds both permissions); every other area is unavailable, with the documented keys and a reason from the closed vocabulary", async () => {
         const { uc } = useCase({ defaultTimezone: "Africa/Lagos" });
         const r = await uc.execute(platformStaff({ [KEY]: "ALL", [SUBS]: "ALL" }), NOW);
         assert.deepEqual(Object.keys(r.areas).sort(), [...PLATFORM_AREA_KEYS].sort());
@@ -50,9 +50,9 @@ describe("GetPlatformAnalyticsCapabilitiesUseCase (availability metadata only)",
         assert.equal((PLATFORM_AVAILABILITY_REASONS as readonly string[]).includes("not_requested"), false, "not_requested is not a capabilities reason (OD-4)");
     });
 
-    it("unbuilt areas are not_released (only the tenant area is left); trials have no source data; the rest are deferred", async () => {
+    it("the tenant area is released with S6.4; trials have no source data; the rest are deferred", async () => {
         const { areas } = await useCase(null).uc.execute(platformStaff({ [KEY]: "ALL", [SUBS]: "ALL" }), NOW);
-        assert.equal(areas.tenant.reason, "not_released");
+        assert.deepEqual(areas.tenant, { available: true, reason: null });
         for (const k of ["subscriptions", "revenue"] as const) assert.deepEqual(areas[k], { available: true, reason: null }, k);
         assert.equal(areas.trials.reason, "no_source_data");
         for (const k of ["lifecycleTrends", "mrrArrChurn", "engagement", "distinctPeople"] as const) assert.equal(areas[k].reason, "deferred", k);
