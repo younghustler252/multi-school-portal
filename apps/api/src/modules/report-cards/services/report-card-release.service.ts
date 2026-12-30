@@ -9,10 +9,12 @@ import { reportCardErrors } from "../domain/report-cards.errors";
 import { snapshotOf } from "../repositories/card-table";
 import { effectiveApprovals, isSelfReview } from "../domain/review-policy";
 import { contentHashOf } from "./report-card-lifecycle.service";
+import type { ReleaseSnapshotService } from "./release-snapshot.service";
 
 interface Dependencies {
 	reportCardsRepository: ReportCardsRepository; reportCardRevisionsRepository: ReportCardRevisionsRepository;
 	reportCardBuilder: ReportCardBuilder; reportCardLifecycleService: ReportCardLifecycleService;
+	releaseSnapshotService?: ReleaseSnapshotService;
 }
 
 export interface CardOutcome { id: string; ok: boolean; reason?: string; detail?: string[] }
@@ -39,11 +41,12 @@ export interface ReleaseResult { outcomes: CardOutcome[]; released: ReleasedRef[
 export class ReportCardReleaseService {
 	constructor(private readonly d: Dependencies, private readonly tx: TxRunner = withTenantTransaction) {}
 
-	async release(input: { ids: string[]; allowMissing: boolean; access: Access; actor: Actor; now: Date }): Promise<ReleaseResult> {
+	async release(input: { ids: string[]; allowMissing: boolean; access: Access; actor: Actor; now: Date; schoolId?: string }): Promise<ReleaseResult> {
 		const { access } = input;
 		if (!access.can("report_cards.publish")) throw reportCardErrors.notAllowed("publish report cards");
 		if (input.allowMissing && !access.can("report_cards.publish_incomplete")) throw reportCardErrors.notAllowed("publish report cards with unpublished subjects");
 
+		const prepared = this.d.releaseSnapshotService && input.schoolId ? await this.d.releaseSnapshotService.prepare(input.schoolId) : null;
 		return this.tx(async () => {
 			const revs = this.d.reportCardRevisionsRepository, repo = this.d.reportCardsRepository;
 			const ids = [...new Set(input.ids)];
@@ -102,8 +105,9 @@ export class ReportCardReleaseService {
 					const snap = snapshotOf({ snapshot: by.get(id)!.openRevision!.snapshot })!;
 					return { cardId: id, snap, missing: snap.result.missing.map(m => m.subjectName) };
 				});
+				const frozen = prepared ? await this.d.releaseSnapshotService!.capture(prepared, g.classId, g.termId) : null;
 				const done = await this.d.reportCardLifecycleService.releaseApproved({
-					classId: g.classId, termId: g.termId, actor: input.actor, now: input.now,
+					classId: g.classId, termId: g.termId, actor: input.actor, now: input.now, frozen: frozen ? { templateVersionId: frozen.templateVersionId, brandingSnapshotId: frozen.brandingSnapshotId } : null,
 					items: items.map(i => ({ cardId: i.cardId, missingOverride: i.missing.length ? i.missing : null })),
 					readiness: { required: enrolled.length, requested: asked.length, alreadyReleased: enrolled.length - asked.length, incompleteOverride: items.filter(i => i.missing.length).map(i => i.cardId) },
 				});

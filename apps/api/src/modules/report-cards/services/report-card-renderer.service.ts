@@ -5,6 +5,7 @@ import { ReportCardTemplateData, ReportCardTemplateName, REPORT_CARD_TEMPLATES, 
 import { CardSnapshot } from "../domain/report-card.policy";
 import { reportCardErrors } from "../domain/report-cards.errors";
 import { PdfCacheService, pdfHash } from "./pdf-cache.service";
+import type { BrandingData } from "../repositories/report-snapshots.repository";
 
 interface Dependencies {
     schoolRepository: ISchoolRepository; schoolSettingsRepository: ISchoolSettingsRepository; pdfGeneratorService: PdfGeneratorService;
@@ -13,6 +14,15 @@ interface Dependencies {
     pdfCacheService: PdfCacheService;
 }
 type Settings = Awaited<ReturnType<ISchoolSettingsRepository["find"]>>;
+
+/** How a released revision looks, as frozen at its release (W2). When present it replaces every live read of branding, settings and plan features. */
+export interface FrozenPresentation { templateKey: ReportCardTemplateName; ctx: Pick<ReportCardTemplateData, "school" | "branding" | "letterhead"> }
+const NO_LIVE_BRANDING = { schoolUpdatedAt: null, settingsUpdatedAt: null };
+
+export function frozenPresentation(template: { templateKey: string }, b: BrandingData): FrozenPresentation {
+    const key = (REPORT_CARD_TEMPLATES as readonly string[]).includes(template.templateKey) ? (template.templateKey as ReportCardTemplateName) : "classic";
+    return { templateKey: key, ctx: { school: b.school, branding: b.branding, letterhead: b.letterhead ?? undefined } };
+}
 
 /** What the templates print, taken ONLY from the frozen snapshot and the remarks (never from live sheets). */
 export function templateDataFor(
@@ -92,7 +102,8 @@ export class ReportCardRenderer {
         return { name, fellBack: false };
     }
 
-    async cardHtml(schoolId: string, snap: CardSnapshot, remarks: { teacherRemark: string | null; principalRemark: string | null }, draft: boolean, requested?: string) {
+    async cardHtml(schoolId: string, snap: CardSnapshot, remarks: { teacherRemark: string | null; principalRemark: string | null }, draft: boolean, requested?: string, frozen?: FrozenPresentation | null) {
+        if (frozen && !requested) return { template: frozen.templateKey, fellBack: false, data: templateDataFor(snap, remarks, frozen.ctx, draft) };
         const { ctx, settings } = await this.context(schoolId);
         const t = await this.resolve(schoolId, requested, settings);
         return { template: t.name, fellBack: t.fellBack, data: templateDataFor(snap, remarks, ctx, draft) };
@@ -107,36 +118,49 @@ export class ReportCardRenderer {
     async cardPdf(
         schoolId: string, termId: string, cardId: string,
         snap: CardSnapshot, remarks: { teacherRemark: string | null; principalRemark: string | null },
-        draft: boolean, requested?: string,
+        draft: boolean, requested?: string, frozen?: FrozenPresentation | null,
     ): Promise<{ buffer: Buffer; cached: boolean }> {
+        const folder = `schools/${schoolId}/report-cards/${termId}/single/${cardId}`;
+        if (frozen && !requested) {
+            const data = templateDataFor(snap, remarks, frozen.ctx, draft);
+            return this.d.pdfCacheService.getSingle(folder, pdfHash(frozen.templateKey, data, NO_LIVE_BRANDING), () => this.d.pdfGeneratorService.generateReportCardPdf(frozen.templateKey, data, this.d.allowedImageHosts));
+        }
         const { ctx, settings, brandingVersion } = await this.context(schoolId);
         const t = await this.resolve(schoolId, requested, settings);
         const data = templateDataFor(snap, remarks, ctx, draft);
         const hash = pdfHash(t.name, data, brandingVersion);
-        const folder = `schools/${schoolId}/report-cards/${termId}/single/${cardId}`;
         return this.d.pdfCacheService.getSingle(folder, hash, () =>
             this.d.pdfGeneratorService.generateReportCardPdf(t.name, data, this.d.allowedImageHosts),
         );
     }
 
-    /** Turns class PDF items into the data list, the resolved template, and the cache folder/hash — WITHOUT rendering. Cheap: DB-only (via `context`), no browser. */
+    /** Turns class PDF items into one section per distinct look (frozen pair, or live for drafts and pre-W2 releases), the hash and the cache folder, WITHOUT rendering. */
     private async classPdfPlan(
         schoolId: string, termId: string, classId: string,
-        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean }>,
+        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean; frozen?: FrozenPresentation | null }>,
         requested?: string,
     ) {
-        const { ctx, settings, brandingVersion } = await this.context(schoolId);
-        const t = await this.resolve(schoolId, requested, settings);
-        const dataList = items.map(({ snap, remarks, draft }) => templateDataFor(snap, remarks, ctx, draft));
-        const hash = pdfHash(t.name, dataList, brandingVersion);
+        const needsLive = items.some(i => !i.frozen || requested);
+        const live = needsLive ? await this.context(schoolId) : null;
+        const liveTemplate = live ? await this.resolve(schoolId, requested, live.settings) : null;
+        const sections: Array<{ templateName: ReportCardTemplateName; dataList: ReportCardTemplateData[]; look: string }> = [];
+        for (const i of items) {
+            const useFrozen = i.frozen && !requested;
+            const templateName = useFrozen ? i.frozen!.templateKey : liveTemplate!.name;
+            const look = useFrozen ? `${templateName}:${JSON.stringify(i.frozen!.ctx)}` : `live:${templateName}`;
+            const data = templateDataFor(i.snap, i.remarks, useFrozen ? i.frozen!.ctx : live!.ctx, i.draft);
+            const last = sections[sections.length - 1];
+            if (last && last.look === look) last.dataList.push(data); else sections.push({ templateName, dataList: [data], look });
+        }
+        const hash = pdfHash(sections[0].templateName, sections.length === 1 ? sections[0].dataList : sections.map(s => ({ t: s.templateName, d: s.dataList })), live ? live.brandingVersion : NO_LIVE_BRANDING);
         const folder = `schools/${schoolId}/report-cards/${termId}/classes/${classId}`;
-        return { templateName: t.name, dataList, hash, folder };
+        return { templateName: sections[0].templateName, sections, hash, folder };
     }
 
     /** Is this exact class PDF already cached? Never renders (safe to call on the request path). */
     async classPdfKey(
         schoolId: string, termId: string, classId: string,
-        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean }>,
+        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean; frozen?: FrozenPresentation | null }>,
         requested?: string,
     ): Promise<{ hash: string; folder: string; templateName: string }> {
         const { hash, folder, templateName } = await this.classPdfPlan(schoolId, termId, classId, items, requested);
@@ -152,12 +176,13 @@ export class ReportCardRenderer {
      */
     async classPdf(
         schoolId: string, termId: string, classId: string,
-        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean }>,
+        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean; frozen?: FrozenPresentation | null }>,
         requested?: string,
     ): Promise<{ buffer: Buffer; cached: boolean }> {
-        const { templateName, dataList, hash, folder } = await this.classPdfPlan(schoolId, termId, classId, items, requested);
-        return this.d.pdfCacheService.getClass(folder, hash, () =>
-            this.d.pdfGeneratorService.generateReportCardsPdf(templateName, dataList, this.d.allowedImageHosts),
+        const { sections, hash, folder } = await this.classPdfPlan(schoolId, termId, classId, items, requested);
+        return this.d.pdfCacheService.getClass(folder, hash, () => sections.length === 1
+            ? this.d.pdfGeneratorService.generateReportCardsPdf(sections[0].templateName, sections[0].dataList, this.d.allowedImageHosts)
+            : this.d.pdfGeneratorService.generateReportCardSectionsPdf(sections.map(x => ({ templateName: x.templateName, list: x.dataList })), this.d.allowedImageHosts),
         );
     }
 

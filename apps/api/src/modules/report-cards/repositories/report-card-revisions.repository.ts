@@ -13,6 +13,7 @@ export interface RevisionRow {
 	totalScore: number | null; averageScore: number | null; position: number | null; totalStudents: number | null;
 	incompleteOverride: boolean; missingSubjects: unknown; amendmentReason: string | null; withdrawReason: string | null;
 	releaseId: string | null; contentHash: string | null; createdById: string | null; createdAt: Date; releasedAt: Date | null; releasedById: string | null; supersededAt?: Date | null;
+	templateVersionId?: string | null; brandingSnapshotId?: string | null;
 	submittedById: string | null; submittedAt: Date | null; approvedById: string | null; approvedAt: Date | null;
 }
 export interface CardState extends CardRow { releasedRevisionId: string | null; openRevisionId: string | null; releasedRevision: RevisionRow | null; openRevision: RevisionRow | null }

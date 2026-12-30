@@ -354,7 +354,7 @@ export class ReportCardLifecycleService {
 	|  and, when the school enforces strict separation, the releaser is not the submitter. Any failure throws and the whole class/term rolls back.
 	|  The release action is written by the real publisher; the approval and submission actions of the review stay as they are. The previous released
 	|  revision of a card (amendments, corrections) becomes superseded first. */
-	async releaseApproved(input: { classId: string; termId: string; items: Array<{ cardId: string; missingOverride: string[] | null }>; actor: Actor; now: Date; readiness: Record<string, unknown> }) {
+	async releaseApproved(input: { classId: string; termId: string; items: Array<{ cardId: string; missingOverride: string[] | null }>; actor: Actor; now: Date; readiness: Record<string, unknown>; frozen?: { templateVersionId: string; brandingSnapshotId: string } | null }) {
 		return this.tx(async () => {
 			if (!(await this.repo.holdsReleaseLock(input.classId, input.termId))) throw reportCardErrors.sourceLockMissing(input.classId, input.termId);
 			const ids = input.items.map(i => i.cardId);
@@ -382,7 +382,7 @@ export class ReportCardLifecycleService {
 					if (!(await this.repo.move(previous.id, "released", { status: "superseded", supersededAt: input.now }))) throw reportCardErrors.notReleased();
 					await this.act(card, previous, { action: "supersede", actor: input.actor, now: input.now, from: "released", to: "superseded", releaseId });
 				}
-				if (!(await this.repo.move(open.id, "approved", { status: "released", releasedAt: input.now, releasedById: input.actor.userId, releaseId }))) throw reportCardErrors.notApproved("changed");
+				if (!(await this.repo.move(open.id, "approved", { status: "released", releasedAt: input.now, releasedById: input.actor.userId, releaseId, ...(input.frozen ?? {}) }))) throw reportCardErrors.notApproved("changed");
 				await this.repo.setPointers(card.id, { releasedRevisionId: open.id, openRevisionId: null });
 				await this.act(card, open, { action: "release", actor: input.actor, now: input.now, from: "approved", to: "released", releaseId, contentHash: hash, reason: item.missingOverride ? `Released with unpublished subjects: ${item.missingOverride.join(", ")}` : null });
 				await this.repo.updateLegacy(card.id, { ...this.legacyOf(open), status: "published", publishedAt: input.now, publishedById: input.actor.userId, unpublishReason: null });

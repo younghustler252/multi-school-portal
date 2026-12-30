@@ -30,7 +30,7 @@ export class PublishReportCardsUseCase {
     async execute(dto: PublishDtoType, schoolId: string, access: Access, actor: { userId: string }, now: Date = new Date()) {
         const repo = this.d.reportCardsRepository;
         const ids = [...new Set(dto.ids)];
-        const r = await this.d.reportCardReleaseService.release({ ids, allowMissing: !!dto.allowMissing, access, actor, now });
+        const r = await this.d.reportCardReleaseService.release({ ids, allowMissing: !!dto.allowMissing, access, actor, now, schoolId });
         const out: PublishedCardRef[] = r.released.map(c => ({ id: c.id, studentId: c.studentId, publishedAt: now, snapshot: c.snapshot }));
 
         // Tell the guardians. Publishing has already happened and stays, whatever this does.

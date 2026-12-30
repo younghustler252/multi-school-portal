@@ -1,4 +1,8 @@
 import { asClass, asFunction } from "awilix";
+import { ReportSnapshotsRepository } from "./repositories/report-snapshots.repository";
+import { TemplateAssignmentsRepository } from "./repositories/template-assignments.repository";
+import { ReportsClassPlaces } from "./services/class-places";
+import { ReleaseSnapshotService } from "./services/release-snapshot.service";
 import type { AwilixContainer } from "awilix";
 import { PdfGeneratorService } from "../../infrastructure/pdf/pdf-generator.service";
 import { ReportCardsRepository } from "./repositories/report-cards.repository";
@@ -32,6 +36,10 @@ export const registerReportCards = (container: AwilixContainer): void => {
         pdfGeneratorService:          asClass(PdfGeneratorService).singleton(),
         reportCardsRepository:        asClass(ReportCardsRepository).scoped(),
         reportCardRevisionsRepository: asClass(ReportCardRevisionsRepository).scoped(),
+        reportSnapshotsRepository:    asClass(ReportSnapshotsRepository).scoped(),
+        templateAssignmentsRepository: asClass(TemplateAssignmentsRepository).scoped(),
+        reportsClassPlaces:           asClass(ReportsClassPlaces).scoped(),
+        releaseSnapshotService:       asClass(ReleaseSnapshotService).scoped(),
         reportCardLifecycleService:   asClass(ReportCardLifecycleService).scoped(),   // also used by the grades module when a mark sheet is reopened (PD-10)
         reportCardReleaseService:     asClass(ReportCardReleaseService).scoped(),
         amendReportCardUseCase:       asClass(AmendReportCardUseCase).scoped(),
