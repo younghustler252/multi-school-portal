@@ -101,7 +101,7 @@ describe("GET /api/v1/platform/analytics/capabilities (real app)", { skip: dbTes
         assert.equal(typeof d.timezone.effective, "string");
         assert.deepEqual(d.permissions, { view: "ALL", subscriptionsView: "ALL" });
         assert.equal(Object.keys(d.areas).length, 11);
-        for (const [k, a] of Object.entries<any>(d.areas)) { assert.equal(a.available, ["overview", "schools", "users", "subscriptions", "revenue"].includes(k), k); assert.deepEqual(Object.keys(a).sort(), ["available", "reason"]); }
+        for (const [k, a] of Object.entries<any>(d.areas)) { assert.equal(a.available, ["overview", "schools", "users", "subscriptions", "revenue", "tenant"].includes(k), k); assert.deepEqual(Object.keys(a).sort(), ["available", "reason"]); }
         assert.equal(d.areas.overview.reason, null);
         assert.deepEqual(d.areas.subscriptions, { available: true, reason: null });
         assert.equal(d.areas.trials.reason, "no_source_data");

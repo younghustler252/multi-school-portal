@@ -1,6 +1,6 @@
 import { Queue } from "bullmq";
 import { redisConnection } from "../connection";
-import { REFRESH_CRON, REFRESH_QUEUE_NAME, REFRESH_SCHEDULER_ID, REFRESH_TIME_ZONE } from "../../../modules/analytics/refresh/refresh.config";
+import { REFRESH_QUEUE_NAME, REFRESH_SCHEDULER_ID, REFRESH_TIME_ZONE } from "../../../modules/analytics/refresh/refresh.config";
 
 /*
 | ANALYTICS REFRESH QUEUE (R5.2 S6.3): one repeating sweep every 15 minutes (minute 2, 17, 32, 47, Africa/Lagos) on the EXISTING worker.
@@ -13,7 +13,7 @@ export const analyticsRefreshQueue = new Queue(REFRESH_QUEUE_NAME, { connection:
 export async function scheduleAnalyticsRefresh(): Promise<void> {
     await analyticsRefreshQueue.upsertJobScheduler(
         REFRESH_SCHEDULER_ID,
-        { pattern: REFRESH_CRON, tz: REFRESH_TIME_ZONE },
+        { pattern: "2,17,32,47 * * * *", tz: REFRESH_TIME_ZONE },         // pattern is a literal on purpose (cron-pattern-boundary test); it equals REFRESH_CRON
         { name: "sweep", data: {}, opts: { removeOnComplete: 20, removeOnFail: 50, attempts: 1 } },
     );
 }

@@ -261,7 +261,7 @@ describe("S6.5 signals and job privacy", () => {
     it("the queue payload is empty and the scheduler is the documented one", async () => {
         const { readFileSync } = await import("node:fs");
         const q = readFileSync("src/infrastructure/jobs/queues/analytics-refresh.queue.ts", "utf8");
-        assert.match(q, /data: \{\}/); assert.match(q, /attempts: 1/);
+        assert.match(q, /data: \{\}/); assert.match(q, /pattern: "2,17,32,47 \* \* \* \*"/); assert.match(q, /attempts: 1/);
         const cfg = await import("../../src/modules/analytics/refresh/refresh.config");
         assert.equal(cfg.REFRESH_CRON, "2,17,32,47 * * * *"); assert.equal(cfg.REFRESH_TIME_ZONE, "Africa/Lagos"); assert.equal(cfg.REFRESH_TENANT_READ_CONCURRENCY, 1);
     });
