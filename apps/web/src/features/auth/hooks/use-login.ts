@@ -36,7 +36,47 @@ export function useLogin(options: Options = {}) {
 	const selection = useAuthStore((s) => s.selection);
 	const [error, setError] = useState<string | null>(null);
 	const [pending, setPending] = useState(false);
+	/** Set while an administrator still has to pass the second factor. */
+	const [mfa, setMfa] = useState<{ challenge: string; enrol: boolean } | null>(null);
+	const finishMfaSignIn = useAuthStore((s) => s.finishMfaSignIn);
 	const credentials = useRef<{ email: string; password: string } | null>(null);
+
+	/** Where a person goes once the API has given them a session. */
+	const arrive = useCallback(
+		async (outcome: "ready" | "must-change-password") => {
+			if (outcome === "must-change-password") {
+				router.replace(ROUTES.auth.changePassword);
+				return;
+			}
+			const { profile, permissions } = useAuthStore.getState();
+			if (!profile || !permissions) return;
+			const refusal = options.accept?.({ kind: profile.session.kind }) ?? null;
+			if (refusal) {
+				await logout();
+				setError(refusal);
+				return;
+			}
+			options.onReady?.();
+			const query = new URLSearchParams(window.location.search);
+			// `returnTo` is ours; `redirect` is what proxy.ts sets when it bounces an unauthenticated request.
+			const returnTo = safeReturnTo(query.get("returnTo") ?? query.get("redirect"));
+			router.replace(returnTo ?? resolveDestination(profile, permissions));
+		},
+		[logout, options, router],
+	);
+
+	const completeMfa = useCallback(
+		async (mustChangePassword: boolean) => {
+			const outcome = await finishMfaSignIn(mustChangePassword);
+			setMfa(null);
+			if (outcome.status === "sign-in") {
+				setError("You are verified, but your session could not be loaded. Sign in again.");
+				return;
+			}
+			await arrive(outcome.status);
+		},
+		[arrive, finishMfaSignIn],
+	);
 
 	const submit = useCallback(
 		async (email: string, password: string, persona?: Persona) => {
@@ -56,23 +96,11 @@ export function useLogin(options: Options = {}) {
 					window.location.assign(outcome.url);
 					return;
 				}
-				if (outcome.status === "must-change-password") {
-					router.replace(ROUTES.auth.changePassword);
+				if (outcome.status === "mfa") {
+					setMfa({ challenge: outcome.challenge, enrol: outcome.enrol });
 					return;
 				}
-				const { profile, permissions } = useAuthStore.getState();
-				if (!profile || !permissions) return;
-				const refusal = options.accept?.({ kind: profile.session.kind }) ?? null;
-				if (refusal) {
-					await logout();
-					setError(refusal);
-					return;
-				}
-				options.onReady?.();
-				const query = new URLSearchParams(window.location.search);
-				// `returnTo` is ours; `redirect` is what proxy.ts sets when it bounces an unauthenticated request.
-				const returnTo = safeReturnTo(query.get("returnTo") ?? query.get("redirect"));
-				router.replace(returnTo ?? resolveDestination(profile, permissions));
+				await arrive(outcome.status);
 			} catch (err) {
 				credentials.current = null;
 				if (isApiError(err) && err.code === API_CODES.EMAIL_NOT_VERIFIED) {
@@ -85,7 +113,7 @@ export function useLogin(options: Options = {}) {
 				setPending(false);
 			}
 		},
-		[login, logout, options, router],
+		[arrive, login, router],
 	);
 
 	const choosePersona = useCallback(
@@ -106,5 +134,5 @@ export function useLogin(options: Options = {}) {
 		cancelSelection();
 	}, [cancelSelection]);
 
-	return { submit, choosePersona, cancel, error, pending, selection, status: status as SessionStatus };
+	return { submit, mfa, completeMfa, cancelMfa: () => setMfa(null), choosePersona, cancel, error, pending, selection, status: status as SessionStatus };
 }
