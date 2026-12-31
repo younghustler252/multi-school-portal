@@ -1,18 +1,17 @@
 /* R5.2 S6.6 (#212): integrated S6.3-S6.5 path at 120 synthetic schools on a disposable PostgreSQL.
    Real: refresh composition and production limits, lease, tenant runner and readers, read-model store, platform read source and use case.
    Faked: run control, signal sink, audit sink. CORRECTNESS AND BOUNDED BEHAVIOUR ONLY: no performance, capacity or D15 claim.
-   Gated (ANALYTICS_S66_VERIFY=1) and run alone: a sweep works on the WHOLE public School table and one global lease, so it must not
-   share the database with other test files while they run. Approved fixtures (G0-C C1/C2): docs/audit/analytics-s6-g0-closure.md. */
+   NOT a *.test.ts file, so `npm test` never picks it up: a sweep works on the WHOLE public School table and one global lease, so it
+   must not share the database with other test files. Run it alone with `npm run test:s6-6`. It refuses a database that already holds
+   schools or analytics rows, deletes only after that check has passed, and fails if anything it created is left behind. Approved fixtures (G0-C C1/C2): docs/audit/analytics-s6-g0-closure.md. */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
-import { createTestSchool, dbTestsEnabled, testDatabaseUrl, type TestSchool } from "../helpers/test-database";
+import { createTestSchool, skipReason, testDatabaseUrl, type TestSchool } from "../helpers/test-database";
 import { runRefresh, type RefreshEngineDeps } from "../../src/modules/analytics/refresh/refresh-engine";
 import { consoleRefreshSignals } from "../../src/modules/analytics/refresh/refresh.signals";
 import { FRESHNESS_POLICY, refreshEnabledByEnv } from "../../src/modules/analytics/refresh/refresh.config";
-
-const enabled = dbTestsEnabled && process.env.ANALYTICS_S66_VERIFY === "1";
 
 /* C2 sizes. The split of memberships by persona is this fixture's assumption: STAFF = staff, the rest half STUDENT, half GUARDIAN. */
 const SIZES = [
@@ -25,10 +24,12 @@ const active = (n: number) => n - Math.floor(n / 10);   // every 10th row is ina
 
 interface Fixture { id: string; tenant: TestSchool; size: typeof SIZES[number]; status: "active" | "suspended"; provisioned: boolean }
 
-describe("S6.6 integrated refresh and read path at 120 synthetic schools", { skip: enabled ? false : "set ANALYTICS_S66_VERIFY=1 and TEST_DATABASE_URL (run this file alone)" }, () => {
+describe("S6.6 integrated refresh and read path at 120 synthetic schools", () => {
     const tag = randomBytes(4).toString("hex");
     const schools: Fixture[] = [];
     const excluded: string[] = [];
+    const tenants: TestSchool[] = [];    // registered before seeding, so a failed setup still drops its schema
+    let ownsDatabase = false;            // true only once the database was proven empty
     const logs: string[] = [];
     let pool: Pool;
     let prisma: typeof import("../../src/infrastructure/database/prisma/prisma.client")["prisma"];
@@ -82,10 +83,12 @@ describe("S6.6 integrated refresh and read path at 120 synthetic schools", { ski
     };
 
     before(async () => {
+        assert.ok(testDatabaseUrl, skipReason);                  // invoked on purpose: a missing database is a failure, not a skip
         pool = new Pool({ connectionString: testDatabaseUrl, max: 2 });
         ({ prisma } = await import("../../src/infrastructure/database/prisma/prisma.client"));
-        assert.equal(await prisma.school.count({ where: { deletedAt: null } }), 0, "needs a database with no schools: run before the rest of the suite");
-        await sql(`DELETE FROM "AnalyticsRefreshRun"`);
+        const [found] = await sql(`SELECT (SELECT count(*) FROM "School")::int AS schools, (SELECT count(*) FROM "AnalyticsSchoolMetric")::int AS metrics, (SELECT count(*) FROM "AnalyticsRefreshRun")::int AS runs`);
+        assert.deepEqual(found, { schools: 0, metrics: 0, runs: 0 }, "needs an empty, migrated database: run before the rest of the suite");
+        ownsDatabase = true;
 
         const { createRefreshEngineDeps } = await import("../../src/modules/analytics/refresh/create-refresh-engine");
         const { PrismaPlatformReadSource } = await import("../../src/modules/analytics/platform-read/platform-read.source");
@@ -96,6 +99,7 @@ describe("S6.6 integrated refresh and read path at 120 synthetic schools", { ski
 
         for (let i = 0; i < profiles.length; i++) {
             const tenant = await createTestSchool();
+            tenants.push(tenant);
             await seed(tenant.schemaName, profiles[i]);
             const status = i % 5 === 4 ? "suspended" : "active";                // 24 of 120, spread over all sizes
             schools.push({ id: await mkSchool(i, status, tenant.schemaName), tenant, size: profiles[i], status, provisioned: true });
@@ -104,12 +108,22 @@ describe("S6.6 integrated refresh and read path at 120 synthetic schools", { ski
     }, { timeout: 600_000 });
 
     after(async () => {
-        const ids = [...schools.map(s => s.id), ...excluded];
-        await sql(`DELETE FROM "AnalyticsSchoolMetric" WHERE "schoolId" = ANY($1)`, [ids]);
-        await sql(`DELETE FROM "AnalyticsRefreshRun"`);
-        await prisma.school.deleteMany({ where: { id: { in: ids } } });
-        for (const s of schools) await s.tenant.drop();
-        await pool.end();
+        try {
+            if (!ownsDatabase) return;
+            // By this run's tag, so a school created just before a failure is removed too.
+            const ids = (await sql(`SELECT id FROM "School" WHERE subdomain LIKE $1`, [`s66-%-${tag}`])).map(r => r.id);
+            await sql(`DELETE FROM "AnalyticsSchoolMetric" WHERE "schoolId" = ANY($1)`, [ids]);
+            await sql(`DELETE FROM "AnalyticsRefreshRun"`);      // the table was empty at the start: every run is ours
+            await prisma.school.deleteMany({ where: { id: { in: ids } } });
+            for (const t of tenants) await t.drop();
+            const [left] = await sql(`SELECT (SELECT count(*) FROM "School")::int AS schools, (SELECT count(*) FROM "AnalyticsSchoolMetric")::int AS metrics,
+                (SELECT count(*) FROM "AnalyticsRefreshRun")::int AS runs, (SELECT count(*) FROM pg_namespace WHERE nspname = ANY($1))::int AS schemas`, [tenants.map(t => t.schemaName)]);
+            assert.deepEqual(left, { schools: 0, metrics: 0, runs: 0, schemas: 0 }, "synthetic records left behind");
+        } finally {
+            const { disconnectPrisma } = await import("../../src/infrastructure/database/prisma/prisma.client");
+            await disconnectPrisma();
+            await pool?.end();
+        }
     }, { timeout: 600_000 });
 
     it("primary population (96 active + 24 suspended): every school is read and the platform totals reconcile", async (t) => {

@@ -14,7 +14,7 @@ SchoolOS has local development and GitHub CI only. There is no hosted API, worke
 
 ## Verified in shared CI (correctness and bounded behaviour only)
 
-`apps/api/tests/analytics/s6-6-integrated.db.test.ts` (`npm run test:s6-6 -w apps/api`), 120 synthetic schools on disposable PostgreSQL, C1 status mixes and C2 table sizes, production refresh limits:
+`apps/api/tests/analytics/s6-6-integrated.verify.ts` (`npm run test:s6-6 -w apps/api`), 120 synthetic schools on disposable PostgreSQL, C1 status mixes and C2 table sizes, production refresh limits. It is not part of `npm test`; it runs alone, needs an empty migrated database, and fails if it leaves synthetic schools, rows or schemas behind:
 
 | Check | Evidence |
 |---|---|
