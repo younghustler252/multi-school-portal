@@ -51,13 +51,25 @@ export class ReportDocumentService {
 		reportPdfMetrics.inc("report_pdf_requests", { kind: "document", outcome: "requested" });
 		let row = await repo.byRevision(input.revision.id);
 		if (row?.state === "ready") { reportPdfMetrics.inc("report_pdf_requests", { kind: "document", outcome: "existing" }); return { state: "ready", created: false }; }
-		if (row?.state === "failed" && c.documentMaxAttempts !== null && row.attempts >= c.documentMaxAttempts) return { state: "failed", created: false };
-		if (!row || row.state === "failed") await this.admit();
+		const exhausted = (r: ReportDocumentRow) => r.state === "failed" && c.documentMaxAttempts !== null && r.attempts >= c.documentMaxAttempts;
+		if (row && exhausted(row)) return { state: "failed", created: false };
 		let created = false;
-		if (!row) {
-			const r = await repo.createPending({ revisionId: input.revision.id, templateVersionId: input.revision.templateVersionId ?? null, brandingSnapshotId: input.revision.brandingSnapshotId ?? null, renderVersion: RENDER_VERSION, requestedById: input.userId });
-			row = r.row; created = r.created;
-		} else if (row.state === "failed") { await repo.requeueFailed(row.id); row = (await repo.byId(row.id))!; }
+		if (!row || row.state === "failed") {
+			// The count and the write happen under one per-school lock, and the row is read again inside it: a concurrent request may have got there first.
+			({ row, created } = await repo.withAdmissionLock(async () => {
+				const current = await repo.byRevision(input.revision.id);
+				if (current && (current.state !== "failed" || exhausted(current))) return { row: current, created: false };
+				await this.admit();
+				if (!current) {
+					const r = await repo.createPending({ revisionId: input.revision.id, templateVersionId: input.revision.templateVersionId ?? null, brandingSnapshotId: input.revision.brandingSnapshotId ?? null, renderVersion: RENDER_VERSION, requestedById: input.userId });
+					if (r.created) await repo.recordAdmission(r.row.id, this.now());
+					return r;
+				}
+				if (await repo.requeueFailed(current.id)) await repo.recordAdmission(current.id, this.now());
+				return { row: (await repo.byId(current.id))!, created: false };
+			}));
+		}
+		if (row.state === "failed") return { state: "failed", created: false };
 		if (row.state === "ready") return { state: "ready", created: false };
 		await this.d.documentQueue.enqueue(documentJobId(input.schoolId, row.id), { schoolId: input.schoolId, tenantSchema: input.tenantSchema, documentId: row.id });
 		reportPdfMetrics.inc("report_pdf_requests", { kind: "document", outcome: created ? "created" : "existing" });
@@ -69,7 +81,7 @@ export class ReportDocumentService {
 		if (c.documentMaxQueuedPerSchool !== null && (await repo.countPending()) >= c.documentMaxQueuedPerSchool) { reportPdfMetrics.inc("report_pdf_requests", { kind: "document", outcome: "rejected", reason: "queued_cap" }); throw busy("queued_cap"); }
 		if (c.documentRequestsPerWindow !== null && c.documentWindowSeconds !== null) {
 			const since = new Date(this.now().getTime() - c.documentWindowSeconds * 1000);
-			if ((await repo.countRequestedSince(since)) >= c.documentRequestsPerWindow) { reportPdfMetrics.inc("report_pdf_requests", { kind: "document", outcome: "rejected", reason: "rate" }); throw busy("rate"); }
+			if ((await repo.countAdmittedSince(since)) >= c.documentRequestsPerWindow) { reportPdfMetrics.inc("report_pdf_requests", { kind: "document", outcome: "rejected", reason: "rate" }); throw busy("rate"); }
 		}
 	}
 
@@ -88,13 +100,18 @@ export class ReportDocumentService {
 	 * Reaching the attempt bound marks the document failed instead of throwing again.
 	 */
 	async run(schoolId: string, documentId: string): Promise<"ready" | "skipped" | "deferred"> {
-		const repo = this.d.reportDocumentsRepository, c = this.controls, now = this.now();
+		const repo = this.d.reportDocumentsRepository, c = this.controls;
 		const existing = await repo.byId(documentId);
 		if (!existing) return "skipped";
 		if (existing.state === "ready") return "ready";
 		if (existing.state !== "pending") return "skipped";
-		if (c.documentMaxActivePerSchool !== null && (await repo.countActive(now)) >= c.documentMaxActivePerSchool) { reportPdfMetrics.inc("report_pdf_jobs", { kind: "document", outcome: "deferred", reason: "active_cap" }); return "deferred"; }
-		const claimed = await repo.claim(documentId, 5 * 60 * 1000, now);
+		// Counting the active renders and taking the lease is one step, so two workers cannot both take the last slot.
+		const claimed = await repo.withAdmissionLock(async () => {
+			const now = this.now();
+			if (c.documentMaxActivePerSchool !== null && (await repo.countActive(now)) >= c.documentMaxActivePerSchool) return "deferred" as const;
+			return repo.claim(documentId, 5 * 60 * 1000, now);
+		});
+		if (claimed === "deferred") { reportPdfMetrics.inc("report_pdf_jobs", { kind: "document", outcome: "deferred", reason: "active_cap" }); return "deferred"; }
 		if (!claimed) return "skipped";
 		try {
 			const revision = (await this.d.reportCardRevisionsRepository.byId(claimed.revisionId))!;

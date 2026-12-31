@@ -74,11 +74,21 @@ export class ReportExportService {
 		}
 		if (classes.length === 0) throw new AppError("Choose at least one class to export", 400, true, "REPORT_EXPORT_NO_CLASSES");
 		if (c.exportMaxClasses !== null && classes.length > c.exportMaxClasses) { reportPdfMetrics.inc("report_pdf_requests", { kind: "export", outcome: "rejected", reason: "class_count" }); throw new AppError("This export has too many classes. Split it into smaller exports", 413, true, "REPORT_EXPORT_TOO_MANY_CLASSES"); }
-		if (c.exportMaxQueuedPerSchool !== null && (await this.d.reportExportsRepository.countLive()) >= c.exportMaxQueuedPerSchool) { reportPdfMetrics.inc("report_pdf_requests", { kind: "export", outcome: "rejected", reason: "queued_cap" }); throw new AppError("Exports are already being prepared for your school. Please try again when one has finished", 429, true, "REPORT_EXPORT_BUSY"); }
-		const { exportRow, items } = await this.d.reportExportsRepository.create({ requestedById: access.userId, termId, scopeAll: !!input.all, classes });
+		const { exportRow, items } = await this.d.reportExportsRepository.withAdmissionLock(async () => {
+			await this.admitLive();
+			return this.d.reportExportsRepository.create({ requestedById: access.userId, termId, scopeAll: !!input.all, classes });
+		});
 		for (const it of items) await this.d.exportDispatch.enqueue({ schoolId: input.schoolId, tenantSchema: input.tenantSchema, exportId: exportRow.id, itemId: it.id });
 		reportPdfMetrics.inc("report_pdf_requests", { kind: "export", outcome: "accepted" });
 		return this.view(exportRow, items);
+	}
+
+	/** The queued cap. Only meaningful under the admission lock, together with the write it admits. */
+	private async admitLive(): Promise<void> {
+		const max = this.controls.exportMaxQueuedPerSchool;
+		if (max === null || (await this.d.reportExportsRepository.countLive()) < max) return;
+		reportPdfMetrics.inc("report_pdf_requests", { kind: "export", outcome: "rejected", reason: "queued_cap" });
+		throw new AppError("Exports are already being prepared for your school. Please try again when one has finished", 429, true, "REPORT_EXPORT_BUSY");
 	}
 
 	/** Loads the export only for someone who may still see it: requester, holding the key, with scope over every class. */
@@ -109,7 +119,11 @@ export class ReportExportService {
 		if (!this.controls.dispatchEnabled) throw disabled();
 		const { row } = await this.authorised(id, access);
 		if (row.state !== "partial" && row.state !== "failed") throw new AppError("Only an export with failed classes can be retried", 409, true, "REPORT_EXPORT_NOT_RETRYABLE");
-		const moved = await this.d.reportExportsRepository.requeueFailed(id, this.now(), this.controls.exportMaxItemAttempts);
+		// A retried export is live again, so it takes a queued slot like a new one.
+		const moved = await this.d.reportExportsRepository.withAdmissionLock(async () => {
+			await this.admitLive();
+			return this.d.reportExportsRepository.requeueFailed(id, this.now(), this.controls.exportMaxItemAttempts);
+		});
 		if (moved.length === 0) throw new AppError("No failed class can be retried any more", 409, true, "REPORT_EXPORT_NOT_RETRYABLE");
 		for (const it of moved) await this.d.exportDispatch.enqueue({ schoolId, tenantSchema, exportId: id, itemId: it.id });
 		return this.status(id, access);

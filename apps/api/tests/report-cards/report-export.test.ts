@@ -205,6 +205,27 @@ describe("R2.4 W5 export service (real database, fake store, queue and renderer)
 		await assert.rejects(run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c2"] })), /already being prepared/);
 		assert.equal(Number((await run(() => db().$queryRawUnsafe(`SELECT COUNT(*) n FROM "ReportExport"`)))[0].n), 1);
 	});
+	it("concurrent creates cannot exceed the queued cap", async () => {
+		const s = svc({ REPORT_EXPORT_DISPATCH_ENABLED: "true", REPORT_EXPORT_MAX_QUEUED_PER_SCHOOL: "2" });
+		const out = await Promise.allSettled(Array.from({ length: 5 }, () => run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1"] }))));
+		assert.equal(out.filter(o => o.status === "fulfilled").length, 2);
+		for (const o of out) if (o.status === "rejected") assert.equal((o.reason as any).code, "REPORT_EXPORT_BUSY");
+		assert.equal(Number((await run(() => db().$queryRawUnsafe(`SELECT COUNT(*) n FROM "ReportExport"`)))[0].n), 2);
+		assert.equal(queued.length, 2);
+	});
+	it("retrying takes a queued slot, so concurrent retries and creates cannot exceed the cap", async () => {
+		const s = svc({ REPORT_EXPORT_DISPATCH_ENABLED: "true", REPORT_EXPORT_MAX_QUEUED_PER_SCHOOL: "1" });
+		failClass = "c1";
+		const first = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1"] })); await drain(s);
+		const second = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1"] })); await drain(s);
+		const out = await Promise.allSettled([
+			run(() => s.retry(first.id, admin(), "x", "sch")),
+			run(() => s.retry(second.id, admin(), "x", "sch")),
+			run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c2"] })),
+		]);
+		assert.equal(out.filter(o => o.status === "fulfilled").length, 1);
+		assert.equal(Number((await run(() => db().$queryRawUnsafe(`SELECT COUNT(*) n FROM "ReportExport" WHERE "state" IN ('queued','running')`)))[0].n), 1);
+	});
 	it("artifacts are deleted 24 hours after the terminal state; metadata stays and download stops", async () => {
 		const s = svc();
 		const v = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1", "c3"] }));

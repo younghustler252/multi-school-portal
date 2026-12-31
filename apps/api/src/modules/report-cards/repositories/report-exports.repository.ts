@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getTenantClient } from "../../../infrastructure/database/prisma/prisma.client";
+import { withAdmissionLock } from "./admission-lock";
 
 export type ExportState = "queued" | "running" | "ready" | "partial" | "failed" | "expired";
 export type ItemState = "queued" | "running" | "ready" | "failed" | "skipped";
@@ -12,6 +13,9 @@ const I = `"id","exportId","classId","className","state","cardCount","attempts",
 export class ReportExportsRepository {
 	private get db() { return getTenantClient(); }
 	private async rows<T>(sql: string, ...p: unknown[]): Promise<T[]> { return this.db.$queryRawUnsafe<T[]>(sql, ...p); }
+
+	/** Serialises this school's export admission (see admission-lock). */
+	withAdmissionLock<T>(fn: () => Promise<T>): Promise<T> { return withAdmissionLock("report-exports", fn); }
 
 	async create(d: { requestedById: string; termId: string; scopeAll: boolean; classes: Array<{ id: string; name: string }> }): Promise<{ exportRow: ReportExportRow; items: ReportExportItemRow[] }> {
 		const id = randomUUID(); const now = new Date();

@@ -115,11 +115,11 @@ describe("R2.4 W3 individual document (real database, fake queue, store and rend
 	const jobs: Array<{ id: string; job: any }> = [];
 	const objects = new Map<string, Buffer>();
 	let renderFails = 0, renders = 0;
-	const svc = (env: Record<string, string> = {}, now: () => Date = () => NOW) => new ReportDocumentService({
+	const svc = (env: Record<string, string> = {}, now: () => Date = () => NOW, render?: () => Promise<Buffer>) => new ReportDocumentService({
 		reportDocumentsRepository: new ReportDocumentsRepository(), reportCardRevisionsRepository: t.revs, reportSnapshotsRepository: t.snapshots,
 		documentQueue: { enqueue: async (id: string, job: any) => { jobs.push({ id, job }); } },
 		documentStore: { put: async (k: string, b: Buffer) => { objects.set(k, b); }, get: async (k: string) => objects.get(k) ?? null },
-		documentRender: { render: async () => { renders++; if (renderFails > 0) { renderFails--; throw new Error("chromium crashed"); } return Buffer.from("%PDF-1.7 fake " + renders); } },
+		documentRender: { render: render ?? (async () => { renders++; if (renderFails > 0) { renderFails--; throw new Error("chromium crashed"); } return Buffer.from("%PDF-1.7 fake " + renders); }) },
 		liveContext: { context: async () => ({ templateKey: "classic", ctx: { school: { name: "S", logoUrl: null, motto: null, address: null }, branding: { primaryColor: "#000", secondaryColor: null, stampUrl: null, signatureUrl: null } } }) },
 		controls: loadReportPdfControls(env),
 	}, now);
@@ -233,6 +233,58 @@ describe("R2.4 W3 individual document (real database, fake queue, store and rend
 		await assert.rejects(reqOf(rate, await revOf("c")), (e: any) => e.statusCode === 429);
 		assert.equal(reportPdfMetrics.snapshot()["report_pdf_requests{kind=document,outcome=rejected,reason=queued_cap}"], 1);
 		assert.ok(!JSON.stringify(reportPdfMetrics.snapshot()).match(/sch|u1|Pupil/));
+	});
+
+	const countRows = async () => Number((await run(() => db().$queryRawUnsafe(`SELECT COUNT(*) n FROM "ReportDocument"`)))[0].n);
+	const revsOfAll = () => Promise.all(["a", "b", "c"].map(revOf));
+
+	for (const [label, env] of [
+		["queued cap", { REPORT_DOCUMENT_MAX_QUEUED_PER_SCHOOL: "1" }],
+		["request rate", { REPORT_DOCUMENT_REQUESTS_PER_WINDOW: "1", REPORT_DOCUMENT_WINDOW_SECONDS: "3600" }],
+	] as Array<[string, Record<string, string>]>) {
+		it(`concurrent requests cannot exceed the ${label}`, async () => {
+			await gen(); await publishAll();
+			const s = svc(env), revsAll = await revsOfAll();
+			const out = await Promise.allSettled(revsAll.map(r => reqOf(s, r)));
+			assert.equal(out.filter(o => o.status === "fulfilled").length, 1);
+			for (const o of out) if (o.status === "rejected") assert.equal((o.reason as any).code, "REPORT_PDF_BUSY");
+			assert.equal(await countRows(), 1);
+			assert.equal(jobs.length, 1);
+		});
+	}
+
+	it("concurrent requests for the same report share one document and take one slot", async () => {
+		await gen(); await publishAll();
+		const s = svc({ REPORT_DOCUMENT_MAX_QUEUED_PER_SCHOOL: "1" }), rev = await revOf("a");
+		const out = await Promise.all(Array.from({ length: 5 }, () => reqOf(s, rev)));
+		assert.equal(out.filter(o => o.created).length, 1);
+		assert.ok(out.every(o => o.state === "pending"));
+		assert.equal(await countRows(), 1);
+	});
+
+	it("asking again for a failed document counts against the request rate", async () => {
+		await gen(); await publishAll();
+		const s = svc({ REPORT_DOCUMENT_REQUESTS_PER_WINDOW: "1", REPORT_DOCUMENT_WINDOW_SECONDS: "3600" }), rev = await revOf("a");
+		await reqOf(s, rev);
+		await run(() => docs.markFailed(jobs[0].job.documentId, "x"));
+		await assert.rejects(reqOf(s, rev), (e: any) => e.statusCode === 429);
+		assert.equal((await run(() => docs.byRevision(rev.id)))!.state, "failed");
+	});
+
+	it("concurrent workers cannot exceed the active cap", async () => {
+		await gen(); await publishAll();
+		let release!: () => void, rendering = 0;
+		const gate = new Promise<void>(r => { release = r; });
+		const s = svc({ REPORT_DOCUMENT_MAX_ACTIVE_PER_SCHOOL: "1" }, () => NOW, async () => { rendering++; await gate; return Buffer.from("%PDF-1.7 gated"); });
+		for (const r of await revsOfAll()) await reqOf(s, r);
+		const done: string[] = [];
+		const all = Promise.all(jobs.map(j => run(() => s.run("sch", j.job.documentId)).then(o => { done.push(o); return o; })));
+		for (let i = 0; i < 200 && done.length < 2; i++) await new Promise(r => setTimeout(r, 25));
+		const whileHeld = [...done], started = rendering;
+		release();
+		await all;
+		assert.deepEqual(whileHeld, ["deferred", "deferred"]);
+		assert.equal(started, 1);
 	});
 
 	it("the active cap defers a job instead of failing it", async () => {

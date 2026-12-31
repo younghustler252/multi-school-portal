@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getTenantClient } from "../../../infrastructure/database/prisma/prisma.client";
+import { withAdmissionLock } from "./admission-lock";
 
 export type DocumentState = "pending" | "ready" | "failed";
 export interface ReportDocumentRow {
@@ -16,6 +17,13 @@ const COLS = `"id","revisionId","kind","state","templateVersionId","brandingSnap
 export class ReportDocumentsRepository {
 	private get db() { return getTenantClient(); }
 	private async one(sql: string, ...p: unknown[]): Promise<ReportDocumentRow | null> { return (await this.db.$queryRawUnsafe<ReportDocumentRow[]>(sql, ...p))[0] ?? null; }
+
+	/** Serialises this school's admission and claim decisions (see admission-lock). */
+	withAdmissionLock<T>(fn: () => Promise<T>): Promise<T> { return withAdmissionLock("report-documents", fn); }
+
+	async recordAdmission(documentId: string, at: Date): Promise<void> {
+		await this.db.$executeRawUnsafe(`INSERT INTO "ReportDocumentAdmission" ("id","documentId","admittedAt") VALUES ($1,$2,$3)`, randomUUID(), documentId, at);
+	}
 
 	byRevision(revisionId: string) { return this.one(`SELECT ${COLS} FROM "ReportDocument" WHERE "revisionId" = $1 AND "kind" = 'single'`, revisionId); }
 	byId(id: string) { return this.one(`SELECT ${COLS} FROM "ReportDocument" WHERE "id" = $1`, id); }
@@ -50,7 +58,7 @@ export class ReportDocumentsRepository {
 	private async count(sql: string, ...p: unknown[]): Promise<number> { return Number((await this.db.$queryRawUnsafe<Array<{ n: bigint | number }>>(sql, ...p))[0].n); }
 	countPending() { return this.count(`SELECT COUNT(*) AS n FROM "ReportDocument" WHERE "state"='pending'`); }
 	countActive(now: Date) { return this.count(`SELECT COUNT(*) AS n FROM "ReportDocument" WHERE "state"='pending' AND "leaseUntil" > $1`, now); }
-	countRequestedSince(since: Date) { return this.count(`SELECT COUNT(*) AS n FROM "ReportDocument" WHERE "requestedAt" >= $1`, since); }
+	countAdmittedSince(since: Date) { return this.count(`SELECT COUNT(*) AS n FROM "ReportDocumentAdmission" WHERE "admittedAt" >= $1`, since); }
 	/** Pending documents nobody is working on (lease free or lapsed), oldest first: what the bounded sweep re-dispatches. */
 	async orphans(now: Date, olderThan: Date, limit: number): Promise<ReportDocumentRow[]> {
 		return this.db.$queryRawUnsafe<ReportDocumentRow[]>(`SELECT ${COLS} FROM "ReportDocument" WHERE "state"='pending' AND ("leaseUntil" IS NULL OR "leaseUntil" < $1) AND "updatedAt" < $2 ORDER BY "updatedAt" LIMIT $3`, now, olderThan, limit);
