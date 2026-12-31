@@ -135,3 +135,16 @@ export interface ClassPdfQueued { status: "queued"; jobId: string; filename: str
 /** GET /report-cards/class-pdf/status/:jobId. "queued" covers both waiting and actively rendering. "unknown" is no longer returned for a missing job (that is a 404, see above); a 404 means re-request the PDF. "done" is reported only while the PDF for the class's current content is really cached; a completed job whose PDF is missing, invalid or out of date reports "unknown": repeat the class-pdf request, which starts a fresh job. "failed" is terminal; repeating the request retries it. */
 export const ClassPdfJobStatuses = ["queued", "done", "failed", "unknown"] as const;
 export type ClassPdfJobStatus = { status: (typeof ClassPdfJobStatuses)[number] };
+
+/*
+| BULK EXPORTS (R2.4 W5). POST /report-cards/exports (202) { termId?, classIds? | all: true }; GET /report-cards/exports/:id; GET /:id/download; POST /:id/retry (202).
+| Needs report_cards.export and the plan feature report_cards.pdf. 503 REPORT_EXPORT_DISABLED while bulk dispatch is switched off.
+*/
+export type ReportExportState = "queued" | "running" | "ready" | "partial" | "failed" | "expired";
+export type ReportExportClassState = "queued" | "running" | "ready" | "failed" | "skipped";
+export type ReportExportFailureReason = "render_failed" | "class_too_large";
+export interface ReportExportView {
+    id: string; state: ReportExportState; termId: string; scopeAll: boolean; requestedAt: string; expiresAt: string | null; complete: boolean;
+    classes: Array<{ classId: string; className: string; state: ReportExportClassState; cardCount: number; reason: ReportExportFailureReason | null }>;
+}
+export interface ReportExportDownload { url: string; expiresInSeconds: number; filename: string; partial: boolean }

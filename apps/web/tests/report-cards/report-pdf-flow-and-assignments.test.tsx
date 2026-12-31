@@ -36,7 +36,8 @@ describe("PDF request, poll, download flow", () => {
 });
 
 const hooks = vi.hoisted(() => ({ can: true, list: [] as unknown[], save: vi.fn(), remove: vi.fn() }));
-vi.mock("@/lib/use-access", () => ({ useAccess: () => ({ can: () => hooks.can }) }));
+vi.mock("@/lib/use-access", () => ({ useAccess: () => ({ can: () => hooks.can, branchChoices: () => [{ id: "b1", name: "Lekki" }, { id: "b2", name: "Ikeja" }] }) }));
+vi.mock("@/features/school/hooks/use-sessions", () => ({ useSessions: () => ({ data: [{ id: "s1", name: "2026/2027", terms: [{ id: "t1", name: "first", isCurrent: true }, { id: "t2", name: "second", isCurrent: false }] }] }) }));
 vi.mock("@/features/classes/hooks/use-classes", () => ({ useClasses: () => ({ data: [{ id: "c1", name: "JSS 1", level: "JSS1" }] }) }));
 vi.mock("@/features/report-cards/hooks/use-report-cards", () => ({
 	useTemplateAssignments: () => ({ data: hooks.list, isLoading: false }),
@@ -64,7 +65,25 @@ describe("template assignments panel", () => {
 		await user.selectOptions(screen.getByLabelText("Template"), "minimal");
 		await user.click(screen.getByRole("button", { name: "Assign" }));
 		await waitFor(() => expect(hooks.save).toHaveBeenCalledWith({ scopeType: "class", scopeId: "c1", templateKey: "minimal" }));
-		await user.click(screen.getByRole("button", { name: "Remove assignment for JSS 1" }));
+		await user.click(screen.getByRole("button", { name: "Remove assignment for JSS 1, every term" }));
 		expect(hooks.remove.mock.calls[0][0]).toBe("a1");
+	});
+	it("targets a branch for one term", async () => {
+		hooks.save.mockResolvedValue({}); wrap();
+		const user = userEvent.setup();
+		await user.selectOptions(screen.getByLabelText("Applies to"), "branch");
+		await user.selectOptions(screen.getByLabelText("Branch"), "b2");
+		await user.selectOptions(screen.getByLabelText("Term"), "t2");
+		await user.click(screen.getByRole("button", { name: "Assign" }));
+		await waitFor(() => expect(hooks.save).toHaveBeenCalledWith({ scopeType: "branch", scopeId: "b2", termId: "t2", templateKey: "modern" }));
+	});
+	it("shows each stored assignment's scope and term", () => {
+		hooks.list = [
+			{ id: "a1", scopeType: "branch", scopeId: "b1", termId: "t1", templateKey: "minimal" },
+			{ id: "a2", scopeType: "level", scopeId: "JSS1", termId: "", templateKey: "modern" },
+		];
+		wrap();
+		expect(screen.getByText("Branch Lekki: Minimal · first term, 2026/2027")).toBeInTheDocument();
+		expect(screen.getByText(/^Level JSS1: .* · every term$/)).toBeInTheDocument();
 	});
 });

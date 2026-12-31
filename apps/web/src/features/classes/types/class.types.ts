@@ -4,6 +4,7 @@ export interface ClassResponseData {
 	id: string;
 	name: string;
 	level: string | null;
+	branchId?: string;
 	capacity: number | null;
 	classTeacherId: string | null;
 	classTeacherName: string | null;
