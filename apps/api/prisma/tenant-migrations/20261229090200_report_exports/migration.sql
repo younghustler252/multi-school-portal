@@ -30,6 +30,7 @@ CREATE TABLE "ReportExportItem" (
     "state"     TEXT NOT NULL DEFAULT 'queued',
     "cardCount" INTEGER NOT NULL DEFAULT 0,
     "attempts"  INTEGER NOT NULL DEFAULT 0,
+    "leaseUntil" TIMESTAMP(3),
     "lastError" TEXT,
     "objectKey" TEXT,
     "sha256"    TEXT,

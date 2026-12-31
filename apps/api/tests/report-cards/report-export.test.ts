@@ -1,0 +1,191 @@
+import { describe, it, beforeEach, afterEach, after } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { createTestSchool, dbTestsEnabled, skipReason, TestSchool, mainBranchId } from "../helpers/test-database";
+import { buildZip, readZip } from "../../src/modules/report-cards/services/zip-store";
+import { ReportExportsRepository } from "../../src/modules/report-cards/repositories/report-exports.repository";
+import { ReportExportService } from "../../src/modules/report-cards/services/report-export.service";
+import { loadReportPdfControls } from "../../src/modules/report-cards/services/report-pdf-controls";
+import { Access } from "../../src/foundation/access.service";
+import { reportPdfMetrics } from "../../src/modules/report-cards/services/report-pdf-metrics";
+
+const NOW = new Date("2026-12-20T10:00:00Z");
+const staff = (userId: string, perms: Array<[string, "ALL" | "BRANCH"]>, branches: string[] = []) => new Access("school", userId, "m-" + userId, "STAFF", "st-" + userId, new Set(), false, new Map(perms), new Set(branches));
+const family = () => new Access("school", "p1", "m-p1", "GUARDIAN", "g1", new Set(), false, new Map([["report_cards.view", "OWN"]] as any));
+
+describe("R2.4 W5 ZIP writer", () => {
+	it("round-trips entries deterministically and refuses unsafe names", () => {
+		const e = [{ name: "manifest.json", data: Buffer.from("{}") }, { name: "a.pdf", data: Buffer.from("%PDF-x") }];
+		const z = buildZip(e);
+		assert.deepEqual(readZip(z).map(x => [x.name, x.data.toString()]), [["manifest.json", "{}"], ["a.pdf", "%PDF-x"]]);
+		assert.ok(buildZip(e).equals(z));
+		for (const bad of ["../x", "/x", "a\\b", ""]) assert.throws(() => buildZip([{ name: bad, data: Buffer.alloc(1) }]));
+		assert.throws(() => buildZip([e[1], e[1]]));
+	});
+});
+
+describe("R2.4 W5 fair dispatcher on real Redis", () => {
+	let redis: any, d: any, prefix: string, ok = false;
+	beforeEach(async () => {
+		try {
+			redis = (await import("../../src/infrastructure/jobs/connection")).redisConnection; await redis.connect().catch(() => undefined); ok = (await redis.ping()) === "PONG";
+		} catch { ok = false; }
+		if (!ok && process.env.CI) throw new Error("Redis required in CI");
+		if (ok) { prefix = `rcxtest:${randomUUID()}:`; d = new (await import("../../src/modules/report-cards/services/export-dispatcher")).ExportDispatcher(redis, prefix); }
+	});
+	after(async () => { try { redis?.disconnect(); } catch { /* closed */ } });
+	afterEach(async () => { if (ok) { const k = await redis.keys(prefix + "*"); if (k.length) await redis.del(...k); } });
+	const job = (s: string, i: number) => ({ schoolId: s, tenantSchema: "t_" + s, exportId: "e", itemId: `${s}${i}` });
+
+	it("is FIFO inside a school and round-robin across schools", async (t) => {
+		if (!ok) return t.skip("no redis");
+		for (let i = 1; i <= 4; i++) await d.enqueue(job("A", i));
+		await d.enqueue(job("B", 1)); await d.enqueue(job("C", 1)); await d.enqueue(job("B", 2));
+		const out: string[] = [];
+		for (let i = 0; i < 7; i++) { const j = await d.next(1000, 60_000, null); out.push(j.itemId); await d.ack(j); }
+		assert.deepEqual(out, ["A1", "B1", "C1", "A2", "B2", "A3", "A4"]);
+		assert.equal(await d.next(1000, 60_000, null), null);
+	});
+	it("hands each job to exactly one of many concurrent workers", async (t) => {
+		if (!ok) return t.skip("no redis");
+		for (let i = 0; i < 30; i++) await d.enqueue(job(i % 3 ? "A" : "B", i));
+		const got = (await Promise.all(Array.from({ length: 40 }, () => d.next(1000, 60_000, null)))).filter(Boolean).map((j: any) => j.itemId);
+		assert.equal(got.length, 30); assert.equal(new Set(got).size, 30);
+	});
+	it("per-school in-flight limit holds a busy school back without blocking others; leases expire", async (t) => {
+		if (!ok) return t.skip("no redis");
+		for (let i = 1; i <= 3; i++) await d.enqueue(job("A", i));
+		await d.enqueue(job("B", 1));
+		const a1 = await d.next(1000, 5000, 1), b1 = await d.next(1000, 5000, 1);
+		assert.deepEqual([a1.itemId, b1.itemId], ["A1", "B1"]);
+		assert.equal(await d.next(2000, 5000, 1), null);
+		await d.ack(a1);
+		assert.equal((await d.next(2000, 5000, 1)).itemId, "A2");
+		assert.equal((await d.next(9000, 5000, 1)).itemId, "A3");
+	});
+});
+
+describe("R2.4 W5 export service (real database, fake store, queue and renderer)", { skip: dbTestsEnabled ? false : skipReason }, () => {
+	let school: TestSchool; const schools: TestSchool[] = [];
+	const db = (): any => (require("../../src/infrastructure/database/prisma/prisma.client") as any).getTenantClient();
+	const queued: any[] = []; const objects = new Map<string, Buffer>(); let failClass: string | null = null, renders = 0, now = NOW, branchId = "";
+	const classes: Record<string, { id: string; name: string; branchId: string }> = {};
+	const run = <T>(fn: () => Promise<T>) => school.run(fn);
+	const svc = (env: Record<string, string> = { REPORT_EXPORT_DISPATCH_ENABLED: "true" }) => new ReportExportService({
+		reportExportsRepository: new ReportExportsRepository(),
+		reportCardsRepository: { currentTerm: async () => ({ id: "term1" }), classOf: async (id: string) => classes[id] ?? null, allClasses: async () => Object.values(classes) } as any,
+		reportCardRevisionsRepository: {} as any, reportSnapshotsRepository: {} as any,
+		reportCardRenderer: { classPdf: async (_s: string, _t: string, classId: string) => { renders++; if (classId === failClass) throw new Error("secret student Ada"); return { buffer: Buffer.from("%PDF " + classId + renders), cached: false }; } } as any,
+		exportStore: { put: async (k: string, b: Buffer) => { objects.set(k, b); }, get: async (k: string) => objects.get(k) ?? null, remove: async (ks: string[]) => { ks.forEach(k => objects.delete(k)); }, signedUrl: async (k: string, f: string, s: number) => `https://signed.test/${k}?e=${s}` },
+		exportDispatch: { enqueue: async (j: any) => { queued.push(j); } },
+		classItems: (async (_r: any, _t: string, classId: string) => classId === "empty" ? { cls: {} as any, items: [] } : { cls: {} as any, items: [{} as any, {} as any] }) as any,
+		controls: loadReportPdfControls(env),
+	}, () => now);
+	const admin = () => staff("u1", [["report_cards.export", "ALL"]]);
+	const drain = async (s: ReportExportService) => { const out: string[] = []; while (queued.length) out.push(await run(() => s.runItem(queued.shift(), 60_000))); return out; };
+
+	beforeEach(async () => {
+		school = await createTestSchool(); schools.push(school);
+		queued.length = 0; objects.clear(); failClass = null; renders = 0; now = NOW; reportPdfMetrics.reset();
+		branchId = await school.run(async () => mainBranchId(db()));
+		await school.run(async () => { for (const n of ["c1", "c2", "c3", "empty"]) await db().class.create({ data: { id: n, name: n.toUpperCase(), branchId } }); });
+		for (const n of ["c1", "c2", "c3", "empty"]) classes[n] = { id: n, name: n.toUpperCase(), branchId };
+		await school.run(async () => { const s = await db().session.create({ data: { name: "S", startDate: new Date("2026-09-01"), endDate: new Date("2027-07-01"), isCurrent: true } }); await db().term.create({ data: { id: "term1", sessionId: s.id, name: "first", startDate: new Date("2026-09-01"), endDate: new Date("2026-12-15"), isCurrent: true } }); });
+	});
+	afterEach(async () => { for (const s of schools.splice(0)) await s.drop(); });
+
+	it("is off unless dispatch is enabled", async () => {
+		await assert.rejects(run(() => svc({}).create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1"] })), /not switched on/);
+	});
+	it("builds a ZIP of per-class PDFs with a content-free manifest; skipped classes are labelled", async () => {
+		const s = svc();
+		const v = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), all: true }));
+		assert.equal(queued.length, 4);
+		assert.deepEqual((await drain(s)).sort(), ["done", "done", "done", "skipped"]);
+		const st = await run(() => s.status(v.id, admin()));
+		assert.equal(st.state, "ready"); assert.ok(st.expiresAt && st.expiresAt.getTime() === NOW.getTime() + 24 * 3600_000);
+		const dl = await run(() => s.download(v.id, admin()));
+		assert.ok(dl.expiresInSeconds <= 900 && !dl.partial);
+		const zip = readZip([...objects.entries()].find(([k]) => k.endsWith("export.zip"))![1]);
+		assert.deepEqual(zip.map(e => e.name).filter(n => n.endsWith(".pdf")).length, 3);
+		const manifest = JSON.parse(zip.find(e => e.name === "manifest.json")!.data.toString());
+		assert.equal(manifest.complete, true);
+		assert.ok(!/Ada|mark|remark/i.test(JSON.stringify(manifest)));
+	});
+	it("a failed class gives a labelled partial export; retry re-renders only the failed class", async () => {
+		const s = svc(); failClass = "c2";
+		const v = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1", "c2", "c3"] }));
+		await drain(s);
+		let st = await run(() => s.status(v.id, admin()));
+		assert.equal(st.state, "partial"); assert.equal(st.classes.find(c => c.classId === "c2")!.state, "failed");
+		assert.ok((await run(() => s.download(v.id, admin()))).partial);
+		const err = await run(() => db().$queryRawUnsafe(`SELECT "lastError" FROM "ReportExportItem" WHERE "state"='failed'`));
+		assert.equal(err[0].lastError, "render_failed");
+		failClass = null; const before = renders;
+		await run(() => s.retry(v.id, admin(), "x", "sch"));
+		assert.equal(queued.length, 1);
+		await drain(s);
+		assert.equal(renders - before, 1);
+		st = await run(() => s.status(v.id, admin()));
+		assert.equal(st.state, "ready");
+		const manifest = JSON.parse(readZip([...objects.entries()].find(([k]) => k.endsWith("export.zip"))![1]).find(e => e.name === "manifest.json")!.data.toString());
+		assert.equal(manifest.complete, true);
+	});
+	it("two finishers settle once; duplicate or lost deliveries do nothing", async () => {
+		const s = svc();
+		await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1"] }));
+		const j = queued.shift();
+		assert.equal(await run(() => s.runItem(j, 60_000)), "done");
+		assert.equal(await run(() => s.runItem(j, 60_000)), "lost");
+		await Promise.all([run(() => s.finalise(j.exportId, "sch")), run(() => s.finalise(j.exportId, "sch"))]);
+		assert.equal(renders, 1);
+	});
+	it("authorisation is checked at create, poll, retry and download", async () => {
+		const s = svc();
+		const other = Object.assign(branchId, {}) && "other-branch";
+		await assert.rejects(run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: family(), classIds: ["c1"] })), /permission/);
+		await assert.rejects(run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: staff("u2", [["report_cards.view", "ALL"]]), classIds: ["c1"] })), /permission/);
+		await assert.rejects(run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: staff("u2", [["report_cards.export", "BRANCH"]], [other]), classIds: ["c1"] })), /not found/i);
+		await assert.rejects(run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: staff("u2", [["report_cards.export", "BRANCH"]], [branchId]), all: true })), /school-wide/);
+		await assert.rejects(run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["nope"] })), /not found/i);
+		const v = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: staff("u2", [["report_cards.export", "BRANCH"]], [branchId]), classIds: ["c1"] }));
+		await drain(s);
+		const same = staff("u2", [["report_cards.export", "BRANCH"]], [branchId]);
+		await run(() => s.status(v.id, same)); await run(() => s.download(v.id, same));
+		for (const bad of [admin(), staff("u2", [["report_cards.view", "ALL"]]), staff("u2", [["report_cards.export", "BRANCH"]], [other]), family()]) {
+			await assert.rejects(run(() => s.status(v.id, bad)), /not found/i);
+			await assert.rejects(run(() => s.download(v.id, bad)), /not found/i);
+			await assert.rejects(run(() => s.retry(v.id, bad, "x", "sch")), /not found/i);
+		}
+	});
+	it("class-count and queued caps refuse before anything is created", async () => {
+		const env = { REPORT_EXPORT_DISPATCH_ENABLED: "true", REPORT_EXPORT_MAX_CLASSES: "2", REPORT_EXPORT_MAX_QUEUED_PER_SCHOOL: "1" };
+		const s = svc(env);
+		await assert.rejects(run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), all: true })), /too many classes/);
+		await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1"] }));
+		await assert.rejects(run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c2"] })), /already being prepared/);
+		assert.equal(Number((await run(() => db().$queryRawUnsafe(`SELECT COUNT(*) n FROM "ReportExport"`)))[0].n), 1);
+	});
+	it("artifacts are deleted 24 hours after the terminal state; metadata stays and download stops", async () => {
+		const s = svc();
+		const v = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1", "c3"] }));
+		await drain(s);
+		now = new Date(NOW.getTime() + 24 * 3600_000 - 1000);
+		assert.deepEqual(await run(() => s.sweep("sch", "x", 60_000, 10)), { expired: 0, requeued: 0 });
+		assert.ok(objects.size > 0);
+		now = new Date(NOW.getTime() + 24 * 3600_000 + 1000);
+		assert.equal((await run(() => s.sweep("sch", "x", 60_000, 10))).expired, 1);
+		assert.equal(objects.size, 0);
+		assert.equal((await run(() => s.status(v.id, admin()))).state, "expired");
+		await assert.rejects(run(() => s.download(v.id, admin())), /not available/);
+	});
+	it("a lapsed running item is handed out again by the sweep", async () => {
+		const s = svc();
+		await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1"] }));
+		const j = queued.shift();
+		await run(() => new ReportExportsRepository().claimItem(j.itemId, NOW, 1000));
+		now = new Date(NOW.getTime() + 5000);
+		assert.equal((await run(() => s.sweep("sch", "x", 60_000, 10))).requeued, 1);
+		assert.equal(await run(() => s.runItem(queued.shift(), 60_000)), "done");
+	});
+});

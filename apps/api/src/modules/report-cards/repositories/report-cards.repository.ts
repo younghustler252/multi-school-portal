@@ -14,6 +14,7 @@ export class ReportCardsRepository {
 
     currentTerm() { return this.db.term.findFirst({ where: { isCurrent: true }, select: { id: true } }); }
     term(id: string) { return this.db.term.findUnique({ where: { id }, select: { id: true, name: true, session: { select: { id: true, name: true } } } }); }
+    allClasses() { return this.db.class.findMany({ select: { id: true, name: true, branchId: true }, orderBy: { name: "asc" } }); }
     classOf(id: string) { return this.db.class.findUnique({ where: { id }, select: { id: true, name: true, level: true, classTeacherId: true, branchId: true } }); }
 
     /** Students on the class list for the term (withdrawn and transferred students are not on it), by name. */

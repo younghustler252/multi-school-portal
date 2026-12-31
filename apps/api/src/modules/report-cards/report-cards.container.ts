@@ -1,5 +1,8 @@
 import { asClass, asFunction } from "awilix";
 import { ReportDocumentsRepository } from "./repositories/report-documents.repository";
+import { ReportExportsRepository } from "./repositories/report-exports.repository";
+import { ReportExportService } from "./services/report-export.service";
+import { ReportExportController } from "./controllers/report-export.controller";
 import { reportPdfControls } from "./services/report-pdf-controls";
 import { ReportDocumentService } from "./services/report-document.service";
 import { RequestReportDocumentUseCase, ReportDocumentStatusUseCase, DownloadReportDocumentUseCase } from "./usecases/report-document.usecases";
@@ -72,6 +75,11 @@ export const registerReportCards = (container: AwilixContainer): void => {
         documentStore:                asFunction(({ storageService }) => ({ put: (path: string, bytes: Buffer) => storageService.putAt(path, bytes, "application/pdf"), get: (path: string) => storageService.download(path) })).singleton(),
         documentRender:               asFunction(({ pdfGeneratorService, allowedImageHosts }) => ({ render: (key: string, data: never) => pdfGeneratorService.generateReportCardPdf(key, data, allowedImageHosts) })).singleton(),
         liveContext:                  asFunction(({ reportCardRenderer }) => ({ context: (schoolId: string) => reportCardRenderer.liveLook(schoolId) })).scoped(),
+        reportExportsRepository:      asClass(ReportExportsRepository).scoped(),
+        exportStore:                  asFunction(({ storageService }) => ({ put: (path: string, bytes: Buffer, mimetype: string) => storageService.putAt(path, bytes, mimetype), get: (path: string) => storageService.download(path), remove: (paths: string[]) => storageService.deleteMany(paths), signedUrl: (path: string, filename: string, seconds: number) => storageService.getDownloadUrl(path, filename, undefined, seconds) })).singleton(),
+        exportDispatch:               asFunction(() => ({ enqueue: (job: import("./services/export-dispatcher").ExportJob) => require("../../infrastructure/jobs/export-dispatch").getExportDispatcher().enqueue(job) })).singleton(),
+        reportExportService:          asClass(ReportExportService).scoped(),
+        reportExportController:       asClass(ReportExportController).scoped(),
         reportDocumentService:        asClass(ReportDocumentService).scoped(),
         requestReportDocumentUseCase: asClass(RequestReportDocumentUseCase).scoped(),
         reportDocumentStatusUseCase:  asClass(ReportDocumentStatusUseCase).scoped(),
