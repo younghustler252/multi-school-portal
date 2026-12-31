@@ -8,10 +8,10 @@ import type { ReportExportView } from "@schoolos/contracts";
 
 expect.extend(matchers);
 
-const h = vi.hoisted(() => ({ scope: "ALL" as "ALL" | "BRANCH" | null, create: vi.fn(), status: vi.fn(), download: vi.fn(), retry: vi.fn(), toast: vi.fn() }));
+const h = vi.hoisted(() => ({ scope: "ALL" as "ALL" | "BRANCH" | null, terms: true, create: vi.fn(), status: vi.fn(), download: vi.fn(), retry: vi.fn(), toast: vi.fn() }));
 vi.mock("@/lib/use-access", () => ({ useAccess: () => ({ can: () => h.scope !== null, scopeOf: () => h.scope, branchChoices: () => [{ id: "b1", name: "Lekki" }] }) }));
 vi.mock("@/features/classes/hooks/use-classes", () => ({ useClasses: () => ({ data: [{ id: "c1", name: "JSS 1", branchId: "b1" }, { id: "c2", name: "JSS 2", branchId: "b2" }], isLoading: false }) }));
-vi.mock("@/features/school/hooks/use-sessions", () => ({ useSessions: () => ({ data: [{ id: "s", name: "2026/2027", terms: [{ id: "t1", name: "first", isCurrent: true }] }] }) }));
+vi.mock("@/features/school/hooks/use-sessions", () => ({ useSessions: () => ({ data: h.terms ? [{ id: "s", name: "2026/2027", terms: [{ id: "t1", name: "first", isCurrent: true }] }] : undefined }) }));
 vi.mock("@/stores/auth.store", () => ({ useAuthStore: (select: (s: unknown) => unknown) => select({ user: { id: "u1" } }) }));
 vi.mock("@/features/report-cards/services/report-export.api", () => ({ reportExportApi: { create: h.create, status: h.status, download: h.download, retry: h.retry } }));
 vi.mock("sonner", () => ({ toast: { error: h.toast, success: vi.fn() } }));
@@ -25,7 +25,7 @@ const ok = <T,>(data: T) => ({ success: true, message: "", data });
 const navigate = vi.fn();
 const wrap = () => render(<QueryClientProvider client={new QueryClient()}><ReportExportPanel navigate={navigate} /></QueryClientProvider>);
 
-beforeEach(() => { window.localStorage.clear(); h.scope = "ALL"; });
+beforeEach(() => { window.localStorage.clear(); h.scope = "ALL"; h.terms = true; });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 
 describe("report card export panel", () => {
@@ -51,6 +51,14 @@ describe("report card export panel", () => {
 		await user.click(screen.getByLabelText("Whole school"));
 		await user.click(screen.getByRole("button", { name: "Create export" }));
 		await waitFor(() => expect(h.create).toHaveBeenCalledWith({ termId: "t1", all: true }));
+	});
+	it("still exports the current term for someone who cannot list terms", async () => {
+		h.terms = false;
+		h.create.mockResolvedValue(ok(view("queued", []))); h.status.mockResolvedValue(ok(view("queued", []))); wrap();
+		const user = userEvent.setup();
+		await user.click(screen.getByLabelText("JSS 1"));
+		await user.click(screen.getByRole("button", { name: "Create export" }));
+		await waitFor(() => expect(h.create).toHaveBeenCalledWith({ classIds: ["c1"] }));
 	});
 	it("offers a branch-scoped person only their branch's classes and no school-wide choice", () => {
 		h.scope = "BRANCH"; wrap();

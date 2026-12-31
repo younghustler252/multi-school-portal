@@ -58,6 +58,7 @@ export function ReportExportPanel({ navigate = (url: string) => window.location.
 	// A branch-scoped person is offered only their branches' classes. branchChoices is empty when the school has a single branch.
 	const branches = me.scopeOf(EXPORT) === "BRANCH" ? me.branchChoices(EXPORT).map((b) => b.id) : [];
 	const offered = (classes.data ?? []).filter((c) => branches.length === 0 || (!!c.branchId && branches.includes(c.branchId)));
+	const all = schoolWide && whole;
 
 	const status = useQuery({
 		queryKey: ["report-card-export", exportId],
@@ -70,7 +71,7 @@ export function ReportExportPanel({ navigate = (url: string) => window.location.
 	const put = (view: ReportExportView) => client.setQueryData(["report-card-export", view.id], view);
 
 	const create = useMutation({
-		mutationFn: async () => unwrap(await reportExportApi.create(whole ? { termId, all: true } : { termId, classIds: picked })),
+		mutationFn: async () => unwrap(await reportExportApi.create({ ...(termId ? { termId } : {}), ...(all ? { all: true as const } : { classIds: picked }) })),
 		onSuccess: (view) => { put(view); show(view.id); },
 		onError: (e) => toast.error(explain(e)),
 	});
@@ -124,12 +125,12 @@ export function ReportExportPanel({ navigate = (url: string) => window.location.
 		);
 	}
 
-	const all = schoolWide && whole;
 	return (
 		<form aria-label="New export" className="space-y-3 text-sm" onSubmit={(e) => { e.preventDefault(); create.mutate(); }}>
 			<div className="space-y-1.5"><Label htmlFor="ex-term">Term</Label>
 				<select id="ex-term" className={field} value={termId} onChange={(e) => setTerm(e.target.value)}>
-					<option value="">Choose…</option>
+					{/* Listing terms needs sessions.view. Without it the API still exports the current term. */}
+					<option value="">Current term</option>
 					{terms.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
 				</select></div>
 			{schoolWide && (
@@ -154,7 +155,7 @@ export function ReportExportPanel({ navigate = (url: string) => window.location.
 					</div>
 				</fieldset>
 			)}
-			<Button type="submit" size="sm" disabled={!termId || (!all && picked.length === 0) || create.isPending}>
+			<Button type="submit" size="sm" disabled={(!all && picked.length === 0) || create.isPending}>
 				{create.isPending && <Loader2 className="size-4 animate-spin" />}Create export
 			</Button>
 		</form>

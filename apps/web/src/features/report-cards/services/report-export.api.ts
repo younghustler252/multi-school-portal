@@ -3,7 +3,7 @@ import { ApiResponse } from "@/types/api-response";
 import type { ReportExportDownload, ReportExportView } from "@schoolos/contracts";
 
 export const reportExportApi = {
-	create: (data: { termId: string; classIds: string[] } | { termId: string; all: true }): Promise<ApiResponse<ReportExportView>> =>
+	create: (data: { termId?: string } & ({ classIds: string[] } | { all: true })): Promise<ApiResponse<ReportExportView>> =>
 		API.post("/report-cards/exports", data),
 	status: (id: string): Promise<ApiResponse<ReportExportView>> =>
 		API.get(`/report-cards/exports/${encodeURIComponent(id)}`),
