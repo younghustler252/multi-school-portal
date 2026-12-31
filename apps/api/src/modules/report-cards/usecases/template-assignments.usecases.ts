@@ -1,7 +1,6 @@
 import { z } from "zod";
 import type { Access } from "../../../foundation/access.service";
 import { AppError, NotFoundError } from "../../../shared/errors/domain.errors";
-import { getTenantClient } from "../../../infrastructure/database/prisma/prisma.client";
 import { TEMPLATE_CATALOG } from "../../../infrastructure/pdf/report-card.html";
 import type { TemplateAssignmentsRepository } from "../repositories/template-assignments.repository";
 
@@ -30,12 +29,9 @@ export class TemplateAssignmentsUseCases {
 	async put(input: z.infer<typeof AssignmentDto>, schoolId: string, access: Access, actor: { userId: string }) {
 		this.guard(access);
 		if (!TEMPLATE_CATALOG.some(t => t.key === input.templateKey)) throw new AppError("Unknown report card template", 400, true, "REPORT_TEMPLATE_UNKNOWN");
-		const db = getTenantClient();
-		const found = input.scopeType === "branch" ? await db.branch.findUnique({ where: { id: input.scopeId }, select: { id: true } })
-			: input.scopeType === "class" ? await db.class.findUnique({ where: { id: input.scopeId }, select: { id: true } })
-			: await db.class.findFirst({ where: { level: input.scopeId }, select: { id: true } });
-		if (!found) throw new NotFoundError(input.scopeType === "level" ? "Level" : input.scopeType === "branch" ? "Branch" : "Class");
-		if (input.termId && !(await db.term.findUnique({ where: { id: input.termId }, select: { id: true } }))) throw new NotFoundError("Term");
+		const repo = this.d.templateAssignmentsRepository;
+		if (!(await repo.targetExists(input.scopeType, input.scopeId))) throw new NotFoundError(input.scopeType === "level" ? "Level" : input.scopeType === "branch" ? "Branch" : "Class");
+		if (input.termId && !(await repo.termExists(input.termId))) throw new NotFoundError("Term");
 		const row = await this.d.templateAssignmentsRepository.upsert({ scopeType: input.scopeType, scopeId: input.scopeId, termId: input.termId ?? "", templateKey: input.templateKey, actorId: actor.userId });
 		await this.d.auditService.log({ userId: actor.userId, schoolId, action: "report_cards.template_assigned", entity: "ReportTemplateAssignment", entityId: row.id, module: "report_cards", newValue: { scopeType: row.scopeType, scopeId: row.scopeId, termId: row.termId, templateKey: row.templateKey } });
 		return row;
