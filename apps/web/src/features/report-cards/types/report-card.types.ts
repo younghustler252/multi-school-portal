@@ -72,3 +72,10 @@ export interface ReportCardDetailResponseData {
 	student: StudentResponseData;
 	grades: GradeResponseData[];
 }
+export interface TemplateAssignment {
+	id: string;
+	scopeType: "branch" | "level" | "class";
+	scopeId: string;
+	termId: string;
+	templateKey: string;
+}
