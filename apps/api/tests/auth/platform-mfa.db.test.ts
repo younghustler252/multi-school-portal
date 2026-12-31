@@ -63,7 +63,12 @@ describe("platform-admin MFA", { skip: adminUrl ? false : "TEST_DATABASE_URL is 
         await prisma?.$disconnect();
         await sql(adminUrl!, `DROP DATABASE IF EXISTS "${dbName}" WITH (FORCE)`);
     });
-    beforeEach(async () => { await limiter.resetKey("127.0.0.1"); });
+    /** "localhost" is 127.0.0.1 on some machines and ::1 on others (CI), and the limiter keys them differently. */
+    const resetLimiter = async () => {
+        const { ipKeyGenerator } = await import("express-rate-limit");
+        for (const ip of ["127.0.0.1", "::1", "::ffff:127.0.0.1"]) await limiter.resetKey(ipKeyGenerator(ip));
+    };
+    beforeEach(resetLimiter);
 
     async function makeAdmin(label: string) {
         const passwordHash = await container.resolve("passwordService").hash(PASSWORD);
@@ -73,7 +78,7 @@ describe("platform-admin MFA", { skip: adminUrl ? false : "TEST_DATABASE_URL is 
         return { id: user.id as string, email: user.email as string, memberId: member.id as string };
     }
     async function call(path: string, body?: object, bearer?: string, method = "POST") {
-        await limiter.resetKey("127.0.0.1");
+        await resetLimiter();
         const res = await fetch(base + path, { method, headers: { "content-type": "application/json", ...(bearer ? { authorization: `Bearer ${bearer}` } : {}) }, body: method === "GET" ? undefined : JSON.stringify(body ?? {}) });
         const text = await res.text();
         const json = text ? JSON.parse(text) : {};
