@@ -6,6 +6,7 @@ import { requireTenant } from "../../../infrastructure/middleware/tenant-resolve
 import { requirePermission, requireAnyPermission, loadAccess } from "../../../infrastructure/middleware/rbac.middleware";
 import { requireFeature } from "../../../infrastructure/middleware/feature-gate.middleware";
 import exportRoutes from "./report-export.routes";
+import assignmentRoutes from "./template-assignments.routes";
 
 /*
 | REPORT CARD ROUTES (school realm, mounted at /report-cards). Fixed paths come before "/:id".
@@ -25,6 +26,7 @@ const ctrl = () => container.resolve<ReportCardController>("reportCardController
 const guard = (permission: string) => [authenticate, requireTenant, requirePermission(permission)] as const;
 
 router.use("/exports", exportRoutes);
+router.use("/template-assignments", assignmentRoutes);
 router.get("/", ...guard("report_cards.view"), (q, s, n) => ctrl().list(q, s, n));
 // the template picker and its sample preview (staff: report cards or school settings)
 router.get("/templates", authenticate, requireTenant, requireAnyPermission("report_cards.view", "school_settings.view"), (q, s, n) => ctrl().templates(q, s, n));
