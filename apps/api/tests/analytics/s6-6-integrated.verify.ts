@@ -8,6 +8,8 @@ import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { Pool } from "pg";
+import { assertDisposableTarget } from "../../scripts/lib/disposable-database";
+import { cleanupAll } from "../helpers/cleanup";
 import { createTestSchool, skipReason, testDatabaseUrl, type TestSchool } from "../helpers/test-database";
 import { runRefresh, type RefreshEngineDeps } from "../../src/modules/analytics/refresh/refresh-engine";
 import { consoleRefreshSignals } from "../../src/modules/analytics/refresh/refresh.signals";
@@ -84,6 +86,7 @@ describe("S6.6 integrated refresh and read path at 120 synthetic schools", () =>
 
     before(async () => {
         assert.ok(testDatabaseUrl, skipReason);                  // invoked on purpose: a missing database is a failure, not a skip
+        assertDisposableTarget(testDatabaseUrl);                 // before any connection is opened
         pool = new Pool({ connectionString: testDatabaseUrl, max: 2 });
         ({ prisma } = await import("../../src/infrastructure/database/prisma/prisma.client"));
         const [found] = await sql(`SELECT (SELECT count(*) FROM "School")::int AS schools, (SELECT count(*) FROM "AnalyticsSchoolMetric")::int AS metrics, (SELECT count(*) FROM "AnalyticsRefreshRun")::int AS runs`);
@@ -110,15 +113,24 @@ describe("S6.6 integrated refresh and read path at 120 synthetic schools", () =>
     after(async () => {
         try {
             if (!ownsDatabase) return;
-            // By this run's tag, so a school created just before a failure is removed too.
-            const ids = (await sql(`SELECT id FROM "School" WHERE subdomain LIKE $1`, [`s66-%-${tag}`])).map(r => r.id);
-            await sql(`DELETE FROM "AnalyticsSchoolMetric" WHERE "schoolId" = ANY($1)`, [ids]);
-            await sql(`DELETE FROM "AnalyticsRefreshRun"`);      // the table was empty at the start: every run is ours
-            await prisma.school.deleteMany({ where: { id: { in: ids } } });
-            for (const t of tenants) await t.drop();
-            const [left] = await sql(`SELECT (SELECT count(*) FROM "School")::int AS schools, (SELECT count(*) FROM "AnalyticsSchoolMetric")::int AS metrics,
-                (SELECT count(*) FROM "AnalyticsRefreshRun")::int AS runs, (SELECT count(*) FROM pg_namespace WHERE nspname = ANY($1))::int AS schemas`, [tenants.map(t => t.schemaName)]);
-            assert.deepEqual(left, { schools: 0, metrics: 0, runs: 0, schemas: 0 }, "synthetic records left behind");
+            let ids: string[] = [];
+            await cleanupAll([
+                // By this run's tag, so a school created just before a failure is removed too.
+                { label: "list synthetic schools", run: async () => { ids = (await sql(`SELECT id FROM "School" WHERE subdomain LIKE $1`, [`s66-%-${tag}`])).map(r => r.id); } },
+                { label: "delete metric rows", run: () => sql(`DELETE FROM "AnalyticsSchoolMetric" WHERE "schoolId" = ANY($1)`, [ids]) },
+                { label: "delete refresh runs", run: () => sql(`DELETE FROM "AnalyticsRefreshRun"`) },   // empty at the start: every run is ours
+                { label: "delete synthetic schools", run: () => prisma.school.deleteMany({ where: { id: { in: ids } } }) },
+                ...tenants.map(t => ({ label: `drop schema ${t.schemaName}`, run: () => t.drop() })),
+            ], async () => {
+                const [n] = await sql(`SELECT (SELECT count(*) FROM "School")::int AS schools, (SELECT count(*) FROM "AnalyticsSchoolMetric")::int AS metrics, (SELECT count(*) FROM "AnalyticsRefreshRun")::int AS runs`);
+                const schemas = await sql(`SELECT nspname FROM pg_namespace WHERE nspname = ANY($1)`, [tenants.map(t => t.schemaName)]);
+                return [...Object.entries(n).filter(([, count]) => count !== 0).map(([what, count]) => `${count} ${what}`), ...schemas.map(r => `schema ${r.nspname}`)];
+            });
+        } catch (e) {
+            // Node 22 reports a failing `after` hook but still exits 0, so set the status ourselves. This only reaches the shell
+            // because `test:s6-6` executes this file directly; under `--test` the runner ignores it.
+            process.exitCode = 1;
+            throw e;
         } finally {
             const { disconnectPrisma } = await import("../../src/infrastructure/database/prisma/prisma.client");
             await disconnectPrisma();
