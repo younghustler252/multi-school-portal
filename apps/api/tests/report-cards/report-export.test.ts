@@ -71,14 +71,14 @@ describe("R2.4 W5 export service (real database, fake store, queue and renderer)
 	const queued: any[] = []; const objects = new Map<string, Buffer>(); let failClass: string | null = null, renders = 0, now = NOW, branchId = "";
 	const classes: Record<string, { id: string; name: string; branchId: string }> = {};
 	const run = <T>(fn: () => Promise<T>) => school.run(fn);
-	const svc = (env: Record<string, string> = { REPORT_EXPORT_DISPATCH_ENABLED: "true" }) => new ReportExportService({
+	const svc = (env: Record<string, string> = { REPORT_EXPORT_DISPATCH_ENABLED: "true" }, cardsIn: (classId: string) => Promise<number> = async () => 2) => new ReportExportService({
 		reportExportsRepository: new ReportExportsRepository(),
 		reportCardsRepository: { currentTerm: async () => ({ id: "term1" }), classOf: async (id: string) => classes[id] ?? null, allClasses: async () => Object.values(classes) } as any,
 		reportCardRevisionsRepository: {} as any, reportSnapshotsRepository: {} as any,
 		reportCardRenderer: { classPdf: async (_s: string, _t: string, classId: string) => { renders++; if (classId === failClass) throw new Error("secret student Ada"); return { buffer: Buffer.from("%PDF " + classId + renders), cached: false }; } } as any,
 		exportStore: { put: async (k: string, b: Buffer) => { objects.set(k, b); }, get: async (k: string) => objects.get(k) ?? null, remove: async (ks: string[]) => { ks.forEach(k => objects.delete(k)); }, signedUrl: async (k: string, f: string, s: number) => `https://signed.test/${k}?e=${s}` },
 		exportDispatch: { enqueue: async (j: any) => { queued.push(j); } },
-		classItems: (async (_r: any, _t: string, classId: string) => classId === "empty" ? { cls: {} as any, items: [] } : { cls: {} as any, items: [{} as any, {} as any] }) as any,
+		classItems: (async (_r: any, _t: string, classId: string) => classId === "empty" ? { cls: {} as any, items: [] } : { cls: {} as any, items: Array.from({ length: await cardsIn(classId) }, () => ({}) as any) }) as any,
 		controls: loadReportPdfControls(env),
 	}, () => now);
 	const admin = () => staff("u1", [["report_cards.export", "ALL"]]);
@@ -111,6 +111,45 @@ describe("R2.4 W5 export service (real database, fake store, queue and renderer)
 		const manifest = JSON.parse(zip.find(e => e.name === "manifest.json")!.data.toString());
 		assert.equal(manifest.complete, true);
 		assert.ok(!/Ada|mark|remark/i.test(JSON.stringify(manifest)));
+	});
+	it("an export whose classes all have nothing published is ready WITH a downloadable manifest-only ZIP", async () => {
+		const s = svc();
+		const v = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["empty"] }));
+		assert.deepEqual(await drain(s), ["skipped"]);
+		const st = await run(() => s.status(v.id, admin()));
+		assert.equal(st.state, "ready"); assert.equal(st.classes[0].state, "skipped");
+		const dl = await run(() => s.download(v.id, admin()));
+		assert.equal(dl.partial, false);
+		const zip = readZip([...objects.entries()].find(([k]) => k.endsWith("export.zip"))![1]);
+		assert.deepEqual(zip.map(e => e.name), ["manifest.json"]);
+		const manifest = JSON.parse(zip[0].data.toString());
+		assert.deepEqual(manifest.classes.map((c: any) => [c.classId, c.state, c.file]), [["empty", "skipped", null]]);
+		assert.equal(renders, 0);
+	});
+	it("a class over the class-card cap is not rendered: it fails with a fixed reason, is retryable and is labelled in the manifest", async () => {
+		const env = { REPORT_EXPORT_DISPATCH_ENABLED: "true", REPORT_CLASS_MAX_CARDS: "2" };
+		const s = svc(env, async (classId: string) => classId === "c2" ? 3 : 2);
+		const v = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1", "c2"] }));
+		assert.deepEqual((await drain(s)).sort(), ["done", "failed"]);
+		assert.equal(renders, 1);
+		const st = await run(() => s.status(v.id, admin()));
+		assert.equal(st.state, "partial");
+		assert.deepEqual(st.classes.map(c => [c.classId, c.state, c.reason]), [["c1", "ready", null], ["c2", "failed", "class_too_large"]]);
+		const manifest = JSON.parse(readZip([...objects.entries()].find(([k]) => k.endsWith("export.zip"))![1]).find(e => e.name === "manifest.json")!.data.toString());
+		assert.equal(manifest.complete, false);
+		assert.equal(manifest.classes.find((c: any) => c.classId === "c2").reason, "class_too_large");
+		const raised = svc({ ...env, REPORT_CLASS_MAX_CARDS: "3" }, async () => 3);
+		await run(() => raised.retry(v.id, admin(), "x", "sch"));
+		await drain(raised);
+		assert.equal((await run(() => raised.status(v.id, admin()))).state, "ready");
+	});
+	it("when every class is over the cap the export is failed and offers no download", async () => {
+		const s = svc({ REPORT_EXPORT_DISPATCH_ENABLED: "true", REPORT_CLASS_MAX_CARDS: "1" });
+		const v = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1"] }));
+		await drain(s);
+		assert.equal((await run(() => s.status(v.id, admin()))).state, "failed");
+		await assert.rejects(run(() => s.download(v.id, admin())), /not available/);
+		assert.equal(renders, 0);
 	});
 	it("a failed class gives a labelled partial export; retry re-renders only the failed class", async () => {
 		const s = svc(); failClass = "c2";

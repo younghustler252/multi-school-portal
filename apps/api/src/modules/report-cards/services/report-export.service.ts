@@ -19,9 +19,13 @@ interface Deps {
 	reportExportsRepository: ReportExportsRepository; reportCardsRepository: ReportCardsRepository; reportCardRevisionsRepository: ReportCardRevisionsRepository; reportSnapshotsRepository: ReportSnapshotsRepository;
 	reportCardRenderer: ReportCardRenderer; exportStore: ExportStorePort; exportDispatch: ExportDispatchPort; controls?: ReportPdfControls; classItems?: typeof loadClassPdfItems;
 }
+/** Why a class failed. Fixed codes only: never error text, which could carry content. */
+export type ExportFailureReason = "render_failed" | "class_too_large";
+const reasonOf = (i: ReportExportItemRow): ExportFailureReason | null => (i.state === "failed" ? (i.lastError === "class_too_large" ? "class_too_large" : "render_failed") : null);
+
 export interface ExportView {
 	id: string; state: ReportExportRow["state"]; termId: string; scopeAll: boolean; requestedAt: Date; expiresAt: Date | null; complete: boolean;
-	classes: Array<{ classId: string; className: string; state: ReportExportItemRow["state"]; cardCount: number }>;
+	classes: Array<{ classId: string; className: string; state: ReportExportItemRow["state"]; cardCount: number; reason: ExportFailureReason | null }>;
 }
 
 const notFound = () => new NotFoundError("Export");
@@ -123,8 +127,14 @@ export class ReportExportService {
 			let loaded: Awaited<ReturnType<typeof loadClassPdfItems>> | null = null;
 			try { loaded = await (this.d.classItems ?? loadClassPdfItems)(this.d.reportCardsRepository, exp.termId, item.classId, "published", { revisions: this.d.reportCardRevisionsRepository, snapshots: this.d.reportSnapshotsRepository }); }
 			catch (e) { if (!(e instanceof AppError && e.code === "REPORT_CARDS_NOTHING_PUBLISHED")) throw e; }
+			const maxCards = this.controls.classMaxCards;
 			if (!loaded || loaded.items.length === 0) { await repo.finishItem(item.id, this.now(), { state: "skipped" }); outcome = "skipped"; }
-			else {
+			else if (maxCards !== null && loaded.items.length > maxCards) {
+				// The same bound as the class-PDF route (S3-B), applied before anything is rendered or stored.
+				reportPdfMetrics.inc("report_pdf_requests", { kind: "export", outcome: "rejected", reason: "class_size" });
+				await repo.finishItem(item.id, this.now(), { state: "failed", lastError: "class_too_large" });
+				outcome = "failed";
+			} else {
 				const { buffer } = await this.d.reportCardRenderer.classPdf(job.schoolId, exp.termId, item.classId, loaded.items);
 				const key = itemObjectKey(job.schoolId, exp.id, item.id);
 				await this.d.exportStore.put(key, buffer, "application/pdf");
@@ -150,7 +160,9 @@ export class ReportExportService {
 		const items = await repo.itemsOf(exportId);
 		const ready = items.filter(i => i.state === "ready" && i.objectKey), failed = items.filter(i => i.state === "failed");
 		const now = this.now(), expiresAt = new Date(now.getTime() + ARTIFACT_RETENTION_MS);
-		if (ready.length === 0) { await repo.settle(exportId, now, { state: failed.length ? "failed" : "ready", objectKey: null, sha256: null, byteSize: null, expiresAt }); return; }
+		// Nothing rendered because something failed: 'failed', no artifact. Nothing rendered because every class was skipped (nothing published) is a real result:
+		// a ZIP holding only the manifest, so 'ready' always means there is something to download.
+		if (ready.length === 0 && failed.length > 0) { await repo.settle(exportId, now, { state: "failed", objectKey: null, sha256: null, byteSize: null, expiresAt }); return; }
 		const files: Array<{ it: ReportExportItemRow; bytes: Buffer; name: string }> = [];
 		for (const it of ready) {
 			const bytes = await this.d.exportStore.get(it.objectKey!);
@@ -159,7 +171,7 @@ export class ReportExportService {
 		}
 		const manifest = {
 			exportId, termId: exp.termId, requestedAt: exp.requestedAt.toISOString(), complete: failed.length === 0,
-			classes: items.map(i => ({ classId: i.classId, className: i.className, state: i.state, cardCount: i.cardCount, file: files.find(f => f.it.id === i.id)?.name ?? null, sha256: i.sha256 })),
+			classes: items.map(i => ({ classId: i.classId, className: i.className, state: i.state, cardCount: i.cardCount, reason: reasonOf(i), file: files.find(f => f.it.id === i.id)?.name ?? null, sha256: i.sha256 })),
 		};
 		const zip = buildZip([{ name: "manifest.json", data: Buffer.from(JSON.stringify(manifest, null, 2)) }, ...files.map(f => ({ name: f.name, data: f.bytes }))]);
 		const key = zipObjectKey(schoolId, exportId);
@@ -186,7 +198,7 @@ export class ReportExportService {
 		return {
 			id: row.id, state: row.state, termId: row.termId, scopeAll: row.scopeAll, requestedAt: row.requestedAt, expiresAt: row.expiresAt,
 			complete: row.state === "ready" && items.every(i => i.state === "ready" || i.state === "skipped"),
-			classes: items.map(i => ({ classId: i.classId, className: i.className, state: i.state, cardCount: i.cardCount })),
+			classes: items.map(i => ({ classId: i.classId, className: i.className, state: i.state, cardCount: i.cardCount, reason: reasonOf(i) })),
 		};
 	}
 }
