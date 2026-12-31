@@ -4,6 +4,7 @@
   "main": "server.js",
   "scripts": {
     "test": "tsx --import ./tests/setup/env.ts --test --test-timeout=120000 --test-reporter=spec \"tests/**/*.test.ts\"",
+    "test:s6-6": "ANALYTICS_S66_VERIFY=1 tsx --import ./tests/setup/env.ts --test --test-timeout=600000 --test-reporter=spec tests/analytics/s6-6-integrated.db.test.ts",
     "dev": "nodemon",
     "prebuild": "npm run prisma:generate",
     "build": "tsc",
