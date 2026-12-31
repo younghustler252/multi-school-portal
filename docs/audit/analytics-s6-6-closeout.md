@@ -46,16 +46,21 @@ The sweep duration printed by the test is informational. It is **not** evidence 
 
 | Item | Value |
 |---|---|
-| Verified commit | `a6bfae076552bd183b5e7bf9c8b872d0e5859745` (includes `analytics-module` at `df7b38d4`, #216) |
-| Run | <https://github.com/younghustler252/multi-school-portal/actions/runs/52916214147> |
+| Verified code commit | `b3e64ea8adaa5e7aec92b9e19838f0d17b804d28` (includes `analytics-module` at `df7b38d4`) |
+| Run | <https://github.com/younghustler252/multi-school-portal/actions/runs/53039081947> |
 | `api` (S6.6 step, typecheck, DB budget, full suite) | pass |
-| `web` | pass |
-| `audit` | pass |
-| GitGuardian | pass |
+| `web`, `audit`, GitGuardian | pass |
 
-The commit that adds this section changes documentation only. Its own CI result and SHA are recorded in the #215 description, since a commit cannot contain its own SHA.
+CI evidence is the step and job conclusions; the job logs were not downloaded. The commit that adds this section changes documentation only, and its SHA and CI result are recorded in the #215 description.
 
-Cleanup: the S6.6 step's teardown fails the step if a synthetic school, metric row, run row or schema remains. Refusal of a non-empty database and cleanup after a forced setup failure were checked locally, not in CI.
+## Cleanup behaviour
+
+- The database target is checked with `assertDisposableTarget` before any connection is opened.
+- `createTestSchool` drops its schema when a tenant migration fails (`test-database-cleanup.test.ts`).
+- Teardown attempts every step, checks for leftovers regardless, and lists what failed and what remains.
+- Node 22 exits 0 when only an `after` hook fails. The teardown sets the exit status itself and `test:s6-6` runs the file directly, so a cleanup failure fails the CI step. Evidence recorded before `b3e64ea8` did not have this property.
+
+Checked locally (PostgreSQL 16), not in CI: a clean run (8/8) left no schools, metric rows, run rows or tenant schemas; an unapproved target was refused; one forced schema-drop failure still dropped the other 119, exited 1 and named the remaining schema.
 
 ## Next phase: representative measurement
 
