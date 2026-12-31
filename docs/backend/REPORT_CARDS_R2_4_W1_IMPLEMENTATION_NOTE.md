@@ -35,7 +35,7 @@ Removed: `/report-cards/me`, `/my-children`, and the `pdfUrl` wait. Left for a f
 ## Limitations
 - No family history list UI or endpoint. A superseded version is reached from the "amended" banner, one version back at a time.
 - The staff `status` and `can` fields still come from the card row (R2.3 semantics). Only content comes from the released revision.
-- Branding and template are live until W2.
+- Branding and template were live in W1; W2 freezes them for new releases (see `REPORT_CARDS_R2_4_W2_W6_IMPLEMENTATION_NOTE.md`).
 - Staff pages still call the dead bulk/send/update routes.
 
 ## Tests

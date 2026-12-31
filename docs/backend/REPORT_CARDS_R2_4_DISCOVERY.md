@@ -292,6 +292,8 @@ Independently reviewable; each slice keeps R2.3 behaviour and tests. None of W1 
 | **W6** — Assignment and settings UI (was S7 + S8) | `ReportTemplateAssignment`, resolver at release, permission, settings UI | schema + API + web | W2, D3, D7; **gate** | tenant migration (additive) |
 | **Separate, not R2.4** | Letterhead upload path mismatch; contract migration dropping legacy columns (R2.4 readers move to revision tables first, see finding 10); the broader frontend areas other than the report-card parent/student/staff views | — | — | — |
 
+**Implementation status (2026-12-31):** W1–W6 are implemented on PR #209; details, limits and blocked items are in `REPORT_CARDS_R2_4_W2_W6_IMPLEMENTATION_NOTE.md`. Family withdrawal hides the whole card from family access (owner-approved, Issue #177).
+
 **Recommended order:** S0 → S1 → S2 (done) → W1 → W2 → W3 → W4 → W5 → W6; W1 and W2 can proceed in parallel. **S3 stays paused as an implementation item.** The fair dispatcher design is retained as a requirement for W5 only. Multi-class/school-wide export must not ship without it. W1-W3 must not depend on the fair dispatcher.
 
 ---
