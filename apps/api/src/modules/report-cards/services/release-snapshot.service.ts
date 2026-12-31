@@ -5,7 +5,7 @@ import type { ReportsClassPlaces } from "./class-places";
 import { BrandingData, ReportSnapshotsRepository } from "../repositories/report-snapshots.repository";
 import type { TemplateAssignmentsRepository } from "../repositories/template-assignments.repository";
 import { resolveTemplateKey } from "../domain/template-resolution";
-import { RENDER_VERSION } from "./pdf-cache.service";
+import { currentRenderVersion } from "../../../infrastructure/pdf/render-versions";
 
 interface Dependencies {
 	schoolRepository: ISchoolRepository; schoolSettingsRepository: ISchoolSettingsRepository;
@@ -44,7 +44,7 @@ export class ReleaseSnapshotService {
 		if (templateKey === "custom_letterhead" && !p.letterheadUsable) templateKey = "classic";
 		const repo = this.d.reportSnapshotsRepository;
 		const brandingSnapshotId = await repo.ensureBranding(p.branding);
-		const templateVersionId = await repo.ensureTemplateVersion(templateKey, RENDER_VERSION, {});
+		const templateVersionId = await repo.ensureTemplateVersion(templateKey, currentRenderVersion(), {});
 		return { templateVersionId, brandingSnapshotId, templateKey, source };
 	}
 }

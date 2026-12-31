@@ -75,7 +75,7 @@ export const registerReportCards = (container: AwilixContainer): void => {
         reportDocumentsRepository:    asClass(ReportDocumentsRepository).scoped(),
         documentQueue:                asFunction(() => ({ async enqueue(jobId: string, job: import("./services/report-document.service").DocumentJob) { const { enqueueReportDocument } = await import("../../infrastructure/jobs/queues/report-document.queue"); return enqueueReportDocument(jobId, job); } })).singleton(),
         documentStore:                asFunction(({ storageService }) => ({ put: (path: string, bytes: Buffer) => storageService.putAt(path, bytes, "application/pdf"), get: (path: string) => storageService.download(path) })).singleton(),
-        documentRender:               asFunction(({ pdfGeneratorService, allowedImageHosts }) => ({ render: (key: string, data: never) => pdfGeneratorService.generateReportCardPdf(key, data, allowedImageHosts) })).singleton(),
+        documentRender:               asFunction(({ pdfGeneratorService, allowedImageHosts }) => ({ render: (key: string, data: never, renderVersion: string) => pdfGeneratorService.generateReportCardPdf(key, data, allowedImageHosts, renderVersion) })).singleton(),
         liveContext:                  asFunction(({ reportCardRenderer }) => ({ context: (schoolId: string) => reportCardRenderer.liveLook(schoolId) })).scoped(),
         templateAssignmentsUseCases:  asClass(TemplateAssignmentsUseCases).scoped(),
         templateAssignmentsController: asClass(TemplateAssignmentsController).scoped(),

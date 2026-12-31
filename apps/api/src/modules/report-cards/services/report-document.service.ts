@@ -5,7 +5,7 @@ import type { ReportCardRevisionsRepository, RevisionRow } from "../repositories
 import type { ReportSnapshotsRepository } from "../repositories/report-snapshots.repository";
 import { snapshotOf } from "../repositories/card-table";
 import { frozenPresentation, templateDataFor } from "./report-card-renderer.service";
-import { RENDER_VERSION } from "./pdf-cache.service";
+import { currentRenderVersion, rendererFor } from "../../../infrastructure/pdf/render-versions";
 import { ReportPdfControls, reportPdfControls } from "./report-pdf-controls";
 import { reportPdfMetrics } from "./report-pdf-metrics";
 import type { ReportCardTemplateData, ReportCardTemplateName } from "../../../infrastructure/pdf/report-card.html";
@@ -13,7 +13,7 @@ import type { ReportCardTemplateData, ReportCardTemplateName } from "../../../in
 export interface DocumentJob { schoolId: string; tenantSchema: string; documentId: string }
 export interface DocumentQueuePort { enqueue(jobId: string, job: DocumentJob): Promise<unknown> }
 export interface DocumentStorePort { put(path: string, bytes: Buffer): Promise<void>; get(path: string): Promise<Buffer | null> }
-export interface DocumentRenderPort { render(templateKey: ReportCardTemplateName, data: ReportCardTemplateData): Promise<Buffer> }
+export interface DocumentRenderPort { render(templateKey: ReportCardTemplateName, data: ReportCardTemplateData, renderVersion: string): Promise<Buffer> }
 /** The live look, used only for a revision released before W2 (no frozen snapshots exist for it). */
 export interface LiveContextPort { context(schoolId: string): Promise<{ templateKey: ReportCardTemplateName; ctx: Pick<ReportCardTemplateData, "school" | "branding" | "letterhead"> }> }
 
@@ -61,7 +61,7 @@ export class ReportDocumentService {
 				if (current && (current.state !== "failed" || exhausted(current))) return { row: current, created: false };
 				await this.admit();
 				if (!current) {
-					const r = await repo.createPending({ revisionId: input.revision.id, templateVersionId: input.revision.templateVersionId ?? null, brandingSnapshotId: input.revision.brandingSnapshotId ?? null, renderVersion: RENDER_VERSION, requestedById: input.userId });
+					const r = await repo.createPending({ revisionId: input.revision.id, templateVersionId: input.revision.templateVersionId ?? null, brandingSnapshotId: input.revision.brandingSnapshotId ?? null, renderVersion: await this.versionOf(input.revision), requestedById: input.userId });
 					if (r.created) await repo.recordAdmission(r.row.id, this.now());
 					return r;
 				}
@@ -74,6 +74,14 @@ export class ReportDocumentService {
 		await this.d.documentQueue.enqueue(documentJobId(input.schoolId, row.id), { schoolId: input.schoolId, tenantSchema: input.tenantSchema, documentId: row.id });
 		reportPdfMetrics.inc("report_pdf_requests", { kind: "document", outcome: created ? "created" : "existing" });
 		return { state: "pending", created };
+	}
+
+	/** The renderer version this revision was released with (the current one for a pre-W2 release). Refuses a version that can no longer be printed, before anything is created. */
+	private async versionOf(revision: RevisionRow): Promise<string> {
+		const frozen = revision.templateVersionId && revision.brandingSnapshotId ? await this.d.reportSnapshotsRepository.loadFrozen(revision.templateVersionId, revision.brandingSnapshotId) : null;
+		const version = frozen?.template.renderVersion ?? currentRenderVersion();
+		rendererFor(version);
+		return version;
 	}
 
 	private async admit(): Promise<void> {
@@ -117,15 +125,15 @@ export class ReportDocumentService {
 			const revision = (await this.d.reportCardRevisionsRepository.byId(claimed.revisionId))!;
 			const snap = snapshotOf(revision);
 			if (!snap || revision.status !== "released" && revision.status !== "superseded") throw new Error("revision has no printable content");
-			let look: { templateKey: ReportCardTemplateName; ctx: Pick<ReportCardTemplateData, "school" | "branding" | "letterhead"> };
+			let look: { templateKey: ReportCardTemplateName; renderVersion?: string; ctx: Pick<ReportCardTemplateData, "school" | "branding" | "letterhead"> };
 			if (claimed.templateVersionId && claimed.brandingSnapshotId) {
 				const f = await this.d.reportSnapshotsRepository.loadFrozen(claimed.templateVersionId, claimed.brandingSnapshotId);
 				if (!f) throw new Error("frozen look is missing");
 				const p = frozenPresentation(f.template, f.branding);
-				look = { templateKey: p.templateKey, ctx: p.ctx };
+				look = { templateKey: p.templateKey, renderVersion: p.renderVersion, ctx: p.ctx };
 			} else look = await this.d.liveContext.context(schoolId);
 			const data = templateDataFor(snap, { teacherRemark: revision.teacherRemark, principalRemark: revision.principalRemark }, look.ctx, false);
-			const bytes = await this.d.documentRender.render(look.templateKey, data);
+			const bytes = await this.d.documentRender.render(look.templateKey, data, look.renderVersion ?? currentRenderVersion());
 			const key = documentObjectKey(schoolId, claimed.revisionId, claimed.id);
 			await this.d.documentStore.put(key, bytes);
 			const back = await this.d.documentStore.get(key);

@@ -102,7 +102,7 @@ export class ReportCardPreviewUseCase {
     async execute(id: string, schoolId: string, access: Access, template?: string) {
         const { snap, content, draft } = await loadCard(this.d, id, access);
         const r = await this.d.reportCardRenderer.cardHtml(schoolId, snap, content, draft, requestedFor(access, template));
-        return { template: r.template, fellBack: r.fellBack, html: this.d.reportCardRenderer.html(r.template, r.data) };
+        return { template: r.template, fellBack: r.fellBack, html: this.d.reportCardRenderer.html(r.template, r.data, r.renderVersion) };
     }
 }
 
@@ -163,7 +163,10 @@ export class ClassPdfUseCase {
         if (cached && isUsablePdf(cached)) return { status: "ready", buffer: cached, filename, cardCount: items.length, cached: true };
 
         const jobId = classPdfJobId({ schoolId, tenantSchema, termId, classId: query.classId, template: templateName, include: query.include, contentHash: hash });
-        await this.d.classPdfQueue.enqueue(jobId, { schoolId, tenantSchema, termId, classId: query.classId, template: templateName, include: query.include });
+        // The job's `template` is an OVERRIDE for the worker. With frozen looks only an explicit request may override: passing the resolved name would make the worker
+        // print released cards with today's branding, under a hash this route never looks for. With live looks only, the resolved name pins what this request saw.
+        const template = query.template ?? (items.some(i => i.frozen) ? undefined : templateName);
+        await this.d.classPdfQueue.enqueue(jobId, { schoolId, tenantSchema, termId, classId: query.classId, template, include: query.include });
         return { status: "queued", jobId, filename, cardCount: items.length };
     }
 }

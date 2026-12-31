@@ -28,7 +28,15 @@ const noNotify: any = { notifyPublished: async () => ({ told: [], created: 0, du
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { templateDataFor } from "../../src/modules/report-cards/services/report-card-renderer.service";
+import { templateDataFor, ReportCardRenderer, frozenPresentation } from "../../src/modules/report-cards/services/report-card-renderer.service";
+import { PdfCacheService } from "../../src/modules/report-cards/services/pdf-cache.service";
+import { loadClassPdfItems } from "../../src/modules/report-cards/services/class-pdf-items";
+import { ClassPdfUseCase, ClassPdfJobRunner } from "../../src/modules/report-cards/usecases/report-card-render.usecases";
+import { ReportDocumentService } from "../../src/modules/report-cards/services/report-document.service";
+import { ReportDocumentsRepository } from "../../src/modules/report-cards/repositories/report-documents.repository";
+import { loadReportPdfControls } from "../../src/modules/report-cards/services/report-pdf-controls";
+import { PdfGeneratorService } from "../../src/infrastructure/pdf/pdf-generator.service";
+import { rendererFor, useRenderVersionForTests } from "../../src/infrastructure/pdf/render-versions";
 import { releasedContent } from "../../src/modules/report-cards/services/released-report.view";
 import { classTeacher } from "./helpers";
 
@@ -162,5 +170,71 @@ describe("R2.4 W2 frozen snapshots (real database)", { skip: dbTestsEnabled ? fa
 		assert.equal(resolveTemplateKey([A("level", "JSS1", "minimal"), A("class", "c", "modern", "t")], place, "t", "classic").key, "modern");
 		assert.equal(resolveTemplateKey([A("class", "c", "modern", "t"), A("class", "c", "minimal")], place, "other", "classic").key, "minimal");
 		assert.equal(resolveTemplateKey([A("class", "c", "modern", "t2")], place, "t", "classic").source, "school");
+	});
+
+	/** A renderer and class-PDF stack over the real snapshot rows, recording what would be printed. */
+	const printer = () => {
+		const html = new PdfGeneratorService(), printed: Array<{ version: string; html: string }> = [], cache = new Map<string, Buffer>();
+		const record = (version: string, out: string) => { printed.push({ version, html: out }); return Buffer.from("%PDF-" + printed.length); };
+		const pdfCacheService = new PdfCacheService({ get: async k => cache.get(k) ?? null, put: async (k, b) => { cache.set(k, b); }, listFolder: async () => [], deleteMany: async () => undefined });
+		const renderer = new ReportCardRenderer({
+			schoolRepository: { findById: async () => ({ name: "Sch", logoUrl: null }) } as any, schoolSettingsRepository: { find: async () => t.settings } as any,
+			entitlementsService: { checkFeature: async () => ({ allowed: false }) }, allowedImageHosts: [], pdfCacheService,
+			pdfGeneratorService: {
+				html: html.html.bind(html),
+				generateReportCardsPdf: async (n: string, list: any[], _h: string[], v: string) => record(v, html.htmlMany(n, list, v)),
+				generateReportCardPdf: async (n: string, data: any, _h: string[], v: string) => record(v, html.html(n, data, v)),
+			} as any,
+		});
+		return { renderer, pdfCacheService, printed };
+	};
+	const UPGRADED = { many: () => "<p>UPGRADED LAYOUT</p>", sections: () => "<p>UPGRADED LAYOUT</p>" };
+
+	it("after a renderer upgrade, a released revision still prints with the version it was released with; a new release gets the new one", async () => {
+		await gen(); await publishAll();
+		const a = await card("a"); const [first] = await revisions(a.id);
+		const undo = useRenderVersionForTests("2", UPGRADED);
+		try {
+			const p = printer();
+			const { items } = await run(() => loadClassPdfItems(t.repo, "term1", "c1", "published", { revisions: t.revs, snapshots: t.snapshots }));
+			await run(() => p.renderer.classPdf("sch", "term1", "c1", items));
+			assert.equal(p.printed[0].version, "1");
+			assert.ok(!p.printed[0].html.includes("UPGRADED"));
+
+			const jobs: any[] = [], seen: string[] = [], objects = new Map<string, Buffer>();
+			const docs = new ReportDocumentService({
+				reportDocumentsRepository: new ReportDocumentsRepository(), reportCardRevisionsRepository: t.revs, reportSnapshotsRepository: t.snapshots,
+				documentQueue: { enqueue: async (_id, job) => { jobs.push(job); } }, documentStore: { put: async (k, b) => { objects.set(k, b); }, get: async k => objects.get(k) ?? null },
+				documentRender: { render: async (_k, _d, version) => { seen.push(version); return Buffer.from("%PDF x"); } },
+				liveContext: { context: async () => { throw new Error("a frozen revision must not read the live look"); } }, controls: loadReportPdfControls({}),
+			});
+			await run(() => docs.request({ revision: first, schoolId: "sch", tenantSchema: "x", userId: "u" }));
+			await run(() => docs.run("sch", jobs[0].documentId));
+			assert.deepEqual(seen, ["1"]);
+			assert.equal((await rows(`SELECT "renderVersion" FROM "ReportDocument"`))[0].renderVersion, "1");
+
+			await run(() => t.amend.execute(a.id, "Typo", admin(), { userId: "x" }, LATER)); await publishIds([a.id], "p", LATER);
+			const [, second] = await revisions(a.id);
+			const frozen = await run(() => t.snapshots.loadFrozen(second.templateVersionId, second.brandingSnapshotId));
+			assert.equal(frozenPresentation(frozen!.template, frozen!.branding).renderVersion, "2");
+		} finally { undo(); }
+	});
+
+	it("a version that is no longer registered is refused, never printed with another renderer", () => {
+		assert.throws(() => rendererFor("0"), (e: any) => e.code === "REPORT_RENDER_VERSION_UNSUPPORTED");
+	});
+
+	it("the class-PDF worker prints released cards with their frozen look, under the hash the request looks for", async () => {
+		await gen(); await publishAll();
+		t.settings.motto = "New motto";
+		const p = printer(), queued: any[] = [];
+		const deps = { reportCardsRepository: t.repo, reportCardRenderer: p.renderer, reportCardRevisionsRepository: t.revs, reportSnapshotsRepository: t.snapshots };
+		const request = new ClassPdfUseCase({ ...deps, pdfCacheService: p.pdfCacheService, classPdfQueue: { enqueue: async (_id, job) => { queued.push(job); }, find: async () => null }, controls: loadReportPdfControls({}) });
+		const ask = () => run(() => request.execute({ classId: "c1", termId: "term1", include: "published" } as any, "sch", school.schemaName, admin()));
+		assert.equal((await ask()).status, "queued");
+		assert.equal(queued[0].template, undefined);
+		await run(() => new ClassPdfJobRunner(deps).run("sch", "term1", "c1", queued[0].include, queued[0].template));
+		assert.ok(p.printed[0].html.includes("Old motto") && !p.printed[0].html.includes("New motto"));
+		assert.equal((await ask()).status, "ready");
 	});
 });

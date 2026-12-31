@@ -115,7 +115,7 @@ describe("R2.4 W3 individual document (real database, fake queue, store and rend
 	const jobs: Array<{ id: string; job: any }> = [];
 	const objects = new Map<string, Buffer>();
 	let renderFails = 0, renders = 0;
-	const svc = (env: Record<string, string> = {}, now: () => Date = () => NOW, render?: () => Promise<Buffer>) => new ReportDocumentService({
+	const svc = (env: Record<string, string> = {}, now: () => Date = () => NOW, render?: (...a: unknown[]) => Promise<Buffer>) => new ReportDocumentService({
 		reportDocumentsRepository: new ReportDocumentsRepository(), reportCardRevisionsRepository: t.revs, reportSnapshotsRepository: t.snapshots,
 		documentQueue: { enqueue: async (id: string, job: any) => { jobs.push({ id, job }); } },
 		documentStore: { put: async (k: string, b: Buffer) => { objects.set(k, b); }, get: async (k: string) => objects.get(k) ?? null },
