@@ -15,5 +15,9 @@ export async function cleanupAll(steps: CleanupStep[], leftovers: () => Promise<
     }
     try { problems.push(...(await leftovers()).map(left => `left behind: ${left}`)); }
     catch (e) { problems.push(`leftover check failed: ${message(e)}`); }
-    if (problems.length) throw new Error(`Cleanup incomplete:\n- ${problems.join("\n- ")}`);
+    if (!problems.length) return;
+    // Node 22 reports a failing `after` hook but still exits 0, so set the status here. It only reaches the shell when the test
+    // file is executed directly (as `test:s6-6` does); under `--test` the runner ignores it.
+    process.exitCode = 1;
+    throw new Error(`Cleanup incomplete:\n- ${problems.join("\n- ")}`);
 }

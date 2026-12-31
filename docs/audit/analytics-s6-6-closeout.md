@@ -44,23 +44,20 @@ The sweep duration printed by the test is informational. It is **not** evidence 
 
 ## CI evidence
 
-| Item | Value |
-|---|---|
-| Verified code commit | `b3e64ea8adaa5e7aec92b9e19838f0d17b804d28` (includes `analytics-module` at `df7b38d4`) |
-| Run | <https://github.com/younghustler252/multi-school-portal/actions/runs/53039081947> |
-| `api` (S6.6 step, typecheck, DB budget, full suite) | pass |
-| `web`, `audit`, GitGuardian | pass |
-
-CI evidence is the step and job conclusions; the job logs were not downloaded. The commit that adds this section changes documentation only, and its SHA and CI result are recorded in the #215 description.
+The final commit SHA, its CI run and the local command outcomes are recorded in the closeout report on [#215](https://github.com/younghustler252/multi-school-portal/pull/215), so this file does not go stale or try to name its own commit.
 
 ## Cleanup behaviour
 
-- The database target is checked with `assertDisposableTarget` before any connection is opened.
-- `createTestSchool` drops its schema when a tenant migration fails (`test-database-cleanup.test.ts`).
-- Teardown attempts every step, checks for leftovers regardless, and lists what failed and what remains.
-- Node 22 exits 0 when only an `after` hook fails. The teardown sets the exit status itself and `test:s6-6` runs the file directly, so a cleanup failure fails the CI step. Evidence recorded before `b3e64ea8` did not have this property.
+| Guarantee | Automated test (`test-database-cleanup.test.ts`, part of `npm test`) |
+|---|---|
+| An unapproved database target is refused before any connection | runs the verification file against a local listener and counts connections |
+| A failed tenant migration drops the half-built schema | forced migration failure on PostgreSQL |
+| Teardown attempts every step, checks for leftovers and reports both | `cleanupAll` with failing steps |
+| A failed teardown exits non-zero when the file is executed directly | child process whose only failure is the teardown |
 
-Checked locally (PostgreSQL 16), not in CI: a clean run (8/8) left no schools, metric rows, run rows or tenant schemas; an unapproved target was refused; one forced schema-drop failure still dropped the other 119, exited 1 and named the remaining schema.
+Node 22 exits 0 when only an `after` hook fails, which is why `cleanupAll` sets the exit status and `test:s6-6` executes the file directly. The teardown's own leftover check fails the CI step if a synthetic school, metric row, run row or tenant schema remains.
+
+Cleanup does not run if the process is killed (job cancelled or timed out from outside). CI uses a throwaway database service; a local database should be recreated after such a kill.
 
 ## Next phase: representative measurement
 

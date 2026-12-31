@@ -126,11 +126,6 @@ describe("S6.6 integrated refresh and read path at 120 synthetic schools", () =>
                 const schemas = await sql(`SELECT nspname FROM pg_namespace WHERE nspname = ANY($1)`, [tenants.map(t => t.schemaName)]);
                 return [...Object.entries(n).filter(([, count]) => count !== 0).map(([what, count]) => `${count} ${what}`), ...schemas.map(r => `schema ${r.nspname}`)];
             });
-        } catch (e) {
-            // Node 22 reports a failing `after` hook but still exits 0, so set the status ourselves. This only reaches the shell
-            // because `test:s6-6` executes this file directly; under `--test` the runner ignores it.
-            process.exitCode = 1;
-            throw e;
         } finally {
             const { disconnectPrisma } = await import("../../src/infrastructure/database/prisma/prisma.client");
             await disconnectPrisma();
