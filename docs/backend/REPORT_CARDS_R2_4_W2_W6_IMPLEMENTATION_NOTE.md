@@ -36,6 +36,17 @@ Nothing is generated at release. `POST /report-cards/:id/document` creates the d
 ## Rollout notes
 New permission keys are registered only. Granting them to roles is a separate, dry-run-first step.
 
+## Export finalisation and recovery
+
+Finalisation (building and storing the ZIP, then settling the row) can be repeated safely. A failure before settlement leaves the export live; the maintenance sweep finds live exports with no queued or running class and finalises them again, so recovery also works after a restart. One export that keeps failing is moved to the back of that queue and does not block the others (metric `report_pdf_jobs{kind=export,outcome=deferred}` and Sentry).
+
+- The ZIP name (`export-<generation>.zip`) is derived from the class results it was built from (item ids, states, attempt counts, hashes). Finalisers working from different results never write the same object.
+- Settlement runs under the per-school export lock, the same lock as retry, and only if those results still stand. A superseded or stale ZIP is deleted (best effort).
+- An unreadable class PDF that the store still lists is treated as an outage and retried later. One that is no longer listed is rendered again, or fails (`render_failed`) once `REPORT_EXPORT_MAX_ITEM_ATTEMPTS` is used up. A class PDF whose bytes do not match the recorded hash still fails the export, as before.
+- Expiry deletes every file in the export's storage folder, not only the ones the rows name.
+
+Recovery runs in the export worker's maintenance loop, so it only runs where dispatch is enabled.
+
 ## Limitations and blocked items
 - The new tables are not declared in `tenant.prisma`; they are reached with parameterised raw SQL. CI's generated-client check passes as it is. Declaring the models is an optional follow-up.
 - Dispatch gate: the S3 acceptance measurements (production-like volumes, real Redis and Chromium outages, storage faults) were not performed; no staging or production access. No numeric production limit was chosen.

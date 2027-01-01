@@ -51,6 +51,16 @@ export class ReportExportsRepository {
 		return (await this.db.$executeRawUnsafe(`UPDATE "ReportExport" SET "state"=$3,"objectKey"=$4,"sha256"=$5,"byteSize"=$6,"terminalAt"=$2,"expiresAt"=$7,"updatedAt"=$2 WHERE "id"=$1 AND "state" IN ('queued','running')`, id, now, o.state, o.objectKey, o.sha256, o.byteSize, o.expiresAt)) === 1;
 	}
 
+	/** Live exports whose classes are all done: finalisation did not complete. Least recently tried first. */
+	finalisable(limit: number) { return this.rows<{ id: string }>(`SELECT e."id" FROM "ReportExport" e WHERE e."state" IN ('queued','running') AND NOT EXISTS (SELECT 1 FROM "ReportExportItem" i WHERE i."exportId"=e."id" AND i."state" IN ('queued','running')) ORDER BY e."updatedAt" LIMIT $1`, limit); }
+	async touch(id: string, now: Date): Promise<void> { await this.db.$executeRawUnsafe(`UPDATE "ReportExport" SET "updatedAt"=$2 WHERE "id"=$1 AND "state" IN ('queued','running')`, id, now); }
+
+	/** A ready class whose stored PDF is gone, on a still-live export: queued again, or failed when no attempt is left. */
+	async requeueLost(item: ReportExportItemRow, now: Date, maxAttempts: number | null): Promise<void> {
+		const spent = maxAttempts !== null && item.attempts >= maxAttempts;
+		await this.db.$executeRawUnsafe(`UPDATE "ReportExportItem" SET "state"=$3,"lastError"=$4,"cardCount"=0,"objectKey"=NULL,"sha256"=NULL,"byteSize"=NULL,"updatedAt"=$2 WHERE "id"=$1 AND "state"='ready' AND "sha256"=$5 AND EXISTS (SELECT 1 FROM "ReportExport" e WHERE e."id"=$6 AND e."state" IN ('queued','running'))`, item.id, now, spent ? "failed" : "queued", spent ? "render_failed" : null, item.sha256, item.exportId);
+	}
+
 	/** Failed classes of a partial/failed export go back to the queue; the export is live again. Successful items are untouched. */
 	async requeueFailed(exportId: string, now: Date, maxAttempts: number | null): Promise<ReportExportItemRow[]> {
 		const moved = await this.rows<ReportExportItemRow>(`UPDATE "ReportExportItem" SET "state"='queued',"lastError"=NULL,"leaseUntil"=NULL,"updatedAt"=$2 WHERE "exportId"=$1 AND "state"='failed' AND ($3::int IS NULL OR "attempts" < $3) RETURNING ${I}`, exportId, now, maxAttempts);

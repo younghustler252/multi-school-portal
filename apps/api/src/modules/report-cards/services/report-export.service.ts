@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import * as Sentry from "@sentry/node";
 import type { Access } from "../../../foundation/access.service";
 import { AppError, NotFoundError } from "../../../shared/errors/domain.errors";
 import type { ReportExportItemRow, ReportExportRow, ReportExportsRepository } from "../repositories/report-exports.repository";
@@ -13,7 +14,7 @@ import { reportPdfMetrics } from "./report-pdf-metrics";
 import type { ExportDispatcher, ExportJob } from "./export-dispatcher";
 
 export const EXPORT_PERMISSION = "report_cards.export";
-export interface ExportStorePort { put(path: string, bytes: Buffer, mimetype: string): Promise<void>; get(path: string): Promise<Buffer | null>; remove(paths: string[]): Promise<void>; signedUrl(path: string, filename: string, seconds: number): Promise<string> }
+export interface ExportStorePort { put(path: string, bytes: Buffer, mimetype: string): Promise<void>; get(path: string): Promise<Buffer | null>; remove(paths: string[]): Promise<void>; list(folder: string): Promise<string[]>; signedUrl(path: string, filename: string, seconds: number): Promise<string> }
 export interface ExportDispatchPort { enqueue: ExportDispatcher["enqueue"] }
 interface Deps {
 	reportExportsRepository: ReportExportsRepository; reportCardsRepository: ReportCardsRepository; reportCardRevisionsRepository: ReportCardRevisionsRepository; reportSnapshotsRepository: ReportSnapshotsRepository;
@@ -30,7 +31,11 @@ export interface ExportView {
 
 const notFound = () => new NotFoundError("Export");
 export const itemObjectKey = (schoolId: string, exportId: string, itemId: string) => `schools/${schoolId}/report-cards/exports/${exportId}/${itemId}.pdf`;
-export const zipObjectKey = (schoolId: string, exportId: string) => `schools/${schoolId}/report-cards/exports/${exportId}/export.zip`;
+export const exportFolder = (schoolId: string, exportId: string) => `schools/${schoolId}/report-cards/exports/${exportId}`;
+/** One ZIP name per set of class results, so finalisers working from different results can never overwrite each other. */
+export const zipObjectKey = (schoolId: string, exportId: string, generation: string) => `${exportFolder(schoolId, exportId)}/export-${generation}.zip`;
+/** `attempts` only ever grows, so a generation that has been left behind (retry, re-render) never comes back. */
+const generationOf = (items: ReportExportItemRow[]) => sha(Buffer.from(items.map(i => `${i.id}:${i.state}:${i.attempts}:${i.sha256 ?? ""}`).sort().join("|"))).slice(0, 16);
 const safe = (s: string, fallback: string) => s.replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || fallback;
 const disabled = () => new AppError("Bulk report card exports are not switched on for this environment", 503, true, "REPORT_EXPORT_DISABLED");
 const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
@@ -165,22 +170,28 @@ export class ReportExportService {
 		return outcome;
 	}
 
-	/** When no class is waiting or running: build the ZIP from the stored class PDFs and settle the export once. */
-	async finalise(exportId: string, schoolId: string): Promise<void> {
+	/*
+	| FINALISATION. When no class is waiting or running: build the ZIP from the stored class PDFs and settle the export once. Safe to call again at any time:
+	| a failure before settlement throws and leaves the export live, and the sweep calls this again (also after a restart). The ZIP is deterministic and named after
+	| the class results it was built from; settlement happens under the export lock and only if those results still stand.
+	*/
+	async finalise(exportId: string, schoolId: string): Promise<boolean> {
 		const repo = this.d.reportExportsRepository;
-		if ((await repo.unfinished(exportId)) > 0) return;
+		if ((await repo.unfinished(exportId)) > 0) return false;
 		const exp = await repo.byId(exportId);
-		if (!exp || (exp.state !== "queued" && exp.state !== "running")) return;
+		if (!exp || (exp.state !== "queued" && exp.state !== "running")) return false;
 		const items = await repo.itemsOf(exportId);
+		const generation = generationOf(items);
 		const ready = items.filter(i => i.state === "ready" && i.objectKey), failed = items.filter(i => i.state === "failed");
-		const now = this.now(), expiresAt = new Date(now.getTime() + ARTIFACT_RETENTION_MS);
+		const nothing = { state: "failed" as const, objectKey: null, sha256: null, byteSize: null };
 		// Nothing rendered because something failed: 'failed', no artifact. Nothing rendered because every class was skipped (nothing published) is a real result:
 		// a ZIP holding only the manifest, so 'ready' always means there is something to download.
-		if (ready.length === 0 && failed.length > 0) { await repo.settle(exportId, now, { state: "failed", objectKey: null, sha256: null, byteSize: null, expiresAt }); return; }
+		if (ready.length === 0 && failed.length > 0) return this.settleGeneration(exp, generation, nothing);
 		const files: Array<{ it: ReportExportItemRow; bytes: Buffer; name: string }> = [];
 		for (const it of ready) {
 			const bytes = await this.d.exportStore.get(it.objectKey!);
-			if (!bytes || it.sha256 !== sha(bytes)) { await repo.settle(exportId, now, { state: "failed", objectKey: null, sha256: null, byteSize: null, expiresAt }); return; }
+			if (!bytes) { await this.recoverMissing(schoolId, exportId, it); return false; }
+			if (it.sha256 !== sha(bytes)) return this.settleGeneration(exp, generation, nothing);
 			files.push({ it, bytes, name: `${safe(it.className, "class")}-${it.classId.slice(0, 8)}.pdf` });
 		}
 		const manifest = {
@@ -188,24 +199,65 @@ export class ReportExportService {
 			classes: items.map(i => ({ classId: i.classId, className: i.className, state: i.state, cardCount: i.cardCount, reason: reasonOf(i), file: files.find(f => f.it.id === i.id)?.name ?? null, sha256: i.sha256 })),
 		};
 		const zip = buildZip([{ name: "manifest.json", data: Buffer.from(JSON.stringify(manifest, null, 2)) }, ...files.map(f => ({ name: f.name, data: f.bytes }))]);
-		const key = zipObjectKey(schoolId, exportId);
+		const key = zipObjectKey(schoolId, exportId, generation);
 		await this.d.exportStore.put(key, zip, "application/zip");
-		await repo.settle(exportId, now, { state: failed.length ? "partial" : "ready", objectKey: key, sha256: sha(zip), byteSize: zip.length, expiresAt });
-		reportPdfMetrics.inc("report_pdf_jobs", { kind: "export", outcome: failed.length ? "partial" : "completed" });
+		return this.settleGeneration(exp, generation, { state: failed.length ? "partial" : "ready", objectKey: key, sha256: sha(zip), byteSize: zip.length });
 	}
 
-	/** Maintenance: artifacts of exports 24 h past their terminal state are deleted (rows stay as audit metadata); items nobody is working on go back to the dispatcher. */
-	async sweep(schoolId: string, tenantSchema: string, staleAfterMs: number, limit: number): Promise<{ expired: number; requeued: number }> {
+	/** Settles only if the export is still live with the same class results. A ZIP that lost, or was replaced, is removed. */
+	private async settleGeneration(exp: ReportExportRow, generation: string, o: { state: "ready" | "partial" | "failed"; objectKey: string | null; sha256: string | null; byteSize: number | null }): Promise<boolean> {
+		const repo = this.d.reportExportsRepository;
+		const { settled, keep } = await repo.withAdmissionLock(async () => {
+			const current = await repo.byId(exp.id);
+			const now = this.now();
+			const stands = (await repo.unfinished(exp.id)) === 0 && generationOf(await repo.itemsOf(exp.id)) === generation;
+			const ok = stands && await repo.settle(exp.id, now, { ...o, expiresAt: new Date(now.getTime() + ARTIFACT_RETENTION_MS) });
+			return { settled: ok, keep: ok ? o.objectKey : current?.objectKey ?? null };
+		});
+		// Best effort: anything left behind is in the export's folder and goes when the export expires.
+		const unwanted = [settled ? exp.objectKey : o.objectKey].filter((k): k is string => !!k && k !== keep);
+		if (unwanted.length) await this.d.exportStore.remove(unwanted).catch(() => undefined);
+		if (settled && o.objectKey) reportPdfMetrics.inc("report_pdf_jobs", { kind: "export", outcome: o.state === "partial" ? "partial" : "completed" });
+		return settled;
+	}
+
+	/**
+	 * A class PDF could not be read. The store answers null for an outage as well as for a missing file, so ask it what exists: if the file is there (or the store cannot
+	 * say) this throws and the export is tried again later; if it is really gone the class is rendered again (or fails, once its attempts are used up).
+	 */
+	private async recoverMissing(schoolId: string, exportId: string, item: ReportExportItemRow): Promise<void> {
+		const folder = exportFolder(schoolId, exportId);
+		if ((await this.d.exportStore.list(folder)).includes(item.objectKey!.slice(folder.length + 1))) throw new Error("class PDF could not be read");
+		const repo = this.d.reportExportsRepository;
+		await repo.withAdmissionLock(() => repo.requeueLost(item, this.now(), this.controls.exportMaxItemAttempts));
+	}
+
+	/**
+	 * Maintenance: live exports with every class done but no result are finalised; artifacts of exports 24 h past their terminal state are deleted (rows stay as audit
+	 * metadata); items nobody is working on go back to the dispatcher.
+	 */
+	async sweep(schoolId: string, tenantSchema: string, staleAfterMs: number, limit: number): Promise<{ finalised: number; expired: number; requeued: number }> {
 		const repo = this.d.reportExportsRepository, now = this.now();
-		let expired = 0;
+		let finalised = 0, expired = 0;
+		for (const e of await repo.finalisable(limit)) {
+			try { if (await this.finalise(e.id, schoolId)) finalised++; }
+			catch (error) {
+				// One export that cannot be finalised must not hold back the others: it goes to the back of the line.
+				reportPdfMetrics.inc("report_pdf_jobs", { kind: "export", outcome: "deferred", reason: "storage_error" });
+				Sentry.captureException(error, { extra: { exportId: e.id } });
+				await repo.touch(e.id, this.now());
+			}
+		}
 		for (const e of await repo.expirable(now, limit)) {
 			const items = await repo.itemsOf(e.id);
-			await this.d.exportStore.remove([...(e.objectKey ? [e.objectKey] : []), ...items.flatMap(i => i.objectKey ? [i.objectKey] : [])]);
+			const folder = exportFolder(schoolId, e.id);
+			const stored = (await this.d.exportStore.list(folder)).map(n => `${folder}/${n}`);
+			await this.d.exportStore.remove([...new Set([...stored, ...(e.objectKey ? [e.objectKey] : []), ...items.flatMap(i => i.objectKey ? [i.objectKey] : [])])]);
 			await repo.markExpired(e.id, now); expired++;
 		}
 		const stale = await repo.staleItems(now, new Date(now.getTime() - staleAfterMs), limit);
 		for (const it of stale) await this.d.exportDispatch.enqueue({ schoolId, tenantSchema, exportId: it.exportId, itemId: it.id });
-		return { expired, requeued: stale.length };
+		return { finalised, expired, requeued: stale.length };
 	}
 
 	private view(row: ReportExportRow, items: ReportExportItemRow[]): ExportView {

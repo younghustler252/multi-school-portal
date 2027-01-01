@@ -80,7 +80,7 @@ export const registerReportCards = (container: AwilixContainer): void => {
         templateAssignmentsUseCases:  asClass(TemplateAssignmentsUseCases).scoped(),
         templateAssignmentsController: asClass(TemplateAssignmentsController).scoped(),
         reportExportsRepository:      asClass(ReportExportsRepository).scoped(),
-        exportStore:                  asFunction(({ storageService }) => ({ put: (path: string, bytes: Buffer, mimetype: string) => storageService.putAt(path, bytes, mimetype), get: (path: string) => storageService.download(path), remove: (paths: string[]) => storageService.deleteMany(paths), signedUrl: (path: string, filename: string, seconds: number) => storageService.getDownloadUrl(path, filename, undefined, seconds) })).singleton(),
+        exportStore:                  asFunction(({ storageService }) => ({ put: (path: string, bytes: Buffer, mimetype: string) => storageService.putAt(path, bytes, mimetype), get: (path: string) => storageService.download(path), remove: (paths: string[]) => storageService.deleteMany(paths), list: (folder: string) => storageService.listAll(folder), signedUrl: (path: string, filename: string, seconds: number) => storageService.getDownloadUrl(path, filename, undefined, seconds) })).singleton(),
         exportDispatch:               asFunction(() => ({ enqueue: (job: import("./services/export-dispatcher").ExportJob) => require("../../infrastructure/jobs/export-dispatch").getExportDispatcher().enqueue(job) })).singleton(),
         reportExportService:          asClass(ReportExportService).scoped(),
         reportExportController:       asClass(ReportExportController).scoped(),
