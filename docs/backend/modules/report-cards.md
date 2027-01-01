@@ -235,3 +235,7 @@ The suite covers calculation, average/ranking, missing subjects, stale fingerpri
 - `apps/api/src/infrastructure/jobs/queues/class-pdf.queue.ts`
 - `apps/api/tests/report-cards/`
 - `apps/api/src/modules/audit/services/audit.service.ts` and `apps/api/src/generated/tenant/index.d.ts` (2026-12-11 correction)
+
+## Integration into refactor/modules (#222, PR #223)
+Source `feature/report-cards` `bb7cf97e21aacf06634741a3e867b11289126a7f`, base `refactor/modules` `2f18251b0bfb23fc89e62ba9a028efff325ffc69`, merge base `8aa9d7e5f0c9f9f7fe85ed3bf3f42c88ef83ad9f`.
+Ported as content, not history. Conflict decisions, migration analysis, test evidence and rollout notes are in the PR description.
