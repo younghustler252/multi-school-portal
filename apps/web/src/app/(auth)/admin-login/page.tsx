@@ -10,12 +10,13 @@ import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/layout/logo";
 import { PlatformName } from "@/components/layout/platform-name";
 import { useLogin } from "@/features/auth/hooks/use-login";
+import { MfaStep } from "@/features/auth/components/mfa-step";
 import { loginSchema, LoginFormValues } from "@/features/auth/schemas/login.schema";
 import { ROUTES } from "@/lib/routes";
 
 export default function AdminLoginPage() {
 	// Platform administrators only: a school session signing in here is refused and signed out again.
-	const { submit, error: serverError, pending } = useLogin({
+	const { submit, mfa, completeMfa, cancelMfa, error: serverError, pending } = useLogin({
 		accept: ({ kind }) => (kind === "platform" ? null : "This login is for platform administrators only."),
 	});
 
@@ -28,6 +29,8 @@ export default function AdminLoginPage() {
 	async function onSubmit(values: LoginFormValues) {
 		await submit(values.email, values.password);
 	}
+
+	if (mfa) return <MfaStep challenge={mfa.challenge} enrol={mfa.enrol} onSignedIn={completeMfa} onCancel={cancelMfa} />;
 
 	return (
 		<div className="flex min-h-screen items-center justify-center bg-hero-radial px-4">

@@ -19,6 +19,9 @@ export interface AccessTokenPayload {
     mid:  string | null;   // tenant Membership.id (school session) or PlatformMember.id (platform session)
     mcp:  boolean;         // must change password
     imp?: string;          // User.id of the platform member who is impersonating (audit)
+    mfa?: number;          // platform sessions: when the second factor was checked (epoch seconds)
+    mfv?: number;          // platform sessions: the user's MFA version at that time
+    imv?: number;          // impersonation sessions: the administrator's MFA version
 }
 
 export interface RefreshTokenPayload {
@@ -68,6 +71,9 @@ export class TokenService {
             mid: decoded.mid ?? null,
             mcp: decoded.mcp === true,
             ...(decoded.imp ? { imp: decoded.imp } : {}),
+            ...(typeof decoded.mfa === "number" ? { mfa: decoded.mfa } : {}),
+            ...(typeof decoded.mfv === "number" ? { mfv: decoded.mfv } : {}),
+            ...(typeof decoded.imv === "number" ? { imv: decoded.imv } : {}),
         };
     }
 

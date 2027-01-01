@@ -10,7 +10,7 @@ function build(over: { school?: any; platformIds?: string[]; adminIds?: string[]
     const platform = new Set(over.platformIds ?? ["staff1"]);
     const members = over.members ?? { u1: { id: "m1", userId: "u1", persona: "STAFF", personaEntityId: "e", status: "active" } };
     const uc = new ImpersonateSchoolUseCase({
-        prismaClient: { school: { findFirst: async () => sc } } as any,
+        prismaClient: { school: { findFirst: async () => sc }, userMfa: { findUnique: async () => ("actorMfa" in over ? over.actorMfa : { mfaVersion: 3, secret: "x", confirmedAt: new Date() }) } } as any,
         membershipService: {
             getActivePlatformMember: async (id: string) => platform.has(id) ? { id } : null,
             listActiveUserIdsByRoleKey: async () => over.adminIds ?? ["u1"],
@@ -30,7 +30,7 @@ test("issues a one-use 60s ticket for the school admin and audits reason and tar
     const r = await uc.execute("staff1", "s1", dto);
     assert.equal(tickets.length, 1);
     assert.equal(tickets[0].ttl, 60);
-    assert.deepEqual(tickets[0].p, { userId: "u1", schoolId: "s1", impersonatorId: "staff1", membershipId: "m1" });
+    assert.deepEqual(tickets[0].p, { userId: "u1", schoolId: "s1", impersonatorId: "staff1", membershipId: "m1", impersonatorMfaVersion: 3 });
     assert.ok(r.redirectUrl.startsWith("https://alpha.example.test/impersonate-entry?ticket="));
     assert.equal(audits[0].action, "platform.impersonation_issued");
     assert.equal(audits[0].metadata.reason, dto.reason);
@@ -73,4 +73,12 @@ test("a reason is mandatory and meaningful", () => {
     assert.equal(ImpersonateSchoolDto.safeParse({ reason: "short" }).success, false);
     assert.equal(ImpersonateSchoolDto.safeParse({ reason: "Looking into a billing complaint", extra: 1 }).success, false);
     assert.equal(ImpersonateSchoolDto.safeParse({ reason: "Looking into a billing complaint" }).success, true);
+});
+
+test("an administrator without a confirmed second factor gets no ticket", async () => {
+    for (const actorMfa of [null, { mfaVersion: 1, secret: null, confirmedAt: null }]) {
+        const { uc, tickets } = build({ actorMfa } as any);
+        await assert.rejects(uc.execute("staff1", "s1", dto));
+        assert.equal(tickets.length, 0);
+    }
 });

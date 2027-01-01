@@ -5,7 +5,7 @@ import { validate } from "../../../infrastructure/middleware/validate.middleware
 import { authenticate } from "../../../infrastructure/middleware/auth.middleware";
 import { requireTenant } from "../../../infrastructure/middleware/tenant-resolver.middleware";
 import { requirePermission } from "../../../infrastructure/middleware/rbac.middleware";
-import { authLimiter } from "../../../infrastructure/middleware/rate-limit.middleware";
+import { billingLimiter } from "../../../infrastructure/middleware/rate-limit.middleware";
 import { PreviewChangeDto, ChangePlanDto, RequestDowngradeDto, CancelSubscriptionDto, ToggleAutoRenewDto } from "../dtos/subscription.dto";
 
 /*
@@ -20,12 +20,12 @@ const manage = [authenticate, requireTenant, requirePermission("billing.manage")
 
 router.get("/", ...view, (q, s, n) => ctrl().summary(q, s, n));
 router.post("/preview", ...view, validate(PreviewChangeDto), (q, s, n) => ctrl().preview(q, s, n));
-router.post("/change-plan", ...manage, authLimiter, validate(ChangePlanDto), (q, s, n) => ctrl().changePlan(q, s, n));
+router.post("/change-plan", ...manage, billingLimiter, validate(ChangePlanDto), (q, s, n) => ctrl().changePlan(q, s, n));
 router.get("/verify", ...manage, (q, s, n) => ctrl().verify(q, s, n));
 
 router.get("/invoices", ...view, (q, s, n) => ctrl().listInvoices(q, s, n));
 router.get("/invoices/:id", ...view, (q, s, n) => ctrl().getInvoice(q, s, n));
-router.post("/invoices/:id/pay", ...manage, authLimiter, (q, s, n) => ctrl().payInvoice(q, s, n));
+router.post("/invoices/:id/pay", ...manage, billingLimiter, (q, s, n) => ctrl().payInvoice(q, s, n));
 
 router.post("/downgrade", ...manage, validate(RequestDowngradeDto), (q, s, n) => ctrl().requestDowngrade(q, s, n));
 router.delete("/downgrade", ...manage, (q, s, n) => ctrl().cancelDowngrade(q, s, n));

@@ -53,6 +53,7 @@ app.use(cors({
 // Provider webhooks come BEFORE the global rate limit and the JSON parser (own higher limit, raw body for the signature).
 app.use("/api/v1/webhooks", webhookEntryRouter);
 
+app.use(cookieParser()); // before the limiter: signed-in traffic is counted per user, not per address
 app.use(globalLimiter);
 // ── Static assets (no auth/tenant context needed at all) ───────────────────
 app.use("/api/v1/report-cards/template-previews", express.static(
@@ -63,7 +64,6 @@ app.use("/api/v1/report-cards/template-previews", express.static(
 // ── Body Parsing ──────────────────────────────────────────────────────────
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true, limit: "10mb" }));
-app.use(cookieParser());
 
 // ── Logging ───────────────────────────────────────────────────────────────
 if (env.NODE_ENV !== "test") {

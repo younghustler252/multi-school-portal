@@ -225,6 +225,9 @@ exports.Prisma.RefreshTokenScalarFieldEnum = {
   schoolId: 'schoolId',
   membershipId: 'membershipId',
   impersonatorId: 'impersonatorId',
+  mfaVerifiedAt: 'mfaVerifiedAt',
+  mfaVersion: 'mfaVersion',
+  impersonatorMfaVersion: 'impersonatorMfaVersion',
   userAgent: 'userAgent',
   ipAddress: 'ipAddress',
   lastUsedAt: 'lastUsedAt',
@@ -704,6 +707,46 @@ exports.Prisma.LedgerAccountTemplateScalarFieldEnum = {
   updatedAt: 'updatedAt'
 };
 
+exports.Prisma.UserMfaScalarFieldEnum = {
+  userId: 'userId',
+  secret: 'secret',
+  keyVersion: 'keyVersion',
+  confirmedAt: 'confirmedAt',
+  firstConfirmedAt: 'firstConfirmedAt',
+  pendingSecret: 'pendingSecret',
+  pendingExpiresAt: 'pendingExpiresAt',
+  pendingGeneration: 'pendingGeneration',
+  mfaVersion: 'mfaVersion',
+  lastUsedStep: 'lastUsedStep',
+  attemptCount: 'attemptCount',
+  attemptWindowStart: 'attemptWindowStart',
+  lastResetAt: 'lastResetAt'
+};
+
+exports.Prisma.MfaRecoveryCodeScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  codeHash: 'codeHash',
+  usedAt: 'usedAt'
+};
+
+exports.Prisma.MfaEnrolmentGrantScalarFieldEnum = {
+  userId: 'userId',
+  codeHash: 'codeHash',
+  kind: 'kind',
+  expiresAt: 'expiresAt',
+  createdById: 'createdById'
+};
+
+exports.Prisma.PlatformSecurityStateScalarFieldEnum = {
+  id: 'id',
+  bootstrapTargetUserId: 'bootstrapTargetUserId',
+  grantHash: 'grantHash',
+  grantExpiresAt: 'grantExpiresAt',
+  grantGeneration: 'grantGeneration',
+  bootstrapCompletedAt: 'bootstrapCompletedAt'
+};
+
 exports.Prisma.SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -1040,7 +1083,11 @@ exports.Prisma.ModelName = {
   PlatformNotificationRecipient: 'PlatformNotificationRecipient',
   PlatformSettings: 'PlatformSettings',
   Feedback: 'Feedback',
-  LedgerAccountTemplate: 'LedgerAccountTemplate'
+  LedgerAccountTemplate: 'LedgerAccountTemplate',
+  UserMfa: 'UserMfa',
+  MfaRecoveryCode: 'MfaRecoveryCode',
+  MfaEnrolmentGrant: 'MfaEnrolmentGrant',
+  PlatformSecurityState: 'PlatformSecurityState'
 };
 
 /**

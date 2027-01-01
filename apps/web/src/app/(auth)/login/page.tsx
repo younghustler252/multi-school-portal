@@ -10,12 +10,13 @@ import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/layout/logo";
 import { PlatformName } from "@/components/layout/platform-name";
 import { useLogin } from "@/features/auth/hooks/use-login";
+import { MfaStep } from "@/features/auth/components/mfa-step";
 import { LoginSelection } from "@/features/auth/components/login-selection";
 import { loginSchema, LoginFormValues } from "@/features/auth/schemas/login.schema";
 import { ROUTES } from "@/lib/routes";
 
 export default function LoginPage() {
-	const { submit, choosePersona, cancel, error: serverError, pending, selection } = useLogin();
+	const { submit, mfa, completeMfa, cancelMfa, choosePersona, cancel, error: serverError, pending, selection } = useLogin();
 
 	const {
 		register,
@@ -28,6 +29,8 @@ export default function LoginPage() {
 	async function onSubmit(values: LoginFormValues) {
 		await submit(values.email, values.password);
 	}
+
+	if (mfa) return <MfaStep challenge={mfa.challenge} enrol={mfa.enrol} onSignedIn={completeMfa} onCancel={cancelMfa} />;
 
 	return (
 		<div className="flex min-h-screen items-center justify-center bg-hero-radial px-4">

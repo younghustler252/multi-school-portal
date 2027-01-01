@@ -127,7 +127,7 @@ describe("R4.1.2D P5 winner-only claim-fenced session issuance (real PostgreSQL)
             assert.ok(row.expiresAt > new Date()); assert.equal(row.revokedAt, null);
             const newId = sessions.newTokenId();
             assert.equal(await refreshRepo.revokeIfActive(row.id, newId), true, "the single caller that rotates claims the row");
-            const rotated = await sessions.issue({ userId: row.userId, schoolId: row.schoolId, membershipId: row.membershipId, mustChangePassword: false, ip: "9.9.9.9", userAgent: null, familyId: row.familyId, tokenId: newId });
+            const rotated = await sessions.issue({ proof: { kind: "school" }, userId: row.userId, schoolId: row.schoolId, membershipId: row.membershipId, mustChangePassword: false, ip: "9.9.9.9", userAgent: null, familyId: row.familyId, tokenId: newId });
             const all = await rows(s.user.id);
             assert.equal(all.length, 2); assert.deepEqual(new Set(all.map(r => r.familyId)), new Set([row.familyId]));
             const old = all.find(r => r.id === row.id)!;
@@ -417,7 +417,7 @@ describe("R4.1.2D P5 winner-only claim-fenced session issuance (real PostgreSQL)
         });
         it("AuthSessionService.issue without a transaction behaves exactly as before: random id, own family, row persisted", async () => {
             const user = await w.makeUser(`p5-${++n}`);
-            const out = await sessions.issue({ userId: user.id, schoolId, membershipId: "m1", mustChangePassword: false, ip: "1.2.3.4", userAgent: "ua" });
+            const out = await sessions.issue({ proof: { kind: "school" }, userId: user.id, schoolId, membershipId: "m1", mustChangePassword: false, ip: "1.2.3.4", userAgent: "ua" });
             const [row] = await rows(user.id);
             assert.equal(row.familyId, row.id); assert.equal(row.token, hasher.hashToken(out.refreshToken)); assert.equal(row.ipAddress, "1.2.3.4");
             assert.equal(row.id[14], "4", "ordinary sessions keep their random version-4 ids");
@@ -425,7 +425,7 @@ describe("R4.1.2D P5 winner-only claim-fenced session issuance (real PostgreSQL)
         it("a transaction passed to issue() really is used: a rolled-back transaction leaves no session", async () => {
             const user = await w.makeUser(`p5-${++n}`);
             await assert.rejects(() => w.prisma.$transaction(async tx => {
-                await sessions.issue({ userId: user.id, schoolId, membershipId: "m1", mustChangePassword: false, ip: "1.2.3.4", userAgent: null }, { tx });
+                await sessions.issue({ proof: { kind: "school" }, userId: user.id, schoolId, membershipId: "m1", mustChangePassword: false, ip: "1.2.3.4", userAgent: null }, { tx });
                 throw new Error("rollback please");
             }), /rollback please/);
             assert.equal(await count(user.id), 0);

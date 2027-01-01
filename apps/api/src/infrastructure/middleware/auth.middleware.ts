@@ -1,3 +1,4 @@
+import { prisma } from "../database/prisma/prisma.client";
 import { Request, Response, NextFunction, CookieOptions } from "express";
 import jwt                                 from "jsonwebtoken";
 import { env }                             from "../../config/env";
@@ -26,6 +27,13 @@ const isExemptRoute = (req: Request): boolean => {
     return PASSWORD_CHANGE_EXEMPT_SUFFIXES.some((suffix) => path.endsWith(suffix));
 };
 
+/** The user of a valid access token, or null. For rate limiting only: it grants nothing. */
+export const verifiedUserId = (req: Request): string | null => {
+    const token = extractToken(req);
+    if (!token) return null;
+    try { return tokens.verifyAccessToken(token).sub || null; } catch { return null; }
+};
+
 const extractToken = (req: Request): string | null => {
     const authHeader = req.headers.authorization;
     if (authHeader?.startsWith("Bearer ")) return authHeader.split(" ")[1];
@@ -40,8 +48,30 @@ const attach = (req: Request, claims: AccessTokenPayload): void => {
         membershipId:       claims.mid,
         mustChangePassword: claims.mcp,
         impersonatedBy:     claims.imp,
+        ...(claims.tid === null && claims.mfa && claims.mfv ? { mfa: { verifiedAt: claims.mfa, version: claims.mfv } } : {}),
     };
     RequestContext.setActor({ userId: claims.sub, membershipId: claims.mid, impersonatedBy: claims.imp });
+};
+
+/*
+| Administrator traffic (platform and impersonation sessions) must be backed by the second factor, checked against the database on
+| every request so that a reset takes effect at once. Ordinary school tokens need no lookup and must carry no MFA claim.
+*/
+const needsMfaCheck = (c: AccessTokenPayload) => c.tid === null || !!c.imp || c.mfa !== undefined || c.mfv !== undefined || c.imv !== undefined;
+
+const rejected = () => new UnauthorizedError("Invalid token", "TOKEN_INVALID");
+
+const assertMfaBound = async (c: AccessTokenPayload): Promise<void> => {
+    const current = async (userId: string) => {
+        const row = await prisma.userMfa.findUnique({ where: { userId }, select: { mfaVersion: true, secret: true, confirmedAt: true } });
+        return row?.secret && row.confirmedAt ? row.mfaVersion : null;
+    };
+    if (c.tid === null) {
+        if (c.imp || c.imv !== undefined || !c.mfa || !c.mfv || c.mfv !== await current(c.sub)) throw rejected();
+    } else {
+        if (c.mfa !== undefined || c.mfv !== undefined) throw rejected();
+        if (c.imp ? (!c.imv || c.imv !== await current(c.imp)) : c.imv !== undefined) throw rejected();
+    }
 };
 
 export const authenticate = (req: Request, _res: Response, next: NextFunction): void => {
@@ -49,13 +79,16 @@ export const authenticate = (req: Request, _res: Response, next: NextFunction): 
         const token = extractToken(req);
         if (!token) throw new UnauthorizedError("No token provided", "TOKEN_MISSING");
 
-        attach(req, tokens.verifyAccessToken(token));
-
-        if (req.auth!.mustChangePassword && !isExemptRoute(req)) {
-            throw new ForbiddenError("You must change your password before continuing.", "MUST_CHANGE_PASSWORD");
-        }
-
-        next();
+        const claims = tokens.verifyAccessToken(token);
+        const admit = () => {
+            attach(req, claims);
+            if (req.auth!.mustChangePassword && !isExemptRoute(req)) {
+                throw new ForbiddenError("You must change your password before continuing.", "MUST_CHANGE_PASSWORD");
+            }
+            next();
+        };
+        if (!needsMfaCheck(claims)) { admit(); return; }
+        assertMfaBound(claims).then(admit).catch(next); // any lookup error rejects the request
     } catch (err: any) {
         if (err instanceof jwt.TokenExpiredError) { next(new UnauthorizedError("Token expired", "TOKEN_EXPIRED")); return; }
         if (err instanceof jwt.JsonWebTokenError || err instanceof jwt.NotBeforeError) { next(new UnauthorizedError("Invalid token", "TOKEN_INVALID")); return; }
@@ -73,12 +106,11 @@ export const optionalAuthenticate = (req: Request, _res: Response, next: NextFun
     const token = extractToken(req);
     if (!token) return next();
 
-    try {
-        attach(req, tokens.verifyAccessToken(token));
-    } catch {
-        req.auth = undefined;
-    }
-    next();
+    let claims: AccessTokenPayload;
+    try { claims = tokens.verifyAccessToken(token); }
+    catch { req.auth = undefined; return next(); }
+    if (!needsMfaCheck(claims)) { attach(req, claims); return next(); }
+    assertMfaBound(claims).then(() => attach(req, claims), () => { req.auth = undefined; }).then(() => next(), next);
 };
 
 /*

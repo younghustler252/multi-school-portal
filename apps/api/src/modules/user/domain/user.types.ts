@@ -4,6 +4,7 @@ export interface UserActionContext {
     schoolId:       string | null;     // null = platform session
     membershipId:   string | null;
     impersonatedBy?: string;
+    mfa?:           { verifiedAt: number; version: number };
     ip:             string;
     userAgent:      string | null;
 }

@@ -12,6 +12,9 @@ export type LoginSession =
     | { kind: "platform"; schoolId: null;   membershipId: string; persona: null };
 
 export type LoginResult =
+    /** Administrator sign-in: the password was right, the second factor is still needed. No session exists yet. */
+    | { status: "MFA_REQUIRED"; challenge: string }
+    | { status: "MFA_ENROLMENT_REQUIRED"; challenge: string }
     | { status: "AUTHENTICATED"; user: unknown; session: LoginSession; tokens: { accessToken: string; refreshToken: string } }
     /** On a school's address, the person holds several profiles there: ask which one, then repeat the login with `persona`. */
     | { status: "PERSONA_SELECTION_REQUIRED"; personas: PersonaType[] }
