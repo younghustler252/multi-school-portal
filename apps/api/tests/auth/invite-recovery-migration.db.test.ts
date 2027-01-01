@@ -33,7 +33,7 @@ describe("R4.1.2A invite recovery-state migration on a populated database", { sk
         pool = new Pool({ connectionString: testDatabaseUrl, max: 1 }); c = await pool.connect();
         await c.query(`CREATE SCHEMA "${schema}"`); await c.query(`SET search_path TO "${schema}"`);
         assert.ok(all.includes(NEW), "the new migration directory must exist");
-        assert.equal(all[all.length - 1], NEW, "the new migration must sort after every earlier one");
+        for (const later of all.filter(m => m > NEW)) assert.doesNotMatch(sql(later), /"Invite"/, `${later} sorts after the migration under test and must not touch Invite`);
         for (const m of all.filter(m => m < NEW)) await c.query(sql(m));
         await c.query("SET session_replication_role = replica");      // seeding only: skip unrelated foreign keys
         const ins = `INSERT INTO "Invite"(id,email,token,"schoolId","sentById",accepted,"acceptedAt","revokedAt","expiresAt","createdAt")
