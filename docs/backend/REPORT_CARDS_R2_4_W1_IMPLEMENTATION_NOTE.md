@@ -29,7 +29,7 @@ For W1, an explicit withdrawal of the report card's family visibility hides the 
 ## Web
 `ReleasedReportView` (page), `ReportCardViewer` (states, optional PDF), `ReleasedReportList`, rewritten `ReportCardPreviewDialog` and `ChildReportCardsList`. Pages `family/report-cards`, `family/report-cards/[id]`, `learning/report-cards` (was a stub), `learning/report-cards/[id]`. Query keys include school and persona, and the pages reset on a school change.
 
-## Stale calls
+## Stale calls (resolved in the integration close-out; see the R2.3 Piece 6 note)
 Removed: `/report-cards/me`, `/my-children`, and the `pdfUrl` wait. Left for a follow-up because they serve the staff pages (R2.3 desk territory): `POST /report-cards/bulk`, `GET /bulk-status/:id`, `POST /:id/send`, `PUT /:id`, `POST /publish` with the old body.
 
 ## Limitations

@@ -63,3 +63,6 @@ Recovery runs in the export worker's maintenance loop, so it only runs where dis
 - The Chromium version and page options are not frozen with a release (see Renderer version).
 - With dispatch off, creating an export from the screen shows "not switched on yet".
 - Existing school schemas need the new tenant migrations applied before this code runs against them.
+
+## Integration status (2027-01-01)
+R2.3 (lifecycle and Report Desk), R2.4 W1–W6 and the legacy staff page reconciliation are on the integration line. Still open before production: no real Supabase storage, browser walkthrough, staging or production validation; production-like Redis/Chromium/storage fault and volume measurements (export dispatch stays disabled, no numeric limits approved); R0.2 before any live tenant migration; retention for admission-history rows (not pruned); Chromium version and page options are not frozen with a release; mixed custom-letterhead class exports are refused.

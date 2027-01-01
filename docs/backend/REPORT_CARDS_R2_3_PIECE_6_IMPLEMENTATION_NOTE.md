@@ -1,6 +1,6 @@
 # Report Cards R2.3 Piece 6: minimal staff Report Desk UI (discovery and contract note)
 
-Issue #136. Branch `feature/report-cards-r2.3-desk-ui`, created from `feature/report-cards` `c6c9282` (Piece 5 merged via PR #135). Status: **discovery only, no UI code yet.** Source-backed; every route and shape below was read from the API source on this base.
+Issue #136. Branch `feature/report-cards-r2.3-desk-ui`, created from `feature/report-cards` `c6c9282` (Piece 5 merged via PR #135). Status: **implemented** (Report Desk UI is on `feature/report-cards`); the legacy staff pages were reconciled afterwards, see "Legacy staff pages: reconciled" at the end. Originally this note was discovery only. Source-backed; every route and shape below was read from the API source on this base.
 
 ## 1. Web conventions found (apps/web)
 
@@ -18,7 +18,7 @@ Issue #136. Branch `feature/report-cards-r2.3-desk-ui`, created from `feature/re
 
 ## 2. Finding: the existing Report Cards web code is legacy and out of scope
 
-`features/report-cards/services/report-card.api.ts` calls endpoints that the API does not have or has changed: `POST /report-cards` (server: `/generate`), `/bulk`, `/bulk-status/:id`, `PUT /:id` (server: `/:id/remarks`), `/send`, `/me`, `/my-children`, and `POST /publish` with `{ termId }` (server: `{ ids, allowMissing }`, approved cards only). This is the "general frontend/API reconciliation" the issue excludes. **The Desk will not import or call any of it**; it gets its own feature folder. The legacy pages stay untouched and are listed as an out-of-scope finding. No Desk path calls `/unpublish`, `/publish`, `/generate` or any legacy route.
+`features/report-cards/services/report-card.api.ts` calls endpoints that the API does not have or has changed: `POST /report-cards` (server: `/generate`), `/bulk`, `/bulk-status/:id`, `PUT /:id` (server: `/:id/remarks`), `/send`, `/me`, `/my-children`, and `POST /publish` with `{ termId }` (server: `{ ids, allowMissing }`, approved cards only). This is the "general frontend/API reconciliation" the issue excludes. **The Desk will not import or call any of it**; it gets its own feature folder. The legacy pages were left untouched by Piece 6 and listed as an out-of-scope finding; they were reconciled in the later close-out (below). No Desk path calls `/unpublish`, `/publish`, `/generate` or any legacy route.
 
 ## 3. Real API contracts the Desk will use (all under `/report-cards`, tenant from the session host)
 
@@ -86,7 +86,7 @@ Overview counts from fixture; queue filters and URL state; pagination including 
 
 ## 7. Verification of this note
 
-Source-read only. No UI code, no test, no build was run for Piece 6 yet. CI: not applicable to this branch until a PR exists.
+(Historical, from the discovery stage: source-read only. The Desk UI and its tests have since been built and integrated.)
 
 ## 8. Slice 1 implementation status (read-only Desk)
 
@@ -175,3 +175,13 @@ Branch `feature/report-cards-r2.3-desk-ui`, based on `feature/report-cards` @ `c
 - Row actions are chosen by stage; the server decides.
 - School-context change relies on the existing auth-store `queryClient.clear()`; not re-tested.
 - Prisma generate and validate could not run locally (unchanged environment limit); no Prisma input changed in this piece.
+
+
+## Legacy staff pages: reconciled (integration close-out, Issue #136)
+The two routable pages `/school/report-cards` and `/teaching/report-cards` called endpoints the API no longer has (`POST /report-cards`, `/bulk`, `/bulk-status/:id`, `PUT /:id`, `/:id/send`, `POST /publish {termId}`). They now share one component, `features/report-cards/components/staff-report-cards.tsx`, that calls only registered routes:
+- list a class: `GET /report-cards?classId&termId`;
+- build drafts: `POST /report-cards/generate {classId, termId}` (needs `report_cards.generate`);
+- remarks: `PUT /report-cards/:id/remarks` (teacher remark needs `report_cards.generate`, principal remark `report_cards.principal_remark`; only the fields typed are sent);
+- publish: `POST /report-cards/publish {ids}` (needs `report_cards.publish`). The API still refuses any card that is not approved; the page shows the reason and points to the Report desk. Nothing bypasses the R2.3 lifecycle. Submit, review, approve, return and release stay in the Report desk, linked from the page.
+Removed with no replacement (no such route exists or should): bulk generation and its job polling, "Send" (guardians are told on publication), publish-all-by-term, and the legacy client methods, hooks and types. Export ZIP stays on the school page (`report_cards.export`). Both menu entries remain: "Report cards" (build, remarks, publish) and "Report desk" (review and release).
+Guard test: `apps/web/tests/report-cards/staff-pages-contracts.test.tsx` reads the API route files and fails if any web Report Cards client call, or any Desk route, is not registered, if a legacy path reappears, or if either page sends anything but the contract payloads.
