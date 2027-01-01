@@ -109,6 +109,22 @@ describe.each([["school", SchoolPage], ["teaching", TeachingPage]] as const)("%s
 });
 
 describe("remarks dialog", () => {
+	it("discards unsaved edits when closed and opened for another report card", async () => {
+		h.listForClass.mockResolvedValue({ success: true, data: [card("k1", "draft", "Ada Obi"), card("k2", "draft", "Bayo Lee")], meta: {} });
+		h.getReleased.mockImplementation(async (id: string) => ({ success: true, data: id === "k1" ? { teacherRemark: "Card A saved", principalRemark: "" } : { teacherRemark: "Card B saved", principalRemark: "" } }));
+		const user = userEvent.setup(); wrap(<SchoolPage />);
+		await user.selectOptions(screen.getByLabelText("Class"), "c1");
+		await screen.findByText("Ada Obi");
+		await user.click(screen.getAllByRole("button", { name: /Remarks/ })[0]);
+		await waitFor(() => expect(screen.getByLabelText(/Class teacher/)).toHaveValue("Card A saved"));
+		await user.clear(screen.getByLabelText(/Class teacher/));
+		await user.type(screen.getByLabelText(/Class teacher/), "Unsaved edit from A");
+		await user.click(screen.getByRole("button", { name: "Cancel" }));
+		await user.click(screen.getAllByRole("button", { name: /Remarks/ })[1]);
+		await waitFor(() => expect(screen.getByLabelText(/Class teacher/)).toHaveValue("Card B saved"));
+		expect(screen.getByLabelText(/Class teacher/)).not.toHaveValue("Unsaved edit from A");
+		expect(h.saveRemarks).not.toHaveBeenCalled();
+	});
 	it("sends only the field that changed, and can clear one on purpose", async () => {
 		h.listForClass.mockResolvedValue({ success: true, data: [card("k1", "draft", "Ada Obi")], meta: {} });
 		h.getReleased.mockResolvedValue({ success: true, data: { teacherRemark: "Good", principalRemark: "Keep going" } });
