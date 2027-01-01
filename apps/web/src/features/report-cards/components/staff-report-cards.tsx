@@ -131,7 +131,7 @@ export function StaffReportCards({ mode }: { mode: "school" | "teaching" }) {
 				</div>
 			)}
 			{drafts.length > 0 && canPublish && <p className="mt-2 text-xs text-muted-foreground">Only cards approved in the Report desk can be published; the rest are refused with the reason.</p>}
-			<RemarksDialog card={remarkFor} onClose={() => setRemarkFor(null)} canTeacher={canGenerate} canPrincipal={me.can("report_cards.principal_remark")} />
+			<RemarksDialog key={remarkFor?.id ?? "none"} card={remarkFor} onClose={() => setRemarkFor(null)} canTeacher={canGenerate} canPrincipal={me.can("report_cards.principal_remark")} />
 			<ReportCardPreviewDialog reportCardId={previewId} studentName={cards.find((c) => c.id === previewId)?.student.name} onOpenChange={(o) => !o && setPreviewId(null)} />
 		</>
 	);
