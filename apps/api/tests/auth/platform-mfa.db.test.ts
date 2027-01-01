@@ -297,6 +297,48 @@ describe("platform-admin MFA", { skip: adminUrl ? false : "TEST_DATABASE_URL is 
         assert.equal((await grantFor(second.id)).code, "MFA_NOT_ELIGIBLE");
     });
 
+    it("administrator selector: GET /users and the grant keep their permissions; only platform operators are listed or eligible (#205)", async () => {
+        const path = "/users?platformMember=true&isActive=true&sort=email&limit=100";
+        const schoolAccount = await prisma.user.create({ data: { email: `school-${randomUUID().slice(0, 8)}@example.test`, passwordHash: "x", firstName: "School", lastName: "Account" } });
+        const roleWith = async (keys: string[]) => {
+            for (const key of keys) {
+                await prisma.permissionDefinition.upsert({ where: { key }, update: {}, create: { key, realm: "PLATFORM", module: "users", introducedInVersion: 1, label: key } });
+            }
+            return (await prisma.platformRole.create({ data: { name: `limited-${randomUUID().slice(0, 8)}`, kind: "CUSTOM", permissions: { create: keys.map(permissionKey => ({ permissionKey })) } } })).id as string;
+        };
+        const setRole = async (id: string) => {
+            await prisma.platformMemberRole.updateMany({ where: { memberId: second.memberId }, data: { roleId: id } });
+            container.resolve("accessService").invalidate(second.memberId); // access is cached for a short time
+        };
+        const list = (token?: string) => call(path, undefined, token, "GET");
+        const grant = async (token: string, target: string) => {
+            await forgetUsedStep(second.id);
+            return call(`/auth/mfa/admins/${target}/grant`, { code: codeFor(second.id) }, token);
+        };
+
+        assert.equal((await list()).status, 401);
+
+        await setRole(await roleWith([]));
+        let session = await signIn(second);
+        assert.equal((await list(session.accessToken)).status, 403);
+        assert.equal((await grant(session.accessToken, other.id)).status, 403);
+
+        await setRole(await roleWith(["platform.users.view"]));
+        session = await signIn(second);
+        const listed = await list(session.accessToken);
+        assert.equal(listed.status, 200, listed.text);
+        const ids = (listed.data as { id: string }[]).map(u => u.id);
+        assert.ok(ids.includes(other.id) && ids.includes(first.id));
+        assert.ok(!ids.includes(schoolAccount.id), "a school account is not offered");
+        assert.equal((await grant(session.accessToken, other.id)).status, 403, "viewing is not enough to issue a setup code");
+
+        await setRole(roleId);
+        session = await signIn(second);
+        assert.equal((await grant(session.accessToken, schoolAccount.id)).code, "MFA_NOT_ELIGIBLE");
+        assert.equal(await prisma.mfaEnrolmentGrant.count({ where: { userId: { in: [schoolAccount.id, other.id] } } }), 0);
+        await prisma.user.delete({ where: { id: schoolAccount.id } });
+    });
+
     it("reset: only for someone who enrolled; ends access at once, revokes sessions, audits, and allows re-enrolment", async () => {
         await assert.rejects(ops.resetMfa(prisma, { email: other.email, reason: "testing reset", operator }), /never set up MFA/);
         const session = await signIn(second);

@@ -24,6 +24,17 @@ export function usePlatformUsers(params: ListUsersParams) {
 	});
 }
 
+export function usePlatformAdmins(search?: string) {
+	return useQuery({
+		queryKey: ["super-admin", "users", "platform-admins", search ?? ""],
+		queryFn: async () => {
+			const res = await superAdminApi.listPlatformAdmins(search);
+			if (!res.success) throw res;
+			return res.data;
+		},
+	});
+}
+
 export function useDeactivatePlatformUser() {
 	const queryClient = useQueryClient();
 	return useMutation({
