@@ -41,8 +41,9 @@ const pct = (xs: number[], p: number) => xs.length ? [...xs].sort((a, b) => a - 
 /** The other queues of the worker process that work inside tenant schools, with the concurrency their workers declare. */
 const COMPETING_QUEUES: Array<[string, number]> = [
     ["notification", 5], ["billing", 1], ["class-pdf", 1], ["webhook-retry", 1], ["payment-reconciliation", 1], ["event-reminders", 1], ["school-lifecycle", 1], ["term-lifecycle", 1], ["recurring-expenses", 1],
+    ["analytics-refresh", 1],
 ];
-const COMPETING_AT_ONCE = COMPETING_QUEUES.reduce((n, [, c]) => n + c, 0);            // 13
+const COMPETING_AT_ONCE = COMPETING_QUEUES.reduce((n, [, c]) => n + c, 0);            // 14
 const ROUNDS = 4;                                                                      // jobs per concurrency slot, so every queue has a backlog for the whole phase
 const QUERIES_PER_JOB = 8, QUERY_MS = 40, STUCK_MS = 6_000;                                              // about 0.35 s of work per job
 
@@ -203,7 +204,7 @@ describe("R0.6: competing tenant jobs while all three sweeps overlap (real Postg
         const m = pg.getDatabasePoolMetrics().tenant;
         assert.equal(m.maxPools, 16, "the manifest's worker value, not the API group's 10");
         assert.equal(S.getSweepRuntime().gate.capacity, K);
-        assert.equal(COMPETING_AT_ONCE, 13);
+        assert.equal(COMPETING_AT_ONCE, 14);
         const real = workerArithmetic();
         assert.equal(real.competingAtOnce, COMPETING_AT_ONCE, "the competing queues of this test are exactly the non-sweep, non-provisioning workers the worker files declare");
         assert.deepEqual(real.competing.map(e => e.concurrency).sort(), COMPETING_QUEUES.map(([, c]) => c).sort(), "same concurrency shape as the real workers");

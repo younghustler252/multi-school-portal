@@ -21,3 +21,4 @@ export * from "./letterhead-upload";
 export * from "./school-billing-history";
 export * from "./invoice-payments";
 export * from "./bank-lookup";
+export * from "./analytics";

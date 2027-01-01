@@ -38,6 +38,7 @@ function callArgs(src: string, openParen: number): string {
 }
 
 const REVIEWED: Record<string, { pattern?: string; every?: string }> = {
+    "src/infrastructure/jobs/queues/analytics-refresh.queue.ts":   { pattern: "2,17,32,47 * * * *" },
     "src/infrastructure/jobs/queues/automation.queue.ts":          { pattern: "*/5 * * * *" },
     "src/infrastructure/jobs/queues/billing.queue.ts":             { pattern: "5 * * * *" },
     "src/infrastructure/jobs/queues/event-reminders.queue.ts":     { pattern: "*/5 * * * *" },

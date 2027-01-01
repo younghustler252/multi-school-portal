@@ -30,7 +30,12 @@ describe("event permissions and role templates", () => {
         // The baseline is from before the events work. Later, deliberate changes are allowed ONLY if they are on record:
         // a permission may be missing only if a revocation names it, and the one known later addition is listed here.
         const revoked = (templateKey: string) => new Set(ROLE_REVOCATIONS.filter(r => r.templateKey === templateKey).flatMap(r => r.permissions));
-        const laterAdditions: Record<string, string[]> = { bursar: ["students.lookup:ALL", "school.dashboard.counts:ALL"] };
+        // R5.1 Part 2 (Issue #114): the owner approved exactly these two analytics grants. Never a prefix exemption: Parts 3+ add their own exact entries.
+        const laterAdditions: Record<string, string[]> = {
+            bursar: ["students.lookup:ALL", "school.dashboard.counts:ALL"],
+            principal: ["analytics.view:ALL"],
+            branch_principal: ["analytics.view:BRANCH"],
+        };
         const added: Record<string, string[]> = {};
         for (const t of ROLE_TEMPLATES) {
             const now = t.permissions.map(p => `${p.key}:${p.scope}`).sort();

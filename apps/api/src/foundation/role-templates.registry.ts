@@ -49,6 +49,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
             { key: "notifications.view", scope: "ALL" }, { key: "notifications.send", scope: "ALL" },
             { key: "automation.view", scope: "ALL" },
             { key: "events.manage", scope: "ALL" }, { key: "events.publish", scope: "ALL" },
+            { key: "analytics.view", scope: "ALL" },          // R5.1 Part 2, owner-approved (Issue #114)
         ],
     },
     {
@@ -59,6 +60,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
             { key: "classes.view", scope: "BRANCH" }, { key: "classes.manage", scope: "BRANCH" }, { key: "sessions.view", scope: "ALL" }, { key: "enrolment.view", scope: "BRANCH" }, { key: "students.view", scope: "BRANCH" }, { key: "attendance.view", scope: "BRANCH" }, { key: "grades.view", scope: "BRANCH" },
             { key: "fees.view", scope: "BRANCH" }, { key: "staff.view", scope: "BRANCH" }, { key: "staff.manage", scope: "BRANCH" },
             { key: "events.manage", scope: "BRANCH" },
+            { key: "analytics.view", scope: "BRANCH" },       // R5.1 Part 2, owner-approved (Issue #114)
         ],
     },
     {
