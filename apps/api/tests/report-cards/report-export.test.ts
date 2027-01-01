@@ -63,6 +63,21 @@ describe("R2.4 W5 fair dispatcher on real Redis", () => {
 		assert.equal((await d.next(2000, 5000, 1)).itemId, "A2");
 		assert.equal((await d.next(9000, 5000, 1)).itemId, "A3");
 	});
+	it("a late acknowledgement cannot release the slot of a later hand-out of the same item", async (t) => {
+		if (!ok) return t.skip("no redis");
+		await d.enqueue(job("A", 1));
+		const a = await d.next(1000, 5000, 1);                 // worker A gets item A1
+		await d.enqueue(job("A", 1));                          // A's lease lapses and the item is handed out again
+		const b = await d.next(7000, 5000, 1);
+		assert.deepEqual([a.itemId, b.itemId], ["A1", "A1"]);
+		assert.notEqual(a.dispatchToken, b.dispatchToken);
+		await d.enqueue(job("A", 2));
+		await d.ack(a);                                        // A finishes late
+		assert.equal(await redis.zcard(`${prefix}active:A`), 1, "B still holds its slot");
+		assert.equal(await d.next(7100, 5000, 1), null, "maxActive is still respected");
+		await d.ack(b);
+		assert.equal((await d.next(7200, 5000, 1)).itemId, "A2");
+	});
 });
 
 describe("R2.4 W5 export service (real database, fake store, queue and renderer)", { skip: dbTestsEnabled ? false : skipReason }, () => {

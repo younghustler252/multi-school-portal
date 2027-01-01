@@ -6,8 +6,12 @@
 | A per-school in-flight limit (leases that expire, so a crashed worker frees its slot) is applied inside the same script. 0 means "no limit".
 | The dispatcher is only started when the controls say dispatch is enabled (see report-pdf-controls: production needs the explicit authorization flag).
 */
+import { randomUUID } from "node:crypto";
+
 export interface RedisEval { eval(script: string, numKeys: number, ...args: (string | number)[]): Promise<unknown> }
 export interface ExportJob { schoolId: string; tenantSchema: string; exportId: string; itemId: string }
+/** A job as handed to one worker. The token names that hand-out: only it can release the in-flight slot. */
+export type DispatchedJob = ExportJob & { dispatchToken: string };
 
 const P = "rcx:";
 const ENQUEUE = `
@@ -40,9 +44,10 @@ for i = 1, n do
     else
       local payload = redis.call('LPOP', lane)
       local job = cjson.decode(payload)
-      redis.call('ZADD', active, now + leaseMs, job.itemId)
+      job.dispatchToken = ARGV[5]
+      redis.call('ZADD', active, now + leaseMs, ARGV[5])
       if redis.call('LLEN', lane) > 0 then redis.call('RPUSH', ring, school) else redis.call('SREM', inring, school) end
-      return payload
+      return cjson.encode(job)
     end
   end
 end
@@ -59,12 +64,13 @@ export class ExportDispatcher {
 	}
 
 	/** The next job in fair order, or null. `maxActive` 0/undefined = unlimited in-flight jobs per school. */
-	async next(now: number, leaseMs: number, maxActive: number | null): Promise<ExportJob | null> {
-		const r = await this.redis.eval(NEXT, 2, `${this.prefix}ring`, `${this.prefix}inring`, now, leaseMs, maxActive ?? 0, this.prefix);
-		return typeof r === "string" ? (JSON.parse(r) as ExportJob) : null;
+	async next(now: number, leaseMs: number, maxActive: number | null): Promise<DispatchedJob | null> {
+		const r = await this.redis.eval(NEXT, 2, `${this.prefix}ring`, `${this.prefix}inring`, now, leaseMs, maxActive ?? 0, this.prefix, randomUUID());
+		return typeof r === "string" ? (JSON.parse(r) as DispatchedJob) : null;
 	}
 
-	async ack(job: ExportJob): Promise<void> {
-		await this.redis.eval(ACK, 1, `${this.prefix}active:${job.schoolId}`, job.itemId);
+	/** Releases this hand-out's slot only. A worker acknowledging after its lease lapsed cannot release the slot of a later hand-out of the same item. */
+	async ack(job: DispatchedJob): Promise<void> {
+		await this.redis.eval(ACK, 1, `${this.prefix}active:${job.schoolId}`, job.dispatchToken);
 	}
 }
