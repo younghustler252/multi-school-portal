@@ -24,7 +24,7 @@ function storeFor(name: string): { store: any; passOnStoreError: boolean } | {} 
 
 /*
 | R4.1.3 B2. Many people (a whole school) can share one address, and one failing flow must not block another.
-| The numbers are PROPOSED defaults awaiting owner approval; each can be changed by its environment variable without a release.
+| The numbers are owner-approved initial defaults, to be monitored and tuned; those read from the environment can be changed without a release.
 */
 const FIFTEEN_MINUTES = 15 * 60 * 1000;
 export const limitFromEnv = (name: string, fallback: number): number => {
