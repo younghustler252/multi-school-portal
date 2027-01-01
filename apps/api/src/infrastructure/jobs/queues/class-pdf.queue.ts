@@ -1,3 +1,4 @@
+import type { Queue } from "bullmq";
 import { createQueue } from "../lifecycle/resource-registry";
 import { redisConnection } from "../connection";
 import { classPdfJobOptions, classPdfSettings, type ClassPdfQueueSettings } from "./class-pdf.settings";
