@@ -51,13 +51,13 @@ describe("staff Report Cards clients only call routes the API registers", () => 
 /* ---- 2. The two reachable staff pages send only contract payloads ---- */
 const h = vi.hoisted(() => ({
 	can: new Set(["report_cards.generate", "report_cards.publish", "report_cards.principal_remark"]),
-	listForClass: vi.fn(), generate: vi.fn(), publish: vi.fn(), saveRemarks: vi.fn(), toastOk: vi.fn(), toastErr: vi.fn(),
+	listForClass: vi.fn(), getReleased: vi.fn(), classesCalls: [] as boolean[], myCalls: [] as boolean[], generate: vi.fn(), publish: vi.fn(), saveRemarks: vi.fn(), toastOk: vi.fn(), toastErr: vi.fn(),
 }));
 vi.mock("@/lib/use-access", () => ({ useAccess: () => ({ can: (k: string) => h.can.has(k) || k === "report_cards.view", scopeOf: () => "ALL", branchChoices: () => [] }) }));
 vi.mock("@/features/school/hooks/use-sessions", () => ({ useCurrentSession: () => ({ data: { currentTerm: { id: "t1" } } }) }));
-vi.mock("@/features/classes/hooks/use-classes", () => ({ useClasses: () => ({ data: [{ id: "c1", name: "JSS 1" }] }) }));
-vi.mock("@/features/staff/hooks/use-my-classes", () => ({ useMyClasses: () => ({ data: { classesAsClassTeacher: [{ classId: "c1", className: "JSS 1" }] }, isLoading: false }) }));
-vi.mock("@/features/report-cards/services/report-card.api", () => ({ reportCardApi: { listForClass: h.listForClass, generate: h.generate, publish: h.publish, saveRemarks: h.saveRemarks } }));
+vi.mock("@/features/classes/hooks/use-classes", () => ({ useClasses: (_t?: string, enabled = true) => { h.classesCalls.push(enabled); return { data: enabled ? [{ id: "c1", name: "JSS 1" }] : undefined }; } }));
+vi.mock("@/features/staff/hooks/use-my-classes", () => ({ useMyClasses: (enabled = true) => { h.myCalls.push(enabled); return { data: enabled ? { classesAsClassTeacher: [{ classId: "c1", className: "JSS 1" }] } : undefined, isLoading: false }; } }));
+vi.mock("@/features/report-cards/services/report-card.api", () => ({ reportCardApi: { getReleased: h.getReleased, listForClass: h.listForClass, generate: h.generate, publish: h.publish, saveRemarks: h.saveRemarks } }));
 vi.mock("@/features/report-cards/components/report-export-dialog", () => ({ ReportExportDialog: () => null }));
 vi.mock("@/features/report-cards/components/report-card-preview-dialog", () => ({ ReportCardPreviewDialog: () => null }));
 vi.mock("sonner", () => ({ toast: { success: h.toastOk, error: h.toastErr } }));
@@ -66,7 +66,7 @@ import TeachingPage from "@/app/(dashboard)/teaching/report-cards/page";
 
 const card = (id: string, status: "draft" | "published", name: string) => ({ id, status, student: { id: "s" + id, name, admissionNumber: null }, class: { id: "c1", name: "JSS 1" }, term: { id: "t1", name: "first", session: "26" }, totalScore: 1, averageScore: 70, position: 1, outOf: 2, subjects: 3, missingSubjects: 0, publishedAt: null });
 const wrap = (ui: React.ReactElement) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
-afterEach(() => { cleanup(); vi.clearAllMocks(); h.can = new Set(["report_cards.generate", "report_cards.publish", "report_cards.principal_remark"]); });
+afterEach(() => { cleanup(); vi.clearAllMocks(); h.classesCalls.length = 0; h.myCalls.length = 0; h.can = new Set(["report_cards.generate", "report_cards.publish", "report_cards.principal_remark"]); });
 
 describe.each([["school", SchoolPage], ["teaching", TeachingPage]] as const)("%s Report cards page", (_n, Page) => {
 	it("builds drafts with the generate contract, publishes selected ids, and saves remarks, calling nothing else", async () => {
@@ -74,6 +74,7 @@ describe.each([["school", SchoolPage], ["teaching", TeachingPage]] as const)("%s
 		h.generate.mockResolvedValue({ success: true, data: { created: 2, updated: 0, skipped: [] } });
 		h.publish.mockResolvedValue({ success: true, data: { published: 0, guardiansTold: 0, notifyError: null, results: [{ id: "k1", ok: false, reason: "blocked" }] } });
 		h.saveRemarks.mockResolvedValue({ success: true, data: {} });
+		h.getReleased.mockResolvedValue({ success: true, data: { teacherRemark: "Good", principalRemark: "Keep going" } });
 		const user = userEvent.setup(); wrap(<Page />);
 		await user.selectOptions(screen.getByLabelText("Class"), "c1");
 		await screen.findByText("Ada Obi");
@@ -86,9 +87,12 @@ describe.each([["school", SchoolPage], ["teaching", TeachingPage]] as const)("%s
 		await waitFor(() => expect(h.publish).toHaveBeenCalledWith({ ids: ["k1"] }));
 		await waitFor(() => expect(h.toastErr).toHaveBeenCalledWith(expect.stringMatching(/approved in the Report desk/)));
 		await user.click(screen.getAllByRole("button", { name: /Remarks/ })[0]);
-		await user.type(screen.getByLabelText(/Class teacher/), "Hard working");
+		await waitFor(() => expect(screen.getByLabelText(/Class teacher/)).toHaveValue("Good"));
+		expect(screen.getByLabelText(/Principal/)).toHaveValue("Keep going");
+		expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+		await user.type(screen.getByLabelText(/Class teacher/), " and kind");
 		await user.click(screen.getByRole("button", { name: "Save" }));
-		await waitFor(() => expect(h.saveRemarks).toHaveBeenCalledWith("k1", { teacherRemark: "Hard working" }));
+		await waitFor(() => expect(h.saveRemarks).toHaveBeenCalledWith("k1", { teacherRemark: "Good and kind" }));
 		expect(screen.getByRole("link", { name: /Report desk/ })).toHaveAttribute("href", expect.stringMatching(/report-desk$/));
 	});
 	it("shows no generate or publish action without the permission, and never offers Send", async () => {
@@ -101,5 +105,52 @@ describe.each([["school", SchoolPage], ["teaching", TeachingPage]] as const)("%s
 		expect(screen.queryByRole("button", { name: /Publish selected/ })).toBeNull();
 		expect(screen.queryByRole("button", { name: /Remarks/ })).toBeNull();
 		expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+	});
+});
+
+describe("remarks dialog", () => {
+	it("sends only the field that changed, and can clear one on purpose", async () => {
+		h.listForClass.mockResolvedValue({ success: true, data: [card("k1", "draft", "Ada Obi")], meta: {} });
+		h.getReleased.mockResolvedValue({ success: true, data: { teacherRemark: "Good", principalRemark: "Keep going" } });
+		h.saveRemarks.mockResolvedValue({ success: true, data: {} });
+		const user = userEvent.setup(); wrap(<SchoolPage />);
+		await user.selectOptions(screen.getByLabelText("Class"), "c1");
+		await screen.findByText("Ada Obi");
+		await user.click(screen.getByRole("button", { name: /Remarks/ }));
+		await waitFor(() => expect(screen.getByLabelText(/Principal/)).toHaveValue("Keep going"));
+		await user.clear(screen.getByLabelText(/Principal/));
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(h.saveRemarks).toHaveBeenCalledWith("k1", { principalRemark: null }));
+		expect(h.saveRemarks.mock.calls[0][1]).not.toHaveProperty("teacherRemark");
+	});
+	it("never submits a field the person cannot edit", async () => {
+		h.can = new Set(["report_cards.generate"]);
+		h.listForClass.mockResolvedValue({ success: true, data: [card("k1", "draft", "Ada Obi")], meta: {} });
+		h.getReleased.mockResolvedValue({ success: true, data: { teacherRemark: "Good", principalRemark: "Keep going" } });
+		h.saveRemarks.mockResolvedValue({ success: true, data: {} });
+		const user = userEvent.setup(); wrap(<SchoolPage />);
+		await user.selectOptions(screen.getByLabelText("Class"), "c1");
+		await screen.findByText("Ada Obi");
+		await user.click(screen.getByRole("button", { name: /Remarks/ }));
+		await waitFor(() => expect(screen.getByLabelText(/Class teacher/)).toHaveValue("Good"));
+		expect(screen.queryByLabelText(/Principal/)).toBeNull();
+		await user.type(screen.getByLabelText(/Class teacher/), "!");
+		await user.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(h.saveRemarks).toHaveBeenCalledWith("k1", { teacherRemark: "Good!" }));
+	});
+});
+
+describe("class lists load only for the page's own mode", () => {
+	it("school mode enables useClasses and disables useMyClasses", () => {
+		h.listForClass.mockResolvedValue({ success: true, data: [], meta: {} });
+		wrap(<SchoolPage />);
+		expect(h.classesCalls.every((e) => e === true) && h.classesCalls.length > 0).toBe(true);
+		expect(h.myCalls.every((e) => e === false) && h.myCalls.length > 0).toBe(true);
+	});
+	it("teaching mode enables useMyClasses and disables useClasses", () => {
+		h.listForClass.mockResolvedValue({ success: true, data: [], meta: {} });
+		wrap(<TeachingPage />);
+		expect(h.myCalls.every((e) => e === true) && h.myCalls.length > 0).toBe(true);
+		expect(h.classesCalls.every((e) => e === false) && h.classesCalls.length > 0).toBe(true);
 	});
 });

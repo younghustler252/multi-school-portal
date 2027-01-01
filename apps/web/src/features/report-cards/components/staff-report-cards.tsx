@@ -16,7 +16,7 @@ import { ROUTES } from "@/lib/routes";
 import { useCurrentSession } from "@/features/school/hooks/use-sessions";
 import { useClasses } from "@/features/classes/hooks/use-classes";
 import { useMyClasses } from "@/features/staff/hooks/use-my-classes";
-import { useClassReportCards, useGenerateClassReportCards, usePublishReportCards, useSaveReportCardRemarks } from "../hooks/use-report-cards";
+import { useClassReportCards, useGenerateClassReportCards, usePublishReportCards, useSaveReportCardRemarks, useStaffReportCardDetail } from "../hooks/use-report-cards";
 import { PdfViewerButton } from "./pdf-viewer-button";
 import { ReportCardPreviewDialog } from "./report-card-preview-dialog";
 import { ReportExportDialog } from "./report-export-dialog";
@@ -36,8 +36,8 @@ export function StaffReportCards({ mode }: { mode: "school" | "teaching" }) {
 	const me = useAccess();
 	const { data: session } = useCurrentSession();
 	const termId = session?.currentTerm?.id;
-	const all = useClasses();
-	const mine = useMyClasses();
+	const all = useClasses(undefined, mode === "school");
+	const mine = useMyClasses(mode === "teaching");
 	const classes = useMemo(
 		() => mode === "teaching" ? (mine.data?.classesAsClassTeacher ?? []).map((c) => ({ id: c.classId, name: c.className })) : (all.data ?? []).map((c) => ({ id: c.id, name: c.name })),
 		[mode, mine.data, all.data],
@@ -139,14 +139,18 @@ export function StaffReportCards({ mode }: { mode: "school" | "teaching" }) {
 
 function RemarksDialog({ card, onClose, canTeacher, canPrincipal }: { card: ReportCardListItem | null; onClose: () => void; canTeacher: boolean; canPrincipal: boolean }) {
 	const save = useSaveReportCardRemarks();
-	const [teacher, setTeacher] = useState("");
-	const [principal, setPrincipal] = useState("");
+	const detail = useStaffReportCardDetail(card?.id ?? null);
+	const savedTeacher = detail.data?.teacherRemark ?? "", savedPrincipal = detail.data?.principalRemark ?? "";
+	const [typed, setTyped] = useState<{ teacher?: string; principal?: string }>({});
+	const teacher = typed.teacher ?? savedTeacher, principal = typed.principal ?? savedPrincipal;
+	const setTeacher = (v: string) => setTyped((t) => ({ ...t, teacher: v }));
+	const setPrincipal = (v: string) => setTyped((t) => ({ ...t, principal: v }));
+	const teacherChanged = canTeacher && teacher.trim() !== savedTeacher.trim();
+	const principalChanged = canPrincipal && principal.trim() !== savedPrincipal.trim();
 	async function submit() {
-		if (!card) return;
-		const t = canTeacher ? teacher.trim() : "", p = canPrincipal ? principal.trim() : "";
-		if (!t && !p) { toast.error("Type a remark to save, or cancel"); return; }
+		if (!card || !detail.data) return;
 		try {
-			await save.mutateAsync({ id: card.id, ...(t ? { teacherRemark: t } : {}), ...(p ? { principalRemark: p } : {}) });
+			await save.mutateAsync({ id: card.id, ...(teacherChanged ? { teacherRemark: teacher.trim() || null } : {}), ...(principalChanged ? { principalRemark: principal.trim() || null } : {}) });
 			toast.success("Remarks saved"); onClose();
 		} catch (e) { toast.error(message(e, "Couldn't save the remarks")); }
 	}
@@ -154,12 +158,13 @@ function RemarksDialog({ card, onClose, canTeacher, canPrincipal }: { card: Repo
 		<Dialog open={!!card} onOpenChange={(o) => !o && onClose()}>
 			<DialogContent key={card?.id ?? "none"}>
 				<DialogHeader><DialogTitle>Remarks for {card?.student.name}</DialogTitle></DialogHeader>
-				<p className="text-xs text-muted-foreground">A remark you type replaces the current one. Fields left empty are not changed.</p>
-				<div className="space-y-3">
-					{canTeacher && <div className="space-y-1.5"><label htmlFor="rc-teacher" className="text-xs text-muted-foreground">Class teacher&apos;s remark</label><Textarea id="rc-teacher" maxLength={500} value={teacher} onChange={(e) => setTeacher(e.target.value)} /></div>}
-					{canPrincipal && <div className="space-y-1.5"><label htmlFor="rc-principal" className="text-xs text-muted-foreground">Principal&apos;s remark</label><Textarea id="rc-principal" maxLength={500} value={principal} onChange={(e) => setPrincipal(e.target.value)} /></div>}
-				</div>
-				<DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={submit} disabled={save.isPending}>{save.isPending && <Loader2 className="size-4 animate-spin" />}Save</Button></DialogFooter>
+				{detail.isLoading ? <Skeleton className="h-24 rounded-lg" /> : detail.isError ? <p className="text-sm text-destructive">Couldn&apos;t load the current remarks. Close and try again.</p> : (
+					<div className="space-y-3">
+						{canTeacher && <div className="space-y-1.5"><label htmlFor="rc-teacher" className="text-xs text-muted-foreground">Class teacher&apos;s remark</label><Textarea id="rc-teacher" maxLength={500} value={teacher} onChange={(e) => setTeacher(e.target.value)} /></div>}
+						{canPrincipal && <div className="space-y-1.5"><label htmlFor="rc-principal" className="text-xs text-muted-foreground">Principal&apos;s remark</label><Textarea id="rc-principal" maxLength={500} value={principal} onChange={(e) => setPrincipal(e.target.value)} /></div>}
+					</div>
+				)}
+				<DialogFooter><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={submit} disabled={save.isPending || !detail.data || (!teacherChanged && !principalChanged)}>{save.isPending && <Loader2 className="size-4 animate-spin" />}Save</Button></DialogFooter>
 			</DialogContent>
 		</Dialog>
 	);

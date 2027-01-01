@@ -15,6 +15,18 @@ export function useClassReportCards(params: Partial<ListReportCardsQueryRequest>
 	});
 }
 
+export function useStaffReportCardDetail(id: string | null) {
+	return useQuery({
+		queryKey: ["report-cards", "detail", id],
+		queryFn: async () => {
+			const res = await reportCardApi.getReleased(id as string);
+			if (!res.success) throw res;
+			return res.data;
+		},
+		enabled: !!id,
+	});
+}
+
 export function useGenerateClassReportCards() {
 	const queryClient = useQueryClient();
 	return useMutation({
