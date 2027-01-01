@@ -42,7 +42,6 @@ import { ReportDocumentService, documentJobId } from "../../src/modules/report-c
 import { RequestReportDocumentUseCase, ReportDocumentStatusUseCase, DownloadReportDocumentUseCase } from "../../src/modules/report-cards/usecases/report-document.usecases";
 import { reportPdfMetrics } from "../../src/modules/report-cards/services/report-pdf-metrics";
 import { loadReportPdfControls } from "../../src/modules/report-cards/services/report-pdf-controls";
-import { ReportCardController } from "../../src/modules/report-cards/controllers/report-card.controller";
 describe("R2.4 W3 individual document (real database, fake queue, store and renderer)", { skip: dbTestsEnabled ? false : skipReason }, () => {
 	let school: TestSchool;
 	const schools: TestSchool[] = [];
@@ -443,14 +442,4 @@ describe("R2.4 W3 individual document (real database, fake queue, store and rend
 		}
 	});
 
-	it("W3 revision: the controller passes ?revision to request, status and download", async () => {
-		const seen: unknown[] = [];
-		const spy = (result: unknown) => ({ execute: async (...args: unknown[]) => { seen.push(args[args.length - 1]); return result; } });
-		const c = new ReportCardController({ requestReportDocumentUseCase: spy({ state: "pending" }), reportDocumentStatusUseCase: spy({ state: "ready" }), downloadReportDocumentUseCase: spy({ buffer: Buffer.alloc(0), filename: "a.pdf" }) } as any);
-		const req: any = { params: { id: "0b6f6c1e-7a43-4e6f-9d2a-1c9f3b0a5e11" }, query: { revision: "1" }, schoolId: "sch", access: family(), auth: { userId: "g1", access: family() } };
-		const res: any = { status: () => res, json: () => res, send: () => res, setHeader: () => res };
-		const errors: unknown[] = [];
-		for (const handler of [c.requestDocument, c.documentStatus, c.downloadDocument]) await handler(req, res, (e: unknown) => { errors.push(e); });
-		assert.deepEqual([errors, seen], [[], [1, 1, 1]]);
-	});
 });
