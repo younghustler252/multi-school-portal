@@ -65,6 +65,9 @@ jobs:
         run: npm run typecheck -w apps/api
       - name: Deployment connection budget (manifest fits max_connections, including rolling-deploy overlap)
         run: npm run check:db-budget -w apps/api
+      # Runs alone and before the suite: a sweep covers the whole School table and takes one global lease.
+      - name: Analytics S6.6 integrated verification (120 synthetic schools, correctness only)
+        run: npm run test:s6-6 -w apps/api
       - name: API tests (including PostgreSQL-backed suites)
         run: npm test -w apps/api
 

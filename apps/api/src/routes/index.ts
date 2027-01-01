@@ -7,6 +7,7 @@ import schoolRouter from "../modules/school/routes/school.routes";
 import plansRouter from "../modules/plans/routes/plan.routes";
 import subscriptionRouter from "../modules/subscriptions/routes/billing.routes";
 import branchRouter from "../modules/branches/routes/branch.routes"
+import analyticsRouter from "../modules/analytics/routes/analytics.routes";
 import staffRouter from "../modules/staff/routes/staff.routes";
 import rolesRouter, { permissionsRouter } from "../modules/roles/routes/roles.routes";
 import studentRouter from "../modules/students/routes/student.routes";
@@ -47,6 +48,7 @@ import platformBillingRouter from "../modules/subscriptions/routes/billing.platf
 import platformAuditRouter from "../modules/audit/routes/audit.platform.routes";
 import platformSettingsRouter from "../modules/platform-settings/routes/platform-settings.route";
 import platformWebhooksRouter from "../modules/webhooks/routes/webhook.routes";
+import platformAnalyticsRouter from "../modules/analytics/routes/analytics.platform.routes";
 import feedbackRouter from "../modules/feedback/routes/feedback.routes";
 
 const router = Router();
@@ -62,6 +64,7 @@ router.use("/staff", staffRouter);
 router.use("/roles", rolesRouter);
 router.use("/permissions", permissionsRouter);
 router.use("/branches", branchRouter);
+router.use("/analytics", analyticsRouter);
 router.use("/finance/settings", financeSettingsRouter);
 router.use("/finance/reconciliation", bankReconciliationRouter);
 router.use("/finance/settlements", gatewaySettlementsRouter);
@@ -100,6 +103,7 @@ router.use("/platform/subscriptions", platformBillingRouter);
 router.use("/platform/audit", platformAuditRouter);
 router.use("/platform/settings", platformSettingsRouter);
 router.use("/platform/webhooks", platformWebhooksRouter);
+router.use("/platform/analytics", platformAnalyticsRouter);
 router.use("/feedback", feedbackRouter);
 
 export default router;

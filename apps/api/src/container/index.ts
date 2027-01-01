@@ -28,6 +28,7 @@ import { registerUser }          from "../modules/user/user.container";
 import { registerPlans }         from "../modules/plans/plans.container";
 import { registerSubscriptions } from "../modules/subscriptions/subscription.container";
 import { registerBranches } from "../modules/branches/branches.container";
+import { registerAnalytics } from "../modules/analytics/analytics.container";
 import { registerStaff }         from "../modules/staff/staff.container";
 import { registerRoles }         from "../modules/roles/roles.container";
 import { registerLedger } from "../modules/ledger/ledger.container";
@@ -66,6 +67,7 @@ const modules: Array<(c: AwilixContainer) => void> = [
     registerPlans,
     registerSubscriptions,
     registerBranches,
+    registerAnalytics,
     registerStaff,
     registerRoles,
     registerLedger,
