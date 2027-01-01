@@ -45,6 +45,8 @@ Finalisation (building and storing the ZIP, then settling the row) can be repeat
 - An unreadable class PDF that the store still lists is treated as an outage and retried later. One that is no longer listed is rendered again, or fails (`render_failed`) once `REPORT_EXPORT_MAX_ITEM_ATTEMPTS` is used up. A class PDF whose bytes do not match the recorded hash still fails the export, as before.
 - Expiry deletes every file in the export's storage folder, not only the ones the rows name.
 
+**Lease fencing.** The item's attempt number is its claim token. Each attempt writes its own PDF (`<item>-a<attempt>.pdf`) and completion is accepted only from the current attempt. A worker that was replaced records nothing, does not finalise and removes its PDF.
+
 Recovery runs in the export worker's maintenance loop, so it only runs where dispatch is enabled.
 
 ## Limitations and blocked items

@@ -1,6 +1,6 @@
 import { describe, it, beforeEach, afterEach, after } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createTestSchool, dbTestsEnabled, skipReason, TestSchool, mainBranchId } from "../helpers/test-database";
 import { buildZip, readZip } from "../../src/modules/report-cards/services/zip-store";
 import { ReportExportsRepository } from "../../src/modules/report-cards/repositories/report-exports.repository";
@@ -70,7 +70,7 @@ describe("R2.4 W5 export service (real database, fake store, queue and renderer)
 	const db = (): any => (require("../../src/infrastructure/database/prisma/prisma.client") as any).getTenantClient();
 	const queued: any[] = []; const objects = new Map<string, Buffer>(); let failClass: string | null = null, renders = 0, now = NOW, branchId = "";
 	// Injected store faults, and a hook that runs while a ZIP is being written.
-	const fault = { zipPut: false, getNull: false, onZipPut: null as null | (() => Promise<void>) };
+	const fault = { zipPut: false, getNull: false, onZipPut: null as null | (() => Promise<void>), onPdfPut: null as null | (() => Promise<void>) };
 	const classes: Record<string, { id: string; name: string; branchId: string }> = {};
 	const run = <T>(fn: () => Promise<T>) => school.run(fn);
 	const svc = (env: Record<string, string> = { REPORT_EXPORT_DISPATCH_ENABLED: "true" }, cardsIn: (classId: string) => Promise<number> = async () => 2) => new ReportExportService({
@@ -78,7 +78,7 @@ describe("R2.4 W5 export service (real database, fake store, queue and renderer)
 		reportCardsRepository: { currentTerm: async () => ({ id: "term1" }), classOf: async (id: string) => classes[id] ?? null, allClasses: async () => Object.values(classes) } as any,
 		reportCardRevisionsRepository: {} as any, reportSnapshotsRepository: {} as any,
 		reportCardRenderer: { classPdf: async (_s: string, _t: string, classId: string) => { renders++; if (classId === failClass) throw new Error("secret student Ada"); return { buffer: Buffer.from("%PDF " + classId + renders), cached: false }; } } as any,
-		exportStore: { put: async (k: string, b: Buffer) => { if (k.endsWith(".zip")) { if (fault.zipPut) throw new Error("storage down"); const hook = fault.onZipPut; fault.onZipPut = null; await hook?.(); } objects.set(k, b); }, get: async (k: string) => fault.getNull ? null : objects.get(k) ?? null, remove: async (ks: string[]) => { ks.forEach(k => objects.delete(k)); }, list: async (f: string) => [...objects.keys()].filter(k => k.startsWith(`${f}/`)).map(k => k.slice(f.length + 1)), signedUrl: async (k: string, f: string, s: number) => `https://signed.test/${k}?e=${s}` },
+		exportStore: { put: async (k: string, b: Buffer) => { if (k.endsWith(".zip")) { if (fault.zipPut) throw new Error("storage down"); const hook = fault.onZipPut; fault.onZipPut = null; await hook?.(); } else { const hook = fault.onPdfPut; fault.onPdfPut = null; await hook?.(); } objects.set(k, b); }, get: async (k: string) => fault.getNull ? null : objects.get(k) ?? null, remove: async (ks: string[]) => { ks.forEach(k => objects.delete(k)); }, list: async (f: string) => [...objects.keys()].filter(k => k.startsWith(`${f}/`)).map(k => k.slice(f.length + 1)), signedUrl: async (k: string, f: string, s: number) => `https://signed.test/${k}?e=${s}` },
 		exportDispatch: { enqueue: async (j: any) => { queued.push(j); } },
 		classItems: (async (_r: any, _t: string, classId: string) => classId === "empty" ? { cls: {} as any, items: [] } : { cls: {} as any, items: Array.from({ length: await cardsIn(classId) }, () => ({}) as any) }) as any,
 		controls: loadReportPdfControls(env),
@@ -88,7 +88,7 @@ describe("R2.4 W5 export service (real database, fake store, queue and renderer)
 
 	beforeEach(async () => {
 		school = await createTestSchool(); schools.push(school);
-		queued.length = 0; objects.clear(); fault.zipPut = false; fault.getNull = false; fault.onZipPut = null; failClass = null; renders = 0; now = NOW; reportPdfMetrics.reset();
+		queued.length = 0; objects.clear(); fault.zipPut = false; fault.getNull = false; fault.onZipPut = null; fault.onPdfPut = null; failClass = null; renders = 0; now = NOW; reportPdfMetrics.reset();
 		branchId = await school.run(async () => mainBranchId(db()));
 		await school.run(async () => { for (const n of ["c1", "c2", "c3", "empty"]) await db().class.create({ data: { id: n, name: n.toUpperCase(), branchId } }); });
 		for (const n of ["c1", "c2", "c3", "empty"]) classes[n] = { id: n, name: n.toUpperCase(), branchId };
@@ -338,6 +338,45 @@ describe("R2.4 W5 export service (real database, fake store, queue and renderer)
 		now = new Date(NOW.getTime() + 24 * 3600_000 + 1000);
 		assert.equal((await sweep(s)).expired, 1);
 		assert.equal(objects.size, 0);
+	});
+	/** Worker A claims, its lease lapses while it is still working, worker B reclaims and completes. A's own PDF write then lands last. */
+	const overtaken = async (late: "succeeds" | "fails") => {
+		const s = svc();
+		const v = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1"] }));
+		const job = queued.shift();
+		let winner: { key: string; sha256: string } | null = null;
+		fault.onPdfPut = async () => {
+			now = new Date(now.getTime() + 120_000);
+			assert.equal(await svc().runItem(job, 60_000), "done", "worker B");
+			const [row] = await new ReportExportsRepository().itemsOf(v.id);
+			winner = { key: row.objectKey!, sha256: row.sha256! };
+			if (late === "fails") throw new Error("worker A dies");
+		};
+		assert.equal(await run(() => s.runItem(job, 60_000)), "lost", "worker A");
+		return { s, id: v.id, winner: winner! as { key: string; sha256: string } };
+	};
+	for (const late of ["succeeds", "fails"] as const) {
+		it(`a worker whose lease lapsed and then ${late} cannot overwrite or undo the winning attempt`, async () => {
+			const { s, id, winner } = await overtaken(late);
+			const [row] = await run(() => new ReportExportsRepository().itemsOf(id));
+			assert.deepEqual([row.state, row.attempts, row.objectKey, row.sha256], ["ready", 2, winner.key, winner.sha256]);
+			assert.equal(createHash("sha256").update(objects.get(winner.key)!).digest("hex"), winner.sha256);
+			assert.deepEqual([...objects.keys()].filter(k => k.endsWith(".pdf")), [winner.key], "the stale PDF is removed");
+			assert.equal(await stateOf(s, id), "ready");
+			assert.equal(zips().length, 1);
+			await run(() => s.download(id, admin()));
+		});
+	}
+	it("a stale completion is refused while the newer claim is still rendering", async () => {
+		const s = svc(), repo = new ReportExportsRepository();
+		const v = await run(() => s.create({ schoolId: "sch", tenantSchema: "x", access: admin(), classIds: ["c1"] }));
+		const { itemId } = queued.shift();
+		const a = await run(() => repo.claimItem(itemId, NOW, 1000));
+		const b = await run(() => repo.claimItem(itemId, new Date(NOW.getTime() + 5000), 1000));
+		assert.equal(await run(() => repo.finishItem(itemId, a!.attempts, NOW, { state: "skipped" })), false);
+		assert.equal(await run(() => repo.finishItem(itemId, a!.attempts, NOW, { state: "failed", lastError: "render_failed" })), false);
+		assert.equal((await run(() => repo.itemsOf(v.id)))[0].state, "running");
+		assert.equal(await run(() => repo.finishItem(itemId, b!.attempts, NOW, { state: "skipped" })), true);
 	});
 	it("a lapsed running item is handed out again by the sweep", async () => {
 		const s = svc();

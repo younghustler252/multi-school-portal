@@ -30,7 +30,8 @@ export interface ExportView {
 }
 
 const notFound = () => new NotFoundError("Export");
-export const itemObjectKey = (schoolId: string, exportId: string, itemId: string) => `schools/${schoolId}/report-cards/exports/${exportId}/${itemId}.pdf`;
+/** One PDF name per claim, so a worker whose lease lapsed can never overwrite the PDF of the attempt that replaced it. */
+export const itemObjectKey = (schoolId: string, exportId: string, itemId: string, attempt: number) => `${exportFolder(schoolId, exportId)}/${itemId}-a${attempt}.pdf`;
 export const exportFolder = (schoolId: string, exportId: string) => `schools/${schoolId}/report-cards/exports/${exportId}`;
 /** One ZIP name per set of class results, so finalisers working from different results can never overwrite each other. */
 export const zipObjectKey = (schoolId: string, exportId: string, generation: string) => `${exportFolder(schoolId, exportId)}/export-${generation}.zip`;
@@ -142,28 +143,37 @@ export class ReportExportService {
 		const exp = await repo.byId(item.exportId);
 		if (!exp) return "lost";
 		let outcome: "done" | "skipped" | "failed" = "done";
+		// The claim's attempt number is its token: completion counts only while no later claim has replaced it.
+		const finish = (o: Parameters<ReportExportsRepository["finishItem"]>[3]) => repo.finishItem(item.id, item.attempts, this.now(), o);
+		let recorded = false, written: string | null = null;
 		try {
 			let loaded: Awaited<ReturnType<typeof loadClassPdfItems>> | null = null;
 			try { loaded = await (this.d.classItems ?? loadClassPdfItems)(this.d.reportCardsRepository, exp.termId, item.classId, "published", { revisions: this.d.reportCardRevisionsRepository, snapshots: this.d.reportSnapshotsRepository }); }
 			catch (e) { if (!(e instanceof AppError && e.code === "REPORT_CARDS_NOTHING_PUBLISHED")) throw e; }
 			const maxCards = this.controls.classMaxCards;
-			if (!loaded || loaded.items.length === 0) { await repo.finishItem(item.id, this.now(), { state: "skipped" }); outcome = "skipped"; }
+			if (!loaded || loaded.items.length === 0) { recorded = await finish({ state: "skipped" }); outcome = "skipped"; }
 			else if (maxCards !== null && loaded.items.length > maxCards) {
 				// The same bound as the class-PDF route (S3-B), applied before anything is rendered or stored.
 				reportPdfMetrics.inc("report_pdf_requests", { kind: "export", outcome: "rejected", reason: "class_size" });
-				await repo.finishItem(item.id, this.now(), { state: "failed", lastError: "class_too_large" });
+				recorded = await finish({ state: "failed", lastError: "class_too_large" });
 				outcome = "failed";
 			} else {
 				const { buffer } = await this.d.reportCardRenderer.classPdf(job.schoolId, exp.termId, item.classId, loaded.items);
-				const key = itemObjectKey(job.schoolId, exp.id, item.id);
+				const key = itemObjectKey(job.schoolId, exp.id, item.id, item.attempts);
+				written = key;
 				await this.d.exportStore.put(key, buffer, "application/pdf");
 				const back = await this.d.exportStore.get(key);
-				if (!back || back.length !== buffer.length) throw new Error("stored object could not be verified");
-				await repo.finishItem(item.id, this.now(), { state: "ready", cardCount: loaded.items.length, objectKey: key, sha256: sha(buffer), byteSize: buffer.length });
+				if (!back || sha(back) !== sha(buffer)) throw new Error("stored object could not be verified");
+				recorded = await finish({ state: "ready", cardCount: loaded.items.length, objectKey: key, sha256: sha(buffer), byteSize: buffer.length });
 			}
 		} catch {
-			await repo.finishItem(item.id, this.now(), { state: "failed", lastError: "render_failed" }); // a fixed code: never the error text, which could carry content
+			recorded = await finish({ state: "failed", lastError: "render_failed" }); // a fixed code: never the error text, which could carry content
 			outcome = "failed";
+		}
+		if (!recorded) {
+			// Replaced by a later claim (or already recorded): this work is stale, so it counts for nothing and triggers nothing.
+			if (written && (await repo.itemById(item.id))?.objectKey !== written) await this.d.exportStore.remove([written]).catch(() => undefined);
+			return "lost";
 		}
 		reportPdfMetrics.inc("report_pdf_jobs", { kind: "export_item", outcome: outcome === "done" ? "completed" : outcome });
 		await this.finalise(exp.id, job.schoolId);

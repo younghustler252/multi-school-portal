@@ -36,12 +36,13 @@ export class ReportExportsRepository {
 		if (r[0]) await this.db.$executeRawUnsafe(`UPDATE "ReportExport" SET "state"='running', "updatedAt"=$2 WHERE "id"=$1 AND "state"='queued'`, r[0].exportId, now);
 		return r[0] ?? null;
 	}
-	async finishItem(id: string, now: Date, o: { state: "ready"; cardCount: number; objectKey: string; sha256: string; byteSize: number } | { state: "skipped" } | { state: "failed"; lastError: string }): Promise<boolean> {
+	/** Compare-and-set on the claim: only the attempt that still holds the item may complete it. */
+	async finishItem(id: string, attempt: number, now: Date, o: { state: "ready"; cardCount: number; objectKey: string; sha256: string; byteSize: number } | { state: "skipped" } | { state: "failed"; lastError: string }): Promise<boolean> {
 		const n = o.state === "ready"
-			? await this.db.$executeRawUnsafe(`UPDATE "ReportExportItem" SET "state"='ready',"cardCount"=$3,"objectKey"=$4,"sha256"=$5,"byteSize"=$6,"leaseUntil"=NULL,"lastError"=NULL,"updatedAt"=$2 WHERE "id"=$1 AND "state"='running'`, id, now, o.cardCount, o.objectKey, o.sha256, o.byteSize)
+			? await this.db.$executeRawUnsafe(`UPDATE "ReportExportItem" SET "state"='ready',"cardCount"=$3,"objectKey"=$4,"sha256"=$5,"byteSize"=$6,"leaseUntil"=NULL,"lastError"=NULL,"updatedAt"=$2 WHERE "id"=$1 AND "state"='running' AND "attempts"=$7`, id, now, o.cardCount, o.objectKey, o.sha256, o.byteSize, attempt)
 			: o.state === "skipped"
-				? await this.db.$executeRawUnsafe(`UPDATE "ReportExportItem" SET "state"='skipped',"leaseUntil"=NULL,"updatedAt"=$2 WHERE "id"=$1 AND "state"='running'`, id, now)
-				: await this.db.$executeRawUnsafe(`UPDATE "ReportExportItem" SET "state"='failed',"lastError"=$3,"leaseUntil"=NULL,"updatedAt"=$2 WHERE "id"=$1 AND "state"='running'`, id, now, o.lastError);
+				? await this.db.$executeRawUnsafe(`UPDATE "ReportExportItem" SET "state"='skipped',"leaseUntil"=NULL,"updatedAt"=$2 WHERE "id"=$1 AND "state"='running' AND "attempts"=$3`, id, now, attempt)
+				: await this.db.$executeRawUnsafe(`UPDATE "ReportExportItem" SET "state"='failed',"lastError"=$3,"leaseUntil"=NULL,"updatedAt"=$2 WHERE "id"=$1 AND "state"='running' AND "attempts"=$4`, id, now, o.lastError, attempt);
 		return n === 1;
 	}
 	async unfinished(exportId: string): Promise<number> { return Number((await this.rows<{ n: bigint }>(`SELECT COUNT(*) AS n FROM "ReportExportItem" WHERE "exportId"=$1 AND "state" IN ('queued','running')`, exportId))[0].n); }
