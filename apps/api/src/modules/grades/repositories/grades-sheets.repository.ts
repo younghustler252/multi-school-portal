@@ -1,4 +1,5 @@
-import { getTenantClient } from "../../../infrastructure/database/prisma/prisma.client";
+import { getTenantClient, withTenantTransaction } from "../../../infrastructure/database/prisma/prisma.client";
+import { lockReportSourcesSharedForClassSubjects } from "../../../infrastructure/database/report-source-lock";
 import type { Prisma } from "../../../generated/tenant";
 import { ENROLMENT_STATUSES } from "./enrolment-statuses";
 import { GradeLevel, levelOfClass } from "../domain/grades.policy";
@@ -28,20 +29,28 @@ export class GradesSheetsRepository {
         return (own?.components ?? []).map(c => ({ position: c.position, name: c.name, kind: c.kind as "ca" | "exam", maxScore: c.maxScore }));
     }
 
-    /** The grading scale for a class's level: the level's own scale, else the default. */
-    async bandsFor(classLevel: string | null): Promise<Band[]> {
+    /** The grading scale for a class's level: the level's own scale, else the default. Pass a transaction to read it inside that transaction. */
+    async bandsFor(classLevel: string | null, db: Pick<Prisma.TransactionClient, "gradingScale"> = this.db): Promise<Band[]> {
         const level = levelOfClass(classLevel);
-        const own = level ? await this.db.gradingScale.findFirst({ where: { level }, include: { bands: true } }) : null;
-        const scale = own ?? (await this.db.gradingScale.findFirst({ where: { level: null }, include: { bands: true } }));
+        const own = level ? await db.gradingScale.findFirst({ where: { level }, include: { bands: true } }) : null;
+        const scale = own ?? (await db.gradingScale.findFirst({ where: { level: null }, include: { bands: true } }));
         return (scale?.bands ?? []).map(b => ({ minScore: b.minScore, grade: b.grade, remark: b.remark, isPass: b.isPass }));
     }
 
     sheetOf(classSubjectId: string) { return this.db.resultSheet.findUnique({ where: { classSubjectId } }); }
 
-    /** Create the sheet for a class-subject, copying the school's scheme for that level. Two people opening it at once get the same sheet. */
-    async createSheet(classSubjectId: string, parts: SheetPart[]) {
-        try { return await this.db.resultSheet.create({ data: { classSubjectId, components: parts as any } }); }
-        catch (e: any) { if (e?.code === "P2002") { const s = await this.sheetOf(classSubjectId); if (s) return s; } throw e; }
+    /**
+     * Create the sheet for a class-subject, copying the school's scheme for that level. Two people opening it at once get the same sheet.
+     * REPORT SOURCE LOCK (REM-010): it runs in a transaction and takes the shared source lock of the class and term before the sheet is read or written.
+     * ON CONFLICT DO NOTHING (createMany skipDuplicates) is used instead of catching the unique-violation, because an error would abort the transaction.
+     */
+    createSheet(classSubjectId: string, parts: SheetPart[]) {
+        return withTenantTransaction(async () => {
+            const db = getTenantClient();
+            await lockReportSourcesSharedForClassSubjects(db, [classSubjectId]);
+            await db.resultSheet.createMany({ data: [{ classSubjectId, components: parts as any }], skipDuplicates: true });
+            return db.resultSheet.findUniqueOrThrow({ where: { classSubjectId } });
+        });
     }
 
     /** Students on the class list for the term (withdrawn and transferred students are not on it), by name. */

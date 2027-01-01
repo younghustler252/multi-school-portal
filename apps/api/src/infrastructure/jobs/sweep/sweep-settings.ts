@@ -9,7 +9,7 @@ import { SweepGate } from "./sweep-gate";
 |
 |   hard ceiling   maxTenantPools           (R0.5, per process; the worker manifest sets 16)
 |   sweep ceiling  floor(maxTenantPools / 2) the sweeps may use AT MOST HALF of the tenant pools, leaving the other half for
-|                                            the other jobs (the worker can run 18 jobs at once in total)
+|                                            the other jobs (the worker can run 19 jobs at once in total)
 |   default        4                          a quarter of the manifest's 16 pools
 |
 | These are stated policy values, not measured optima. Nothing here changes any pool size, pool count, worker concurrency or

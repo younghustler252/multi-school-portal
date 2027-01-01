@@ -19,10 +19,14 @@ export type RegistryState = "open" | "draining" | "closing" | "closed";
 
 export interface InFlightJob { worker: string; jobId: string | undefined; jobName: string; startedAt: number }
 
+/** A long-running consumer that is not a BullMQ Worker (the report export loop). `stop()` ends the taking of new work; `done` settles once it has returned. */
+export interface BackgroundLoop { stop(): void; done: Promise<void> }
+
 export class JobResourceRegistry {
     private readonly queueList  = new Map<string, Queue>();
     private readonly workerList = new Map<string, Worker>();
     private readonly inFlight   = new Map<symbol, InFlightJob>();
+    private readonly loopList   = new Map<string, BackgroundLoop>();
     private readonly idleWaiters = new Set<() => void>();
     private current: RegistryState = "open";
 
@@ -65,6 +69,24 @@ export class JobResourceRegistry {
         return worker;
     }
 
+    /** Records a loop so shutdown stops it with the workers and closes nothing while it is still returning. */
+    registerLoop(name: string, loop: BackgroundLoop): void {
+        this.assertCanCreate("worker", name);
+        if (this.loopList.has(name)) throw new Error(`Loop "${name}" is already registered`);
+        this.loopList.set(name, loop);
+    }
+
+    /** Runs one unit of loop work so the drain waits for it, exactly like a BullMQ job. */
+    async runTracked<R>(name: string, jobName: string, fn: () => Promise<R>): Promise<R> {
+        const key = Symbol(name);
+        this.inFlight.set(key, { worker: name, jobId: undefined, jobName, startedAt: Date.now() });
+        try { return await fn(); }
+        finally {
+            this.inFlight.delete(key);
+            if (this.inFlight.size === 0) for (const wake of [...this.idleWaiters]) wake();
+        }
+    }
+
     private track<T, R>(name: string, processor: Processor<T, R>): Processor<T, R> {
         const wrapper = (async (job: Job<T, R>, ...rest: any[]) => {
             const key = Symbol(name);
@@ -98,6 +120,7 @@ export class JobResourceRegistry {
     /** Stops handing out new work: every worker stops fetching jobs. Jobs already running continue. Creating queues is still allowed during draining, but creating workers is rejected once draining begins. */
     async stopAcceptingWork(): Promise<void> {
         if (this.current === "open") this.current = "draining";
+        for (const loop of this.loopList.values()) loop.stop();
         const results = await Promise.allSettled(this.workers().map(w => w.pause(true)));
         const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
         if (failed.length) throw new AggregateError(failed.map(f => f.reason), `${failed.length} worker(s) could not be paused`);
@@ -135,6 +158,9 @@ export class JobResourceRegistry {
         // From here no new worker can be registered (see assertCanCreate), so this one pass covers every worker that will ever exist.
         if (this.current === "open") this.current = "draining";
         await Promise.all(this.workers().map(w => bounded("worker", w.name, () => w.close(opts.force))));
+        // Loops: stop, then wait for them to return. A forced close does not wait: an abandoned item is recovered through its lease.
+        for (const loop of this.loopList.values()) loop.stop();
+        if (!opts.force) await Promise.all([...this.loopList.entries()].map(([name, loop]) => bounded("worker", name, () => loop.done)));
         // A job that was still draining may have created a queue after the loop above began, so repeat until nothing new appears.
         this.current = "draining";
         const closedQueues = new Set<string>();

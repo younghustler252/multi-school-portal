@@ -1,60 +1,42 @@
 "use client";
 
 import { useState } from "react";
-import { FileText } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ReportCardPreviewDialog } from "@/features/report-cards/components/report-card-preview-dialog";
-import { PdfViewerButton } from "@/features/report-cards/components/pdf-viewer-button";
-import { useMyReportCards } from "@/features/report-cards/hooks/use-report-card-portal";
-import { REPORT_CARD_STATUS_LABELS, REPORT_CARD_STATUS_VARIANT } from "@/features/report-cards/constants/report-card-labels";
+import { useMyChildren } from "@/features/guardians/hooks/use-guardian-portal";
+import { useReportCardScope } from "@/features/report-cards/hooks/use-report-card-portal";
+import { ReleasedReportList } from "@/features/report-cards/components/released-report-list";
 
-export default function StudentReportCardsPage() {
-	const { data: reportCards, isLoading } = useMyReportCards();
-	const [previewId, setPreviewId] = useState<string | null>(null);
-
+function Children({ scope }: { scope: string }) {
+	const { data: children, isLoading, isError, refetch } = useMyChildren();
+	const [picked, setPicked] = useState<string | null>(null);
+	if (isLoading) return <Skeleton className="h-20 rounded-xl" />;
+	if (isError) return <div role="alert" className="text-sm text-muted-foreground">We could not load your children. <button type="button" className="underline" onClick={() => refetch()}>Try again</button></div>;
+	if (!children || children.length === 0) return <p className="rounded-xl border border-dashed border-border py-12 text-center text-sm text-muted-foreground">No children are linked to your account yet.</p>;
+	const selected = children.find((c) => c.studentId === picked)?.studentId ?? children[0].studentId;
 	return (
-		<>
-			<PageHeader title="Report Cards" description="Your published report cards, by term." />
-
-			{isLoading && (
-				<div className="space-y-3">
-					{Array.from({ length: 2 }).map((_, i) => <Skeleton key={i} className="h-20 rounded-xl" />)}
-				</div>
-			)}
-
-			{!isLoading && reportCards?.length === 0 && (
-				<div className="rounded-xl border border-dashed border-border py-16 text-center text-muted-foreground">
-					No report cards available yet.
-				</div>
-			)}
-
-			{reportCards && reportCards.length > 0 && (
-				<div className="space-y-3">
-					{reportCards.map((rc) => (
-						<div key={rc.id} className="flex items-center justify-between rounded-xl border border-border bg-card/80 p-5 backdrop-blur-sm">
-							<div className="flex items-center gap-3">
-								<div className="grid size-10 place-items-center rounded-lg bg-primary/10 text-primary">
-									<FileText className="size-5" />
-								</div>
-								<div>
-									<div className="font-medium">Average: {rc.averageScore ?? "—"}%</div>
-									<div className="text-xs text-muted-foreground">
-										{rc.position ? `Position ${rc.position}/${rc.totalStudents}` : "Position not available"}
-									</div>
-								</div>
-							</div>
-							<div className="flex items-center gap-2">
-								<Badge variant={REPORT_CARD_STATUS_VARIANT[rc.status]}>{REPORT_CARD_STATUS_LABELS[rc.status]}</Badge>
-								<PdfViewerButton onClick={() => setPreviewId(rc.id)} label="View" />
-							</div>
-						</div>
+		<div key={scope} className="space-y-4">
+			{children.length > 1 && (
+				<div role="radiogroup" aria-label="Choose a child" className="flex flex-wrap gap-2">
+					{children.map((c) => (
+						<button key={c.studentId} type="button" role="radio" aria-checked={c.studentId === selected} onClick={() => setPicked(c.studentId)}
+							className={`rounded-full border px-3 py-1.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring ${c.studentId === selected ? "border-primary bg-primary/10 font-medium" : "border-border"}`}>
+							{c.firstName} {c.lastName}
+						</button>
 					))}
 				</div>
 			)}
+			<ReleasedReportList studentId={selected} basePath="/family/report-cards" />
+		</div>
+	);
+}
 
-			<ReportCardPreviewDialog reportCardId={previewId} onOpenChange={(open) => !open && setPreviewId(null)} />
+export default function FamilyReportCardsPage() {
+	const scope = useReportCardScope();
+	return (
+		<>
+			<PageHeader title="Report Cards" description="Released report cards for your children." />
+			<Children key={scope} scope={scope} />
 		</>
 	);
 }

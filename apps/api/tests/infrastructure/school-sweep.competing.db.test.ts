@@ -7,10 +7,10 @@
      * the three real sweep processors (automation, audit-outbox, ledger-integrity) over real tenant schemas, through the shared gate, K = 4 (the default);
      * the real tenant pool manager at the WORKER manifest's limit: 16 tenant pools x 5 connections (config/db-connection-budget.json), not the API group's 10;
      * real BullMQ queues and workers that stand in for the other queues of the worker process, with the SAME concurrency shape the worker code declares:
-       notification 5 + eight queues at 1 = 13 jobs at once. (Provisioning, 2 more jobs, builds its schema through its own plain pools, outside the managed tenant pools,
+       notification 5 + ten queues at 1 = 15 jobs at once. (Provisioning, 2 more jobs, builds its schema through its own plain pools, outside the managed tenant pools,
        so it cannot compete for them; school-sweep.test.ts pins this arithmetic against the worker files.)
-   Each competing job works inside ITS OWN school's tenant context and holds a tenant connection for the length of a short query loop, so 13 jobs need 13 different
-   tenant pools at once, and with up to K = 4 sweep schools that is 17 against a limit of 16: the pool limit is genuinely contended.
+   Each competing job works inside ITS OWN school's tenant context and holds a tenant connection for the length of a short query loop, so 15 jobs need 15 different
+   tenant pools at once, and with up to K = 4 sweep schools that is 19 against a limit of 16: the pool limit is genuinely contended.
    Two phases run the same competing load: first alone (baseline), then with the three sweeps overlapping. Nothing is shaped except the jobs' own work (a pg_sleep loop).
    Needs TEST_DATABASE_URL and Redis (both in CI, where a missing one FAILS the run instead of skipping). */
 import { describe, it, before, after } from "node:test";
@@ -41,8 +41,9 @@ const pct = (xs: number[], p: number) => xs.length ? [...xs].sort((a, b) => a - 
 /** The other queues of the worker process that work inside tenant schools, with the concurrency their workers declare. */
 const COMPETING_QUEUES: Array<[string, number]> = [
     ["notification", 5], ["billing", 1], ["class-pdf", 1], ["webhook-retry", 1], ["payment-reconciliation", 1], ["event-reminders", 1], ["school-lifecycle", 1], ["term-lifecycle", 1], ["recurring-expenses", 1],
+    ["analytics-refresh", 1], ["report-document", 1],
 ];
-const COMPETING_AT_ONCE = COMPETING_QUEUES.reduce((n, [, c]) => n + c, 0);            // 13
+const COMPETING_AT_ONCE = COMPETING_QUEUES.reduce((n, [, c]) => n + c, 0);            // 15
 const ROUNDS = 4;                                                                      // jobs per concurrency slot, so every queue has a backlog for the whole phase
 const QUERIES_PER_JOB = 8, QUERY_MS = 40, STUCK_MS = 6_000;                                              // about 0.35 s of work per job
 
@@ -203,14 +204,14 @@ describe("R0.6: competing tenant jobs while all three sweeps overlap (real Postg
         const m = pg.getDatabasePoolMetrics().tenant;
         assert.equal(m.maxPools, 16, "the manifest's worker value, not the API group's 10");
         assert.equal(S.getSweepRuntime().gate.capacity, K);
-        assert.equal(COMPETING_AT_ONCE, 13);
+        assert.equal(COMPETING_AT_ONCE, 15);
         const real = workerArithmetic();
         assert.equal(real.competingAtOnce, COMPETING_AT_ONCE, "the competing queues of this test are exactly the non-sweep, non-provisioning workers the worker files declare");
         assert.deepEqual(real.competing.map(e => e.concurrency).sort(), COMPETING_QUEUES.map(([, c]) => c).sort(), "same concurrency shape as the real workers");
         assert.ok(COMPETING_AT_ONCE + K > m.maxPools, `${COMPETING_AT_ONCE} competing jobs + K = ${K} sweep schools is ${COMPETING_AT_ONCE + K} tenant pools wanted at once against a limit of ${m.maxPools}: the limit is genuinely contended`);
     });
 
-    it("13 competing tenant jobs alone, then the same 13 with all three sweeps overlapping: every job finishes in its own tenant, none is refused a pool, none waits as long as the pool's own give-up time, and the sweeps stay inside K", async () => {
+    it("15 competing tenant jobs alone, then the same 15 with all three sweeps overlapping: every job finishes in its own tenant, none is refused a pool, none waits as long as the pool's own give-up time, and the sweeps stay inside K", async () => {
         const base = await phase("base", "alone");
         const load = await phase("load", "sweeps");
         const sw1 = load.sweeps!;
@@ -243,7 +244,7 @@ describe("R0.6: competing tenant jobs while all three sweeps overlap (real Postg
         assert.ok(load.handlerMs.p95 <= base.handlerMs.p95 * 4 + 1500, `p95 of a competing job with the sweeps (${load.handlerMs.p95} ms) is within 4x + 1.5 s of the baseline (${base.handlerMs.p95} ms)`);
     });
 
-    it("worst case for the pool limit: K = 4 sweep schools all stuck for 6 s (longer than the pool manager's give-up time) while the 13 competing jobs run: still no job is refused a pool", async () => {
+    it("worst case for the pool limit: K = 4 sweep schools all stuck for 6 s (longer than the pool manager's give-up time) while the 15 competing jobs run: still no job is refused a pool", async () => {
         const run = await phase("stuck", "stuck");
         const s2 = run.sweeps!; const giveUpMs = (conf.env as any).databasePool.capacityWaitMs;
         console.log(`   K = ${K} sweep schools stuck for ${STUCK_MS} ms: jobs ${run.completed}/${run.jobs}, handler p50/p95/max ${run.handlerMs.p50}/${run.handlerMs.p95}/${run.handlerMs.max} ms, end-to-end p95/max ${run.endToEndMs.p95}/${run.endToEndMs.max} ms, pool capacity waits ${run.capacityWaitsDelta} (max ${run.capacityWaitMsMax} ms), capacity timeouts ${run.capacityTimeoutsDelta}, gate peak ${s2.gatePeak}/${K}, peak pools ${run.peakPools}/16, peak pg tenant/public ${run.peakPgTenant}/${run.peakPgPublic}, sweep window ${s2.windowMs} ms`);

@@ -57,5 +57,8 @@ describe("app wiring (static)", () => {
         for (const later of ["app.use(\n\thelmet(", "app.use(cors(", 'app.use("/api/v1/webhooks"', "app.use(globalLimiter)", "app.use(optionalAuthenticate)", "app.use(resolveTenant)"]) assert.ok(ctx < at(later), `before ${later}`);
         assert.equal(app.split("app.use(").findIndex(p => p.startsWith("requestContext")), 1, "no other app.use before it");
     });
-    it("the browser may read x-request-id (CORS exposedHeaders)", () => assert.match(app, /exposedHeaders: \["x-request-id"\]/));
+    it("the browser may read x-request-id (CORS exposedHeaders), and the analytics export file name and metadata headers", () => {
+        assert.match(app, /exposedHeaders: \["x-request-id"/);
+        for (const h of ["content-disposition", "x-analytics-rows", "x-analytics-period"]) assert.ok(app.includes(`"${h}"`), h);
+    });
 });

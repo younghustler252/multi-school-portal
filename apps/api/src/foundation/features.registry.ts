@@ -1,4 +1,5 @@
 import type { DefinitionOrigin, Enforcement, FeatureKind } from "./foundation.db";
+import { ANALYTICS_FEATURES } from "../modules/analytics/analytics.features";
 
 /*
 |--------------------------------------------------------------------------
@@ -66,6 +67,9 @@ export const FEATURE_REGISTRY: FeatureDef[] = [
     { key: "storage.mb",               kind: "LIMIT",   module: "platform", name: "File storage",          meterKey: "storage.mb", unit: "MB", isActive: false },
     { key: "sms.monthly_quota",        kind: "QUOTA",   module: "notifications", name: "Monthly SMS quota", meterKey: "sms.sent_this_month", unit: "SMS", isActive: false },
     { key: "security.two_factor",      kind: "BOOLEAN", module: "security", name: "Two-factor authentication", isActive: false },
+
+    // ── Analytics (owned by the analytics module) ──
+    ...ANALYTICS_FEATURES,
 ];
 
 export const FEATURE_BY_KEY = new Map(FEATURE_REGISTRY.map((f) => [f.key, f]));

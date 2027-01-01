@@ -44,6 +44,12 @@ export class TransferStudentUseCase {
         const names = await d.studentRepository.classNames([plan.moveEnrolment?.fromClassId, plan.moveEnrolment?.toClassId].filter((x): x is string => !!x));
 
         const record = await d.studentRepository.transaction(async tx => {
+            // P5-02: the enrolment row first, then both classes' source locks, before anything else is read or counted.
+            const m0 = plan.moveEnrolment;
+            if (m0) {
+                const row = await tx.lockEnrolment(m0.enrolmentId, m0.toClassId);
+                if (!row || row.classId !== m0.fromClassId || row.termId !== term!.id || row.status !== "active") throw studentErrors.transferConflict();
+            }
             // The student must still be where we read them (two transfers at once cannot both win).
             if (!(await tx.moveBranch(studentId, student.branchId, toBranch.id))) throw studentErrors.transferConflict();
             if (plan.moveEnrolment) {

@@ -79,6 +79,14 @@ export class Access {
     }
 
     /**
+     * The scope of a permission the person's roles list for it themselves, ignoring a "holds everything" role; null when none does.
+     * For the few actions that must be granted on purpose and never come with a school administrator's blanket access.
+     */
+    explicitScopeOf(key: string): Scope | null {
+        return this.applies(key) ? this.permissions.get(key) ?? null : null;
+    }
+
+    /**
      * Which branches may this permission act on?
      *   "ALL"        every branch: add no branch filter
      *   string[]     only these branches: filter with  branchId IN (...)

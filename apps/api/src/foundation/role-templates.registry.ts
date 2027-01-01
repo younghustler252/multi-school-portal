@@ -37,7 +37,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
         description: "Oversees the whole school: people, attendance, results and fees (view), signs off results and report cards, approves spending and payroll. Does not change school configuration.",
         permissions: [
             { key: "school.view", scope: "ALL" }, { key: "school.dashboard.view", scope: "ALL" },
-            { key: "classes.view", scope: "ALL" }, { key: "sessions.view", scope: "ALL" }, { key: "enrolment.view", scope: "ALL" }, { key: "students.view", scope: "ALL" }, { key: "attendance.view", scope: "ALL" }, { key: "grades.view", scope: "ALL" }, { key: "report_cards.view", scope: "ALL" }, { key: "report_cards.generate", scope: "ALL" }, { key: "report_cards.principal_remark", scope: "ALL" }, { key: "report_cards.publish", scope: "ALL" }, { key: "report_cards.publish_incomplete", scope: "ALL" }, { key: "grades.approve", scope: "ALL" }, { key: "grades.publish", scope: "ALL" },
+            { key: "classes.view", scope: "ALL" }, { key: "sessions.view", scope: "ALL" }, { key: "enrolment.view", scope: "ALL" }, { key: "students.view", scope: "ALL" }, { key: "attendance.view", scope: "ALL" }, { key: "grades.view", scope: "ALL" }, { key: "report_cards.view", scope: "ALL" }, { key: "report_cards.generate", scope: "ALL" }, { key: "report_cards.principal_remark", scope: "ALL" }, { key: "report_cards.publish", scope: "ALL" }, { key: "report_cards.publish_incomplete", scope: "ALL" }, { key: "report_cards.review", scope: "ALL" }, { key: "report_cards.review_manage", scope: "ALL" }, { key: "grades.approve", scope: "ALL" }, { key: "grades.publish", scope: "ALL" },
             { key: "fees.view", scope: "ALL" }, { key: "fees.setup.view", scope: "ALL" }, { key: "fees.invoices.view", scope: "ALL" }, { key: "fees.reports.view", scope: "ALL" }, { key: "payments.view", scope: "ALL" }, { key: "staff.view", scope: "ALL" },
             { key: "expenses.view", scope: "ALL" }, { key: "expenses.approve", scope: "ALL" }, { key: "budgets.view", scope: "ALL" },
             { key: "payroll.runs.view", scope: "ALL" }, { key: "payroll.runs.approve", scope: "ALL" }, { key: "payroll.payslips.view", scope: "OWN" },
@@ -49,6 +49,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
             { key: "notifications.view", scope: "ALL" }, { key: "notifications.send", scope: "ALL" },
             { key: "automation.view", scope: "ALL" },
             { key: "events.manage", scope: "ALL" }, { key: "events.publish", scope: "ALL" },
+            { key: "analytics.view", scope: "ALL" },          // R5.1 Part 2, owner-approved (Issue #114)
         ],
     },
     {
@@ -59,6 +60,7 @@ export const ROLE_TEMPLATES: RoleTemplateDef[] = [
             { key: "classes.view", scope: "BRANCH" }, { key: "classes.manage", scope: "BRANCH" }, { key: "sessions.view", scope: "ALL" }, { key: "enrolment.view", scope: "BRANCH" }, { key: "students.view", scope: "BRANCH" }, { key: "attendance.view", scope: "BRANCH" }, { key: "grades.view", scope: "BRANCH" },
             { key: "fees.view", scope: "BRANCH" }, { key: "staff.view", scope: "BRANCH" }, { key: "staff.manage", scope: "BRANCH" },
             { key: "events.manage", scope: "BRANCH" },
+            { key: "analytics.view", scope: "BRANCH" },       // R5.1 Part 2, owner-approved (Issue #114)
         ],
     },
     {

@@ -12,7 +12,10 @@ export const initWorkers = (): void => {
     require("./workers/ledger-integrity.worker")
     require("./workers/recurring-expenses.worker")
     require("./workers/class-pdf.worker")
+    require("./workers/report-document.worker")
+    require("./report-export.runner").startReportExportRunner()
     require("./workers/audit-outbox.worker")
     require("./workers/webhook-retry.worker")
+    require("./workers/analytics-refresh.worker")
     console.log("✅ Background workers created");
 };

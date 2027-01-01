@@ -13,7 +13,8 @@ export function workerInventory(root = process.cwd()): WorkerEntry[] {
     if (!provision) throw new Error("PROVISION_JOB_CONCURRENCY not found");
     return readdirSync(dir).filter(f => f.endsWith(".ts") && /new Worker\b|createWorker\b/.test(readFileSync(join(dir, f), "utf8"))).sort().map(file => {
         const src = readFileSync(join(dir, file), "utf8");
-        const m = src.match(/concurrency:\s*(\d+|PROVISION_JOB_CONCURRENCY)\b/);
+        // an environment-configurable worker counts at its default
+        const m = src.match(/concurrency:\s*(?:Number\(process\.env\.\w+ \?\? )?(\d+|PROVISION_JOB_CONCURRENCY)\b/);
         if (!m) throw new Error(`${file}: no concurrency declared`);
         const concurrency = m[1] === "PROVISION_JOB_CONCURRENCY" ? parseInt(provision[1], 10) : parseInt(m[1], 10);
         return { file, concurrency, isSweep: SWEEP_FILES.includes(file), usesManagedTenantPools: !/unmanaged-pool/.test(src) };

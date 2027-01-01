@@ -1,5 +1,6 @@
 import app from "./app";
 import { env } from "./config/env";
+import { assertReportPdfControls, reportPdfControls } from "./modules/report-cards/services/report-pdf-controls";
 import { initContainer, disposeContainer } from "./container";
 import { initSentry } from "./infrastructure/monitoring/sentry";
 
@@ -12,6 +13,7 @@ const server = app.listen(PORT, () => {
 });
 
 initSentry("api");
+assertReportPdfControls(reportPdfControls(), process.env.NODE_ENV === "production");
 initContainer();
 // Graceful shutdown — finish existing requests before closing
 const shutdown = (signal: string) => {
