@@ -1,23 +1,25 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { GenerateReportCardsRequest, ListReportCardsQueryRequest, PublishReportCardsRequest, ReportCardRemarksRequest } from "@schoolos/contracts";
 import { reportCardApi } from "../services/report-card.api";
-import { GenerateReportCardDto, BulkGenerateReportCardDto, UpdateReportCardDto, PublishReportCardsDto, ListReportCardsParams } from "../types/report-card.types";
 
-export function useReportCards(params: ListReportCardsParams) {
+/* Staff work on the real contracts only: list a class, generate drafts, edit remarks, publish approved cards. Review, approval and release run in the Report desk. */
+export function useClassReportCards(params: Partial<ListReportCardsQueryRequest> & { classId?: string; termId?: string }, enabled: boolean) {
 	return useQuery({
-		queryKey: ["report-cards", params],
+		queryKey: ["report-cards", "class", params],
 		queryFn: async () => {
-			const res = await reportCardApi.list(params);
+			const res = await reportCardApi.listForClass({ page: 1, limit: 100, ...params });
 			if (!res.success) throw res;
-			return { reportCards: res.data, meta: res.meta };
+			return { cards: res.data, meta: res.meta };
 		},
+		enabled,
 	});
 }
 
-export function useReportCard(id: string) {
+export function useStaffReportCardDetail(id: string | null) {
 	return useQuery({
-		queryKey: ["report-cards", id],
+		queryKey: ["report-cards", "detail", id],
 		queryFn: async () => {
-			const res = await reportCardApi.getById(id);
+			const res = await reportCardApi.getReleased(id as string);
 			if (!res.success) throw res;
 			return res.data;
 		},
@@ -25,51 +27,11 @@ export function useReportCard(id: string) {
 	});
 }
 
-export function useGenerateReportCard() {
+export function useGenerateClassReportCards() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (data: GenerateReportCardDto) => {
+		mutationFn: async (data: GenerateReportCardsRequest) => {
 			const res = await reportCardApi.generate(data);
-			if (!res.success) throw res;
-			return res.data;
-		},
-		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["report-cards"] }),
-	});
-}
-
-export function useBulkGenerateReportCards() {
-	return useMutation({
-		mutationFn: async (data: BulkGenerateReportCardDto) => {
-			const res = await reportCardApi.bulkGenerate(data);
-			if (!res.success) throw res;
-			return res.data; // { message, jobId }
-		},
-	});
-}
-
-// Polls a bulk-generation job until it completes or fails
-export function useBulkGenerateJobStatus(jobId: string | null) {
-	return useQuery({
-		queryKey: ["report-cards", "bulk-status", jobId],
-		queryFn: async () => {
-			if (!jobId) throw new Error("No job");
-			const res = await reportCardApi.getBulkStatus(jobId);
-			if (!res.success) throw res;
-			return res.data;
-		},
-		enabled: !!jobId,
-		refetchInterval: (query) => {
-			const state = query.state.data?.state;
-			return state === "completed" || state === "failed" ? false : 1500;
-		},
-	});
-}
-
-export function useUpdateReportCard(id: string) {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: async (data: UpdateReportCardDto) => {
-			const res = await reportCardApi.update(id, data);
 			if (!res.success) throw res;
 			return res.data;
 		},
@@ -80,24 +42,26 @@ export function useUpdateReportCard(id: string) {
 export function usePublishReportCards() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async (data: PublishReportCardsDto) => {
+		mutationFn: async (data: PublishReportCardsRequest) => {
 			const res = await reportCardApi.publish(data);
+			if (!res.success) throw res;
+			return res.data;
+		},
+		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["report-cards"] }),
+	});
+}
+
+export function useSaveReportCardRemarks() {
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async ({ id, ...data }: { id: string } & ReportCardRemarksRequest) => {
+			const res = await reportCardApi.saveRemarks(id, data);
 			if (!res.success) throw res;
 		},
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["report-cards"] }),
 	});
 }
 
-export function useSendReportCard() {
-	const queryClient = useQueryClient();
-	return useMutation({
-		mutationFn: async (id: string) => {
-			const res = await reportCardApi.send(id);
-			if (!res.success) throw res;
-		},
-		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["report-cards"] }),
-	});
-}
 export function useTemplateAssignments(enabled = true) {
 	return useQuery({
 		queryKey: ["report-card-template-assignments"],
