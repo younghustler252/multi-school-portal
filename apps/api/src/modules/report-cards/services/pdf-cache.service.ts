@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { currentRenderVersion } from "../../../infrastructure/pdf/render-versions";
 import type { SupabaseStorageService } from "../../../infrastructure/storage/supabase-storage.service";
 
 /*
@@ -13,7 +14,7 @@ import type { SupabaseStorageService } from "../../../infrastructure/storage/sup
 | The hash covers everything that affects the pixels:
 |   - the full template data JSON (snapshot, remarks)
 |   - the template name
-|   - RENDER_VERSION (bump this whenever the HTML renderer changes)
+|   - the renderer version the output is printed with (see infrastructure/pdf/render-versions)
 |   - branding version: school.updatedAt + settings.updatedAt (logo, stamp,
 |     signature, letterhead all reuse the same URL paths; updatedAt is the
 |     proxy for "has anything changed")
@@ -28,9 +29,6 @@ import type { SupabaseStorageService } from "../../../infrastructure/storage/sup
 | Single-flight: concurrent requests for the exact same key share one render.
 |--------------------------------------------------------------------------
 */
-
-/** Bump this whenever the HTML/CSS renderer changes in a way that affects the printed output. */
-export const RENDER_VERSION = "1";
 
 export interface PdfCacheStore {
     /** Read cached bytes, or null if not present. */
@@ -64,9 +62,9 @@ export class SupabasePdfCacheStore implements PdfCacheStore {
 type BrandingVersion = { schoolUpdatedAt: Date | string | null; settingsUpdatedAt: Date | string | null };
 
 /** Compute the content hash (first 16 hex chars of sha256). */
-export function pdfHash(templateName: string, data: unknown, branding: BrandingVersion): string {
+export function pdfHash(templateName: string, data: unknown, branding: BrandingVersion, renderVersion: string = currentRenderVersion()): string {
     const payload = JSON.stringify({
-        v: RENDER_VERSION,
+        v: renderVersion,
         t: templateName,
         d: data,
         bSchool: branding.schoolUpdatedAt ? new Date(branding.schoolUpdatedAt).toISOString() : null,
@@ -74,6 +72,9 @@ export function pdfHash(templateName: string, data: unknown, branding: BrandingV
     });
     return createHash("sha256").update(payload).digest("hex").slice(0, 16);
 }
+
+/** A cached object counts as a PDF only when it is non-empty and starts with the PDF header; anything else is treated as a miss and rewritten. */
+export const isUsablePdf = (buf: Buffer | null | undefined): buf is Buffer => !!buf && buf.length >= 5 && buf.subarray(0, 5).toString("latin1") === "%PDF-";
 
 export class PdfCacheService {
     /** { key → pending render promise } — avoids redundant concurrent renders for the same card/class. */
@@ -122,7 +123,7 @@ export class PdfCacheService {
     ): Promise<{ buffer: Buffer; cached: boolean }> {
         const path = `${folder}/${hash}.pdf`;
         const hit = await this.store.get(path).catch(() => null);
-        if (hit) return { buffer: hit, cached: true };
+        if (isUsablePdf(hit)) return { buffer: hit, cached: true };
         return this.dedupe(`class:${path}`, async () => {
             const buffer = await render();
             await this.writeAndEvict(folder, path, buffer);

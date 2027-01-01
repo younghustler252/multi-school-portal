@@ -16,8 +16,9 @@ import {
 	ApplyTeachingDefaultsDto,
 } from "../types/class.types";
 
-export function useClasses(termId?: string) {
+export function useClasses(termId?: string, enabled = true) {
 	return useQuery({
+		enabled,
 		queryKey: ["classes", termId],
 		queryFn: async () => {
 			const res = await classApi.list(termId);

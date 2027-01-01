@@ -11,6 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { SettingsSection } from "./settings-section";
 import { FeatureGate } from "@/components/feedback/feature-gate";
 import { TemplatePreviewCard } from "./template-preview-card";
+import { TemplateAssignmentsPanel } from "./template-assignments-panel";
 import { useSchoolSettings, useUpdateSchoolSettings } from "../../hooks/use-school.settings";
 import { schoolSettingsApi } from "@/features/school/services/school-settings.api";
 import { ReportCardTemplate } from "@/features/school/types/school-settings.types";
@@ -138,6 +139,7 @@ export function ReportCardTemplateTab() {
 					</Button>
 				</div>
 			)}
+			<TemplateAssignmentsPanel />
 		</SettingsSection>
 	);
 }
