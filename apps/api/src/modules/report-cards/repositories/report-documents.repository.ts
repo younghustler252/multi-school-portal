@@ -46,15 +46,19 @@ export class ReportDocumentsRepository {
 	claim(id: string, leaseMs: number, now: Date) {
 		return this.one(`UPDATE "ReportDocument" SET "leaseUntil" = $3, "attempts" = "attempts" + 1, "updatedAt" = $2 WHERE "id" = $1 AND "state" = 'pending' AND ("leaseUntil" IS NULL OR "leaseUntil" < $2) RETURNING ${COLS}`, id, now, new Date(now.getTime() + leaseMs));
 	}
-	async markReady(id: string, f: { objectKey: string; sha256: string; byteSize: number }, now: Date): Promise<boolean> {
-		return (await this.db.$executeRawUnsafe(`UPDATE "ReportDocument" SET "state"='ready', "objectKey"=$2, "sha256"=$3, "byteSize"=$4, "readyAt"=$5, "leaseUntil"=NULL, "lastError"=NULL, "updatedAt"=$5 WHERE "id"=$1 AND "state"='pending'`, id, f.objectKey, f.sha256, f.byteSize, now)) === 1;
+	/*
+	| FENCE. The attempt number handed out by claim() is the token. A worker may change the document only while it is the latest claim AND its lease still stands;
+	| a lease that lapsed is lost even if nobody has reclaimed yet.
+	*/
+	private async held(set: string, id: string, attempt: number, now: Date, ...p: unknown[]): Promise<boolean> {
+		return (await this.db.$executeRawUnsafe(`UPDATE "ReportDocument" SET ${set}, "updatedAt"=$3 WHERE "id"=$1 AND "state"='pending' AND "attempts"=$2 AND "leaseUntil" >= $3`, id, attempt, now, ...p)) === 1;
 	}
-	async markFailed(id: string, error: string): Promise<void> {
-		await this.db.$executeRawUnsafe(`UPDATE "ReportDocument" SET "state"='failed', "lastError"=$2, "leaseUntil"=NULL, "updatedAt"=$3 WHERE "id"=$1 AND "state"='pending'`, id, error.slice(0, 300), new Date());
+	renewLease(id: string, attempt: number, leaseMs: number, now: Date) { return this.held(`"leaseUntil"=$4`, id, attempt, now, new Date(now.getTime() + leaseMs)); }
+	markReady(id: string, attempt: number, f: { objectKey: string; sha256: string; byteSize: number }, now: Date) {
+		return this.held(`"state"='ready', "objectKey"=$4, "sha256"=$5, "byteSize"=$6, "readyAt"=$3, "leaseUntil"=NULL, "lastError"=NULL`, id, attempt, now, f.objectKey, f.sha256, f.byteSize);
 	}
-	async releaseLease(id: string, error: string | null): Promise<void> {
-		await this.db.$executeRawUnsafe(`UPDATE "ReportDocument" SET "leaseUntil"=NULL, "lastError"=$2, "updatedAt"=$3 WHERE "id"=$1 AND "state"='pending'`, id, error, new Date());
-	}
+	markFailed(id: string, attempt: number, error: string, now: Date) { return this.held(`"state"='failed', "lastError"=$4, "leaseUntil"=NULL`, id, attempt, now, error.slice(0, 300)); }
+	releaseLease(id: string, attempt: number, error: string | null, now: Date) { return this.held(`"leaseUntil"=NULL, "lastError"=$4`, id, attempt, now, error); }
 	private async count(sql: string, ...p: unknown[]): Promise<number> { return Number((await this.db.$queryRawUnsafe<Array<{ n: bigint | number }>>(sql, ...p))[0].n); }
 	countPending() { return this.count(`SELECT COUNT(*) AS n FROM "ReportDocument" WHERE "state"='pending'`); }
 	countActive(now: Date) { return this.count(`SELECT COUNT(*) AS n FROM "ReportDocument" WHERE "state"='pending' AND "leaseUntil" > $1`, now); }

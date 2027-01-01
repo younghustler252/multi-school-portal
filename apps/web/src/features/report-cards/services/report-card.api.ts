@@ -14,6 +14,8 @@ import {
 } from "../types/report-card.types";
 import type { TemplateAssignment } from "../types/report-card.types";
 
+const revisionQuery = (revision?: number) => (revision ? `?revision=${revision}` : "");
+
 export const reportCardApi = {
 
 	list: (params: ListReportCardsParams): Promise<ApiResponse<ReportCardResponseData[]>> =>
@@ -49,23 +51,24 @@ export const reportCardApi = {
 	listReleased: (params: { studentId?: string; termId?: string; limit?: number }): Promise<ApiResponse<ReportCardListItem[]>> =>
 		API.get("/report-cards", { params }),
 
-	requestDocument: async (id: string): Promise<DocumentState> => {
-		const res = await API.post<{ state: DocumentState }>(`/report-cards/${id}/document`);
+	// `revision` is the released version on screen; without it the API uses the current one.
+	requestDocument: async (id: string, revision?: number): Promise<DocumentState> => {
+		const res = await API.post<{ state: DocumentState }>(`/report-cards/${id}/document${revisionQuery(revision)}`);
 		if (!res.success) throw res;
 		return res.data.state;
 	},
 
-	documentStatus: async (id: string): Promise<DocumentState> => {
-		const res = await API.get<{ state: DocumentState }>(`/report-cards/${id}/document`);
+	documentStatus: async (id: string, revision?: number): Promise<DocumentState> => {
+		const res = await API.get<{ state: DocumentState }>(`/report-cards/${id}/document${revisionQuery(revision)}`);
 		if (!res.success) throw res;
 		return res.data.state;
 	},
 
-	downloadPdf: (id: string): Promise<Blob> =>
+	downloadPdf: (id: string, revision?: number): Promise<Blob> =>
 		fetchReportPdf({
-			request: (x) => reportCardApi.requestDocument(x),
-			status: (x) => reportCardApi.documentStatus(x),
-			download: (x) => API.downloadFile(`/report-cards/${x}/document/download`),
+			request: (x) => reportCardApi.requestDocument(x, revision),
+			status: (x) => reportCardApi.documentStatus(x, revision),
+			download: (x) => API.downloadFile(`/report-cards/${x}/document/download${revisionQuery(revision)}`),
 		}, id),
 
 	listTemplateAssignments: (): Promise<ApiResponse<TemplateAssignment[]>> =>

@@ -1,6 +1,6 @@
 # Report Cards R2.4 W2–W6: consolidated implementation note (PR #209)
 
-Status: implemented on `feature/report-cards-r2.4-w1-web-view` (PR #209, open against `feature/report-cards`, not merged) as the owner-directed single batch. Run evidence (commands and results, local and CI) is in the PR description. Decisions followed: Issue #177 owner decisions and `REPORT_CARDS_R2_4_DISCOVERY.md` section 12.
+Status: implemented on `feature/report-cards-r2.4-w1-web-view` (PR #209, open against `feature/report-cards`, not merged) as the owner-directed single batch. Run evidence (commands, results and head SHA) is in the PR description. Decisions followed: Issue #177 owner decisions and `REPORT_CARDS_R2_4_DISCOVERY.md` section 12.
 
 Family withdrawal (clarification, owner-approved on Issue #177): withdrawing a card's family visibility hides the whole card from family access, including history and superseded revisions. Revisions and audit records are retained and staff history still works. This is not open for further confirmation.
 
@@ -21,6 +21,12 @@ The class-PDF job's `template` is an override for the worker: when frozen looks 
 
 ## W3 individual PDF
 Nothing is generated at release. `POST /report-cards/:id/document` creates the document on the first permitted request (200 ready, 202 pending); `GET /:id/document` gives `not_requested|pending|ready|failed`; `GET /:id/document/download` serves the hash-verified stored bytes. `GET /:id/pdf` answers 202 while pending. All need `report_cards.view` and the `report_cards.pdf` feature; the web view never does. A separate `report-card-document` queue, claim-by-lease in the database, bounded attempts, bounded sweep. The web flow (request, poll, download) is in `report-pdf-flow.ts`.
+
+**Revision.** All three document endpoints take an optional `?revision=n` (a released or superseded revision of that card); without it they use the current one. They resolve it with the same tenant, class and family-withdrawal rules as the view endpoint, so a withdrawn or out-of-scope card, or an unknown revision, is the same not-found. The web viewer sends the number of the revision on screen.
+
+**Lease fencing.** The claim's attempt number is its token. Renewing, releasing, failing and marking ready all require that attempt and a lease that has not lapsed, even if nobody has reclaimed. A running render renews its lease every third of the window, at most six times, after which it counts as hung. Each attempt writes its own object (`<document>-a<attempt>.pdf`); one that loses removes its own object, counts no outcome and asks for no retry. The document stays pending for the sweep if nobody else finished it.
+
+**Read-back.** The SHA-256 of the bytes read back from storage must equal that of the rendered bytes before the document is marked ready.
 
 ## W4 controls and telemetry
 `report-pdf-controls.ts`: every bound is an environment variable with no built-in value (`REPORT_DOCUMENT_*`, `REPORT_CLASS_MAX_CARDS`, `REPORT_EXPORT_*`). Outside production unset means unlimited. In production `server.ts` and `worker.ts` refuse to start unless every bound is set and consistent, and dispatch also needs `REPORT_EXPORT_DISPATCH_PRODUCTION_AUTHORIZED=true`. Over-limit requests get 429/413 before anything is created. Counting and writing happen under one per-school advisory lock (`admission-lock.ts`): document create and re-queue, document claim (active cap), export create and export retry (a retried export takes a queued slot again). Metrics (`report-pdf-metrics.ts`) use allow-listed labels only; no ids, names or content.
@@ -53,5 +59,7 @@ Recovery runs in the export worker's maintenance loop, so it only runs where dis
 - The new tables are not declared in `tenant.prisma`; they are reached with parameterised raw SQL. CI's generated-client check passes as it is. Declaring the models is an optional follow-up.
 - Dispatch gate: the S3 acceptance measurements (production-like volumes, real Redis and Chromium outages, storage faults) were not performed; no staging or production access. No numeric production limit was chosen.
 - The export screen and the assignment controls are covered by component tests only. Neither was exercised in a running app against a live API, storage or Chromium.
+- A worker that dies between writing an object and recording it leaves an unreferenced PDF in storage. It is never served, and nothing sweeps individual-document objects.
+- The Chromium version and page options are not frozen with a release (see Renderer version).
 - With dispatch off, creating an export from the screen shows "not switched on yet".
 - Existing school schemas need the new tenant migrations applied before this code runs against them.

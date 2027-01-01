@@ -204,7 +204,7 @@ describe("R2.4 W2 frozen snapshots (real database)", { skip: dbTestsEnabled ? fa
 			const jobs: any[] = [], seen: string[] = [], objects = new Map<string, Buffer>();
 			const docs = new ReportDocumentService({
 				reportDocumentsRepository: new ReportDocumentsRepository(), reportCardRevisionsRepository: t.revs, reportSnapshotsRepository: t.snapshots,
-				documentQueue: { enqueue: async (_id, job) => { jobs.push(job); } }, documentStore: { put: async (k, b) => { objects.set(k, b); }, get: async k => objects.get(k) ?? null },
+				documentQueue: { enqueue: async (_id, job) => { jobs.push(job); } }, documentStore: { put: async (k, b) => { objects.set(k, b); }, get: async k => objects.get(k) ?? null, remove: async k => { objects.delete(k); } },
 				documentRender: { render: async (_k, _d, version) => { seen.push(version); return Buffer.from("%PDF x"); } },
 				liveContext: { context: async () => { throw new Error("a frozen revision must not read the live look"); } }, controls: loadReportPdfControls({}),
 			});

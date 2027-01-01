@@ -110,16 +110,16 @@ export class ReportCardController {
     };
     requestDocument = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const r = await this.d.requestReportDocumentUseCase.execute(idOf(req), schoolIdOf(req), getAccess(req), { userId: req.auth?.userId ?? null });
+            const r = await this.d.requestReportDocumentUseCase.execute(idOf(req), schoolIdOf(req), getAccess(req), { userId: req.auth?.userId ?? null }, RevisionQuery.parse(req.query).revision);
             sendSuccess(res.status(r.state === "ready" ? 200 : 202), { state: r.state }, r.state === "ready" ? "Your report card PDF is ready" : "Your report card PDF is being prepared");
         } catch (e) { next(e); }
     };
     documentStatus = async (req: Request, res: Response, next: NextFunction) => {
-        try { sendSuccess(res, await this.d.reportDocumentStatusUseCase.execute(idOf(req), getAccess(req)), "Report card PDF status"); } catch (e) { next(e); }
+        try { sendSuccess(res, await this.d.reportDocumentStatusUseCase.execute(idOf(req), getAccess(req), RevisionQuery.parse(req.query).revision), "Report card PDF status"); } catch (e) { next(e); }
     };
     downloadDocument = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const { buffer, filename } = await this.d.downloadReportDocumentUseCase.execute(idOf(req), getAccess(req));
+            const { buffer, filename } = await this.d.downloadReportDocumentUseCase.execute(idOf(req), getAccess(req), RevisionQuery.parse(req.query).revision);
             res.setHeader("Content-Type", "application/pdf");
             res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
             res.status(200).send(buffer);

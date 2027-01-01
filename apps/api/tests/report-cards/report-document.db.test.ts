@@ -39,9 +39,10 @@ import { ReportsClassPlaces } from "../../src/modules/report-cards/services/clas
 import { createHash } from "node:crypto";
 import { ReportDocumentsRepository } from "../../src/modules/report-cards/repositories/report-documents.repository";
 import { ReportDocumentService, documentJobId } from "../../src/modules/report-cards/services/report-document.service";
-import { RequestReportDocumentUseCase, DownloadReportDocumentUseCase } from "../../src/modules/report-cards/usecases/report-document.usecases";
+import { RequestReportDocumentUseCase, ReportDocumentStatusUseCase, DownloadReportDocumentUseCase } from "../../src/modules/report-cards/usecases/report-document.usecases";
 import { reportPdfMetrics } from "../../src/modules/report-cards/services/report-pdf-metrics";
 import { loadReportPdfControls } from "../../src/modules/report-cards/services/report-pdf-controls";
+import { ReportCardController } from "../../src/modules/report-cards/controllers/report-card.controller";
 describe("R2.4 W3 individual document (real database, fake queue, store and renderer)", { skip: dbTestsEnabled ? false : skipReason }, () => {
 	let school: TestSchool;
 	const schools: TestSchool[] = [];
@@ -118,7 +119,7 @@ describe("R2.4 W3 individual document (real database, fake queue, store and rend
 	const svc = (env: Record<string, string> = {}, now: () => Date = () => NOW, render?: (...a: unknown[]) => Promise<Buffer>) => new ReportDocumentService({
 		reportDocumentsRepository: new ReportDocumentsRepository(), reportCardRevisionsRepository: t.revs, reportSnapshotsRepository: t.snapshots,
 		documentQueue: { enqueue: async (id: string, job: any) => { jobs.push({ id, job }); } },
-		documentStore: { put: async (k: string, b: Buffer) => { objects.set(k, b); }, get: async (k: string) => objects.get(k) ?? null },
+		documentStore: { put: async (k: string, b: Buffer) => { objects.set(k, b); }, get: async (k: string) => objects.get(k) ?? null, remove: async (k: string) => { objects.delete(k); } },
 		documentRender: { render: render ?? (async () => { renders++; if (renderFails > 0) { renderFails--; throw new Error("chromium crashed"); } return Buffer.from("%PDF-1.7 fake " + renders); }) },
 		liveContext: { context: async () => ({ templateKey: "classic", ctx: { school: { name: "S", logoUrl: null, motto: null, address: null }, branding: { primaryColor: "#000", secondaryColor: null, stampUrl: null, signatureUrl: null } } }) },
 		controls: loadReportPdfControls(env),
@@ -266,7 +267,8 @@ describe("R2.4 W3 individual document (real database, fake queue, store and rend
 		await gen(); await publishAll();
 		const s = svc({ REPORT_DOCUMENT_REQUESTS_PER_WINDOW: "1", REPORT_DOCUMENT_WINDOW_SECONDS: "3600" }), rev = await revOf("a");
 		await reqOf(s, rev);
-		await run(() => docs.markFailed(jobs[0].job.documentId, "x"));
+		const claim = await run(() => docs.claim(jobs[0].job.documentId, 60_000, NOW));
+		assert.ok(await run(() => docs.markFailed(claim!.id, claim!.attempts, "x", NOW)));
 		await assert.rejects(reqOf(s, rev), (e: any) => e.statusCode === 429);
 		assert.equal((await run(() => docs.byRevision(rev.id)))!.state, "failed");
 	});
@@ -327,5 +329,128 @@ describe("R2.4 W3 individual document (real database, fake queue, store and rend
 		assert.deepEqual(((await run(() => getUc.execute(a.id, family()))) as any).document, { state: "not_requested" });
 		const s = svc(); await reqOf(s, await revOf("a"));
 		assert.deepEqual(((await run(() => getUc.execute(a.id, family()))) as any).document, { state: "pending" });
+	});
+	const LAPSED = new Date(NOW.getTime() + 10 * 60_000);
+	const pdfs = () => [...objects.keys()].sort();
+
+	for (const late of ["succeeds", "fails"] as const) {
+		it(`W3 fence: a worker whose lease lapsed and then ${late} cannot alter the winning attempt`, async () => {
+			await gen(); await publishAll();
+			const rev = await revOf("a");
+			let clock = NOW;
+			const winner = svc({}, () => clock, async () => Buffer.from("%PDF-1.7 winner B"));
+			const slow = svc({ REPORT_DOCUMENT_MAX_ATTEMPTS: "5" }, () => clock, async () => {
+				clock = LAPSED;
+				assert.equal(await winner.run("sch", jobs[0].job.documentId), "ready", "worker B");
+				if (late === "fails") throw new Error("worker A dies");
+				return Buffer.from("%PDF-1.7 stale A");
+			});
+			await reqOf(slow, rev);
+			const id = jobs[0].job.documentId;
+			reportPdfMetrics.reset();
+			assert.equal(await run(() => slow.run("sch", id)), "skipped", "worker A neither succeeds, fails nor asks for a retry");
+			const row = (await run(() => docs.byId(id)))!;
+			assert.deepEqual([row.state, row.attempts, row.lastError, row.leaseUntil], ["ready", 2, null, null]);
+			assert.deepEqual(pdfs(), [row.objectKey]);
+			assert.equal((await run(() => winner.bytes(rev.id)))!.bytes.toString(), "%PDF-1.7 winner B");
+			const outcomes = Object.keys(reportPdfMetrics.snapshot()).filter(k => k.startsWith("report_pdf_jobs"));
+			assert.deepEqual(outcomes, ["report_pdf_jobs{kind=document,outcome=ready}"], "only B is counted");
+		});
+	}
+
+	it("W3 fence: a replaced claim cannot renew, release, fail or complete the newer lease", async () => {
+		await gen(); await publishAll();
+		const s = svc(), rev = await revOf("a");
+		await reqOf(s, rev); const id = jobs[0].job.documentId;
+		const a = (await run(() => docs.claim(id, 60_000, NOW)))!;
+		const b = (await run(() => docs.claim(id, 60_000, LAPSED)))!;
+		const ready = { objectKey: "k", sha256: "h", byteSize: 1 };
+		assert.equal(await run(() => docs.renewLease(id, a.attempts, 60_000, LAPSED)), false);
+		assert.equal(await run(() => docs.releaseLease(id, a.attempts, "x", LAPSED)), false);
+		assert.equal(await run(() => docs.markFailed(id, a.attempts, "x", LAPSED)), false);
+		assert.equal(await run(() => docs.markReady(id, a.attempts, ready, LAPSED)), false);
+		const row = (await run(() => docs.byId(id)))!;
+		assert.deepEqual([row.state, row.lastError, row.leaseUntil!.getTime()], ["pending", null, b.leaseUntil!.getTime()]);
+	});
+
+	it("W3 fence: a lapsed lease cannot commit even when nobody has reclaimed", async () => {
+		await gen(); await publishAll();
+		const rev = await revOf("a");
+		let clock = NOW;
+		const s = svc({}, () => clock, async () => { clock = LAPSED; return Buffer.from("%PDF-1.7 too late"); });
+		await reqOf(s, rev);
+		assert.equal(await run(() => s.run("sch", jobs[0].job.documentId)), "skipped");
+		assert.equal((await run(() => docs.byId(jobs[0].job.documentId)))!.state, "pending");
+		assert.deepEqual(pdfs(), []);
+	});
+
+	it("W3 fence: a render longer than the lease window keeps its claim by renewing it", async () => {
+		await gen(); await publishAll();
+		const s = new ReportDocumentService({
+			reportDocumentsRepository: new ReportDocumentsRepository(), reportCardRevisionsRepository: t.revs, reportSnapshotsRepository: t.snapshots,
+			documentQueue: { enqueue: async (id: string, job: any) => { jobs.push({ id, job }); } },
+			documentStore: { put: async (k: string, b: Buffer) => { objects.set(k, b); }, get: async (k: string) => objects.get(k) ?? null, remove: async (k: string) => { objects.delete(k); } },
+			documentRender: { render: async () => { await new Promise(r => setTimeout(r, 2500)); return Buffer.from("%PDF-1.7 slow"); } },
+			liveContext: { context: async () => { throw new Error("frozen look expected"); } }, controls: loadReportPdfControls({}),
+		}, () => new Date(), 1500);
+		const rev = await revOf("a");
+		await reqOf(s, rev);
+		assert.equal(await run(() => s.run("sch", jobs[0].job.documentId)), "ready");
+	});
+
+	it("W3 hash: same-length altered bytes read back from storage are never marked ready", async () => {
+		await gen(); await publishAll();
+		const rev = await revOf("a");
+		const s = svc();
+		await reqOf(s, rev); const id = jobs[0].job.documentId;
+		const set = objects.set.bind(objects);
+		objects.set = (k: string, b: Buffer) => set(k, Buffer.from(b.map((x, i) => (i === b.length - 1 ? x ^ 1 : x))));
+		try { await assert.rejects(run(() => s.run("sch", id)), /could not be verified/); }
+		finally { objects.set = set; }
+		const row = (await run(() => docs.byId(id)))!;
+		assert.deepEqual([row.state, row.objectKey, row.leaseUntil], ["pending", null, null]);
+		assert.deepEqual(pdfs(), []);
+	});
+
+	it("W3 revision: a superseded revision is requested, reported and downloaded as itself, under the same visibility rules", async () => {
+		await gen(); await publishAll();
+		const a = await card("a");
+		await run(() => t.amend.execute(a.id, "Typo", admin(), { userId: "x" }, LATER)); await publishIds([a.id], "p", LATER);
+		const c0 = await card("c");
+		await run(() => t.unpublish.execute({ ids: [c0.id], reason: "Wrong marks" }, "sch", admin(), { userId: "w" }, LATER));
+		const [rev1, rev2] = await revisions(a.id);
+		let n = 0;
+		const s = svc({}, () => NOW, async () => Buffer.from("%PDF-1.7 render " + ++n));
+		const deps: any = { reportCardsRepository: t.repo, reportCardRevisionsRepository: t.revs, reportDocumentService: s };
+		const request = new RequestReportDocumentUseCase(deps), status = new ReportDocumentStatusUseCase(deps), download = new DownloadReportDocumentUseCase(deps);
+		const ctx = <T>(fn: () => Promise<T>) => run(() => require("../../src/infrastructure/database/prisma/tenant.context").TenantContext.run({ tenantSchema: school.schemaName, schoolId: "sch" }, fn) as Promise<T>);
+		// The current revision (the default) is ready first; revision 1 must not borrow it.
+		await ctx(() => request.execute(a.id, "sch", family(), { userId: "g1" }));
+		await ctx(() => s.run("sch", jobs[0].job.documentId));
+		await assert.rejects(ctx(() => download.execute(a.id, family(), 1)), (e: any) => e.code === "REPORT_DOCUMENT_NOT_READY");
+		assert.deepEqual(await ctx(() => status.execute(a.id, family(), 1)), { state: "not_requested" });
+		await ctx(() => request.execute(a.id, "sch", family(), { userId: "g1" }, 1));
+		await ctx(() => s.run("sch", jobs[1].job.documentId));
+		assert.equal((await run(() => docs.byId(jobs[1].job.documentId)))!.revisionId, rev1.id);
+		assert.equal((await run(() => docs.byId(jobs[0].job.documentId)))!.revisionId, rev2.id);
+		const text = async (rev?: number) => (await ctx(() => download.execute(a.id, family(), rev))).buffer.toString();
+		assert.deepEqual([await text(1), await text(2), await text()], ["%PDF-1.7 render 2", "%PDF-1.7 render 1", "%PDF-1.7 render 1"]);
+		const NF = (e: any) => e.statusCode === 404 && /Report card not found/.test(e.message);
+		for (const [cardId, who, rev] of [[a.id, guardian("g2"), 1], [a.id, family(), 9], [c0.id, family(), 1], [c0.id, admin(), 1]] as const) {
+			await assert.rejects(ctx(() => request.execute(cardId, "sch", who, { userId: "u" }, rev)), NF);
+			await assert.rejects(ctx(() => status.execute(cardId, who, rev)), NF);
+			await assert.rejects(ctx(() => download.execute(cardId, who, rev)), NF);
+		}
+	});
+
+	it("W3 revision: the controller passes ?revision to request, status and download", async () => {
+		const seen: unknown[] = [];
+		const spy = (result: unknown) => ({ execute: async (...args: unknown[]) => { seen.push(args[args.length - 1]); return result; } });
+		const c = new ReportCardController({ requestReportDocumentUseCase: spy({ state: "pending" }), reportDocumentStatusUseCase: spy({ state: "ready" }), downloadReportDocumentUseCase: spy({ buffer: Buffer.alloc(0), filename: "a.pdf" }) } as any);
+		const req: any = { params: { id: "0b6f6c1e-7a43-4e6f-9d2a-1c9f3b0a5e11" }, query: { revision: "1" }, schoolId: "sch", access: family(), auth: { userId: "g1", access: family() } };
+		const res: any = { status: () => res, json: () => res, send: () => res, setHeader: () => res };
+		const errors: unknown[] = [];
+		for (const handler of [c.requestDocument, c.documentStatus, c.downloadDocument]) await handler(req, res, (e: unknown) => { errors.push(e); });
+		assert.deepEqual([errors, seen], [[], [1, 1, 1]]);
 	});
 });

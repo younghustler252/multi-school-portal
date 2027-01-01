@@ -25,7 +25,7 @@ export function ReportCardViewer({ id, studentName, showPdf = true }: { id: stri
 		if (!id) return;
 		setDownloading(true);
 		try {
-			const blob = await reportCardApi.downloadPdf(id);
+			const blob = await reportCardApi.downloadPdf(id, q.data?.revision?.number);
 			const url = URL.createObjectURL(blob);
 			const a = document.createElement("a");
 			a.href = url; a.download = `${studentName ?? "report-card"}.pdf`; a.click();

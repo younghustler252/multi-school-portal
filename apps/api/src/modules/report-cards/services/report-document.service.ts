@@ -12,7 +12,7 @@ import type { ReportCardTemplateData, ReportCardTemplateName } from "../../../in
 
 export interface DocumentJob { schoolId: string; tenantSchema: string; documentId: string }
 export interface DocumentQueuePort { enqueue(jobId: string, job: DocumentJob): Promise<unknown> }
-export interface DocumentStorePort { put(path: string, bytes: Buffer): Promise<void>; get(path: string): Promise<Buffer | null> }
+export interface DocumentStorePort { put(path: string, bytes: Buffer): Promise<void>; get(path: string): Promise<Buffer | null>; remove(path: string): Promise<void> }
 export interface DocumentRenderPort { render(templateKey: ReportCardTemplateName, data: ReportCardTemplateData, renderVersion: string): Promise<Buffer> }
 /** The live look, used only for a revision released before W2 (no frozen snapshots exist for it). */
 export interface LiveContextPort { context(schoolId: string): Promise<{ templateKey: ReportCardTemplateName; ctx: Pick<ReportCardTemplateData, "school" | "branding" | "letterhead"> }> }
@@ -27,18 +27,23 @@ export type DocumentState = "not_requested" | "pending" | "ready" | "failed";
 
 /** Colon-free, non-numeric, derived on the server from the school and the document: the same document always has the same job. */
 export const documentJobId = (schoolId: string, documentId: string): string => `rcdoc-${createHash("sha256").update(`${schoolId}\n${documentId}`).digest("hex")}`;
-export const documentObjectKey = (schoolId: string, revisionId: string, documentId: string): string => `schools/${schoolId}/report-cards/documents/${revisionId}/${documentId}.pdf`;
+/** One object per claim, so a worker that lost its lease can never overwrite the bytes of the attempt that replaced it. */
+export const documentObjectKey = (schoolId: string, revisionId: string, documentId: string, attempt: number): string => `schools/${schoolId}/report-cards/documents/${revisionId}/${documentId}-a${attempt}.pdf`;
+const LEASE_MS = 5 * 60 * 1000;
+/** A live render renews its lease; one that is still not done after this many renewals is treated as hung and may be replaced. */
+const MAX_LEASE_RENEWALS = 6;
+const sha256Of = (b: Buffer): string => createHash("sha256").update(b).digest("hex");
 const busy = (reason: "queued_cap" | "rate") => new AppError("Report card PDFs are being prepared for your school at the moment. Please try again in a few minutes", 429, true, "REPORT_PDF_BUSY", { reason } as never);
 
 /*
 | THE ISSUED INDIVIDUAL PDF (W3). Nothing is generated at release. The FIRST permitted request creates the document row (one per revision, unique in the database),
 | and queues one idempotent job; later requests only read its state. A ready document is write-once (database trigger) and kept for the life of the revision.
-| Order of a render: claim (compare-and-set lease) -> render from the revision's frozen content and look -> write the object -> read it back and check size and hash -> mark ready.
-| An object without a ready row is harmless: a retry overwrites it. Viewing a report never reads or waits for any of this.
+| Order of a render: claim (compare-and-set lease) -> render from the revision's frozen content and look -> write the attempt's own object -> read it back and compare hashes -> mark ready.
+| Every later write is fenced by the claim's attempt number and a still-valid lease; an attempt that loses removes its own object and changes nothing else. Viewing a report never reads or waits for any of this.
 */
 export class ReportDocumentService {
 	private readonly controls: ReportPdfControls;
-	constructor(private readonly d: Deps, private readonly now: () => Date = () => new Date()) { this.controls = d.controls ?? reportPdfControls(); }
+	constructor(private readonly d: Deps, private readonly now: () => Date = () => new Date(), private readonly leaseMs: number = LEASE_MS) { this.controls = d.controls ?? reportPdfControls(); }
 
 	async stateOf(revisionId: string): Promise<{ state: DocumentState; attempts?: number }> {
 		const row = await this.d.reportDocumentsRepository.byRevision(revisionId);
@@ -98,7 +103,7 @@ export class ReportDocumentService {
 		const row = await this.d.reportDocumentsRepository.byRevision(revisionId);
 		if (!row || row.state !== "ready" || !row.objectKey) return null;
 		const bytes = await this.d.documentStore.get(row.objectKey);
-		if (!bytes || bytes.length !== row.byteSize || createHash("sha256").update(bytes).digest("hex") !== row.sha256) return null;
+		if (!bytes || bytes.length !== row.byteSize || sha256Of(bytes) !== row.sha256) return null;
 		reportPdfMetrics.inc("report_pdf_requests", { kind: "document", outcome: "served" });
 		return { bytes, row };
 	}
@@ -117,10 +122,15 @@ export class ReportDocumentService {
 		const claimed = await repo.withAdmissionLock(async () => {
 			const now = this.now();
 			if (c.documentMaxActivePerSchool !== null && (await repo.countActive(now)) >= c.documentMaxActivePerSchool) return "deferred" as const;
-			return repo.claim(documentId, 5 * 60 * 1000, now);
+			return repo.claim(documentId, this.leaseMs, now);
 		});
 		if (claimed === "deferred") { reportPdfMetrics.inc("report_pdf_jobs", { kind: "document", outcome: "deferred", reason: "active_cap" }); return "deferred"; }
 		if (!claimed) return "skipped";
+		const attempt = claimed.attempts;
+		let renewals = 0, written: string | null = null;
+		const heartbeat = setInterval(() => { if (++renewals <= MAX_LEASE_RENEWALS) void repo.renewLease(claimed.id, attempt, this.leaseMs, this.now()).catch(() => undefined); }, Math.max(1, Math.floor(this.leaseMs / 3)));
+		/** Removes this attempt's object unless the row points at it. Best effort: a leftover is never served. */
+		const discard = async () => { if (written && (await repo.byId(claimed.id))?.objectKey !== written) await this.d.documentStore.remove(written).catch(() => undefined); };
 		try {
 			const revision = (await this.d.reportCardRevisionsRepository.byId(claimed.revisionId))!;
 			const snap = snapshotOf(revision);
@@ -134,25 +144,28 @@ export class ReportDocumentService {
 			} else look = await this.d.liveContext.context(schoolId);
 			const data = templateDataFor(snap, { teacherRemark: revision.teacherRemark, principalRemark: revision.principalRemark }, look.ctx, false);
 			const bytes = await this.d.documentRender.render(look.templateKey, data, look.renderVersion ?? currentRenderVersion());
-			const key = documentObjectKey(schoolId, claimed.revisionId, claimed.id);
+			const key = documentObjectKey(schoolId, claimed.revisionId, claimed.id, attempt);
+			written = key;
 			await this.d.documentStore.put(key, bytes);
 			const back = await this.d.documentStore.get(key);
-			if (!back || back.length !== bytes.length) throw new Error("stored object could not be verified");
-			const sha256 = createHash("sha256").update(bytes).digest("hex");
-			if (!(await repo.markReady(claimed.id, { objectKey: key, sha256, byteSize: bytes.length }, this.now()))) return "skipped";
+			const sha256 = sha256Of(bytes);
+			if (!back || sha256Of(back) !== sha256) throw new Error("stored object could not be verified");
+			if (!(await repo.markReady(claimed.id, attempt, { objectKey: key, sha256, byteSize: bytes.length }, this.now()))) { await discard(); return "skipped"; }
 			reportPdfMetrics.inc("report_pdf_jobs", { kind: "document", outcome: "ready" });
 			return "ready";
 		} catch (err) {
 			const message = err instanceof Error ? err.message : "render failed";
-			if (c.documentMaxAttempts !== null && claimed.attempts >= c.documentMaxAttempts) {
-				await repo.markFailed(claimed.id, message);
+			const last = c.documentMaxAttempts !== null && attempt >= c.documentMaxAttempts;
+			const held = last ? await repo.markFailed(claimed.id, attempt, message, this.now()) : await repo.releaseLease(claimed.id, attempt, message, this.now());
+			await discard();
+			if (!held) return "skipped"; // replaced or lapsed: no outcome, no retry
+			if (last) {
 				reportPdfMetrics.inc("report_pdf_jobs", { kind: "document", outcome: "failed", reason: "render_error" });
 				return "skipped";
 			}
-			await repo.releaseLease(claimed.id, message);
 			reportPdfMetrics.inc("report_pdf_jobs", { kind: "document", outcome: "retried", reason: "render_error" });
 			throw err;
-		}
+		} finally { clearInterval(heartbeat); }
 	}
 
 	/** Bounded sweep: pending documents nobody is working on are queued again (documents somebody asked for only; nothing is owed for unrequested reports). */

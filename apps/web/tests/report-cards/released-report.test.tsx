@@ -77,7 +77,7 @@ describe("report card viewer states", () => {
 		expect(screen.getByRole("status")).toHaveTextContent(/loading/i);
 		expect(await screen.findByRole("heading", { name: "A Pupil" })).toBeInTheDocument();
 		await userEvent.click(screen.getByRole("button", { name: /download pdf/i }));
-		await waitFor(() => expect(api.downloadPdf).toHaveBeenCalledWith("r1"));
+		await waitFor(() => expect(api.downloadPdf).toHaveBeenCalledWith("r1", 1));
 		expect(screen.getByRole("heading", { name: "A Pupil" })).toBeInTheDocument();
 	});
 
@@ -101,6 +101,10 @@ describe("report card viewer states", () => {
 		await userEvent.click(await screen.findByRole("button", { name: /previous version/i }));
 		expect(await screen.findByText(/may be outdated/i)).toBeInTheDocument();
 		expect(api.getReleased).toHaveBeenLastCalledWith("r1", 1);
+		// The PDF asked for from here is the older revision's, not the current one's.
+		api.downloadPdf.mockRejectedValue(err(409));
+		await userEvent.click(await screen.findByRole("button", { name: /download pdf/i }));
+		await waitFor(() => expect(api.downloadPdf).toHaveBeenLastCalledWith("r1", 1));
 		await userEvent.click(screen.getByRole("button", { name: /current version/i }));
 		await screen.findByText(/was amended/i);
 	});
