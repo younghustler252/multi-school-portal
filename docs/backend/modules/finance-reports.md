@@ -136,6 +136,15 @@ School-level overrides (`SchoolEntitlementOverride`) can grant or deny it indepe
 - `tests/finance/finance-reports-entitlements.db.test.ts`: registry, seed, plan grant and override behaviour.
 - `tests/evidence/finance-reports-measure.ts`: before/after measurement, run by hand (not part of `npm test`).
 
+### Measurement (CI, PostgreSQL 16, 120,000 journal lines, 3 runs each)
+
+| Request | Baseline `c319313` | Baseline + route fix only | R3.3 |
+|---|---|---|---|
+| general-ledger, all accounts | 401, nothing runs | refused after loading 120,000 rows, 39.0 to 39.7 s | refused, 0 rows, 341 to 393 ms |
+| cash-book export | 401, nothing runs | refused after loading 60,000 rows, 236 to 368 ms | refused, 0 rows, 28 to 29 ms |
+
+Rows loaded is the reliable figure; timings are from one shared CI runner. The general-ledger baseline time also includes the old quadratic builder (one account, 40,000 lines, measured apart: 3,584 ms before, 24 ms after).
+
 ## Open items
 
 - The limitations listed under Row policy.

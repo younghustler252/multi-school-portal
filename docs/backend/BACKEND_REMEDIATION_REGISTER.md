@@ -717,6 +717,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Push limits/pagination into repositories for reports that can grow without bound; use streaming for CSV where appropriate; estimate/report count before materialization. Keep deterministic ordering and ensure summaries are computed consistently.
 - **Owner/workstream:** Finance Reports developer
 - **Acceptance criteria:** A dataset larger than the configured limit is rejected or streamed without loading all rows into application memory; performance tests cover large ledgers.
+- **Resolution (R3.3, Issue #187, PR #224, pending review): partly resolved.** General ledger, cash-book export, creditors and debtors-ageing now refuse from a count before loading rows. Measured on PostgreSQL 16 in CI with 120,000 journal lines: general ledger loaded 120,000 rows in about 39 s before refusing on the baseline (with only the route fix below applied), 0 rows in about 0.35 s after; cash-book export 60,000 rows to 0. **Open:** `expense-report` and `collections` still load all source rows (grouped output: a cap needs a product decision or SQL aggregation); the Ledger-served JSON `cash-book` / `account-balances` routes have no row policy; see `docs/backend/modules/finance-reports.md`.
 
 ### REM-060 — Finance Reports has no dedicated report-engine, statement-builder or HTTP tests
 
@@ -728,6 +729,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Add pure tests for all statement builders and catalogue definitions; test CSV injection/formatting and row limits; add HTTP tests for list/run/export/dashboard, permission and feature denial, unknown keys and tenant isolation.
 - **Owner/workstream:** Finance Reports backend/QA
 - **Acceptance criteria:** Every report definition has parameter/permission/feature and arithmetic tests; CSV and HTTP export paths are covered in CI.
+- **Resolution (R3.3, Issue #187, PR #224, pending review):** pure, Express/PostgreSQL and entitlement tests added, running in CI. Verification also found that `GET /finance/reports/:key` and `/export` never loaded the caller's access and answered 401 `TOKEN_MISSING` to every caller (reproduced on baseline `c319313`); both routes now use `loadAccess`.
 
 ### REM-061 — Accountant report entitlement definition/grants need production verification
 
@@ -739,6 +741,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Recommended action:** Verify the key exists and is active in production FeatureDefinition data and is granted to intended plans. If the feature is meant to be a permission-only gate, set report feature to null; otherwise add a migration/seed and plan grants.
 - **Owner/workstream:** Platform entitlements + Finance Reports
 - **Acceptance criteria:** Integration test with real plan entitlements proves an intended plan can run accountant reports and a plan without the feature is denied.
+- **Resolution (R3.3, Issue #187, PR #224, pending review): verified in code and on a disposable database only.** The feature is defined, seeded to Standard and Premium, and allow/deny/override paths pass. **Still open (operational):** live plan grants were not read; run the query in `docs/backend/modules/finance-reports.md`.
 
 ### REM-062 — Zero-limit plan grants are displayed as granted
 
