@@ -72,6 +72,21 @@ describe("set up another administrator", () => {
 		expect(API.post).not.toHaveBeenCalled();
 	});
 
+	it("does not bring an earlier selection back when the search is cleared", async () => {
+		render();
+		await screen.findByRole("option", { name: /bola@/ });
+		fireEvent.change(select(), { target: { value: "bola" } });
+		type("Find by name or email", "ada");
+		await waitFor(() => expect(screen.queryByRole("option", { name: /bola@/ })).toBeNull());
+		type("Find by name or email", "");
+		await screen.findByRole("option", { name: /bola@/ });
+		expect(select().value).toBe("");
+		expect(select().selectedOptions[0].textContent).toBe("Choose…");
+		expect(issueButton().disabled).toBe(true);
+		fireEvent.change(select(), { target: { value: "bola" } });
+		expect(issueButton().disabled).toBe(false);
+	});
+
 	it("says so when the list is refused", async () => {
 		vi.mocked(API.get).mockRejectedValue(new Error("403"));
 		render();

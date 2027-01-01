@@ -79,7 +79,7 @@ export default function PlatformSecurityPage() {
 				<p className="text-sm text-muted-foreground">The setup code is valid for 15 minutes. Give it to that person yourself.</p>
 				<form onSubmit={issue} className="space-y-3">
 					<Label htmlFor="find">Find by name or email</Label>
-					<Input id="find" value={search} onChange={(e) => setSearch(e.target.value)} />
+					<Input id="find" value={search} onChange={(e) => { setSearch(e.target.value); setTarget(""); }} />
 					<Label htmlFor="target">Administrator</Label>
 					<select id="target" required value={selected?.id ?? ""} onChange={(e) => setTarget(e.target.value)} className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm">
 						<option value="">Choose…</option>
