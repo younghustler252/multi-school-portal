@@ -1,39 +1,28 @@
+import type { Prisma } from "../../../generated/tenant";
 import { CardSnapshot } from "../domain/report-card.policy";
 
 /*
-| The ReportCard table as the report card code sees it (no database import, so it can be used in tests).
-| The columns added by migration 20261105090000 (classId, snapshot, generatedById, publishedAt, publishedById, unpublishReason) are typed here by hand,
-| so this compiles with any generated Prisma client; after `npm run prisma:generate` they match the generated types.
+| The ReportCard table as the report card code sees it, typed from the GENERATED Prisma client (REM-014): the columns, the includes and the
+| delegate all come from the schema, so a column added to the schema reaches this code without a hand-written copy to keep in step.
+| Only type imports are used here, so this file still pulls no database code into unit tests.
 */
-export interface CardRow {
-    id: string; studentId: string; termId: string; classId: string | null; status: string;
-    teacherRemark: string | null; principalRemark: string | null;
-    totalScore: number | null; averageScore: number | null; position: number | null; totalStudents: number | null;
-    snapshot: unknown | null;
-    generatedAt: Date | null; generatedById: string | null; publishedAt: Date | null; publishedById: string | null; unpublishReason: string | null;
-    emailSentAt: Date | null; smsSentAt: Date | null; createdAt: Date; updatedAt: Date;
-}
-export interface CardWithRefs extends CardRow {
-    student: { id: string; firstName: string; lastName: string; admissionNumber: string | null };
-    class: { id: string; name: string; classTeacherId: string | null; branchId: string | null } | null;
-    term: { id: string; name: string; session: { id: string; name: string } };
-}
-export interface CardTable {
-    findMany(args: Record<string, unknown>): Promise<CardWithRefs[]>;
-    findFirst(args: Record<string, unknown>): Promise<CardWithRefs | null>;
-    count(args: Record<string, unknown>): Promise<number>;
-    create(args: Record<string, unknown>): Promise<CardRow>;
-    update(args: Record<string, unknown>): Promise<CardRow>;
-    updateMany(args: Record<string, unknown>): Promise<{ count: number }>;
-}
-/** The card table of a client or of a transaction. */
-export const cardTable = (client: unknown): CardTable => (client as { reportCard: CardTable }).reportCard;
-
 export const CARD_INCLUDE = {
     student: { select: { id: true, firstName: true, lastName: true, admissionNumber: true } },
     class:   { select: { id: true, name: true, classTeacherId: true, branchId: true } },
     term:    { select: { id: true, name: true, session: { select: { id: true, name: true } } } },
-} as const;
+} as const satisfies Prisma.ReportCardInclude;
+
+/** One ReportCard row, every column. */
+export type CardRow = Prisma.ReportCardGetPayload<object>;
+/** A card with the student, class and term that the lists and the family projection need (CARD_INCLUDE). */
+export type CardWithRefs = Prisma.ReportCardGetPayload<{ include: typeof CARD_INCLUDE }>;
+/** The generated delegate of the card table. */
+export type CardTable = Prisma.ReportCardDelegate;
+/** Compile-time guard: if the schema loses a column the report card code relies on, `npm run build` fails here (the project has no separate type-test suite). */
+type Expect<T extends true> = T;
+export type _CardRowKeepsRevisionColumns = Expect<"releasedRevisionId" | "openRevisionId" | "snapshot" | "classId" extends keyof CardRow ? true : false>;
+/** The card table of a tenant client or of a transaction. */
+export const cardTable = (client: { reportCard: CardTable }): CardTable => client.reportCard;
 
 export const snapshotOf = (row: { snapshot: unknown }): CardSnapshot | null => {
     const s = row.snapshot as CardSnapshot | null;

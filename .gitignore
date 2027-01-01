@@ -41,3 +41,4 @@ backups/
 .next/
 next-env.d.ts
 *.tsbuildinfo
+apps/api/dist-s3/

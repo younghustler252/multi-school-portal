@@ -34,7 +34,15 @@
     "db:reset:test": "ALLOW_TEST_DATABASE_RESET=true tsx scripts/reset-test-database.ts",
     "check:db-budget": "tsx scripts/check-connection-budget.ts",
     "load:sweep": "tsx --import ./tests/setup/env.ts scripts/load/sweep-load-test.ts",
-    "harness:tenant-aggregation": "tsx --import ./tests/setup/env.ts scripts/tenant-aggregation-harness.ts"
+    "harness:tenant-aggregation": "tsx --import ./tests/setup/env.ts scripts/tenant-aggregation-harness.ts",
+    "s3:measure": "tsx scripts/s3-measure/run.ts",
+    "s3:derive": "tsx scripts/s3-measure/derive.ts",
+    "s3:build": "tsc -p tsconfig.s3-measure.json",
+    "s3:verify-env": "node dist-s3/scripts/s3-measure/verify-env.js",
+    "s3:measure:dist": "node dist-s3/scripts/s3-measure/run.js",
+    "s3:derive:dist": "node dist-s3/scripts/s3-measure/derive.js",
+    "report-cards:review-rollout": "ts-node scripts/report-cards-review-rollout.ts",
+    "report-cards:backfill": "ts-node scripts/report-card-backfill.ts"
   },
   "keywords": [],
   "author": "Young Tech",

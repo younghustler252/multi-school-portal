@@ -1,0 +1,9 @@
+{
+    "extends": "./tsconfig.json",
+    "compilerOptions": {
+        "rootDir": ".",
+        "outDir": "dist-s3"
+    },
+    "include": ["src/**/*", "scripts/s3-measure/**/*"],
+    "exclude": ["node_modules", "dist", "dist-s3"]
+}

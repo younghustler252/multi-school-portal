@@ -371,7 +371,8 @@ exports.Prisma.SchoolSettingsScalarFieldEnum = {
   signature: 'signature',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
-  teachingModel: 'teachingModel'
+  teachingModel: 'teachingModel',
+  reportReopenPolicy: 'reportReopenPolicy'
 };
 
 exports.Prisma.AttendanceScalarFieldEnum = {
@@ -438,7 +439,74 @@ exports.Prisma.ReportCardScalarFieldEnum = {
   publishedById: 'publishedById',
   unpublishReason: 'unpublishReason',
   createdAt: 'createdAt',
-  updatedAt: 'updatedAt'
+  updatedAt: 'updatedAt',
+  releasedRevisionId: 'releasedRevisionId',
+  openRevisionId: 'openRevisionId'
+};
+
+exports.Prisma.ReportCardRevisionScalarFieldEnum = {
+  id: 'id',
+  reportCardId: 'reportCardId',
+  revisionNumber: 'revisionNumber',
+  status: 'status',
+  origin: 'origin',
+  basedOnRevisionId: 'basedOnRevisionId',
+  snapshot: 'snapshot',
+  sourceFingerprint: 'sourceFingerprint',
+  teacherRemark: 'teacherRemark',
+  principalRemark: 'principalRemark',
+  totalScore: 'totalScore',
+  averageScore: 'averageScore',
+  position: 'position',
+  totalStudents: 'totalStudents',
+  templateVersionId: 'templateVersionId',
+  brandingSnapshotId: 'brandingSnapshotId',
+  contentHash: 'contentHash',
+  incompleteOverride: 'incompleteOverride',
+  missingSubjects: 'missingSubjects',
+  amendmentReason: 'amendmentReason',
+  withdrawReason: 'withdrawReason',
+  releaseId: 'releaseId',
+  createdById: 'createdById',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt',
+  submittedById: 'submittedById',
+  submittedAt: 'submittedAt',
+  approvedById: 'approvedById',
+  approvedAt: 'approvedAt',
+  releasedById: 'releasedById',
+  releasedAt: 'releasedAt',
+  supersededAt: 'supersededAt',
+  withdrawnById: 'withdrawnById',
+  withdrawnAt: 'withdrawnAt'
+};
+
+exports.Prisma.ReportCardActionScalarFieldEnum = {
+  id: 'id',
+  reportCardId: 'reportCardId',
+  revisionId: 'revisionId',
+  action: 'action',
+  step: 'step',
+  actorId: 'actorId',
+  reason: 'reason',
+  fromStatus: 'fromStatus',
+  toStatus: 'toStatus',
+  contentHash: 'contentHash',
+  refersToActionId: 'refersToActionId',
+  releaseId: 'releaseId',
+  createdAt: 'createdAt'
+};
+
+exports.Prisma.ReportReleaseScalarFieldEnum = {
+  id: 'id',
+  classId: 'classId',
+  termId: 'termId',
+  mode: 'mode',
+  scheduledFor: 'scheduledFor',
+  policy: 'policy',
+  readiness: 'readiness',
+  actorId: 'actorId',
+  createdAt: 'createdAt'
 };
 
 exports.Prisma.FeeTypeScalarFieldEnum = {
@@ -1855,6 +1923,9 @@ exports.Prisma.ModelName = {
   Grade: 'Grade',
   GradingConfig: 'GradingConfig',
   ReportCard: 'ReportCard',
+  ReportCardRevision: 'ReportCardRevision',
+  ReportCardAction: 'ReportCardAction',
+  ReportRelease: 'ReportRelease',
   FeeType: 'FeeType',
   FeeStructure: 'FeeStructure',
   FeeStructureItem: 'FeeStructureItem',

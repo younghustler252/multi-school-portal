@@ -113,19 +113,8 @@ ${attendance}
 </div>`;
 }
 
-/** One or many cards in ONE document, a page break after each (a whole class printed in one go). The look comes from the first card. */
-export function renderReportCardsHtml(name: ReportCardTemplateName, list: ReportCardTemplateData[]): string {
-    const first = list[0];
-    const t = themeFor(name, first);
-    const bg = t.letterhead && first.letterhead ? safeImage(first.letterhead.imageUrl) : null;
-    const top = first.letterhead?.contentTopMm ?? 50, bottom = first.letterhead?.contentBottomMm ?? 30;
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<style>
-@page{size:A4;margin:10mm}
-:root{--accent:${t.accent};--soft:${t.soft};--top:${t.letterhead ? top : 0}mm;--bottom:${t.letterhead ? bottom : 0}mm}
-*{box-sizing:border-box}
+const BASE_RULES = `*{box-sizing:border-box}
 body{margin:0;color:#1f2a24;font:12px/1.5 Inter,-apple-system,"Segoe UI",Arial,sans-serif;position:relative}
-${bg ? `body::before{content:"";position:fixed;inset:-10mm;background:url("${esc(bg)}") center/100% 100% no-repeat;z-index:-1}` : ""}
 .page{position:relative;padding:12px;break-after:page}.page:last-child{break-after:auto}
 .header{display:flex;align-items:center;gap:14px}
 .logo{width:64px;height:64px;object-fit:contain;flex-shrink:0}
@@ -150,9 +139,44 @@ th.l,td.l{text-align:left}td{border-bottom:1px solid #e6ece8}tr{page-break-insid
 .sign{display:flex;justify-content:space-between;align-items:flex-end;margin-top:22px;gap:20px}
 .sign .line{flex:1;text-align:center;border-top:1px solid #9aa9a1;padding-top:4px;font-size:10px;color:#4a5a52;min-height:46px;position:relative}
 .sign img{max-height:44px;max-width:150px;display:block;margin:0 auto 2px}.stamp{max-height:70px!important}
-.watermark{position:absolute;top:34%;left:0;right:0;text-align:center;font-size:120px;font-weight:800;color:#00000010;transform:rotate(-24deg);letter-spacing:12px;pointer-events:none}
+.watermark{position:absolute;top:34%;left:0;right:0;text-align:center;font-size:120px;font-weight:800;color:#00000010;transform:rotate(-24deg);letter-spacing:12px;pointer-events:none}`;
+
+/** One or many cards in ONE document, a page break after each (a whole class printed in one go). The look comes from the first card. */
+export function renderReportCardsHtml(name: ReportCardTemplateName, list: ReportCardTemplateData[]): string {
+    const first = list[0];
+    const t = themeFor(name, first);
+    const bg = t.letterhead && first.letterhead ? safeImage(first.letterhead.imageUrl) : null;
+    const top = first.letterhead?.contentTopMm ?? 50, bottom = first.letterhead?.contentBottomMm ?? 30;
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@page{size:A4;margin:10mm}
+:root{--accent:${t.accent};--soft:${t.soft};--top:${t.letterhead ? top : 0}mm;--bottom:${t.letterhead ? bottom : 0}mm}
+${BASE_RULES}
+${bg ? `body::before{content:"";position:fixed;inset:-10mm;background:url("${esc(bg)}") center/100% 100% no-repeat;z-index:-1}` : ""}
 ${t.css}
 </style></head><body>${list.map(d => cardPage(t, d)).join("")}</body></html>`;
+}
+
+/*
+| SEVERAL LOOKS IN ONE DOCUMENT (a class whose cards were released under different frozen looks, plus drafts). Each section carries its own colour variables
+| inline and its template rules nested under its own class, so one look cannot leak into another. A letterhead template paints a fixed full-page
+| background that cannot be scoped per section, so it is refused here rather than printed wrongly.
+*/
+export class MixedLetterheadError extends Error { constructor() { super("A class PDF cannot mix a letterhead template with other looks"); this.name = "MixedLetterheadError"; } }
+
+export function renderReportCardSections(sections: Array<{ name: ReportCardTemplateName; list: ReportCardTemplateData[] }>): string {
+    if (sections.length === 1) return renderReportCardsHtml(sections[0].name, sections[0].list);
+    const themes = sections.map(s => themeFor(s.name, s.list[0]));
+    if (themes.some(t => t.letterhead)) throw new MixedLetterheadError();
+    const scoped = themes.map((t, i) => `.sec${i}{${t.css.replace(/(^|[\s,{}])body\{/g, "$1&{")}}`).join("\n");
+    const body = sections.map((s, i) => `<div class="sec sec${i}" style="--accent:${themes[i].accent};--soft:${themes[i].soft}">${s.list.map(d => cardPage(themes[i], d)).join("")}</div>`).join("");
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+@page{size:A4;margin:10mm}
+${BASE_RULES}
+.sec{break-after:page}.sec:last-child{break-after:auto}
+${scoped}
+</style></head><body>${body}</body></html>`;
 }
 
 export const renderReportCardHtml = (name: ReportCardTemplateName, d: ReportCardTemplateData): string => renderReportCardsHtml(name, [d]);

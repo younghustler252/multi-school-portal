@@ -22,11 +22,11 @@ describe("job resource guard", () => {
             && !/import\s+type\s+\{[^}]*\}\s+from\s+["']bullmq["']/.test(readFileSync(f, "utf8"))).map(f => relative(SRC, f));
         assert.deepEqual(offenders, []);
     });
-    it("inventory: 15 queue files and 14 worker files, every one using the registry, and initWorkers() requires every worker file", () => {
+    it("inventory: 16 queue files and 15 worker files, every one using the registry, and initWorkers() requires every worker file", () => {
         const dir = join(SRC, "infrastructure/jobs");
         const queueFiles  = readdirSync(join(dir, "queues")).filter(f => f.endsWith(".queue.ts"));
         const workerFiles = readdirSync(join(dir, "workers")).filter(f => /worker\.ts$/.test(f));
-        assert.equal(queueFiles.length, 15); assert.equal(workerFiles.length, 14);
+        assert.equal(queueFiles.length, 16); assert.equal(workerFiles.length, 15);
         for (const f of queueFiles)  assert.match(readFileSync(join(dir, "queues", f), "utf8"),  /createQueue(<[^(]*>)?\(/, f);
         for (const f of workerFiles) assert.match(readFileSync(join(dir, "workers", f), "utf8"), /createWorker(<[^(]*>)?\(/, f);
         const index = readFileSync(join(dir, "index.ts"), "utf8");

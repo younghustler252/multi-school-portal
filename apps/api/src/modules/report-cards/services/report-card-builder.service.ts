@@ -2,7 +2,7 @@ import type { ReportCardsRepository } from "../repositories/report-cards.reposit
 import type { GradesSheetsRepository } from "../../grades/repositories/grades-sheets.repository";
 import { SheetPart } from "../../grades/domain/sheet.policy";
 import {
-    Band, CardSnapshot, MissingSubject, PublishedSheet, SNAPSHOT_VERSION, StudentResult, buildClassResults, fingerprintOf, summariseAttendance,
+    Band, CardSnapshot, MissingSubject, PublishedSheet, SNAPSHOT_VERSION, StudentResult, buildClassResults, sourceFingerprintOf, summariseAttendance,
 } from "../domain/report-card.policy";
 import { isVisibleSheet } from "./sheet-visibility";
 
@@ -47,13 +47,18 @@ export class ReportCardBuilder {
         const allSubjects = subjectRows.map(s => ({ classSubjectId: s.id, subjectName: s.subject.name, published: !!(s.sheet && isVisibleSheet(s.sheet.status)) }));
         const students = list.map(e => e.student);
         const results = buildClassResults({ studentIds: students.map(s => s.id), sheets, allSubjects, bands });
-        return { cls, term, students, subjects: allSubjects, results, fingerprint: fingerprintOf(sheets) };
+        return { cls, term, students, subjects: allSubjects, results, fingerprint: sourceFingerprintOf({ sheets, subjects: subjectRows.map(s => ({ classSubjectId: s.id, staffId: s.staffId ?? null })), studentIds: students.map(s => s.id) }) };
     }
 
-    /** Just the fingerprint of what is published for a class right now (one query), to tell whether a card has gone stale. */
+    /** Just the fingerprint of the sources of a class right now (two queries), to tell whether a card has gone stale. Same content as ClassContext.fingerprint. */
     async currentFingerprint(classId: string, termId: string): Promise<string[]> {
-        const rows = await this.d.reportCardsRepository.subjectsWithSheets(classId, termId);
-        return fingerprintOf(rows.filter(s => s.sheet && isVisibleSheet(s.sheet.status)).map(s => ({ classSubjectId: s.id, publishedAt: s.sheet!.publishedAt })));
+        const repo = this.d.reportCardsRepository;
+        const [rows, list] = await Promise.all([repo.subjectsWithSheets(classId, termId), repo.studentsOnList(classId, termId)]);
+        return sourceFingerprintOf({
+            sheets: rows.filter(s => s.sheet && isVisibleSheet(s.sheet.status)).map(s => ({ classSubjectId: s.id, publishedAt: s.sheet!.publishedAt })),
+            subjects: rows.map(s => ({ classSubjectId: s.id, staffId: s.staffId ?? null })),
+            studentIds: list.map(e => e.studentId),
+        });
     }
 
     snapshotFor(ctx: ClassContext, studentId: string, attendance: Array<{ status: string }> | undefined, now: Date): CardSnapshot {

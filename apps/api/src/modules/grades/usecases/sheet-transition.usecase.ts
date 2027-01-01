@@ -3,10 +3,15 @@ import { AuditService } from "../../audit/services/audit.service";
 import { GradesSheetsRepository } from "../repositories/grades-sheets.repository";
 import { mayWorkOnSheet } from "../services/grades-scope";
 import { lockSheet, recomputeSheet } from "../services/sheet-writer";
+import { withTenantTransaction } from "../../../infrastructure/database/prisma/prisma.client";
+import { lockReportSourcesShared } from "../../../infrastructure/database/report-source-lock";
+import { ENROLMENT_STATUSES } from "../repositories/enrolment-statuses";
 import { gradesErrors } from "../domain/grades.errors";
 import { SheetAction, SheetPart, StoredScore, isComplete, nextStatus, reopenPermission } from "../domain/sheet.policy";
 
-interface Dependencies { gradesSheetsRepository: GradesSheetsRepository; auditService: AuditService }
+/** The report cards side of a reopen (PD-10). Optional: present in the running app, absent in unit tests that do not need it. */
+interface SourceReopenHook { onSourceReopened(input: { classId: string; termId: string; actor: { userId: string }; reason: string | null; subject?: string }): Promise<unknown> }
+interface Dependencies { gradesSheetsRepository: GradesSheetsRepository; auditService: AuditService; reportCardLifecycleService?: SourceReopenHook }
 
 const DONE: Record<SheetAction, string> = { submit: "submitted", approve: "approved", publish: "published", lock: "locked", reopen: "reopened" };
 
@@ -20,6 +25,9 @@ const DONE: Record<SheetAction, string> = { submit: "submitted", approve: "appro
 |  - lock     : grades.publish. A locked sheet is still visible; only a reopen can change it.
 |  - reopen   : needs a reason. grades.approve while it is still being reviewed; grades.reopen once it is published or locked.
 |               The grades are hidden from students and guardians at once.
+| REPORT SOURCE LOCK (REM-010): every move takes the SHARED source lock of the sheet's class and term first thing in its transaction, and reads the class
+| list and the scale only after that. A report card release holds the exclusive side while it releases that class, so a publish, lock or reopen
+| either finishes before the release reads the sheets, or waits until the release has committed.
 */
 export class SheetTransitionUseCase {
     constructor(private readonly d: Dependencies) {}
@@ -47,11 +55,19 @@ export class SheetTransitionUseCase {
 
         if (nextStatus(action, sheet.status) === null) throw gradesErrors.illegalMove(action, sheet.status);
 
-        const [students, bands] = await Promise.all([repo.studentsOnList(cs.classId, cs.termId), repo.bandsFor(cs.class.level)]);
-        const onList = new Set(students.map(e => e.studentId));
+        let students: Array<{ studentId: string; student: { firstName: string; lastName: string } }> = [];
+        let bands: Awaited<ReturnType<typeof repo.bandsFor>> = [];
         const now = new Date(); let regraded = 0;
 
-        const to = await repo.transaction(async tx => {
+        const transition = () => repo.transaction(async tx => {
+            await lockReportSourcesShared(tx, [{ classId: cs.classId, termId: cs.termId }]);   // before the class list, the scale or the sheet is read
+            students = await tx.enrolment.findMany({
+                where: { classId: cs.classId, termId: cs.termId, status: { in: [...ENROLMENT_STATUSES] } },
+                select: { studentId: true, student: { select: { firstName: true, lastName: true } } },
+                orderBy: [{ student: { lastName: "asc" } }, { student: { firstName: "asc" } }],
+            });
+            bands = await repo.bandsFor(cs.class.level, tx);
+            const onList = new Set(students.map(e => e.studentId));
             await lockSheet(tx, sheet.id);
             const fresh = await tx.resultSheet.findUnique({ where: { id: sheet.id } });
             const target = fresh ? nextStatus(action, fresh.status) : null;
@@ -86,6 +102,17 @@ export class SheetTransitionUseCase {
             await tx.resultSheet.update({ where: { id: sheet.id }, data });
             return target;
         });
+
+        // Reopening a published or locked sheet changes what its class's report cards were built from. Report cards apply the school's
+        // policy (PD-10) in the SAME transaction, so a sheet is never reopened while a report card that should have been withdrawn stays out.
+        const reportCards = action === "reopen" && (sheet.status === "published" || sheet.status === "locked") ? this.d.reportCardLifecycleService : undefined;
+        const to = reportCards
+            ? await withTenantTransaction(async () => {
+                const moved = await transition();
+                await reportCards.onSourceReopened({ classId: cs.classId, termId: cs.termId, actor, reason: input.reason ?? null, subject: cs.subject.name });
+                return moved;
+            })
+            : await transition();
 
         await this.d.auditService.log({
             userId: actor.userId, schoolId, action: `grades.sheet_${DONE[action]}`, entity: "ResultSheet", entityId: sheet.id,

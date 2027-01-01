@@ -87,6 +87,7 @@ const SCHOOL_MANAGEMENT: RouteRule[] = ([
 	staffPage(ROUTES.school.attendance, "Attendance", "attendance", ["attendance.view", "attendance.mark"], "ASSIGNED", { supersededBy: ROUTES.teaching.attendance }),
 	staffPage(ROUTES.school.grades, "Grades", "grades", ["grades.view", "grades.enter"], "ASSIGNED", { supersededBy: ROUTES.teaching.grades }),
 	staffPage(ROUTES.school.reportCards, "Report cards", "reportCards", ["report_cards.view"], "ASSIGNED", { supersededBy: ROUTES.teaching.reportCards }),
+	staffPage(ROUTES.school.reportDesk, "Report desk", "reportCards", ["report_cards.view"], "ASSIGNED", { supersededBy: ROUTES.teaching.reportDesk }),
 	staffPage(ROUTES.school.fees.list, "Fees", "fees", ["fees.invoices.view", "fees.setup.view"]),
 	staffPage(ROUTES.school.payments, "Payments", "payments", ["payments.view"]),
 	staffPage(ROUTES.school.notifications, "Notifications", "notifications", ["notifications.view"]),
@@ -119,6 +120,7 @@ const STAFF_AREAS: RouteRule[] = [
 	staffPage(ROUTES.teaching.attendance, "Attendance", "attendance", ["attendance.view", "attendance.mark"], "ASSIGNED", { group: "teaching" }),
 	staffPage(ROUTES.teaching.grades, "Grades", "grades", ["grades.view", "grades.enter"], "ASSIGNED", { group: "teaching" }),
 	staffPage(ROUTES.teaching.reportCards, "Report cards", "reportCards", ["report_cards.view"], "ASSIGNED", { group: "teaching" }),
+	staffPage(ROUTES.teaching.reportDesk, "Report desk", "reportCards", ["report_cards.view"], "ASSIGNED", { group: "teaching" }),
 	{ path: ROUTES.teaching.notifications, personas: STAFF },
 	staffPage(ROUTES.finance.dashboard, "Overview", "dashboard", ["school.dashboard.view"], "ALL", { group: "finance" }),
 	// /finance/fees and /finance/payments are the same pages as /school/fees and /school/payments, so they get no menu entry

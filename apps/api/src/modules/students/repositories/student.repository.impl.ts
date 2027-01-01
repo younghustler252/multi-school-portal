@@ -1,4 +1,5 @@
 import { BaseTenantRepository, PaginateParams, PaginatedResult } from "../../../infrastructure/repository/base.repository";
+import { EnrolmentLockOrder, lockReportSourcesSharedForEnrolment } from "../../../infrastructure/database/report-source-lock";
 import { StudentMapper } from "../mappers/student.mapper";
 import { StudentEntity } from "../domain/student.entity";
 import { IStudentRepository, UndoGraduationOutcome, StudentTx } from "./student.repository";
@@ -52,6 +53,7 @@ export class StudentRepositoryImpl extends BaseTenantRepository<StudentEntity> i
                 if (reopen) {
                     const old = await tx.enrolment.findFirst({ where: { studentId, termId: reopen.termId, status: "completed" }, select: { id: true, classId: true } });
                     if (!old) throw new Abort({ status: "no_enrolment" });
+                    await lockReportSourcesSharedForEnrolment(tx, old.id);   // REPORT SOURCE LOCK (REM-010): the class list changes here
                     await lockClass(tx as any, old.classId);
                     const cls = await tx.class.findUnique({ where: { id: old.classId }, select: { name: true, capacity: true } });
                     const enrolled = await activeInClass(tx as any, old.classId, reopen.termId);
@@ -71,17 +73,23 @@ export class StudentRepositoryImpl extends BaseTenantRepository<StudentEntity> i
     }
 
     transaction<T>(work: (tx: StudentTx) => Promise<T>, limits = { maxWait: 5000, timeout: 30000 }): Promise<T> {
-        return this.prisma.$transaction(async raw => work({
-            lockAndCount: async (classId, termId) => { await lockClass(raw as any, classId); return activeInClass(raw as any, classId, termId); },
+        return this.prisma.$transaction(async raw => {
+            const order = new EnrolmentLockOrder(raw);   // P5-02: enrolment rows first, then the complete source key set, then everything else
+            return work({
+            lockEnrolment: (id, destinationClassId) => order.enrolment(id, destinationClassId ? [destinationClassId] : []),
+            lockAndCount: async (classId, termId) => { await order.shared([{ classId, termId }]); await lockClass(raw as any, classId); return activeInClass(raw as any, classId, termId); },
             createStudent: async (data, generate) => raw.student.create({ data: { ...(data as any), admissionNumber: (data as any).admissionNumber ?? await generate(raw) } }),
-            enrol: async (studentId, classId, termId) => { await raw.enrolment.create({ data: { studentId, classId, termId, status: "active" } }); },
+            enrol: async (studentId, classId, termId) => { await order.shared([{ classId, termId }]); await raw.enrolment.create({ data: { studentId, classId, termId, status: "active" } }); },
             linkGuardian: (guardian, link) => createOrReuseGuardianInTx(raw as any, guardian, link),
             moveBranch: async (studentId, fromBranchId, toBranchId) =>
                 (await raw.student.updateMany({ where: { id: studentId, branchId: fromBranchId, graduatedAt: null }, data: { branchId: toBranchId } })).count === 1,
-            moveEnrolment: async (enrolmentId, fromClassId, toClassId) =>
-                (await raw.enrolment.updateMany({ where: { id: enrolmentId, classId: fromClassId, status: "active" }, data: { classId: toClassId } })).count === 1,
+            moveEnrolment: async (enrolmentId, fromClassId, toClassId) => {
+                await order.enrolment(enrolmentId, [fromClassId, toClassId]);   // reuses the row locked by lockEnrolment; otherwise locks it (row first) with BOTH classes as one sorted set
+                return (await raw.enrolment.updateMany({ where: { id: enrolmentId, classId: fromClassId, status: "active" }, data: { classId: toClassId } })).count === 1;
+            },
             recordTransfer: data => raw.studentBranchTransfer.create({ data: data as any }),
-        }), limits);
+            });
+        }, limits);
     }
 
     findCurrentTermRef() { return this.prisma.term.findFirst({ where: { isCurrent: true }, select: { id: true, name: true } }); }

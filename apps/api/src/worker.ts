@@ -4,6 +4,7 @@
 import "./config/env";
 
 import { env } from "./config/env";
+import { assertReportPdfControls, reportPdfControls } from "./modules/report-cards/services/report-pdf-controls";
 import { initContainer } from "./container";
 import { initWorkers } from "./infrastructure/jobs/index";
 import { initSentry, Sentry } from "./infrastructure/monitoring/sentry";
@@ -36,6 +37,7 @@ const lifecycle = new WorkerLifecycle({
 
 const startWorker = async (): Promise<void> => {
     await lifecycle.start(async ({ signal, throwIfCancelled }) => {
+        assertReportPdfControls(reportPdfControls(), process.env.NODE_ENV === "production");
         initContainer();
 
         initSentry("worker");

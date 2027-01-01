@@ -25,9 +25,18 @@ export const skipReason      = "TEST_DATABASE_URL is not set. See docs/TESTING_G
 // npm test is always run from the project root
 const migrationsDir = join(process.cwd(), "prisma", "tenant-migrations");
 
-function assertSafeDatabase(url: string): void {
+export function assertSafeDatabase(url: string): void {
     // Exact allowlist (loopback host + approved database names), not a substring check: see scripts/lib/disposable-database.ts
     assertDisposableTarget(url);
+}
+
+/** Asserts the database name first, then opens one connection. Nothing is opened for an unsafe URL. */
+export async function connectSafeTestDatabase(url: string | undefined = testDatabaseUrl): Promise<{ pool: Pool; client: import("pg").PoolClient }> {
+    if (!url) throw new Error(skipReason);
+    assertSafeDatabase(url);
+    const pool = new Pool({ connectionString: url, max: 1 });
+    try { return { pool, client: await pool.connect() }; }
+    catch (error) { await pool.end().catch(() => undefined); throw error; }
 }
 
 export interface TestSchool {

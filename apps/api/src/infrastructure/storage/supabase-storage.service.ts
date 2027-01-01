@@ -126,6 +126,17 @@ export class SupabaseStorageService implements IStorageProvider {
         return (data ?? []).filter(f => f.id).map(f => f.name);
     }
 
+    /** Every file name directly inside a folder, page by page. */
+    async listAll(folder: string, bucket?: string): Promise<string[]> {
+        const names: string[] = [];
+        for (let offset = 0; ; offset += 100) {
+            const { data, error } = await this.client.storage.from(bucket ?? this.bucket).list(folder, { limit: 100, offset });
+            if (error) throw new Error(`Storage list failed: ${error.message}`);
+            names.push(...(data ?? []).filter(f => f.id).map(f => f.name));
+            if ((data ?? []).length < 100) return names;
+        }
+    }
+
     async deleteMany(filePaths: string[], bucket?: string): Promise<void> {
         if (filePaths.length === 0) return;
         const { error } = await this.client.storage.from(bucket ?? this.bucket).remove(filePaths);
