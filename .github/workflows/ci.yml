@@ -70,6 +70,22 @@ jobs:
         run: npm run test:s6-6 -w apps/api
       - name: API tests (including PostgreSQL-backed suites)
         run: npm test -w apps/api
+      # TEMPORARY (R3.3 evidence, removed before review): same data, baseline Finance Reports source against this branch
+      - name: R3.3 before and after measurement
+        if: always()
+        working-directory: apps/api
+        run: |
+          BASE=c3193135dcbb166f9d22e08b47bce408ac8725c7
+          M=src/modules/finance-reports
+          measure() { echo "=== $1"; npx tsx --import ./tests/setup/env.ts tests/evidence/finance-reports-measure.ts 2>&1 | grep -E 'EVIDENCE|Error' || true; }
+          git fetch -q --depth=1 origin $BASE
+          git checkout -q $BASE -- $M
+          measure "unchanged baseline"
+          sed -i 's/import { requirePermission } from/import { requirePermission, loadAccess } from/; s#\(reports/:key[^"]*", \.\.\.base,\)#\1 loadAccess,#' $M/routes/report.routes.ts
+          grep -c 'loadAccess,' $M/routes/report.routes.ts
+          measure "baseline plus only the route fix"
+          git checkout -q HEAD -- $M
+          measure "this branch"
 
   web:
     runs-on: ubuntu-latest

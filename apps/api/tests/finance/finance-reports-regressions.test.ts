@@ -16,18 +16,20 @@ const acct = (id: string, type: string, debit = 0n, credit = 0n, extra: object =
 const line = (accountId: string, n: number, debit: bigint, credit: bigint): LedgerMovement => ({ accountId, date: "2026-03-10", journalId: `j${n}`, number: `JE-${n}`, description: `Entry ${n}`, sourceType: "MANUAL", debitKobo: debit, creditKobo: credit });
 
 /** An engine over fakes; every data source throws unless the test supplies it, so a check that must happen first is proven by the absence of any data access. */
-function engineWith(o: { opening?: any[]; counts?: { accountId: string; lines: number }[]; lines?: LedgerMovement[]; maxRows?: number; cashBook?: () => Promise<any>; limitSeen?: (l: number | undefined) => void } = {}) {
-    const calls = { movements: 0, counts: 0, cashBook: 0, loaded: 0 };
+function engineWith(o: { bills?: number; debtors?: number; creditors?: () => Promise<any>; ageing?: () => Promise<any>; opening?: any[]; counts?: { accountId: string; lines: number }[]; lines?: LedgerMovement[]; maxRows?: number; cashBook?: () => Promise<any>; limitSeen?: (l: number | undefined) => void } = {}) {
+    const calls = { movements: 0, counts: 0, cashBook: 0, loaded: 0, creditors: 0, ageing: 0, filters: [] as unknown[] };
     const never = (what: string) => async () => { throw new Error(`${what} must not be called`); };
     const engine = new ReportEngine({
         ledgerReportRepository: { balancesAsOf: async () => o.opening ?? [] },
         statementRepository: {
             activityBetween: async () => [], moneyMovementsBySource: async () => [],
             movementCounts: async () => { calls.counts++; return o.counts ?? []; },
+            openBillCount: async (f: unknown) => { calls.filters.push(f); return o.bills ?? 0; },
+            debtorCount: async (f: unknown) => { calls.filters.push(f); return o.debtors ?? 0; },
             movements: async (_f: string, _t: string, _a?: string, limit?: number) => { calls.movements++; o.limitSeen?.(limit); const rows = o.lines ?? []; const out = limit === undefined ? rows : rows.slice(0, limit); calls.loaded += out.length; return out; },
         },
         accountBalancesUseCase: { execute: never("account balances") }, cashBookUseCase: { execute: async (...a: any[]) => { calls.cashBook++; return o.cashBook ? o.cashBook() : { account: { name: "Bank" }, from: "", to: "", lines: [], openingKobo: 0, totalInKobo: 0, totalOutKobo: 0, closingKobo: 0 }; } },
-        expenseReportUseCase: { execute: never("expense report") }, creditorsReportUseCase: { execute: never("creditors") }, ageingReportUseCase: { execute: never("ageing") },
+        expenseReportUseCase: { execute: never("expense report") }, creditorsReportUseCase: { execute: async () => { calls.creditors++; return o.creditors ? o.creditors() : never("creditors")(); } }, ageingReportUseCase: { execute: async () => { calls.ageing++; return o.ageing ? o.ageing() : never("ageing")(); } },
         collectionsReportUseCase: { execute: never("collections") }, payrollSummaryUseCase: { execute: never("payroll") },
     } as any, { maxRows: o.maxRows ?? 10, now: () => new Date("2026-10-20T10:00:00Z") });
     return { engine, calls };
@@ -69,6 +71,16 @@ describe("REM-059: the row policy is applied before the rows are loaded", () => 
         await assert.rejects(over.engine.run("cash-book", { accountId: "b1", ...GL }, all), (e: any) => e.code === "REPORT_TOO_LARGE" && e.details.rows === 11 && e.details.max === 10);
         assert.equal(over.calls.cashBook, 0);
         const at = engineWith({ counts: [{ accountId: "b1", lines: 10 }], maxRows: 10 }); await at.engine.run("cash-book", { accountId: "b1", ...GL }, all); assert.equal(at.calls.cashBook, 1);
+    });
+    it("creditors (one row per open bill) and debtors (one row per student) are refused from a count, before their use cases load anything", async () => {
+        const bills = engineWith({ bills: 11, maxRows: 10 });
+        await assert.rejects(bills.engine.run("creditors", { vendorId: "v1" }, all), (e: any) => e.code === "REPORT_TOO_LARGE" && e.details.rows === 11 && e.details.max === 10);
+        assert.equal(bills.calls.creditors, 0); assert.deepEqual(bills.calls.filters, [{ vendorId: "v1" }], "counted with the report's own filter");
+        const debtors = engineWith({ debtors: 11, maxRows: 10 });
+        await assert.rejects(debtors.engine.run("debtors-ageing", { branchId: "b", classId: "c", termId: "t" }, all), (e: any) => e.code === "REPORT_TOO_LARGE" && e.details.rows === 11);
+        assert.equal(debtors.calls.ageing, 0); assert.deepEqual(debtors.calls.filters, [{ branchId: "b", classId: "c", termId: "t" }]);
+        const atBills = engineWith({ bills: 10, maxRows: 10, creditors: async () => ({ creditors: [], asOf: "", totalKobo: 0, buckets: {} }) }); await atBills.engine.run("creditors", {}, all); assert.equal(atBills.calls.creditors, 1, "exactly at the limit is allowed");
+        const atDebtors = engineWith({ debtors: 10, maxRows: 10, ageing: async () => ({ students: [], asOf: "", totalKobo: 0, overdueKobo: 0, totals: {} }) }); await atDebtors.engine.run("debtors-ageing", {}, all); assert.equal(atDebtors.calls.ageing, 1);
     });
     it("every report keeps the backstop: a body larger than the limit is refused after it is built, and the default limit is 50,000", async () => {
         assert.equal(MAX_REPORT_ROWS, 50_000);

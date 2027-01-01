@@ -1,7 +1,7 @@
 import { getTenantClient } from "../../../infrastructure/database/prisma/prisma.client";
 import { AccountBalanceRow, naturalBalance } from "../../ledger/domain/cash-book";
 import { LedgerMovement, MoneyBySource } from "../domain/statements";
-import { IStatementRepository } from "./statement.repository";
+import { DebtorFilters, IStatementRepository } from "./statement.repository";
 
 /* Read-only SQL over the journal lines. Days are YYYY-MM-DD strings cast to date in SQL. Uses the tenant client (the open transaction when there is one). */
 const big = (v: unknown): bigint => (typeof v === "bigint" ? v : BigInt(v as string | number));
@@ -46,6 +46,23 @@ export class StatementRepositoryImpl implements IStatementRepository {
               GROUP BY l."ledgerAccountId"`,
             ...(accountId ? [from, to, accountId] : [from, to]));
         return rows.map(r => ({ accountId: r.accountId, lines: Number(big(r.lines)) }));
+    }
+
+    async openBillCount(filters: { vendorId?: string }) {
+        const [row] = await this.db.$queryRawUnsafe<{ n: unknown }[]>(
+            `SELECT COUNT(*) AS n FROM "Expense"
+              WHERE kind = 'BILL' AND status IN ('APPROVED', 'PARTIALLY_PAID') AND "totalKobo" > "paidKobo" ${filters.vendorId ? 'AND "vendorId" = $1' : ""}`,
+            ...(filters.vendorId ? [filters.vendorId] : []));
+        return Number(big(row.n));
+    }
+
+    async debtorCount(filters: DebtorFilters) {
+        const values: string[] = [];
+        const where = (["branchId", "classId", "termId"] as const)                 // column names come from this fixed list, values are parameters
+            .flatMap(column => { const v = filters[column]; return v ? [`AND "${column}" = $${values.push(v)}`] : []; }).join(" ");
+        const [row] = await this.db.$queryRawUnsafe<{ n: unknown }[]>(
+            `SELECT COUNT(DISTINCT "studentId") AS n FROM "FeeInvoice" WHERE status IN ('unpaid', 'partial') AND "balanceKobo" > 0 ${where}`, ...values);
+        return Number(big(row.n));
     }
 
     async movements(from: string, to: string, accountId?: string, limit?: number): Promise<LedgerMovement[]> {

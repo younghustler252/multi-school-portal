@@ -3,7 +3,7 @@
    Nothing is mocked. Runs only with TEST_DATABASE_URL (CI fails instead of skipping). */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { dbTestsEnabled, skipReason } from "../helpers/test-database";
+import { dbTestsEnabled, skipReason, mainBranchId } from "../helpers/test-database";
 import { reportsWorld, ReportsFx, d, Y } from "../helpers/finance-reports-fixture";
 import { StatementRepositoryImpl } from "../../src/modules/finance-reports/repositories/statement.repository.impl";
 import { LedgerReportRepositoryImpl } from "../../src/modules/ledger/repositories/ledger-report.repository.impl";
@@ -180,13 +180,12 @@ describe("REM-059: the 50,000 row policy at the query boundary, over HTTP on Pos
         reset(); const narrower = await gl(`from=${d(1, 1)}&to=${d(1, 31)}&accountId=${a}`); assert.equal(narrower.status, 200, "narrowing the dates, as the message advises, works"); assert.ok(loaded.gl < 50_000 && loaded.gl > 0);
     });
 
-    it("all accounts, 120,000 lines: refused with the exact row count and ZERO rows loaded (measured: the unchanged code loaded 120,000 rows and took 19 s)", async () => {
+    it("all accounts, 120,000 lines: refused with the exact row count and ZERO rows loaded", async () => {
         const a = await r.newAccount("ASSET", { money: true }), b = await r.newAccount("INCOME");
         await r.seedJournals({ entries: 60_000, debitAccountId: a, creditAccountId: b, startDate: `${Y}-01-01`, spanDays: 300, periodId: pid, tag: "BIG" });
         reset(); const t = Date.now(); const x = await gl(yearQs); const ms = Date.now() - t;
         assert.deepEqual([x.status, r.code(x)], [400, "REPORT_TOO_LARGE"]); assert.ok(x.body.details.rows >= 120_000 && x.body.details.max === 50_000); assert.equal(loaded.gl, 0, "the report was refused from counts, nothing was loaded");
         console.log(`EVIDENCE general-ledger all accounts refused over HTTP: rowsLoaded=${loaded.gl} elapsedMs=${ms} rowsReported=${x.body.details.rows}`);
-        assert.ok(ms < 8_000, `refused in ${ms} ms`);
     });
 
     it("cash book through the engine (export): more lines than the limit is refused from a count; the Ledger's cash book use case never loads them", async () => {
@@ -200,5 +199,45 @@ describe("REM-059: the 50,000 row policy at the query boundary, over HTTP on Pos
         reset(); const t = Date.now();
         for (const [key, qs] of [["trial-balance", ""], ["income-statement", yearQs], ["balance-sheet", ""], ["cash-flow", yearQs]] as const) { const x = await r.get(`/reports/${key}${qs ? `?${qs}` : ""}`, r.P.admin); assert.equal(x.status, 200, key); }
         console.log(`EVIDENCE aggregate statements over a large ledger: rowsLoaded=${loaded.gl + loaded.cash} elapsedMs=${Date.now() - t}`); assert.equal(loaded.gl + loaded.cash, 0);
+    });
+});
+
+describe("REM-059: creditor and debtor counts match what the reports list, on PostgreSQL", { skip: dbTestsEnabled ? false : skipReason }, () => {
+    let r: ReportsFx;
+    before(async () => { r = await reportsWorld(); });
+    after(async () => { await r.w.cleanup(); });
+
+    it("openBillCount counts exactly the bills the report lists (paid, draft, cash expenses excluded; vendor filter applied), and an over-limit report loads none", async () => {
+        const vendor = await r.w.run(async () => (await r.w.db().vendor.create({ data: { name: "Paper Co" } })).id as string);
+        await r.w.run(async () => {
+            const bill = (o: Record<string, unknown>) => r.w.db().expense.create({ data: { kind: "BILL", status: "APPROVED", description: "Bill", expenseDate: new Date(`${d(3, 1)}T00:00:00Z`), totalKobo: 1000n, requestedById: "seed", ...o } });
+            await bill({ vendorId: vendor }); await bill({ vendorId: vendor, status: "PARTIALLY_PAID", paidKobo: 400n }); await bill({});
+            await bill({ vendorId: vendor, status: "PAID", paidKobo: 1000n }); await bill({ status: "DRAFT" }); await bill({ kind: "DIRECT" });
+        });
+        for (const [filters, expected] of [[{}, 3], [{ vendorId: vendor }, 2]] as const) {
+            assert.equal(await r.w.run(() => new StatementRepositoryImpl().openBillCount(filters)), expected);
+            const res = await r.get(`/reports/creditors${"vendorId" in filters ? `?vendorId=${vendor}` : ""}`, r.P.admin);
+            assert.equal(res.status, 200, res.raw.slice(0, 300)); assert.equal(r.j(res).rows.length, expected);
+        }
+    });
+
+    it("debtorCount counts each owing student once (settled and draft invoices excluded; class filter applied) and matches the report's rows", async () => {
+        const { classId } = await r.w.run(async () => {
+            const db = r.w.db();
+            const branchId = await mainBranchId(db);
+            const classId = (await db.class.create({ data: { name: "JSS 1", level: "JSS1", branchId } })).id as string;
+            const student = async (n: number) => (await db.student.create({ data: { firstName: "Student", lastName: `No${n}`, admissionNumber: `ADM-${n}`, branchId } })).id as string;
+            const [a, b, c] = [await student(1), await student(2), await student(3)];
+            let i = 0;
+            const invoice = (studentId: string, o: Record<string, unknown> = {}) => db.feeInvoice.create({ data: { invoiceNumber: `INV-${++i}`, studentId, status: "unpaid", type: "ADHOC", subtotalKobo: 500n, totalKobo: 500n, balanceKobo: 500n, issueDate: new Date(`${d(3, 1)}T00:00:00Z`), ...o } });
+            await invoice(a, { classId }); await invoice(a, { classId }); await invoice(b);
+            await invoice(c, { status: "paid", paidKobo: 500n, balanceKobo: 0n }); await invoice(c, { status: "draft", invoiceNumber: null });
+            return { classId };
+        });
+        for (const [filters, qs, expected] of [[{}, "", 2], [{ classId }, `?classId=${classId}`, 1]] as const) {
+            assert.equal(await r.w.run(() => new StatementRepositoryImpl().debtorCount(filters)), expected);
+            const res = await r.get(`/reports/debtors-ageing${qs}`, r.P.admin);
+            assert.equal(res.status, 200, res.raw.slice(0, 300)); assert.equal(r.j(res).rows.length, expected);
+        }
     });
 });

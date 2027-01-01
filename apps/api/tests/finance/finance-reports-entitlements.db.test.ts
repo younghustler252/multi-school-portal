@@ -11,6 +11,7 @@ import { FEATURE_REGISTRY } from "../../src/foundation/features.registry";
 import { DEFAULT_PLANS, syncDefaultPlans } from "../../src/modules/plans/plans.seed";
 import { syncFeatureDefinitions } from "../../src/foundation/sync-definitions";
 import { PERMISSION_REGISTRY } from "../../src/foundation/permissions.registry";
+import { EntitlementsService } from "../../src/foundation/entitlements.service";
 
 if (process.env.CI && !dbTestsEnabled) throw new Error("CI must provide TEST_DATABASE_URL: the finance report entitlement tests must not be skipped there");
 
@@ -50,7 +51,7 @@ describe("REM-061 on a disposable PostgreSQL database", { skip: dbTestsEnabled ?
     const trial = () => r.get("/reports/trial-balance", r.P.admin);
     const flush = () => svc().invalidate();
     const withoutFeature = async () => { await r.setFeatures(r.w.schoolId, { [KEY]: false }); flush(); };
-    const restore = async () => { await r.prisma.schoolEntitlementOverride.deleteMany({ where: { schoolId: r.w.schoolId, featureKey: KEY } }); await r.prisma.featureDefinition.updateMany({ where: { key: KEY }, data: { isActive: true, enforcement: "BLOCK" } }); await r.setFeatures(r.w.schoolId, { [KEY]: true }); flush(); };
+    const restore = async () => { await r.prisma.schoolEntitlementOverride.deleteMany({ where: { schoolId: r.w.schoolId, featureKey: KEY } }); await r.setFeatures(r.w.schoolId, { [KEY]: true }); flush(); };
 
     it("the real definition sync and default plan sync, run in one transaction that is rolled back: the definition is created or unchanged exactly as the registry says, nothing is skipped for it, and every plan the sync creates gets the grants of the seed", async () => {
         const Rollback = new Error("rollback"); let seen: any;
@@ -65,7 +66,6 @@ describe("REM-061 on a disposable PostgreSQL database", { skip: dbTestsEnabled ?
         assert.ok(!seen.plans.skippedFeatures.includes(KEY), "the plan sync saw the definition (it runs after it), so the grant was not skipped");
         console.log(`EVIDENCE real plan sync skippedFeatures=${JSON.stringify(seen.plans.skippedFeatures)} created=${JSON.stringify(seen.plans.created)} kept=${JSON.stringify(seen.plans.kept)}`);
         for (const [plan, rows] of seen.created) assert.deepEqual(rows, plan === "standard" || plan === "premium" ? [`${KEY}=true`, "modules.fees=true"] : (plan === "free" ? [] : ["modules.fees=true"]), `plan ${plan}`);
-        assert.equal(await r.prisma.plan.count({ where: { systemKey: { in: ["free", "starter", "standard", "premium"] } } }) >= 0, true);
     });
 
     it("plan grant: allowed with the grant, refused (403 FEATURE_NOT_AVAILABLE) without it, and the change is effective as soon as the cache is dropped", async () => {
@@ -84,13 +84,18 @@ describe("REM-061 on a disposable PostgreSQL database", { skip: dbTestsEnabled ?
         assert.equal((await trial()).status, 200);
     });
 
-    it("an undefined feature key is denied; a definition marked inactive is NOT enforced (it allows everyone); WARN enforcement lets an ungranted plan through: these are the service's real rules, so the definition must stay active and BLOCK", async () => {
-        const denied = await svc().checkFeature(r.w.schoolId, "finance.reports.not_a_feature"); assert.equal(denied.allowed, false);
+    it("an undefined feature key is denied; a definition marked inactive is NOT enforced; WARN lets an ungranted plan through: so the definition must stay active and BLOCK", async () => {
+        assert.equal((await svc().checkFeature(r.w.schoolId, "finance.reports.not_a_feature")).allowed, false);
+        // the real service over the real rows, with only the definition altered in memory: the shared row is never written, because other test files read it in parallel
+        const decide = async (patch: Record<string, unknown>) => new EntitlementsService({
+            subscription: r.prisma.subscription, planEntitlement: r.prisma.planEntitlement, schoolEntitlementOverride: r.prisma.schoolEntitlementOverride,
+            featureDefinition: { findMany: async () => (await r.prisma.featureDefinition.findMany()).map((d: any) => (d.key === KEY ? { ...d, ...patch } : d)) },
+        } as any).checkFeature(r.w.schoolId, KEY);
         try {
-            await withoutFeature(); assert.equal((await trial()).status, 403, "baseline: ungranted and active, refused");
-            await r.prisma.featureDefinition.updateMany({ where: { key: KEY }, data: { isActive: false } }); flush(); assert.equal((await trial()).status, 200, "inactive definition: not enforced");
-            await r.prisma.featureDefinition.updateMany({ where: { key: KEY }, data: { isActive: true, enforcement: "WARN" } }); flush(); assert.equal((await trial()).status, 200, "WARN: allowed although not granted");
-            await r.prisma.featureDefinition.updateMany({ where: { key: KEY }, data: { enforcement: "BLOCK" } }); flush(); assert.equal((await trial()).status, 403);
+            await withoutFeature();
+            assert.equal((await decide({})).allowed, false, "ungranted and active: refused");
+            assert.equal((await decide({ isActive: false })).allowed, true, "inactive definition: not enforced");
+            assert.deepEqual(await decide({ enforcement: "WARN" }), { allowed: true, warn: true });
         } finally { await restore(); }
     });
 

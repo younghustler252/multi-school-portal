@@ -24,6 +24,8 @@ export interface ReportContext {
         moneyMovementsBySource(from: string, to: string): Promise<any[]>;
         movements(from: string, to: string, accountId?: string, limit?: number): Promise<any[]>;
         movementCounts(from: string, to: string, accountId?: string): Promise<{ accountId: string; lines: number }[]>;
+        openBillCount(filters: { vendorId?: string }): Promise<number>;
+        debtorCount(filters: { branchId?: string; classId?: string; termId?: string }): Promise<number>;
     };
     accountBalancesUseCase: { execute(asOf: string | undefined, moneyOnly: boolean): Promise<any> };
     cashBookUseCase: { execute(accountId: string, from: string, to: string): Promise<any> };
@@ -202,6 +204,9 @@ export const REPORTS: ReportDefinition[] = [
         key: "creditors", title: "Creditors and bills due", description: "What the school owes suppliers, how late it is, bill by bill.", ...VIEW, feature: "modules.expenses",
         params: ReportParams.creditors,
         async run(p, ctx) {
+            // REM-059: one row per open bill, so refuse from a count before the bills are loaded
+            const bills = await ctx.statementRepository.openBillCount({ vendorId: p.vendorId });
+            if (bills > ctx.maxRows) throw reportTooLarge(bills, ctx.maxRows);
             const r = await ctx.creditorsReportUseCase.execute(p);
             return {
                 columns: [text("vendor", "Supplier"), text("expenseNumber", "Bill"), text("description", "Description"), date("dueDate", "Due"), money("totalKobo", "Bill total"), money("paidKobo", "Paid"), money("balanceKobo", "Owed"), num("daysOverdue", "Days overdue"), text("bucket", "Age")],
@@ -216,6 +221,9 @@ export const REPORTS: ReportDefinition[] = [
         key: "debtors-ageing", title: "Debtors and ageing", description: "Who owes the school, how much, and how late, student by student.", ...VIEW, feature: "modules.fees",
         params: ReportParams.ageing,
         async run(p, ctx) {
+            // REM-059: one row per student who owes, so refuse from a count before the invoices are loaded
+            const students = await ctx.statementRepository.debtorCount({ branchId: p.branchId, classId: p.classId, termId: p.termId });
+            if (students > ctx.maxRows) throw reportTooLarge(students, ctx.maxRows);
             const r = await ctx.ageingReportUseCase.execute(p);
             return {
                 columns: [text("studentName", "Student"), text("admissionNumber", "Admission no."), text("className", "Class"), ...BUCKETS.map(b => money(b, b)), money("totalKobo", "Owed"), money("overdueKobo", "Overdue"), num("oldestDaysOverdue", "Oldest (days)")],
