@@ -39,7 +39,13 @@ export interface TestSchool {
     drop(): Promise<void>;
 }
 
-export async function createTestSchool(): Promise<TestSchool> {
+export interface CreateTestSchoolOptions {
+    /** Only for testing the failure path: apply these migrations instead of the real tenant migrations. */
+    migrationsDir?: string;
+    onSchemaCreated?: (schemaName: string) => void;
+}
+
+export async function createTestSchool(options: CreateTestSchoolOptions = {}): Promise<TestSchool> {
     if (!testDatabaseUrl) throw new Error(skipReason);
     assertSafeDatabase(testDatabaseUrl);
 
@@ -51,21 +57,33 @@ export async function createTestSchool(): Promise<TestSchool> {
     const pool   = new Pool({ connectionString: testDatabaseUrl, max: 1 });
     const client = await pool.connect();
 
+    const dir = options.migrationsDir ?? migrationsDir;
+    let created = false;
     try {
         await client.query(`CREATE SCHEMA "${schemaName}"`);
+        created = true;
+        options.onSchemaCreated?.(schemaName);
         await client.query(`SET search_path TO "${schemaName}"`);
 
-        const migrations = readdirSync(migrationsDir, { withFileTypes: true })
+        const migrations = readdirSync(dir, { withFileTypes: true })
             .filter(entry => entry.isDirectory())
             .map(entry => entry.name)
             .sort();
 
         for (const migration of migrations) {
-            await client.query(readFileSync(join(migrationsDir, migration, "migration.sql"), "utf8"));
+            await client.query(readFileSync(join(dir, migration, "migration.sql"), "utf8"));
         }
     } catch (err) {
-        client.release();
-        await pool.end();
+        // The caller gets no TestSchool to drop, so remove the half-built schema here. The connection is discarded first:
+        // a failed migration can leave it inside an aborted transaction, where DROP would be refused.
+        client.release(true);
+        try {
+            if (created) await pool.query(`DROP SCHEMA IF EXISTS "${schemaName}" CASCADE`);
+        } catch (cleanupError) {
+            throw new AggregateError([err, cleanupError], `Test school setup failed and schema ${schemaName} could not be dropped`);
+        } finally {
+            await pool.end();
+        }
         throw err;
     }
     client.release();
