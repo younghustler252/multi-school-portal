@@ -47,7 +47,7 @@ describe("platform-admin MFA", { skip: adminUrl ? false : "TEST_DATABASE_URL is 
         ops = await import("../../src/modules/auth/mfa/mfa-operations");
         totp = await import("../../src/modules/auth/mfa/totp");
         store = (await import("../../src/modules/auth/mfa/mfa-challenge.store")).MfaChallengeStore;
-        limiter = (await import("../../src/infrastructure/middleware/rate-limit.middleware")).authLimiter;
+        limiter = (await import("../../src/infrastructure/middleware/rate-limit.middleware")).mfaLimiter;
         tokens = new (await import("../../src/shared/services/token.service")).TokenService();
         const app = (await import("../../src/app")).default;
         await new Promise<void>(r => { server = app.listen(0, () => r()); });
