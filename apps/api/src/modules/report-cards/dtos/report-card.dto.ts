@@ -68,6 +68,9 @@ export const ClassPdfQuery = z.object({
     include:  z.enum(["published", "all"]).default("published"),
 });
 
+/** ?revision=<n> on GET /report-cards/:id: a released or superseded revision of that card (default: the current released one). */
+export const RevisionQuery = z.object({ revision: z.coerce.number().int().min(1).max(9999).optional() });
+
 export type ListCardsQueryType = z.infer<typeof ListCardsQuery>;
 export type OverviewQueryType  = z.infer<typeof OverviewQuery>;
 export type GenerateDtoType    = z.infer<typeof GenerateDto>;

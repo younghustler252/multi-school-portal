@@ -124,7 +124,7 @@ describe("family report-card reads follow releasedRevisionId (real database)", {
 		assert.deepEqual((await listFor(family())).data, []);
 	});
 
-	it("withdrawing the current revision removes it from the current report but keeps the earlier released versions in family history", async () => {
+	it("withdrawing the current revision hides the whole card from families (current view and history) while every revision stays stored and staff can still see the history", async () => {
 		await gen(); await publishAll();
 		const a = await card("a");
 		await run(() => t.amend.execute(a.id, "Fix one", admin(), { userId: "x" }, LATER));
@@ -134,12 +134,12 @@ describe("family report-card reads follow releasedRevisionId (real database)", {
 		assert.equal((await card("a")).releasedRevisionId, null);
 		await assert.rejects(run(() => t.get.execute(a.id, family())), /not found/i);
 		assert.deepEqual((await listFor(family())).data, []);
-		const h: any = await run(() => t.history.execute(a.id, family()));
-		assert.deepEqual(h.versions.map((v: any) => [v.revision, v.current]), [[1, false]]);
-		assert.equal(h.current, null);
-		assert.ok(!/Secret withdrawal reason|withdrawn|draft/.test(JSON.stringify(h)) && !FORBIDDEN.test(JSON.stringify(h)));
+		await assert.rejects(run(() => t.history.execute(a.id, family())), (e: any) => e.statusCode === 404 && /Report card not found/.test(e.message));
+		await assert.rejects(run(() => t.get.execute(a.id, family(), 1)), (e: any) => e.statusCode === 404 && /Report card not found/.test(e.message));
 		await assert.rejects(run(() => t.history.execute(a.id, guardian("g2"))), /not found/i);
-		assert.ok(await run(() => t.history.execute(a.id, access({ persona: "STUDENT", me: "a", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } }))));
+		await assert.rejects(run(() => t.history.execute(a.id, access({ persona: "STUDENT", me: "a", can: ["report_cards.view"], scopes: { "report_cards.view": "OWN" } }))), /not found/i);
+		const staffHistory: any = await run(() => t.history.execute(a.id, admin()));
+		assert.deepEqual(staffHistory.versions.map((v: any) => [v.revision, v.current]), [[1, false]]);
 	});
 
 	it("when the only release is withdrawn there is no history to show: not found, with no withdrawn content or reason", async () => {
@@ -207,10 +207,10 @@ describe("family report-card reads follow releasedRevisionId (real database)", {
 		const got: any = await run(() => t.get.execute(a.id, family()));
 		const row = (await listFor(family())).data[0];
 		const hist: any = await run(() => t.history.execute(a.id, family()));
-		assert.deepEqual(keys(got), ["amended", "amendedAt", "averageScore", "can", "class", "generatedAt", "id", "outOf", "position", "principalRemark", "publishedAt", "snapshot", "status", "student", "teacherRemark", "term", "totalScore"]);
+		assert.deepEqual(keys(got), ["amended", "amendedAt", "averageScore", "can", "class", "generatedAt", "id", "outOf", "position", "principalRemark", "publishedAt", "revision", "snapshot", "status", "student", "teacherRemark", "term", "totalScore"]);
 		assert.deepEqual(keys(row), ["amended", "amendedAt", "averageScore", "class", "id", "missingSubjects", "outOf", "position", "publishedAt", "status", "student", "subjects", "term", "totalScore"]);
 		assert.deepEqual(keys(hist), ["current", "id", "student", "term", "versions"]);
-		assert.deepEqual(keys(hist.versions[0]), ["amended", "amendedAt", "averageScore", "current", "outOf", "position", "releasedAt", "revision", "totalScore"]);
+		assert.deepEqual(keys(hist.versions[0]), ["amended", "amendedAt", "averageScore", "current", "outOf", "position", "releasedAt", "revision", "state", "totalScore"]);
 		for (const x of [got, row, hist]) { const j = JSON.stringify(x); assert.ok(!FORBIDDEN.test(j) && !/Secret reason|staff-9/.test(j)); }
 		assert.deepEqual([got.status, got.amended], ["published", true]);
 	});

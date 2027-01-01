@@ -12,6 +12,7 @@ import { useCurrentSession } from "@/features/school/hooks/use-sessions";
 import { useReportCards, usePublishReportCards, useSendReportCard } from "@/features/report-cards/hooks/use-report-cards";
 import { PdfViewerButton } from "@/features/report-cards/components/pdf-viewer-button";
 import { ReportCardPreviewDialog } from "@/features/report-cards/components/report-card-preview-dialog";
+import { ReportExportDialog } from "@/features/report-cards/components/report-export-dialog";
 import { BulkGenerateDialog } from "@/features/report-cards/components/bulk-generate-dialog";
 import { REPORT_CARD_STATUS_LABELS, REPORT_CARD_STATUS_VARIANT } from "@/features/report-cards/constants/report-card-labels";
 import { useStudentsBatch } from "@/features/students/hooks/use-students";
@@ -62,6 +63,7 @@ export default function ReportCardsPage() {
 				description="Generate, publish, and send report cards for this term."
 				actions={
 					<div className="flex flex-col gap-2 sm:flex-row">
+						<ReportExportDialog />
 						<Button
 							variant="outline"
 							className="w-full sm:w-auto"

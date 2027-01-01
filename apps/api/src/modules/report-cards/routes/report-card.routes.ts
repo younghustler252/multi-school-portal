@@ -5,6 +5,8 @@ import { authenticate } from "../../../infrastructure/middleware/auth.middleware
 import { requireTenant } from "../../../infrastructure/middleware/tenant-resolver.middleware";
 import { requirePermission, requireAnyPermission, loadAccess } from "../../../infrastructure/middleware/rbac.middleware";
 import { requireFeature } from "../../../infrastructure/middleware/feature-gate.middleware";
+import exportRoutes from "./report-export.routes";
+import assignmentRoutes from "./template-assignments.routes";
 
 /*
 | REPORT CARD ROUTES (school realm, mounted at /report-cards). Fixed paths come before "/:id".
@@ -23,6 +25,8 @@ const router = Router();
 const ctrl = () => container.resolve<ReportCardController>("reportCardController");
 const guard = (permission: string) => [authenticate, requireTenant, requirePermission(permission)] as const;
 
+router.use("/exports", exportRoutes);
+router.use("/template-assignments", assignmentRoutes);
 router.get("/", ...guard("report_cards.view"), (q, s, n) => ctrl().list(q, s, n));
 // the template picker and its sample preview (staff: report cards or school settings)
 router.get("/templates", authenticate, requireTenant, requireAnyPermission("report_cards.view", "school_settings.view"), (q, s, n) => ctrl().templates(q, s, n));
@@ -50,6 +54,9 @@ router.post("/:id/review/reassign", ...guard("report_cards.review_manage"), (q, 
 router.get("/:id", ...guard("report_cards.view"), (q, s, n) => ctrl().get(q, s, n));
 router.get("/:id/history", ...guard("report_cards.view"), (q, s, n) => ctrl().history(q, s, n));
 router.get("/:id/preview", ...guard("report_cards.view"), (q, s, n) => ctrl().preview(q, s, n));
+router.post("/:id/document", ...guard("report_cards.view"), requireFeature("report_cards.pdf"), (q, s, n) => ctrl().requestDocument(q, s, n));
+router.get("/:id/document", ...guard("report_cards.view"), requireFeature("report_cards.pdf"), (q, s, n) => ctrl().documentStatus(q, s, n));
+router.get("/:id/document/download", ...guard("report_cards.view"), requireFeature("report_cards.pdf"), (q, s, n) => ctrl().downloadDocument(q, s, n));
 router.get("/:id/pdf", ...guard("report_cards.view"), requireFeature("report_cards.pdf"), (q, s, n) => ctrl().pdf(q, s, n));
 router.put("/:id/remarks", authenticate, requireTenant, requireAnyPermission("report_cards.generate", "report_cards.principal_remark"), (q, s, n) => ctrl().remarks(q, s, n));
 

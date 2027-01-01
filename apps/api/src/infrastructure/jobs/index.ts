@@ -12,6 +12,8 @@ export const initWorkers = (): void => {
     require("./workers/ledger-integrity.worker")
     require("./workers/recurring-expenses.worker")
     require("./workers/class-pdf.worker")
+    require("./workers/report-document.worker")
+    require("./workers/report-export.worker").startReportExportWorker()
     require("./workers/audit-outbox.worker")
     require("./workers/webhook-retry.worker")
     console.log("✅ Background workers started");

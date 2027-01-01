@@ -8,9 +8,11 @@ import { reportCardErrors } from "../domain/report-cards.errors";
 import type { ReportCardRevisionsRepository } from "../repositories/report-card-revisions.repository";
 import { isEditableCard, isVisibleCard, nextCardStatus, staleness } from "../domain/report-card.policy";
 import { familyCard, familyHistory, familyListRow } from "../services/family-projection";
+import type { ReportDocumentsRepository } from "../repositories/report-documents.repository";
+import { releasedCardView } from "../services/released-report.view";
 import { ListCardsQueryType, OverviewQueryType } from "../dtos/report-card.dto";
 
-interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardBuilder: ReportCardBuilder; reportCardRevisionsRepository: ReportCardRevisionsRepository }
+interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardBuilder: ReportCardBuilder; reportCardRevisionsRepository: ReportCardRevisionsRepository; reportDocumentsRepository?: ReportDocumentsRepository }
 
 const nameOf = (s: { firstName: string; lastName: string }) => `${s.firstName} ${s.lastName}`.trim();
 
@@ -66,16 +68,22 @@ export class ListReportCardsUseCase {
 export class GetReportCardUseCase {
     constructor(private readonly d: Dependencies) {}
 
-    async execute(id: string, access: Access) {
+    async execute(id: string, access: Access, revisionNumber?: number) {
         const row = await this.d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id }, cardsViewWhere(access)] }, include: CARD_INCLUDE });
         if (!row) throw reportCardErrors.notFound();
-        if (isFamily(access)) {
-            const rev = (await this.d.reportCardRevisionsRepository.currentReleased([row.id])).get(row.id);
-            if (!rev) throw reportCardErrors.notFound();
-            return familyCard(row, rev);
-        }
-        const snap = snapshotOf(row);
-        const base = {
+        const revs = this.d.reportCardRevisionsRepository;
+        const current = (await revs.currentReleased([row.id])).get(row.id) ?? null;
+        if (isFamily(access) && !current) throw reportCardErrors.notFound();
+        let shown = current;
+        if (current && revisionNumber !== undefined && revisionNumber !== current.revisionNumber) {
+            shown = await revs.releasedRevisionNumbered(row.id, revisionNumber);
+            if (!shown || shown.reportCardId !== row.id) throw reportCardErrors.notFound();
+        } else if (!current && revisionNumber !== undefined) throw reportCardErrors.notFound();
+        const document = shown && this.d.reportDocumentsRepository ? { state: (await this.d.reportDocumentsRepository.byRevision(shown.id))?.state ?? "not_requested" } : undefined;
+        if (isFamily(access)) return { ...familyCard(row, shown!, current!), ...(document ? { document } : {}) };
+        const released = current ? { ...releasedCardView(row, shown!, current, row.status), ...(document ? { document } : {}) } : null;
+        const snap = released ? released.snapshot : snapshotOf(row);
+        const base = released ?? {
             id: row.id, status: row.status, student: { id: row.student.id, name: nameOf(row.student), admissionNumber: row.student.admissionNumber },
             class: row.class ? { id: row.class.id, name: row.class.name } : null, term: { id: row.term.id, name: row.term.name, session: row.term.session.name },
             teacherRemark: row.teacherRemark, principalRemark: row.principalRemark,
@@ -145,7 +153,7 @@ export class ReportCardHistoryUseCase {
         const revs = this.d.reportCardRevisionsRepository;
         const current = (await revs.currentReleased([row.id])).get(row.id) ?? null;
         const history = (await revs.releasedHistory(row.id)).filter(v => v.reportCardId === row.id);
-        if (isFamily(access) && history.length === 0) throw reportCardErrors.notFound();
+        if (isFamily(access) && (!current || history.length === 0)) throw reportCardErrors.notFound();
         return familyHistory(row, history, current?.id ?? null);
     }
 }

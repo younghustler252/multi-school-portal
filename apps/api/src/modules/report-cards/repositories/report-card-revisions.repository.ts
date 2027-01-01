@@ -12,7 +12,8 @@ export interface RevisionRow {
 	snapshot: unknown; sourceFingerprint: string[]; teacherRemark: string | null; principalRemark: string | null;
 	totalScore: number | null; averageScore: number | null; position: number | null; totalStudents: number | null;
 	incompleteOverride: boolean; missingSubjects: unknown; amendmentReason: string | null; withdrawReason: string | null;
-	releaseId: string | null; contentHash: string | null; createdById: string | null; createdAt: Date; releasedAt: Date | null; releasedById: string | null;
+	releaseId: string | null; contentHash: string | null; createdById: string | null; createdAt: Date; releasedAt: Date | null; releasedById: string | null; supersededAt?: Date | null;
+	templateVersionId?: string | null; brandingSnapshotId?: string | null;
 	submittedById: string | null; submittedAt: Date | null; approvedById: string | null; approvedAt: Date | null;
 }
 export interface CardState extends CardRow { releasedRevisionId: string | null; openRevisionId: string | null; releasedRevision: RevisionRow | null; openRevision: RevisionRow | null }
@@ -50,6 +51,7 @@ export class ReportCardRevisionsRepository {
 	slotOf(studentId: string, termId: string) { return this.db.reportCard.findUnique({ where: { studentId_termId: { studentId, termId } }, select: { id: true } }); }
 	createSlot(data: { studentId: string; termId: string; classId: string }) { return this.db.reportCard.create({ data: { ...data, status: "draft" }, select: { id: true } }); }
 
+	async byId(id: string): Promise<RevisionRow | null> { return (await this.revisions.findUnique({ where: { id } })) as unknown as RevisionRow | null; }
 	async latestRevision(reportCardId: string): Promise<RevisionRow | null> {
 		return (await this.revisions.findFirst({ where: { reportCardId }, orderBy: { revisionNumber: "desc" } })) as unknown as RevisionRow | null;
 	}
@@ -115,6 +117,10 @@ export class ReportCardRevisionsRepository {
 	/** Every revision of one card that has ever been released (released now, or superseded by a later release), oldest first. */
 	async releasedHistory(cardId: string): Promise<RevisionRow[]> {
 		return (await this.revisions.findMany({ where: { reportCardId: cardId, status: { in: ["released", "superseded"] }, releasedAt: { not: null } }, orderBy: { revisionNumber: "asc" } })) as unknown as RevisionRow[];
+	}
+	/** One released or superseded revision of a card by number (never a draft, withdrawn or discarded one). */
+	async releasedRevisionNumbered(cardId: string, revisionNumber: number): Promise<RevisionRow | null> {
+		return (await this.revisions.findFirst({ where: { reportCardId: cardId, revisionNumber, status: { in: ["released", "superseded"] }, releasedAt: { not: null } } })) as unknown as RevisionRow | null;
 	}
 	async reopenPolicy(): Promise<string | null> {
 		return (await this.db.schoolSettings.findFirst({ select: { reportReopenPolicy: true } }))?.reportReopenPolicy ?? null;

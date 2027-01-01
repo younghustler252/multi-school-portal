@@ -5,6 +5,15 @@ import type { ReportCardRevisionsRepository } from "../repositories/report-card-
 import type { ReportCardRenderer } from "../services/report-card-renderer.service";
 import type { PdfCacheService } from "../services/pdf-cache.service";
 import { isUsablePdf } from "../services/pdf-cache.service";
+import type { ReportSnapshotsRepository } from "../repositories/report-snapshots.repository";
+import { frozenPresentation, type FrozenPresentation } from "../services/report-card-renderer.service";
+import { AppError } from "../../../shared/errors/domain.errors";
+import { reportPdfControls, type ReportPdfControls } from "../services/report-pdf-controls";
+import { reportPdfMetrics } from "../services/report-pdf-metrics";
+import { TenantContext } from "../../../infrastructure/database/prisma/tenant.context";
+import type { ReportDocumentService } from "../services/report-document.service";
+import { documentFilename } from "./report-document.usecases";
+import { releasedContent } from "../services/released-report.view";
 import { loadClassPdfItems } from "../services/class-pdf-items";
 import { cardsViewWhere, isFamily, mayViewClass } from "../services/report-card-scope";
 import { reportCardErrors } from "../domain/report-cards.errors";
@@ -12,7 +21,7 @@ import { isVisibleCard } from "../domain/report-card.policy";
 import { CLASS_PDF_JOB_ID_PATTERN, classPdfJobId } from "../services/class-pdf-job-id";
 import type { ClassPdfQueryType } from "../dtos/report-card.dto";
 
-interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardRenderer: ReportCardRenderer; reportCardRevisionsRepository: ReportCardRevisionsRepository }
+interface Dependencies { reportCardsRepository: ReportCardsRepository; reportCardRenderer: ReportCardRenderer; reportCardRevisionsRepository: ReportCardRevisionsRepository; reportSnapshotsRepository?: ReportSnapshotsRepository }
 
 /*
 | A class PDF can take long enough to render (a big class, a cold cache) that an HTTP/gateway timeout would cut the
@@ -62,18 +71,25 @@ export function bullClassPdfQueue(): ClassPdfQueuePort {
 const requestedFor = (access: Access, template?: string): string | undefined => (isFamily(access) ? undefined : template);
 
 async function loadCard(d: Dependencies, id: string, access: Access) {
-    const row = await d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id }, cardsViewWhere(access)] }, include: CARD_INCLUDE });
-    if (!row) throw reportCardErrors.notFound();
-    if (isFamily(access)) {
-        const rev = (await d.reportCardRevisionsRepository.currentReleased([row.id])).get(row.id);
-        if (!rev) throw reportCardErrors.notFound();
-        const snap = snapshotOf(rev);
-        if (!snap) throw reportCardErrors.noPdf();
-        return { row, snap, content: { teacherRemark: rev.teacherRemark, principalRemark: rev.principalRemark }, draft: false };
-    }
-    const snap = snapshotOf(row);
-    if (!snap) throw reportCardErrors.noPdf();
-    return { row, snap, content: { teacherRemark: row.teacherRemark, principalRemark: row.principalRemark }, draft: !isVisibleCard(row.status) };
+	const row = await d.reportCardsRepository.cards.findFirst({ where: { AND: [{ id }, cardsViewWhere(access)] }, include: CARD_INCLUDE });
+	if (!row) throw reportCardErrors.notFound();
+	const rev = (await d.reportCardRevisionsRepository.currentReleased([row.id])).get(row.id);
+	if (isFamily(access) && !rev) throw reportCardErrors.notFound();
+	if (rev) {
+		const c = releasedContent(rev);
+		if (!c.snapshot) throw reportCardErrors.noPdf();
+		return { row, snap: c.snapshot, content: { teacherRemark: c.teacherRemark, principalRemark: c.principalRemark }, draft: false, frozen: await frozenOf(d, rev), revision: rev };
+	}
+	const snap = snapshotOf(row);
+	if (!snap) throw reportCardErrors.noPdf();
+	return { row, snap, content: { teacherRemark: row.teacherRemark, principalRemark: row.principalRemark }, draft: !isVisibleCard(row.status), frozen: null as FrozenPresentation | null, revision: null };
+}
+
+/** The look frozen at release (W2), or null for a revision released before snapshots existed (rendered with live branding, as before). */
+export async function frozenOf(d: { reportSnapshotsRepository?: ReportSnapshotsRepository }, rev: { templateVersionId?: string | null; brandingSnapshotId?: string | null }): Promise<FrozenPresentation | null> {
+	if (!rev.templateVersionId || !rev.brandingSnapshotId || !d.reportSnapshotsRepository) return null;
+	const f = await d.reportSnapshotsRepository.loadFrozen(rev.templateVersionId, rev.brandingSnapshotId);
+	return f ? frozenPresentation(f.template, f.branding) : null;
 }
 
 /*
@@ -86,19 +102,29 @@ export class ReportCardPreviewUseCase {
     async execute(id: string, schoolId: string, access: Access, template?: string) {
         const { snap, content, draft } = await loadCard(this.d, id, access);
         const r = await this.d.reportCardRenderer.cardHtml(schoolId, snap, content, draft, requestedFor(access, template));
-        return { template: r.template, fellBack: r.fellBack, html: this.d.reportCardRenderer.html(r.template, r.data) };
+        return { template: r.template, fellBack: r.fellBack, html: this.d.reportCardRenderer.html(r.template, r.data, r.renderVersion) };
     }
 }
 
 /* THE PDF of one card (report_cards.view for that card, plus the plan feature report_cards.pdf, checked on the route). Cached by content hash. */
 export class ReportCardPdfUseCase {
-    constructor(private readonly d: Dependencies) {}
-    async execute(id: string, schoolId: string, access: Access, template?: string): Promise<{ buffer: Buffer; filename: string; cached: boolean }> {
-        const { row, snap, content, draft } = await loadCard(this.d, id, access);
-        const { buffer, cached } = await this.d.reportCardRenderer.cardPdf(schoolId, row.termId, row.id, snap, content, draft, requestedFor(access, template));
-        const safe = `${snap.student.firstName}-${snap.student.lastName}-${snap.term}`.replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
-        return { buffer, filename: `${safe || "report-card"}.pdf`, cached };
-    }
+	constructor(private readonly d: Dependencies & { reportDocumentService?: ReportDocumentService }) {}
+	async execute(id: string, schoolId: string, access: Access, template?: string, actor: { userId: string | null } = { userId: null }): Promise<{ buffer: Buffer; filename: string; cached: boolean } | { pending: true; state: string }> {
+		const { row, snap, content, draft, frozen, revision } = await loadCard(this.d, id, access);
+		const requested = requestedFor(access, template);
+		if (revision && !requested && this.d.reportDocumentService) {
+			const ready = await this.d.reportDocumentService.bytes(revision.id);
+			if (ready) return { buffer: ready.bytes, filename: documentFilename(row, revision), cached: true };
+			const r = await this.d.reportDocumentService.request({ revision, schoolId, tenantSchema: TenantContext.getSchema(), userId: actor.userId });
+			if (r.state !== "ready") return { pending: true, state: r.state };
+			const again = await this.d.reportDocumentService.bytes(revision.id);
+			if (again) return { buffer: again.bytes, filename: documentFilename(row, revision), cached: true };
+			return { pending: true, state: "pending" };
+		}
+		const { buffer, cached } = await this.d.reportCardRenderer.cardPdf(schoolId, row.termId, row.id, snap, content, draft, requested, frozen);
+		const safe = `${snap.student.firstName}-${snap.student.lastName}-${snap.term}`.replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+		return { buffer, filename: `${safe || "report-card"}.pdf`, cached };
+	}
 }
 
 const safeFilename = (name: string): string => `${name.replace(/[^A-Za-z0-9-]+/g, "-").replace(/^-+|-+$/g, "") || "class"}-report-cards.pdf`;
@@ -117,7 +143,7 @@ type ClassPdfResult =
 | and once "done" the SAME class-pdf request (now a cache hit) returns the PDF.
 */
 export class ClassPdfUseCase {
-    constructor(private readonly d: Dependencies & { classPdfQueue: ClassPdfQueuePort; pdfCacheService: PdfCacheService }) {}
+    constructor(private readonly d: Dependencies & { classPdfQueue: ClassPdfQueuePort; pdfCacheService: PdfCacheService; controls?: ReportPdfControls }) {}
     async execute(query: ClassPdfQueryType, schoolId: string, tenantSchema: string, access: Access): Promise<ClassPdfResult> {
         if (isFamily(access)) throw reportCardErrors.notAllowed("download a whole class's report cards");
         const repo = this.d.reportCardsRepository;
@@ -127,7 +153,9 @@ export class ClassPdfUseCase {
         if (!cls) throw reportCardErrors.classNotFound();
         if (!mayViewClass(access, cls.classTeacherId, cls.branchId)) throw reportCardErrors.cannotSee();
 
-        const { items } = await loadClassPdfItems(repo, termId, query.classId, query.include);
+        const { items } = await loadClassPdfItems(repo, termId, query.classId, query.include, { revisions: this.d.reportCardRevisionsRepository, snapshots: this.d.reportSnapshotsRepository });
+        const limit = (this.d.controls ?? reportPdfControls()).classMaxCards;
+        if (limit !== null && items.length > limit) { reportPdfMetrics.inc("report_pdf_requests", { kind: "class", outcome: "rejected", reason: "class_size" }); throw new AppError("This class has too many report cards for one PDF. Ask your administrator to raise the limit", 413, true, "REPORT_PDF_CLASS_TOO_LARGE"); }
         const filename = safeFilename(cls.name);
 
         const { hash, folder, templateName } = await this.d.reportCardRenderer.classPdfKey(schoolId, termId, query.classId, items, query.template);
@@ -135,7 +163,10 @@ export class ClassPdfUseCase {
         if (cached && isUsablePdf(cached)) return { status: "ready", buffer: cached, filename, cardCount: items.length, cached: true };
 
         const jobId = classPdfJobId({ schoolId, tenantSchema, termId, classId: query.classId, template: templateName, include: query.include, contentHash: hash });
-        await this.d.classPdfQueue.enqueue(jobId, { schoolId, tenantSchema, termId, classId: query.classId, template: templateName, include: query.include });
+        // The job's `template` is an OVERRIDE for the worker. With frozen looks only an explicit request may override: passing the resolved name would make the worker
+        // print released cards with today's branding, under a hash this route never looks for. With live looks only, the resolved name pins what this request saw.
+        const template = query.template ?? (items.some(i => i.frozen) ? undefined : templateName);
+        await this.d.classPdfQueue.enqueue(jobId, { schoolId, tenantSchema, termId, classId: query.classId, template, include: query.include });
         return { status: "queued", jobId, filename, cardCount: items.length };
     }
 }
@@ -150,7 +181,7 @@ export class ClassPdfUseCase {
 |     term come from the job's own data; scope is checked now, not as it was when the job was queued.
 */
 export class ClassPdfStatusUseCase {
-    constructor(private readonly d: { classPdfQueue: ClassPdfQueuePort; reportCardsRepository: ReportCardsRepository; reportCardRenderer: ReportCardRenderer; pdfCacheService: PdfCacheService }) {}
+    constructor(private readonly d: { classPdfQueue: ClassPdfQueuePort; reportCardsRepository: ReportCardsRepository; reportCardRenderer: ReportCardRenderer; pdfCacheService: PdfCacheService; reportCardRevisionsRepository?: ReportCardRevisionsRepository; reportSnapshotsRepository?: ReportSnapshotsRepository }) {}
     async execute(jobId: string, schoolId: string, tenantSchema: string, access: Access): Promise<{ status: "queued" | "done" | "failed" | "unknown" }> {
         if (isFamily(access)) throw reportCardErrors.notAllowed("see class report card jobs");
         if (!CLASS_PDF_JOB_ID_PATTERN.test(jobId)) throw reportCardErrors.classPdfJobNotFound();
@@ -167,7 +198,7 @@ export class ClassPdfStatusUseCase {
     /** A completed job record is not proof of a PDF: "done" is reported only when the PDF for the class's CURRENT content is in the cache and is a real PDF. Fails closed: any error while validating means "unknown", never "done". */
     private async cacheIsUsable(data: ClassPdfJobHandle["data"], schoolId: string): Promise<boolean> {
         const { reportCardRenderer, pdfCacheService } = this.d;
-        const { items } = await loadClassPdfItems(this.d.reportCardsRepository, data.termId, data.classId, data.include);
+        const { items } = await loadClassPdfItems(this.d.reportCardsRepository, data.termId, data.classId, data.include, { revisions: this.d.reportCardRevisionsRepository, snapshots: this.d.reportSnapshotsRepository });
         if (!items.length) return false;
         const { hash, folder } = await reportCardRenderer.classPdfKey(schoolId, data.termId, data.classId, items, data.template);
         const hit = await pdfCacheService.peek(folder, hash);
@@ -181,9 +212,9 @@ export class ClassPdfStatusUseCase {
  * the (cheap) gather and the (expensive) render + cache write.
  */
 export class ClassPdfJobRunner {
-    constructor(private readonly d: { reportCardsRepository: ReportCardsRepository; reportCardRenderer: ReportCardRenderer }) {}
+    constructor(private readonly d: { reportCardsRepository: ReportCardsRepository; reportCardRenderer: ReportCardRenderer; reportCardRevisionsRepository?: ReportCardRevisionsRepository; reportSnapshotsRepository?: ReportSnapshotsRepository }) {}
     async run(schoolId: string, termId: string, classId: string, include: "published" | "all", template?: string): Promise<void> {
-        const { items } = await loadClassPdfItems(this.d.reportCardsRepository, termId, classId, include);
+        const { items } = await loadClassPdfItems(this.d.reportCardsRepository, termId, classId, include, { revisions: this.d.reportCardRevisionsRepository, snapshots: this.d.reportSnapshotsRepository });
         await this.d.reportCardRenderer.classPdf(schoolId, termId, classId, items, template);
     }
 }

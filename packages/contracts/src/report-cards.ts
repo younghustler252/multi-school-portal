@@ -52,9 +52,22 @@ export interface ReportCardListItem {
     term: { id: string; name: string; session: string }; totalScore: number | null; averageScore: number | null; position: number | null; outOf: number | null;
     subjects: number; missingSubjects: number; publishedAt: string | null; stale?: boolean;
 }
+/** Which released revision a response shows. `current` is the one families see by default; `superseded` was replaced by a later release (show it labelled as possibly outdated). */
+export type ReleasedRevisionState = "current" | "superseded";
+export interface ReleasedRevisionInfo { number: number; state: ReleasedRevisionState; releasedAt: string | null; supersededAt: string | null; currentNumber: number }
+/** GET /report-cards/:id/history. Families get 404 once the card has no current released revision (withdrawn). */
+export interface ReportCardHistory {
+    id: string; student: { id: string; name: string }; term: { id: string; name: string; session: string }; current: number | null;
+    versions: { revision: number; current: boolean; state: ReleasedRevisionState; releasedAt: string | null; totalScore: number | null; averageScore: number | null; position: number | null; outOf: number | null; amended: boolean; amendedAt: string | null }[];
+}
+/**
+ * GET /report-cards/:id, optional ?revision=<n> (a released or superseded revision of that card). The content comes from a released revision only, for families AND staff;
+ * `revision` is present whenever the card has a released revision. Families see only the hand-listed fields.
+ */
 /** GET /report-cards/:id. Staff also get unpublishReason, stale, staleReason and a full `can`; families get can: { download }. */
 export interface ReportCardDetail extends Omit<ReportCardListItem, "subjects" | "missingSubjects"> {
     teacherRemark: string | null; principalRemark: string | null; generatedAt: string | null; snapshot: ReportCardSnapshot | null;
+    revision?: ReleasedRevisionInfo; amended?: boolean; amendedAt?: string | null;
     unpublishReason?: string | null; stale?: boolean; staleReason?: string | null;
     can: { download: boolean; editRemark?: boolean; editPrincipalRemark?: boolean; regenerate?: boolean; publish?: boolean; unpublish?: boolean };
 }
@@ -122,3 +135,16 @@ export interface ClassPdfQueued { status: "queued"; jobId: string; filename: str
 /** GET /report-cards/class-pdf/status/:jobId. "queued" covers both waiting and actively rendering. "unknown" is no longer returned for a missing job (that is a 404, see above); a 404 means re-request the PDF. "done" is reported only while the PDF for the class's current content is really cached; a completed job whose PDF is missing, invalid or out of date reports "unknown": repeat the class-pdf request, which starts a fresh job. "failed" is terminal; repeating the request retries it. */
 export const ClassPdfJobStatuses = ["queued", "done", "failed", "unknown"] as const;
 export type ClassPdfJobStatus = { status: (typeof ClassPdfJobStatuses)[number] };
+
+/*
+| BULK EXPORTS (R2.4 W5). POST /report-cards/exports (202) { termId?, classIds? | all: true }; GET /report-cards/exports/:id; GET /:id/download; POST /:id/retry (202).
+| Needs report_cards.export and the plan feature report_cards.pdf. 503 REPORT_EXPORT_DISABLED while bulk dispatch is switched off.
+*/
+export type ReportExportState = "queued" | "running" | "ready" | "partial" | "failed" | "expired";
+export type ReportExportClassState = "queued" | "running" | "ready" | "failed" | "skipped";
+export type ReportExportFailureReason = "render_failed" | "class_too_large";
+export interface ReportExportView {
+    id: string; state: ReportExportState; termId: string; scopeAll: boolean; requestedAt: string; expiresAt: string | null; complete: boolean;
+    classes: Array<{ classId: string; className: string; state: ReportExportClassState; cardCount: number; reason: ReportExportFailureReason | null }>;
+}
+export interface ReportExportDownload { url: string; expiresInSeconds: number; filename: string; partial: boolean }

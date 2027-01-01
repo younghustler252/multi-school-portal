@@ -4,7 +4,10 @@ import type { PdfGeneratorService } from "../../../infrastructure/pdf/pdf-genera
 import { ReportCardTemplateData, ReportCardTemplateName, REPORT_CARD_TEMPLATES, TEMPLATE_CATALOG } from "../../../infrastructure/pdf/report-card.html";
 import { CardSnapshot } from "../domain/report-card.policy";
 import { reportCardErrors } from "../domain/report-cards.errors";
+import { AppError } from "../../../shared/errors/domain.errors";
 import { PdfCacheService, pdfHash } from "./pdf-cache.service";
+import { currentRenderVersion } from "../../../infrastructure/pdf/render-versions";
+import type { BrandingData } from "../repositories/report-snapshots.repository";
 
 interface Dependencies {
     schoolRepository: ISchoolRepository; schoolSettingsRepository: ISchoolSettingsRepository; pdfGeneratorService: PdfGeneratorService;
@@ -13,6 +16,15 @@ interface Dependencies {
     pdfCacheService: PdfCacheService;
 }
 type Settings = Awaited<ReturnType<ISchoolSettingsRepository["find"]>>;
+
+/** How a released revision looks, as frozen at its release (W2). When present it replaces every live read of branding, settings and plan features. */
+export interface FrozenPresentation { templateKey: ReportCardTemplateName; renderVersion: string; ctx: Pick<ReportCardTemplateData, "school" | "branding" | "letterhead"> }
+const NO_LIVE_BRANDING = { schoolUpdatedAt: null, settingsUpdatedAt: null };
+
+export function frozenPresentation(template: { templateKey: string; renderVersion: string }, b: BrandingData): FrozenPresentation {
+    const key = (REPORT_CARD_TEMPLATES as readonly string[]).includes(template.templateKey) ? (template.templateKey as ReportCardTemplateName) : "classic";
+    return { templateKey: key, renderVersion: template.renderVersion, ctx: { school: b.school, branding: b.branding, letterhead: b.letterhead ?? undefined } };
+}
 
 /** What the templates print, taken ONLY from the frozen snapshot and the remarks (never from live sheets). */
 export function templateDataFor(
@@ -92,10 +104,11 @@ export class ReportCardRenderer {
         return { name, fellBack: false };
     }
 
-    async cardHtml(schoolId: string, snap: CardSnapshot, remarks: { teacherRemark: string | null; principalRemark: string | null }, draft: boolean, requested?: string) {
+    async cardHtml(schoolId: string, snap: CardSnapshot, remarks: { teacherRemark: string | null; principalRemark: string | null }, draft: boolean, requested?: string, frozen?: FrozenPresentation | null) {
+        if (frozen && !requested) return { template: frozen.templateKey, renderVersion: frozen.renderVersion, fellBack: false, data: templateDataFor(snap, remarks, frozen.ctx, draft) };
         const { ctx, settings } = await this.context(schoolId);
         const t = await this.resolve(schoolId, requested, settings);
-        return { template: t.name, fellBack: t.fellBack, data: templateDataFor(snap, remarks, ctx, draft) };
+        return { template: t.name, renderVersion: currentRenderVersion(), fellBack: t.fellBack, data: templateDataFor(snap, remarks, ctx, draft) };
     }
 
     /**
@@ -107,36 +120,55 @@ export class ReportCardRenderer {
     async cardPdf(
         schoolId: string, termId: string, cardId: string,
         snap: CardSnapshot, remarks: { teacherRemark: string | null; principalRemark: string | null },
-        draft: boolean, requested?: string,
+        draft: boolean, requested?: string, frozen?: FrozenPresentation | null,
     ): Promise<{ buffer: Buffer; cached: boolean }> {
+        const folder = `schools/${schoolId}/report-cards/${termId}/single/${cardId}`;
+        if (frozen && !requested) {
+            const data = templateDataFor(snap, remarks, frozen.ctx, draft);
+            return this.d.pdfCacheService.getSingle(folder, pdfHash(frozen.templateKey, data, NO_LIVE_BRANDING, frozen.renderVersion), () => this.d.pdfGeneratorService.generateReportCardPdf(frozen.templateKey, data, this.d.allowedImageHosts, frozen.renderVersion));
+        }
         const { ctx, settings, brandingVersion } = await this.context(schoolId);
         const t = await this.resolve(schoolId, requested, settings);
         const data = templateDataFor(snap, remarks, ctx, draft);
         const hash = pdfHash(t.name, data, brandingVersion);
-        const folder = `schools/${schoolId}/report-cards/${termId}/single/${cardId}`;
         return this.d.pdfCacheService.getSingle(folder, hash, () =>
             this.d.pdfGeneratorService.generateReportCardPdf(t.name, data, this.d.allowedImageHosts),
         );
     }
 
-    /** Turns class PDF items into the data list, the resolved template, and the cache folder/hash — WITHOUT rendering. Cheap: DB-only (via `context`), no browser. */
+    /** Turns class PDF items into one section per distinct look (frozen pair, or live for drafts and pre-W2 releases), the hash and the cache folder, WITHOUT rendering. */
     private async classPdfPlan(
         schoolId: string, termId: string, classId: string,
-        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean }>,
+        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean; frozen?: FrozenPresentation | null }>,
         requested?: string,
     ) {
-        const { ctx, settings, brandingVersion } = await this.context(schoolId);
-        const t = await this.resolve(schoolId, requested, settings);
-        const dataList = items.map(({ snap, remarks, draft }) => templateDataFor(snap, remarks, ctx, draft));
-        const hash = pdfHash(t.name, dataList, brandingVersion);
+        const needsLive = items.some(i => !i.frozen || requested);
+        const live = needsLive ? await this.context(schoolId) : null;
+        const liveTemplate = live ? await this.resolve(schoolId, requested, live.settings) : null;
+        const sections: Array<{ templateName: ReportCardTemplateName; dataList: ReportCardTemplateData[]; look: string }> = [];
+        const versions = new Set<string>();
+        for (const i of items) {
+            const useFrozen = i.frozen && !requested;
+            const templateName = useFrozen ? i.frozen!.templateKey : liveTemplate!.name;
+            const version = useFrozen ? i.frozen!.renderVersion : currentRenderVersion();
+            versions.add(version);
+            const look = useFrozen ? `${version}:${templateName}:${JSON.stringify(i.frozen!.ctx)}` : `live:${templateName}`;
+            const data = templateDataFor(i.snap, i.remarks, useFrozen ? i.frozen!.ctx : live!.ctx, i.draft);
+            const last = sections[sections.length - 1];
+            if (last && last.look === look) last.dataList.push(data); else sections.push({ templateName, dataList: [data], look });
+        }
+        // One document is printed by one renderer. Like the mixed-letterhead case, a class spanning renderer versions is refused rather than printed with the wrong one.
+        if (versions.size > 1) throw new AppError("This class has report cards released under different layouts, so they cannot be printed as one PDF. Download them one at a time", 409, true, "REPORT_PDF_MIXED_LAYOUTS");
+        const [renderVersion] = versions;
+        const hash = pdfHash(sections[0].templateName, sections.length === 1 ? sections[0].dataList : sections.map(s => ({ t: s.templateName, d: s.dataList })), live ? live.brandingVersion : NO_LIVE_BRANDING, renderVersion);
         const folder = `schools/${schoolId}/report-cards/${termId}/classes/${classId}`;
-        return { templateName: t.name, dataList, hash, folder };
+        return { templateName: sections[0].templateName, sections, hash, folder, renderVersion };
     }
 
     /** Is this exact class PDF already cached? Never renders (safe to call on the request path). */
     async classPdfKey(
         schoolId: string, termId: string, classId: string,
-        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean }>,
+        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean; frozen?: FrozenPresentation | null }>,
         requested?: string,
     ): Promise<{ hash: string; folder: string; templateName: string }> {
         const { hash, folder, templateName } = await this.classPdfPlan(schoolId, termId, classId, items, requested);
@@ -152,16 +184,23 @@ export class ReportCardRenderer {
      */
     async classPdf(
         schoolId: string, termId: string, classId: string,
-        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean }>,
+        items: Array<{ snap: CardSnapshot; remarks: { teacherRemark: string | null; principalRemark: string | null }; draft: boolean; frozen?: FrozenPresentation | null }>,
         requested?: string,
     ): Promise<{ buffer: Buffer; cached: boolean }> {
-        const { templateName, dataList, hash, folder } = await this.classPdfPlan(schoolId, termId, classId, items, requested);
-        return this.d.pdfCacheService.getClass(folder, hash, () =>
-            this.d.pdfGeneratorService.generateReportCardsPdf(templateName, dataList, this.d.allowedImageHosts),
+        const { sections, hash, folder, renderVersion } = await this.classPdfPlan(schoolId, termId, classId, items, requested);
+        return this.d.pdfCacheService.getClass(folder, hash, () => sections.length === 1
+            ? this.d.pdfGeneratorService.generateReportCardsPdf(sections[0].templateName, sections[0].dataList, this.d.allowedImageHosts, renderVersion)
+            : this.d.pdfGeneratorService.generateReportCardSectionsPdf(sections.map(x => ({ templateName: x.templateName, list: x.dataList })), this.d.allowedImageHosts, renderVersion),
         );
     }
 
-    html(template: ReportCardTemplateName, data: ReportCardTemplateData): string { return this.d.pdfGeneratorService.html(template, data); }
+    /** The school's live look (no staff override), for a revision released before frozen snapshots existed. */
+    async liveLook(schoolId: string): Promise<{ templateKey: ReportCardTemplateName; ctx: Pick<ReportCardTemplateData, "school" | "branding" | "letterhead"> }> {
+        const { ctx, settings } = await this.context(schoolId);
+        return { templateKey: (await this.resolve(schoolId, undefined, settings)).name, ctx };
+    }
+
+    html(template: ReportCardTemplateName, data: ReportCardTemplateData, renderVersion?: string): string { return this.d.pdfGeneratorService.html(template, data, renderVersion); }
 
     async sample(schoolId: string, requested?: string) {
         const { ctx, settings } = await this.context(schoolId);

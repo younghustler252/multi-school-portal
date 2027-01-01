@@ -8,7 +8,8 @@ import { ClaimReviewUseCase, ApproveReviewUseCase, ReturnReviewUseCase, ReturnAp
 import { DeskOverviewUseCase, DeskQueueUseCase, ReviewWorkspaceUseCase } from "../usecases/desk.usecases";
 import { sendSuccess } from "../../../shared/utils/api-response";
 import { getAccess } from "../../../infrastructure/middleware/rbac.middleware";
-import { CardParams, TemplateQuery, ListCardsQuery, OverviewQuery, GenerateDto, RemarksDto, PublishDto, UnpublishDto, ClassPdfQuery, ClassPdfJobParams, ReviewReturnDto, ReassignReviewDto, ReviewActionDto, DeskOverviewQuery, DeskQueueQuery, ClarifyReviewDto } from "../dtos/report-card.dto";
+import { RequestReportDocumentUseCase, ReportDocumentStatusUseCase, DownloadReportDocumentUseCase } from "../usecases/report-document.usecases";
+import { CardParams, RevisionQuery, TemplateQuery, ListCardsQuery, OverviewQuery, GenerateDto, RemarksDto, PublishDto, UnpublishDto, ClassPdfQuery, ClassPdfJobParams, ReviewReturnDto, ReassignReviewDto, ReviewActionDto, DeskOverviewQuery, DeskQueueQuery, ClarifyReviewDto } from "../dtos/report-card.dto";
 import { reportCardErrors } from "../domain/report-cards.errors";
 
 interface Dependencies {
@@ -21,6 +22,7 @@ interface Dependencies {
     returnApprovedReviewUseCase: ReturnApprovedReviewUseCase; reassignReviewUseCase: ReassignReviewUseCase;
     submitReviewUseCase: SubmitReviewUseCase; correctReviewUseCase: CorrectReviewUseCase; recallReviewUseCase: RecallReviewUseCase;
     clarifyReviewUseCase: ClarifyReviewUseCase; listClarificationsUseCase: ListClarificationsUseCase;
+    requestReportDocumentUseCase: RequestReportDocumentUseCase; reportDocumentStatusUseCase: ReportDocumentStatusUseCase; downloadReportDocumentUseCase: DownloadReportDocumentUseCase;
     deskOverviewUseCase: DeskOverviewUseCase; deskQueueUseCase: DeskQueueUseCase; reviewWorkspaceUseCase: ReviewWorkspaceUseCase;
 }
 
@@ -49,7 +51,7 @@ export class ReportCardController {
         try { sendSuccess(res, await this.d.classOverviewUseCase.execute(OverviewQuery.parse(req.query), getAccess(req)), "Class report card overview retrieved successfully"); } catch (e) { next(e); }
     };
     get = async (req: Request, res: Response, next: NextFunction) => {
-        try { sendSuccess(res, await this.d.getReportCardUseCase.execute(idOf(req), getAccess(req)), "Report card retrieved successfully"); } catch (e) { next(e); }
+        try { sendSuccess(res, await this.d.getReportCardUseCase.execute(idOf(req), getAccess(req), RevisionQuery.parse(req.query).revision), "Report card retrieved successfully"); } catch (e) { next(e); }
     };
     history = async (req: Request, res: Response, next: NextFunction) => {
         try { sendSuccess(res, await this.d.reportCardHistoryUseCase.execute(idOf(req), getAccess(req)), "Report card history retrieved successfully"); } catch (e) { next(e); }
@@ -98,9 +100,28 @@ export class ReportCardController {
     };
     pdf = async (req: Request, res: Response, next: NextFunction) => {
         try {
-            const { buffer, filename } = await this.d.reportCardPdfUseCase.execute(idOf(req), schoolIdOf(req), getAccess(req), TemplateQuery.parse(req.query).template);
+            const r = await this.d.reportCardPdfUseCase.execute(idOf(req), schoolIdOf(req), getAccess(req), TemplateQuery.parse(req.query).template, { userId: req.auth?.userId ?? null });
+            if ("pending" in r) { sendSuccess(res.status(202), { state: r.state }, "Your report card PDF is being prepared"); return; }
+            const { buffer, filename } = r;
             res.setHeader("Content-Type", "application/pdf");
             res.setHeader("Content-Disposition", `inline; filename="${filename}"`);
+            res.status(200).send(buffer);
+        } catch (e) { next(e); }
+    };
+    requestDocument = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const r = await this.d.requestReportDocumentUseCase.execute(idOf(req), schoolIdOf(req), getAccess(req), { userId: req.auth?.userId ?? null }, RevisionQuery.parse(req.query).revision);
+            sendSuccess(res.status(r.state === "ready" ? 200 : 202), { state: r.state }, r.state === "ready" ? "Your report card PDF is ready" : "Your report card PDF is being prepared");
+        } catch (e) { next(e); }
+    };
+    documentStatus = async (req: Request, res: Response, next: NextFunction) => {
+        try { sendSuccess(res, await this.d.reportDocumentStatusUseCase.execute(idOf(req), getAccess(req), RevisionQuery.parse(req.query).revision), "Report card PDF status"); } catch (e) { next(e); }
+    };
+    downloadDocument = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const { buffer, filename } = await this.d.downloadReportDocumentUseCase.execute(idOf(req), getAccess(req), RevisionQuery.parse(req.query).revision);
+            res.setHeader("Content-Type", "application/pdf");
+            res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
             res.status(200).send(buffer);
         } catch (e) { next(e); }
     };

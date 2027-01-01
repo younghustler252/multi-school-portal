@@ -1,4 +1,17 @@
 import { asClass, asFunction } from "awilix";
+import { ReportDocumentsRepository } from "./repositories/report-documents.repository";
+import { ReportExportsRepository } from "./repositories/report-exports.repository";
+import { ReportExportService } from "./services/report-export.service";
+import { ReportExportController } from "./controllers/report-export.controller";
+import { TemplateAssignmentsUseCases } from "./usecases/template-assignments.usecases";
+import { TemplateAssignmentsController } from "./controllers/template-assignments.controller";
+import { reportPdfControls } from "./services/report-pdf-controls";
+import { ReportDocumentService } from "./services/report-document.service";
+import { RequestReportDocumentUseCase, ReportDocumentStatusUseCase, DownloadReportDocumentUseCase } from "./usecases/report-document.usecases";
+import { ReportSnapshotsRepository } from "./repositories/report-snapshots.repository";
+import { TemplateAssignmentsRepository } from "./repositories/template-assignments.repository";
+import { ReportsClassPlaces } from "./services/class-places";
+import { ReleaseSnapshotService } from "./services/release-snapshot.service";
 import type { AwilixContainer } from "awilix";
 import { PdfGeneratorService } from "../../infrastructure/pdf/pdf-generator.service";
 import { ReportCardsRepository } from "./repositories/report-cards.repository";
@@ -32,6 +45,10 @@ export const registerReportCards = (container: AwilixContainer): void => {
         pdfGeneratorService:          asClass(PdfGeneratorService).singleton(),
         reportCardsRepository:        asClass(ReportCardsRepository).scoped(),
         reportCardRevisionsRepository: asClass(ReportCardRevisionsRepository).scoped(),
+        reportSnapshotsRepository:    asClass(ReportSnapshotsRepository).scoped(),
+        templateAssignmentsRepository: asClass(TemplateAssignmentsRepository).scoped(),
+        reportsClassPlaces:           asClass(ReportsClassPlaces).scoped(),
+        releaseSnapshotService:       asClass(ReleaseSnapshotService).scoped(),
         reportCardLifecycleService:   asClass(ReportCardLifecycleService).scoped(),   // also used by the grades module when a mark sheet is reopened (PD-10)
         reportCardReleaseService:     asClass(ReportCardReleaseService).scoped(),
         amendReportCardUseCase:       asClass(AmendReportCardUseCase).scoped(),
@@ -54,6 +71,23 @@ export const registerReportCards = (container: AwilixContainer): void => {
         listTemplatesUseCase:         asClass(ListTemplatesUseCase).scoped(),
         templatePreviewUseCase:       asClass(TemplatePreviewUseCase).scoped(),
         classPdfQueue:                asFunction(bullClassPdfQueue).singleton(),
+        controls:                     asFunction(() => reportPdfControls()).singleton(),
+        reportDocumentsRepository:    asClass(ReportDocumentsRepository).scoped(),
+        documentQueue:                asFunction(() => ({ async enqueue(jobId: string, job: import("./services/report-document.service").DocumentJob) { const { enqueueReportDocument } = await import("../../infrastructure/jobs/queues/report-document.queue"); return enqueueReportDocument(jobId, job); } })).singleton(),
+        documentStore:                asFunction(({ storageService }) => ({ put: (path: string, bytes: Buffer) => storageService.putAt(path, bytes, "application/pdf"), get: (path: string) => storageService.download(path), remove: (path: string) => storageService.deleteMany([path]) })).singleton(),
+        documentRender:               asFunction(({ pdfGeneratorService, allowedImageHosts }) => ({ render: (key: string, data: never, renderVersion: string) => pdfGeneratorService.generateReportCardPdf(key, data, allowedImageHosts, renderVersion) })).singleton(),
+        liveContext:                  asFunction(({ reportCardRenderer }) => ({ context: (schoolId: string) => reportCardRenderer.liveLook(schoolId) })).scoped(),
+        templateAssignmentsUseCases:  asClass(TemplateAssignmentsUseCases).scoped(),
+        templateAssignmentsController: asClass(TemplateAssignmentsController).scoped(),
+        reportExportsRepository:      asClass(ReportExportsRepository).scoped(),
+        exportStore:                  asFunction(({ storageService }) => ({ put: (path: string, bytes: Buffer, mimetype: string) => storageService.putAt(path, bytes, mimetype), get: (path: string) => storageService.download(path), remove: (paths: string[]) => storageService.deleteMany(paths), list: (folder: string) => storageService.listAll(folder), signedUrl: (path: string, filename: string, seconds: number) => storageService.getDownloadUrl(path, filename, undefined, seconds) })).singleton(),
+        exportDispatch:               asFunction(() => ({ enqueue: (job: import("./services/export-dispatcher").ExportJob) => require("../../infrastructure/jobs/export-dispatch").getExportDispatcher().enqueue(job) })).singleton(),
+        reportExportService:          asClass(ReportExportService).scoped(),
+        reportExportController:       asClass(ReportExportController).scoped(),
+        reportDocumentService:        asClass(ReportDocumentService).scoped(),
+        requestReportDocumentUseCase: asClass(RequestReportDocumentUseCase).scoped(),
+        reportDocumentStatusUseCase:  asClass(ReportDocumentStatusUseCase).scoped(),
+        downloadReportDocumentUseCase: asClass(DownloadReportDocumentUseCase).scoped(),
         classPdfUseCase:              asClass(ClassPdfUseCase).scoped(),
         classPdfStatusUseCase:        asClass(ClassPdfStatusUseCase).scoped(),
         classPdfJobRunner:            asClass(ClassPdfJobRunner).scoped(),   // resolved by the worker, not by any route

@@ -1,5 +1,7 @@
 import { API } from "@/lib/api/api-client";
+import { fetchReportPdf, type DocumentState } from "./report-pdf-flow";
 import { ApiResponse } from "@/types/api-response";
+import type { ReportCardDetail, ReportCardHistory, ReportCardListItem } from "@schoolos/contracts";
 import {
 	ReportCardResponseData,
 	GenerateReportCardDto,
@@ -10,6 +12,9 @@ import {
 	BulkGenerateJobStatus,
 	ReportCardDetailResponseData,
 } from "../types/report-card.types";
+import type { TemplateAssignment } from "../types/report-card.types";
+
+const revisionQuery = (revision?: number) => (revision ? `?revision=${revision}` : "");
 
 export const reportCardApi = {
 
@@ -37,11 +42,42 @@ export const reportCardApi = {
 	send: (id: string): Promise<ApiResponse<null>> =>
 		API.post(`/report-cards/${id}/send`),
 
-	// Self-service — per handoff doc
-	getMine: (params: { termId?: string }): Promise<ApiResponse<ReportCardResponseData[]>> =>
-		API.get("/report-cards/me", { params }),
+	getReleased: (id: string, revision?: number): Promise<ApiResponse<ReportCardDetail>> =>
+		API.get(`/report-cards/${id}`, { params: revision ? { revision } : undefined }),
 
-	getMyChildren: (params: { studentId?: string; termId?: string }): Promise<ApiResponse<ReportCardResponseData[]>> =>
-		API.get("/report-cards/my-children", { params }),
+	history: (id: string): Promise<ApiResponse<ReportCardHistory>> =>
+		API.get(`/report-cards/${id}/history`),
+
+	listReleased: (params: { studentId?: string; termId?: string; limit?: number }): Promise<ApiResponse<ReportCardListItem[]>> =>
+		API.get("/report-cards", { params }),
+
+	// `revision` is the released version on screen; without it the API uses the current one.
+	requestDocument: async (id: string, revision?: number): Promise<DocumentState> => {
+		const res = await API.post<{ state: DocumentState }>(`/report-cards/${id}/document${revisionQuery(revision)}`);
+		if (!res.success) throw res;
+		return res.data.state;
+	},
+
+	documentStatus: async (id: string, revision?: number): Promise<DocumentState> => {
+		const res = await API.get<{ state: DocumentState }>(`/report-cards/${id}/document${revisionQuery(revision)}`);
+		if (!res.success) throw res;
+		return res.data.state;
+	},
+
+	downloadPdf: (id: string, revision?: number): Promise<Blob> =>
+		fetchReportPdf({
+			request: (x) => reportCardApi.requestDocument(x, revision),
+			status: (x) => reportCardApi.documentStatus(x, revision),
+			download: (x) => API.downloadFile(`/report-cards/${x}/document/download${revisionQuery(revision)}`),
+		}, id),
+
+	listTemplateAssignments: (): Promise<ApiResponse<TemplateAssignment[]>> =>
+		API.get("/report-cards/template-assignments"),
+
+	putTemplateAssignment: (data: { scopeType: "branch" | "level" | "class"; scopeId: string; termId?: string; templateKey: string }): Promise<ApiResponse<TemplateAssignment>> =>
+		API.put("/report-cards/template-assignments", data),
+
+	removeTemplateAssignment: (id: string): Promise<ApiResponse<null>> =>
+		API.delete(`/report-cards/template-assignments/${id}`),
 
 };
