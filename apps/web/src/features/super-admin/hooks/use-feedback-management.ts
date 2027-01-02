@@ -17,7 +17,10 @@ export function useUpdateFeedback() {
 	const queryClient = useQueryClient();
 	return useMutation({
 		mutationFn: ({ id, data }: { id: string; data: UpdateFeedbackDto }) =>
-			feedbackManagementApi.update(id, data),
+			feedbackManagementApi.update(id, data).then((res) => {
+				if (!res.success) throw res;
+				return res;
+			}),
 		onSuccess: () => queryClient.invalidateQueries({ queryKey: ["super-admin", "feedback"] }),
 	});
 }

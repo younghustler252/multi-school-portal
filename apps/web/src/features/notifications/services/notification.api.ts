@@ -27,7 +27,7 @@ export const notificationApi = {
 		API.get("/notifications/me", { params }),
 
 	markAsRead: (id: string): Promise<ApiResponse<null>> =>
-		API.patch(`/notifications/${id}/read`),
+		API.patch(`/notifications/me/${id}/read`),
 
 	markAllAsRead: (): Promise<ApiResponse<null>> =>
 		API.patch("/notifications/me/read-all"),

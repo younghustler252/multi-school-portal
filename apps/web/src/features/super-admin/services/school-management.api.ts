@@ -54,6 +54,6 @@ export const schoolManagementApi = {
 
 	resetAdminPassword: (
 		schoolId: string,
-	): Promise<ApiResponse<{ message: string }>> =>
-		API.post(`/super-admin/schools/${schoolId}/reset-admin-password`),
+	): Promise<ApiResponse<null>> =>
+		API.post(`/users/schools/${schoolId}/admin/reset-password`, {}),
 };

@@ -136,7 +136,7 @@ function FeedbackDetailDialog({ feedback, onOpenChange }: { feedback: EnrichedFe
 	async function handleSave() {
 		if (!feedback) return;
 		try {
-			await updateFeedback.mutateAsync({ id: feedback.id, data: { status, response: response || undefined } });
+			await updateFeedback.mutateAsync({ id: feedback.id, data: { status, response: response !== (feedback.response ?? "") ? response : undefined } });
 			toast.success("Feedback updated");
 			onOpenChange(false);
 		} catch (err) {

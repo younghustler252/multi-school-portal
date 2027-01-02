@@ -47,11 +47,15 @@ export const schoolSettingsApi = {
 		);
 	},
 
-	uploadLetterhead: (file: File): Promise<ApiResponse<UploadFileResponseData>> => {
+	/** As above; `reportCardLetterheadUrl` holds the new address. */
+	uploadLetterhead: async (file: File): Promise<ApiResponse<UploadFileResponseData>> => {
 		const formData = new FormData();
 		formData.append("letterhead", file);
-		return API.post("/school/settings/letterhead", formData, {
-			headers: { "Content-Type": "multipart/form-data" },
-		});
+		return uploadedUrl(
+			await API.post<SchoolSettingsResponseData>("/school-settings/letterhead", formData, {
+				headers: { "Content-Type": "multipart/form-data" },
+			}),
+			(s) => s.reportCardLetterheadUrl,
+		);
 	},
 };

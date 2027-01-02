@@ -86,7 +86,7 @@ export function useResetAdminPassword() {
 		mutationFn: async (schoolId: string) => {
 			const res = await schoolManagementApi.resetAdminPassword(schoolId);
 			if (!res.success) throw res;
-			return res.data;
+			return res;
 		},
 	});
 }
