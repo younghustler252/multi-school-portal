@@ -17,6 +17,7 @@ import { randomBytes, randomUUID } from "crypto";
 import { readdirSync, readFileSync } from "fs";
 import { join }                  from "path";
 import { assertDisposableTarget } from "../../scripts/lib/disposable-database";
+import { createdHere } from "./isolated-database";
 
 export const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 export const dbTestsEnabled  = Boolean(testDatabaseUrl);
@@ -27,6 +28,7 @@ const migrationsDir = join(process.cwd(), "prisma", "tenant-migrations");
 
 export function assertSafeDatabase(url: string): void {
     // Exact allowlist (loopback host + approved database names), not a substring check: see scripts/lib/disposable-database.ts
+    if (createdHere.has(url)) return;     // a throwaway database this test process made next to an approved one
     assertDisposableTarget(url);
 }
 

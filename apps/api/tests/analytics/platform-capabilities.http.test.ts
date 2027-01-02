@@ -6,6 +6,7 @@
    is set. Nothing here registers or syncs a permission; the faked Access objects carry the key directly. */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { enrolPlatformUsers, platformClaims } from "./platform-session";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { randomBytes } from "node:crypto";
@@ -38,7 +39,7 @@ describe("GET /api/v1/platform/analytics/capabilities (real app)", { skip: dbTes
         });
         req.on("error", reject); req.end();
     });
-    const platformToken = (mid: string) => tokenFor({ sub: `u-${mid}`, tid: null, mid });
+    const platformToken = (mid: string) => tokenFor(platformClaims(`u-${mid}`, mid));
 
     before(async () => {
         ctx = await import("../../src/container");
@@ -47,6 +48,7 @@ describe("GET /api/v1/platform/analytics/capabilities (real app)", { skip: dbTes
         const tokens = new TokenService();
         tokenFor = c => tokens.generateAccessToken({ ...c, mcp: false });
 
+        await enrolPlatformUsers(prisma, ["u-pm-full", "u-pm-nokey", "u-pm-nosubs"]);
         ctx.initContainer();
         ctx.container.register({
             accessService: asValue({ load: async ({ membershipId }: { membershipId: string }) => {
