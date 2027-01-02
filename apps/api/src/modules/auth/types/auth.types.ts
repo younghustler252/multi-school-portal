@@ -40,6 +40,8 @@ export interface AuthenticatedResult {
 
 export type LoginResult =
     | AuthenticatedResult
+    | { status: "MFA_REQUIRED";               challenge: string }
+    | { status: "MFA_ENROLMENT_REQUIRED";     challenge: string }
     | { status: "PERSONA_SELECTION_REQUIRED"; personas: PersonaType[] }
     | { status: "SCHOOL_REDIRECT";            school: SchoolRef }
     | { status: "SCHOOL_SELECTION_REQUIRED";  schools: SchoolRef[]; suggestedSchoolId: string | null };

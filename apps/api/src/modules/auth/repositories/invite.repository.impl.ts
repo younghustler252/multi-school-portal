@@ -1,7 +1,9 @@
 import { Prisma, PrismaClient } from "../../../generated/public/client";
 import { InviteEntity }         from "../domain/auth.entity";
-import { IInviteRepository, InviteClaimRow } from "./invite.repository";
-import { INVITE_LAST_ERROR_PATTERN } from "../domain/invite-recovery.constants";
+import { AbandonedInvite, IInviteRepository, InviteClaimRow } from "./invite.repository";
+import {
+    INVITE_LAST_ERROR_PATTERN, INVITE_SWEEP_BACKOFF_BASE_SECONDS, INVITE_SWEEP_BACKOFF_MAX_SECONDS,
+} from "../domain/invite-recovery.constants";
 
 export class InviteRepositoryImpl implements IInviteRepository {
     private readonly prisma: PrismaClient;
@@ -100,6 +102,67 @@ export class InviteRepositoryImpl implements IInviteRepository {
         return res.count === 1;
     }
 
+    // ── R4.1.2F: reconciliation sweep ─────────────────────────────────────────────────────────────────────────────────────────
+    findAbandonedClaimed(limit: number): Promise<AbandonedInvite[]> {
+        return this.prisma.$queryRaw<AbandonedInvite[]>`
+            SELECT "id", "schoolId", "claimToken" FROM "Invite"
+            WHERE "phase" = 'CLAIMED'::"InvitePhase"
+              AND "accepted" = false AND "revokedAt" IS NULL AND "acceptedUserId" IS NULL AND "claimToken" IS NOT NULL
+              AND "claimExpiresAt" < timezone('UTC', clock_timestamp())
+            ORDER BY "claimExpiresAt", "id"
+            LIMIT ${limit}`;
+    }
+
+    findAbandonedUserReady(limit: number): Promise<AbandonedInvite[]> {
+        // Extra wait after expiry: base * (2^(attempts - 1) - 1), capped. A first abandonment waits 0 s. The exponent is bounded to avoid overflow.
+        return this.prisma.$queryRaw<AbandonedInvite[]>`
+            SELECT i."id", i."schoolId", i."claimToken" FROM "Invite" i
+            JOIN "School" s ON s."id" = i."schoolId"
+            WHERE i."phase" = 'USER_READY'::"InvitePhase"
+              AND i."accepted" = false AND i."revokedAt" IS NULL AND i."acceptedUserId" IS NOT NULL AND i."claimToken" IS NOT NULL
+              AND i."claimExpiresAt" < timezone('UTC', clock_timestamp()) - make_interval(secs => LEAST(
+                    ${INVITE_SWEEP_BACKOFF_MAX_SECONDS}::double precision,
+                    ${INVITE_SWEEP_BACKOFF_BASE_SECONDS}::double precision * (power(2, LEAST(GREATEST(i."claimAttempts" - 1, 0), 16)) - 1)))
+              AND s."status"::text = 'active' AND s."isActive" = true AND s."deletedAt" IS NULL
+              AND s."schemaName" IS NOT NULL AND s."schemaProvisionedAt" IS NOT NULL
+            ORDER BY i."claimExpiresAt", i."id"
+            LIMIT ${limit}`;
+    }
+
+    async releaseAbandonedClaim(id: string, observedToken: string): Promise<boolean> {
+        const changed = await this.prisma.$executeRaw`
+            UPDATE "Invite" SET
+                "phase" = 'PENDING'::"InvitePhase", "claimToken" = NULL, "claimedAt" = NULL, "claimExpiresAt" = NULL, "lastError" = NULL
+            WHERE "id" = ${id}
+              AND "claimToken" = ${observedToken}
+              AND "phase" = 'CLAIMED'::"InvitePhase"
+              AND "acceptedUserId" IS NULL
+              AND "accepted" = false
+              AND "revokedAt" IS NULL
+              AND "claimExpiresAt" < timezone('UTC', clock_timestamp())`;
+        return changed === 1;
+    }
+
+    async takeOverAbandonedUserReady(id: string, observedToken: string, claimToken: string, leaseSeconds: number): Promise<InviteClaimRow | null> {
+        if (!Number.isInteger(leaseSeconds) || leaseSeconds < 1 || leaseSeconds > 3600) throw new RangeError("leaseSeconds must be an integer from 1 to 3600");
+        const rows = await this.prisma.$queryRaw<InviteClaimRow[]>`
+            UPDATE "Invite" SET
+                "claimToken"     = ${claimToken},
+                "claimedAt"      = timezone('UTC', clock_timestamp()),
+                "claimExpiresAt" = timezone('UTC', clock_timestamp()) + make_interval(secs => ${leaseSeconds}::double precision),
+                "claimAttempts"  = "claimAttempts" + 1,
+                "lastError"      = NULL
+            WHERE "id" = ${id}
+              AND "claimToken" = ${observedToken}
+              AND "phase" = 'USER_READY'::"InvitePhase"
+              AND "acceptedUserId" IS NOT NULL
+              AND "accepted" = false
+              AND "revokedAt" IS NULL
+              AND "claimExpiresAt" < timezone('UTC', clock_timestamp())
+            RETURNING "id", "phase", "claimToken", "claimedAt", "claimExpiresAt", "claimAttempts", "acceptedUserId"`;
+        return rows[0] ?? null;
+    }
+
     // Fenced read for resume (R4.1.1 design 6.4 rule 1: stale or expired owners must not proceed). The lease is judged on the DATABASE clock.
     async verifyUserReadyOwnership(id: string, claimToken: string, acceptedUserId: string): Promise<boolean> {
         const rows = await this.prisma.$queryRaw<{ ok: number }[]>`
@@ -112,6 +175,43 @@ export class InviteRepositoryImpl implements IInviteRepository {
               AND "revokedAt" IS NULL
               AND "claimExpiresAt" > timezone('UTC', now())`;
         return rows.length === 1;
+    }
+
+    // Phase-boundary renewal / safe-start check for P3. A single statement so check and extension cannot interleave.
+    renewLeaseForTenantStep(id: string, claimToken: string, acceptedUserId: string, minRemainingSeconds: number, leaseSeconds: number): Promise<Date | null> {
+        return this.renewLeaseAtBoundary(id, claimToken, acceptedUserId, minRemainingSeconds, leaseSeconds);
+    }
+
+    // The one statement behind every phase-boundary renewal (before P3 and before P4): same fence, same database clock.
+    async renewLeaseAtBoundary(id: string, claimToken: string, acceptedUserId: string, minRemainingSeconds: number, leaseSeconds: number): Promise<Date | null> {
+        if (!Number.isInteger(leaseSeconds) || leaseSeconds < 1 || leaseSeconds > 3600) throw new RangeError("leaseSeconds must be an integer from 1 to 3600");
+        if (!Number.isInteger(minRemainingSeconds) || minRemainingSeconds < 0 || minRemainingSeconds > leaseSeconds) {
+            throw new RangeError("minRemainingSeconds must be an integer from 0 up to leaseSeconds (a renewed lease must itself satisfy the safe-start rule)");
+        }
+        const rows = await this.prisma.$queryRaw<{ claimExpiresAt: Date }[]>`
+            UPDATE "Invite" SET
+                "claimExpiresAt" = CASE
+                    WHEN "claimExpiresAt" < timezone('UTC', now()) + make_interval(secs => ${minRemainingSeconds}::double precision)
+                    THEN timezone('UTC', now()) + make_interval(secs => ${leaseSeconds}::double precision)
+                    ELSE "claimExpiresAt" END
+            WHERE "id" = ${id}
+              AND "claimToken" = ${claimToken}
+              AND "phase" = 'USER_READY'::"InvitePhase"
+              AND "acceptedUserId" = ${acceptedUserId}
+              AND "accepted" = false
+              AND "revokedAt" IS NULL
+              AND "claimExpiresAt" > timezone('UTC', now())
+            RETURNING "claimExpiresAt"`;
+        return rows[0]?.claimExpiresAt ?? null;
+    }
+
+    async recordClaimError(id: string, claimToken: string, code: string): Promise<boolean> {
+        if (!INVITE_LAST_ERROR_PATTERN.test(code)) throw new RangeError("lastError must be a short machine code");
+        const res = await this.prisma.invite.updateMany({
+            where: { id, claimToken, phase: "USER_READY", accepted: false },
+            data:  { lastError: code },
+        });
+        return res.count === 1;
     }
 
     // Conditional: a resend must not rotate the token of an invite that was accepted, revoked or is being accepted

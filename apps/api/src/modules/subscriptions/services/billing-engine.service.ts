@@ -1,5 +1,5 @@
 import { Prisma, PrismaClient } from "../../../generated/public/client";
-import { IPaymentProvider, PaymentProviderError, VerifyTransactionResult } from "../../../../src/infrastructure/payments/interfaces/payment.provider.interface";
+import { IPaymentProvider, PaymentProviderError, VerifyTransactionResult } from "../../../infrastructure/payments/interfaces/payment.provider.interface";
 import { EncryptionService } from "../../../shared/services/encryption.service";
 import { AuditService } from "../../audit/services/audit.service";
 import { ActorType } from "../../audit/domain/audit.enums";

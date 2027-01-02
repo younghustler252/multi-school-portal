@@ -11,6 +11,9 @@ import {
 	ForgotPasswordDto,
 	ResetPasswordDto,
 	AcceptInviteDto,
+	InvitePreview,
+	MfaEnrolStart,
+	MfaSignedIn,
 } from "../types/auth.types";
 
 /*
@@ -63,6 +66,21 @@ export const authApi = {
 
 	resetPassword: (data: ResetPasswordDto): Promise<ApiResponse<null>> =>
 		API.post("/auth/reset-password", data),
+
+	// Read-only: claims nothing and signs nobody in.
+	validateInvite: (token: string): Promise<ApiResponse<InvitePreview>> =>
+		API.post("/auth/invite/validate", { token }),
+
+	mfaEnrolStart: (data: { challenge: string; grant: string }): Promise<ApiResponse<MfaEnrolStart>> =>
+		API.post("/auth/mfa/enrol/start", data),
+	mfaEnrolConfirm: (data: { challenge: string; code: string }): Promise<ApiResponse<MfaSignedIn & { recoveryCodes: string[] }>> =>
+		API.post("/auth/mfa/enrol/confirm", data),
+	mfaVerify: (data: { challenge: string; code?: string; recoveryCode?: string }): Promise<ApiResponse<MfaSignedIn>> =>
+		API.post("/auth/mfa/verify", data),
+	mfaRegenerateCodes: (code: string): Promise<ApiResponse<{ recoveryCodes: string[] }>> =>
+		API.post("/auth/mfa/recovery-codes", { code }),
+	mfaIssueAdminGrant: (userId: string, code: string): Promise<ApiResponse<{ grant: string }>> =>
+		API.post(`/auth/mfa/admins/${userId}/grant`, { code }),
 
 	acceptInvite: (data: AcceptInviteDto): Promise<ApiResponse<LoginResult>> =>
 		API.post("/auth/invite/accept", data),

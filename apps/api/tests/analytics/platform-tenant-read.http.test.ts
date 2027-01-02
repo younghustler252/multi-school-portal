@@ -4,6 +4,7 @@
    Runs only with TEST_DATABASE_URL. Synthetic, disposable data only. */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { enrolPlatformUsers, platformClaims } from "./platform-session";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { randomBytes } from "node:crypto";
@@ -37,7 +38,7 @@ describe("GET /api/v1/platform/analytics/tenant (real app)", { skip: dbTestsEnab
         });
         req.on("error", reject); req.end();
     });
-    const platformToken = (mid: string) => tokenFor({ sub: `u-${mid}`, tid: null, mid });
+    const platformToken = (mid: string) => tokenFor(platformClaims(`u-${mid}`, mid));
     const auditRows = async (ua: string) => (await sql.query(`SELECT "schoolId", action, module, "newValue" FROM "AuditLog" WHERE action='platform.analytics.read' AND "userAgent"=$1`, [ua])).rows;
 
     before(async () => {
@@ -45,6 +46,7 @@ describe("GET /api/v1/platform/analytics/tenant (real app)", { skip: dbTestsEnab
         ({ prisma } = await import("../../src/infrastructure/database/prisma/prisma.client"));
         const { TokenService } = await import("../../src/shared/services/token.service");
         tokenFor = c => new TokenService().generateAccessToken({ ...c, mcp: false });
+        await enrolPlatformUsers(prisma, ["u-pm-full", "u-pm-nokey"]);
         ctx.initContainer();
         ctx.container.register({ accessService: asValue({ load: async ({ membershipId }: { membershipId: string }) => {
             const a = accessByMembership[membershipId]; if (!a) throw new UnauthorizedError("Session is no longer valid", "SESSION_INVALID"); return a; } }) });

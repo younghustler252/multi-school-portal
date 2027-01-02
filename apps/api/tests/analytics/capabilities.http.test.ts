@@ -6,6 +6,7 @@
    roles and subscriptions is outside this stage. Runs only when TEST_DATABASE_URL is set. */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { enrolPlatformUsers, platformClaims } from "./platform-session";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { randomBytes } from "node:crypto";
@@ -54,6 +55,7 @@ describe("GET /api/v1/analytics/capabilities (real app, real tenant resolution)"
         const tokens = new TokenService();
         tokenFor = c => tokens.generateAccessToken({ ...c, mcp: false });
 
+        await enrolPlatformUsers(prisma, ["u-plat"]);
         ctx.initContainer();
         ctx.container.register({
             accessService: asValue({ load: async ({ membershipId }: { membershipId: string }) => {
@@ -160,14 +162,14 @@ describe("GET /api/v1/analytics/capabilities (real app, real tenant resolution)"
     });
 
     it("a platform session (no school in the token) is rejected inside a school host, never served school analytics", async () => {
-        const r = await get(host(subA), tokenFor({ sub: "u-plat", tid: null, mid: "pm-1" }));
+        const r = await get(host(subA), tokenFor(platformClaims("u-plat", "pm-1")));
         assert.equal(r.status, 403, JSON.stringify(r.body));
         assert.notEqual(r.body.success, true);
         assert.ok(["TENANT_MISMATCH", "PLATFORM_SESSION_IN_SCHOOL"].includes(r.body.code), `unexpected code ${r.body.code}`);
     });
 
     it("400 NO_SCHOOL_CONTEXT when called on the platform (non-school) host, even with a valid platform token", async () => {
-        const r = await get("localhost", tokenFor({ sub: "u-plat", tid: null, mid: "pm-1" }));
+        const r = await get("localhost", tokenFor(platformClaims("u-plat", "pm-1")));
         assert.equal(r.status, 400); assert.equal(r.body.code, "NO_SCHOOL_CONTEXT");
     });
 

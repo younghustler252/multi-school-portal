@@ -42,7 +42,7 @@ export class InviteClaim implements ClaimHandle {
 | The claim is owned by `claimToken`, a fresh random value per claim; every later write that matters is fenced on it, so a
 | worker whose lease expired and was taken over can no longer change the invite.
 |
-| NOT yet called by the accept endpoint (R4.1.2A builds the foundation; wiring is a later part).
+| Called by AcceptInviteUseCase (claim) and the reconciliation sweep (takeover of abandoned claims).
 |--------------------------------------------------------------------------
 */
 export class InviteClaimService {
@@ -56,6 +56,13 @@ export class InviteClaimService {
     async claim(inviteId: string, leaseSeconds: number = INVITE_CLAIM_LEASE_SECONDS): Promise<ClaimHandle | null> {
         const claimToken = randomBytes(32).toString("hex");
         const row = await this.invites.claimForAcceptance(inviteId, claimToken, leaseSeconds);
+        if (!row) return null;
+        return new InviteClaim(row.id, row.claimToken, row.phase, row.claimExpiresAt, row.claimAttempts, row.acceptedUserId);
+    }
+
+    /** R4.1.2F: takes over an expired USER_READY claim the sweep observed. null = renewed, taken over, finished or revoked since. */
+    async takeOverAbandoned(inviteId: string, observedToken: string, leaseSeconds: number = INVITE_CLAIM_LEASE_SECONDS): Promise<ClaimHandle | null> {
+        const row = await this.invites.takeOverAbandonedUserReady(inviteId, observedToken, randomBytes(32).toString("hex"), leaseSeconds);
         if (!row) return null;
         return new InviteClaim(row.id, row.claimToken, row.phase, row.claimExpiresAt, row.claimAttempts, row.acceptedUserId);
     }

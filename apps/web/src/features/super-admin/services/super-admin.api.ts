@@ -1,6 +1,6 @@
 import { API } from "@/lib/api/api-client";
 import { ApiResponse } from "@/types/api-response";
-import { PlatformStats, PlatformUserResponseData, ListUsersParams, MrrTrendEntry } from "../types/super-admin.types";
+import { PlatformStats, PlatformUserResponseData, ListUsersParams, MrrTrendEntry, PlatformAccount } from "../types/super-admin.types";
 
 export const superAdminApi = {
 
@@ -12,6 +12,10 @@ export const superAdminApi = {
 
 	listUsers: (params: ListUsersParams): Promise<ApiResponse<PlatformUserResponseData[]>> =>
 		API.get("/super-admin/users", { params }),
+
+	/** Active platform operators only (GET /users, platform.users.view). School accounts are left out by the API. */
+	listPlatformAdmins: (search?: string): Promise<ApiResponse<PlatformAccount[]>> =>
+		API.get("/users", { params: { platformMember: "true", isActive: "true", sort: "email", limit: 100, ...(search ? { search } : {}) } }),
 
 	deactivateUser: (userId: string): Promise<ApiResponse<null>> =>
 		API.delete(`/super-admin/users/${userId}`),

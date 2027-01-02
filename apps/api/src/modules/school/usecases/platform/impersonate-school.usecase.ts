@@ -51,6 +51,9 @@ export class ImpersonateSchoolUseCase {
 
         if (!(await d.membershipService.getActivePlatformMember(actorUserId))) throw errs.actorNotAllowed();
 
+        const actorMfa = await d.prismaClient.userMfa.findUnique({ where: { userId: actorUserId }, select: { mfaVersion: true, secret: true, confirmedAt: true } });
+        if (!actorMfa?.secret || !actorMfa.confirmedAt) throw errs.actorNotAllowed();
+
         const school = await d.prismaClient.school.findFirst({
             where:  { id: schoolId, deletedAt: null },
             select: { id: true, name: true, subdomain: true, customDomain: true, customDomainVerifiedAt: true, status: true, schemaName: true, schemaProvisionedAt: true },
@@ -82,7 +85,7 @@ export class ImpersonateSchoolUseCase {
 
         const ticket = randomUUID();
         await d.ticketStore.put(ticket, {
-            userId: target.userId, schoolId: school.id, impersonatorId: actorUserId, membershipId: target.id,
+            userId: target.userId, schoolId: school.id, impersonatorId: actorUserId, membershipId: target.id, impersonatorMfaVersion: actorMfa.mfaVersion,
         }, IMPERSONATION_TICKET_TTL_SECONDS);
 
         await d.authAuditService.record({

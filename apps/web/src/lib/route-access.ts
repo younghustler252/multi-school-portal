@@ -175,6 +175,7 @@ export const PLATFORM_ROUTE_RULES: RouteRule[] = [
 	{ path: ROUTES.platform.dashboard, label: "Dashboard", icon: "dashboard", anyOf: ["platform.overview.view"] },
 	{ path: ROUTES.platform.schools.list, label: "Schools", icon: "schools", anyOf: ["platform.schools.view"] },
 	{ path: ROUTES.platform.users, label: "Users", icon: "users", anyOf: ["platform.users.manage"] },
+	{ path: ROUTES.platform.security, label: "Security", icon: "users", anyOf: ["platform.overview.view"] },
 	{ path: ROUTES.platform.plans, label: "Plans", icon: "plans", anyOf: ["platform.plans.view"] },
 	{ path: ROUTES.platform.subscriptions, label: "Subscriptions", icon: "subscriptions", anyOf: ["platform.subscriptions.view"] },
 	{ path: ROUTES.platform.feedback, label: "Feedback", icon: "feedback", anyOf: ["platform.feedback.manage"] },

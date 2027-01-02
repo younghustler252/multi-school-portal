@@ -401,6 +401,9 @@ model User {
   otps             Otp[]
   invitesSent      Invite[]         @relation("InviteSender")
   feedback         Feedback[]
+  mfa              UserMfa?
+  mfaRecoveryCodes MfaRecoveryCode[]
+  mfaGrant         MfaEnrolmentGrant?
 }
 
 model UserSchool {
@@ -442,6 +445,10 @@ model RefreshToken {
   schoolId       String?
   membershipId   String?
   impersonatorId String?
+  // Platform-admin MFA proof (R4.1.3). Platform rows carry the first two, impersonation rows the third, school rows none.
+  mfaVerifiedAt          DateTime?
+  mfaVersion             Int?
+  impersonatorMfaVersion Int?
   userAgent      String?
   ipAddress      String?
   lastUsedAt     DateTime?
@@ -1276,4 +1283,55 @@ model AnalyticsRefreshRun {
   metrics AnalyticsSchoolMetric[]
 
   @@index([startedAt])
+}
+
+// ── Platform-admin MFA (R4.1.3, approved design r4.1.3-platform-admin-mfa-design.md) ─────────────────────────
+model UserMfa {
+  userId             String    @id
+  secret             String? // encrypted; null until confirmed and after a reset
+  keyVersion         Int       @default(1)
+  confirmedAt        DateTime?
+  firstConfirmedAt   DateTime? // kept through resets: "has enrolled before"
+  pendingSecret      String?
+  pendingExpiresAt   DateTime?
+  pendingGeneration  Int? // bootstrap grant generation the pending secret came from
+  mfaVersion         Int       @default(1) // raised by reset, never reused
+  lastUsedStep       Int?
+  attemptCount       Int       @default(0)
+  attemptWindowStart DateTime?
+  lastResetAt        DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model MfaRecoveryCode {
+  id       String    @id @default(uuid())
+  userId   String
+  codeHash String
+  usedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+}
+
+// Grants for second and later admins (kind "admin") and re-enrolment after a reset (kind "reset"). Bootstrap has no rows here.
+model MfaEnrolmentGrant {
+  userId      String   @id // one outstanding grant per member
+  codeHash    String
+  kind        String
+  expiresAt   DateTime
+  createdById String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// Exactly one row (id = 1), created by the migration.
+model PlatformSecurityState {
+  id                    Int       @id @default(1)
+  bootstrapTargetUserId String?
+  grantHash             String?
+  grantExpiresAt        DateTime?
+  grantGeneration       Int       @default(0)
+  bootstrapCompletedAt  DateTime?
 }

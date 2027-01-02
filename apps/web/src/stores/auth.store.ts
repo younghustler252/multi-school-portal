@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { authApi } from "@/features/auth/services/auth.api";
 import { userApi } from "@/features/user/services/user.api";
-import type { RegisterDto, RegisterResponseData } from "@/features/auth/types/auth.types";
+import type { AcceptInviteDto, RegisterDto, RegisterResponseData } from "@/features/auth/types/auth.types";
 import { API_CODES, isApiError, normalizeApiError } from "@/lib/api/api-error";
 import { registerSessionHandlers } from "@/lib/api/session-events";
 import { queryClient } from "@/lib/api/query-client";
@@ -18,13 +18,24 @@ import type { EndReason, Persona, Profile, SessionState } from "@/lib/auth/sessi
 */
 
 export type LoginOutcome =
+	| { status: "mfa"; challenge: string; enrol: boolean }
 	| { status: "ready" }
 	| { status: "selecting" }
 	| { status: "must-change-password" }
 	/** Exactly one school: the caller sends the browser to `url`. Nothing is authenticated. */
 	| { status: "redirect"; url: string };
 
+export type AcceptOutcome =
+	| { status: "ready" }
+	| { status: "must-change-password" }
+	/** The API confirmed the acceptance but no session could be established here: the person signs in normally. */
+	| { status: "sign-in" };
+
 interface AuthState extends SessionState {
+	/** After the second factor: the API has set the cookies. */
+	finishMfaSignIn: (mustChangePassword: boolean) => Promise<AcceptOutcome>;
+	/** Throws ApiError when the API did not confirm the acceptance. */
+	acceptInvite: (data: AcceptInviteDto) => Promise<AcceptOutcome>;
 	/** Same object as `profile`, kept so existing `useAuthStore((s) => s.user)` call sites keep working. */
 	user: Profile | null;
 
@@ -70,6 +81,19 @@ export const useAuthStore = create<AuthState>()((set, get) => {
 		return bootstrapInFlight;
 	}
 
+	// The API has set the session cookies: forget the previous person's data and read the new session back.
+	async function enterSession(mustChangePassword: boolean): Promise<"ready" | "must-change-password" | null> {
+		resetData();
+		if (mustChangePassword) {
+			dispatch({ type: "loginMustChangePassword" });
+			return "must-change-password";
+		}
+		dispatch({ type: "loginAuthenticated" });
+		await bootstrap();
+		const after = get().status;
+		return after === "ready" || after === "must-change-password" ? after : null;
+	}
+
 	return {
 		...initialSessionState,
 		user: null,
@@ -83,6 +107,9 @@ export const useAuthStore = create<AuthState>()((set, get) => {
 			}
 			const result = res.data;
 
+			if (result.status === "MFA_REQUIRED" || result.status === "MFA_ENROLMENT_REQUIRED") {
+				return { status: "mfa", challenge: result.challenge, enrol: result.status === "MFA_ENROLMENT_REQUIRED" };
+			}
 			if (result.status === "PERSONA_SELECTION_REQUIRED") {
 				dispatch({ type: "selectionRequired", selection: { kind: "persona", personas: result.personas } });
 				return { status: "selecting" };
@@ -96,19 +123,22 @@ export const useAuthStore = create<AuthState>()((set, get) => {
 				return { status: "redirect", url: result.school.url };
 			}
 
-			resetData();
-			if (result.user.mustChangePassword) {
-				dispatch({ type: "loginMustChangePassword" });
-				return { status: "must-change-password" };
-			}
-			dispatch({ type: "loginAuthenticated" });
-			await bootstrap();
-			const after = get().status;
-			if (after === "ready") return { status: "ready" };
-			if (after === "must-change-password") return { status: "must-change-password" };
+			const entered = await enterSession(result.user.mustChangePassword);
+			if (entered) return { status: entered };
 			// Login said yes but the session could not be read back (cookies not stored or not sent: see the origin notes in the baseline).
 			throw normalizeApiError(null, { message: "You are signed in, but your session could not be loaded. Please try again.", code: API_CODES.SESSION_INVALID });
 		},
+
+		acceptInvite: async (data) => {
+			const res = await authApi.acceptInvite(data);
+			if (!res.success) {
+				throw normalizeApiError(null, { message: res.message, code: res.code, errors: res.errors });
+			}
+			if (res.data?.status !== "AUTHENTICATED") return { status: "sign-in" };
+			return { status: (await enterSession(res.data.user.mustChangePassword)) ?? "sign-in" };
+		},
+
+		finishMfaSignIn: async (mustChangePassword) => ({ status: (await enterSession(mustChangePassword)) ?? "sign-in" }),
 
 		cancelSelection: () => dispatch({ type: "selectionCancelled" }),
 

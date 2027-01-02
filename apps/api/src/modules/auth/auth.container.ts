@@ -1,4 +1,8 @@
-import { asClass }          from "awilix";
+import { MfaService } from "./mfa/mfa.service";
+import { MfaChallengeStore } from "./mfa/mfa-challenge.store";
+import { MfaSignInUseCase } from "./mfa/mfa-sign-in.usecase";
+import { MfaController } from "./mfa/mfa.controller";
+import { asClass, asFunction } from "awilix";
 import type { AwilixContainer } from "awilix";
 
 import { UserMapper }                   from "./mappers/user.mapper";
@@ -12,6 +16,12 @@ import { AuthSessionService }  from "./services/auth-session.service";
 import { LoginAttemptService } from "./services/login-attempt.service";
 import { InviteClaimService }          from "./services/invite-claim.service";
 import { InviteUserResolutionService } from "./services/invite-user-resolution.service";
+import { InviteTenantAcceptanceService } from "./services/invite-tenant-acceptance.service";
+import { InvitePublicFinalizationService } from "./services/invite-public-finalization.service";
+import { InviteSessionIssuanceService } from "./services/invite-session-issuance.service";
+import { InviteReconciliationService }     from "./services/invite-reconciliation.service";
+import { InviteWelcomeDispatchService, WelcomeQueuePort } from "./services/invite-welcome-dispatch.service";
+import { InviteWelcomeDeliveryService } from "./services/invite-welcome-delivery.service";
 import { AuthPolicyService }   from "./services/auth-policy.service";
 import { AuthAuditService }    from "./services/auth-audit.service";
 import { AuthMessageService }  from "./services/auth-message.service";
@@ -63,6 +73,10 @@ export const registerAuth = (container: AwilixContainer): void => {
 
         // Services
         authSessionService:  asClass(AuthSessionService).scoped(),
+        mfaService:          asClass(MfaService).scoped(),
+        mfaChallengeStore:   asClass(MfaChallengeStore).singleton(),
+        mfaSignInUseCase:    asClass(MfaSignInUseCase).scoped(),
+        mfaController:       asClass(MfaController).scoped(),
         loginAttemptService: asClass(LoginAttemptService).scoped(),
         authPolicyService:   asClass(AuthPolicyService).scoped(),
         authAuditService:    asClass(AuthAuditService).scoped(),
@@ -70,9 +84,25 @@ export const registerAuth = (container: AwilixContainer): void => {
         otpService:          asClass(OtpService).scoped(),
         membershipService:   asClass(MembershipService).scoped(),
         inviteService:       asClass(InviteService).scoped(),
-        // R4.1.2A: durable invitation state (P1 claim, P2 user resolution). Registered but not yet called by the accept endpoint.
+        // R4.1.2A: durable invitation state (P1 claim, P2 user resolution). Called by AcceptInviteUseCase; P1 also backs the reconciliation sweep's takeover.
         inviteClaimService:          asClass(InviteClaimService).scoped(),
         inviteUserResolutionService: asClass(InviteUserResolutionService).scoped(),
+        // R4.1.2B: P3 tenant acceptance transaction. Needs auditService (registerAudit). Called by AcceptInviteUseCase and the reconciliation sweep.
+        inviteTenantAcceptanceService: asClass(InviteTenantAcceptanceService).scoped(),
+        // R4.1.2C: P4 public finalization transaction. Called by AcceptInviteUseCase and the reconciliation sweep.
+        invitePublicFinalizationService: asClass(InvitePublicFinalizationService).scoped(),
+        // R4.1.2D: P5 winner-only session issuance. Called by AcceptInviteUseCase only.
+        inviteSessionIssuanceService: asClass(InviteSessionIssuanceService).scoped(),
+        // R4.1.2E: P6 winner-only welcome email. The queue is imported on first use (like the notification queue), so building the container opens no Redis
+        // connection. Dispatched by AcceptInviteUseCase for the winner; delivered by the auth-welcome worker.
+        welcomeQueue: asFunction((): WelcomeQueuePort => ({
+            add: async (name, data, opts) => (await import("../../infrastructure/jobs/queues/auth-welcome.queue")).authWelcomeQueue.add(name, data, opts),
+        })).singleton(),
+        inviteWelcomeDispatchService: asClass(InviteWelcomeDispatchService).scoped(),
+        inviteWelcomeDeliveryService: asClass(InviteWelcomeDeliveryService).scoped(),
+
+        // R4.1.2F: scheduled recovery of abandoned acceptances (worker only). Has no session or mail dependency, on purpose.
+        inviteReconciliationService: asClass(InviteReconciliationService).scoped(),
 
         // Use cases
         registerUseCase:       asClass(RegisterUseCase).scoped(),

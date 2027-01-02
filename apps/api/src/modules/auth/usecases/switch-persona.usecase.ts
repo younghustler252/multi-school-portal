@@ -34,6 +34,7 @@ export class SwitchPersonaUseCase {
         if (!m || m.status !== "active") throw authErrors.personaUnavailable();
 
         const tokens = await d.authSessionService.issue({
+            proof: { kind: "school" },
             userId, schoolId, membershipId: m.id,
             mustChangePassword: user.mustChangePassword, ip: meta.ip, userAgent: meta.userAgent,
         });

@@ -40,6 +40,7 @@ export const ROUTES = {
 		verifyEmail: "/verify-email",
 		changePassword: "/change-password",
 		impersonate: "/impersonate-entry",
+		acceptInvite: "/accept-invite", // the link in the invitation email, on the school's own host; open to signed-in people too
 	},
 
 	/** Public pages: marketing site and the maintenance notice. */
@@ -116,6 +117,7 @@ export const ROUTES = {
 	},
 
 	platform: {
+		security: "/security", // each administrator's two-step sign-in settings
 		dashboard: "/dashboard",
 		schools: { list: "/schools", detail: (id: Id) => join("/schools", id) },
 		users: "/users",

@@ -1,3 +1,5 @@
+import { MfaService } from "../mfa/mfa.service";
+import { MfaChallengeStore } from "../mfa/mfa-challenge.store";
 import { IUserRepository }       from "../repositories/user.repository";
 import { PasswordService }       from "../../../shared/services/password.service";
 import { UserMapper }            from "../mappers/user.mapper";
@@ -25,6 +27,8 @@ interface Dependencies {
     loginAttemptService: LoginAttemptService;
     membershipService:  MembershipService;
     authAuditService:   AuthAuditService;
+    mfaService:         MfaService;
+    mfaChallengeStore:  MfaChallengeStore;
 }
 
 /*
@@ -99,9 +103,18 @@ export class LoginUseCase {
         const session = resolved.session;
 
         if (user.failedLoginCount > 0 || user.lockedUntil) await d.userRepository.resetFailedLogin(user.id);
-        await d.userRepository.updateLastLogin(user.id, meta.ip, session.kind === "school" ? session.schoolId : null);
+
+        // Platform: the password is only the first factor. No cookies, no tokens, no last-login until the second one is checked.
+        if (session.kind === "platform") {
+            const enrolled = (await d.mfaService.status(user.id)).enrolled;
+            const challenge = await d.mfaChallengeStore.create(user.id, enrolled ? "verify" : "enrol");
+            return { status: enrolled ? "MFA_REQUIRED" : "MFA_ENROLMENT_REQUIRED", challenge };
+        }
+
+        await d.userRepository.updateLastLogin(user.id, meta.ip, session.schoolId);
 
         const tokens = await d.authSessionService.issue({
+            proof: { kind: "school" },
             userId: user.id, schoolId: session.schoolId, membershipId: session.membershipId,
             mustChangePassword: user.mustChangePassword, ip: meta.ip, userAgent: meta.userAgent,
         });

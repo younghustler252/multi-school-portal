@@ -68,6 +68,8 @@ export class ChangePasswordUseCase {
             lockedUntil:        null,
         });
 
+        // A platform session is re-issued only with the proof the current, already verified, session carries.
+        if (!ctx.schoolId && !ctx.mfa) throw userErrors.notFound();
         await d.refreshTokenRepository.revokeAllForUser(ctx.userId);
 
         // Fresh session for this device, same school and membership
@@ -77,6 +79,7 @@ export class ChangePasswordUseCase {
             session = { kind: "school", schoolId: ctx.schoolId, membershipId: m?.id ?? null, persona: m?.persona ?? null };
         }
         const tokens = await d.authSessionService.issue({
+            proof: ctx.schoolId ? { kind: "school" } : { kind: "platform", verifiedAt: new Date(ctx.mfa!.verifiedAt * 1000), version: ctx.mfa!.version },
             userId: ctx.userId, schoolId: session.schoolId, membershipId: session.membershipId,
             mustChangePassword: false, ip: ctx.ip, userAgent: ctx.userAgent,
         });

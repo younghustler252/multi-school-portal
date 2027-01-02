@@ -47,6 +47,7 @@ const REVIEWED: Record<string, { pattern?: string; every?: string }> = {
     "src/infrastructure/jobs/queues/school-lifecycle.queue.ts":    { pattern: "0 3 * * *" },
     "src/infrastructure/jobs/queues/term-lifecycle.queue.ts":      { pattern: "0 7 * * *" },
     "src/infrastructure/jobs/queues/audit-outbox.queue.ts":        { every: "60_000" },
+    "src/infrastructure/jobs/queues/invite-reconciliation.queue.ts": { every: "60_000" },
     "src/infrastructure/jobs/queues/webhook-retry.queue.ts":       { every: "60_000" },
     "src/infrastructure/jobs/schedulers/payment-reconciliation.scheduler.ts": { every: "60 * 1000" },
 };

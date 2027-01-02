@@ -10,9 +10,12 @@ const S = (id: string, name = id) => ({ id, name, url: `https://${id}.example.te
 const meta = { ip: "1.1.1.1", userAgent: "test" };
 const dto = { email: "a@b.test", password: "pw" } as any;
 
-function build(opts: { platformMember?: boolean; eligible?: ReturnType<typeof S>[]; lastSchoolId?: string | null; memberships?: Array<{ id: string; persona: string }> } = {}) {
+function build(opts: { enrolled?: boolean; platformMember?: boolean; eligible?: ReturnType<typeof S>[]; lastSchoolId?: string | null; memberships?: Array<{ id: string; persona: string }> } = {}) {
     const audit: any[] = [], issued: any[] = [], lastLogin: any[] = [];
+    const challenges: any[] = [];
     const uc = new LoginUseCase({
+        mfaService:        { status: async () => ({ enrolled: opts.enrolled ?? false, version: 1 }) },
+        mfaChallengeStore: { create: async (userId: string, purpose: string) => { challenges.push({ userId, purpose }); return "challenge"; } },
         userRepository: {
             findByEmailWithPassword: async () => ({ id: "u1", email: "a@b.test", passwordHash: "h", isActive: true, isEmailVerified: true, lockedUntil: null, failedLoginCount: 0, mustChangePassword: false }),
             findLastSchoolId: async () => opts.lastSchoolId ?? null,
@@ -30,7 +33,7 @@ function build(opts: { platformMember?: boolean; eligible?: ReturnType<typeof S>
         },
         authAuditService: { record: async (e: any) => { audit.push(e); } },
     } as any);
-    return { uc, audit, issued, lastLogin };
+    return { challenges, uc, audit, issued, lastLogin };
 }
 
 describe("login on the platform host: which school(s) can this person enter?", () => {
@@ -74,13 +77,16 @@ describe("login on the platform host: which school(s) can this person enter?", (
         assert.equal(t.issued.length, 0);
     });
 
-    it("an active platform membership keeps the platform session, whatever schools exist", async () => {
-        const t = build({ platformMember: true, eligible: [S("a"), S("b")] });
-        const r: any = await t.uc.execute(dto, meta, null);
-        assert.equal(r.status, "AUTHENTICATED");
-        assert.equal(r.session.kind, "platform");
-        assert.equal(t.issued.length, 1);
-    });
+    for (const enrolled of [false, true]) {
+        it(`a platform administrator gets no session from the password alone (${enrolled ? "enrolled" : "not enrolled"})`, async () => {
+            const t = build({ enrolled, platformMember: true, eligible: [S("a"), S("b")] });
+            const r: any = await t.uc.execute(dto, meta, null);
+            assert.deepEqual(r, { status: enrolled ? "MFA_REQUIRED" : "MFA_ENROLMENT_REQUIRED", challenge: "challenge" });
+            assert.equal(t.issued.length, 0);
+            assert.equal(t.lastLogin.length, 0);
+            assert.deepEqual(t.challenges, [{ userId: "u1", purpose: enrolled ? "verify" : "enrol" }]);
+        });
+    }
 });
 
 describe("login on a school's own host", () => {
