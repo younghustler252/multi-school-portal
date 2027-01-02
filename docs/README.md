@@ -45,11 +45,11 @@ Source code on `refactor/modules` is authoritative when a document and implement
 | [Payments Module](backend/modules/payments.md) | Manual/online payments, allocation, receipts, credit, refunds, settlement and reversal | Source-reviewed; PostgreSQL concurrency, HTTP/runtime and webhook verification outstanding |
 | [Ledger Module](backend/modules/ledger.md) | Chart of accounts, journal posting/reversal, periods, reports and integrity checks | Source-reviewed; period-close concurrency, HTTP and runtime verification outstanding |
 | [Expenses Module](backend/modules/expenses.md) | Vendors, expense approvals, bills, outgoing payments, budgets, recurring expenses and expense reports | Source-reviewed; recurring authorization, budget concurrency and runtime verification outstanding |
-| [Payroll Module](backend/modules/payroll.md) | Pay components/profiles, monthly runs, payslips, loans, remittances and accounting | Source-reviewed; database uniqueness, profile atomicity, HTTP and concurrency verification outstanding |
-| [Salary Transfers Module](backend/modules/payroll-transfers.md) | Bank salary transfers, provider state machine, reconciliation, retries and transfer journals | Source-reviewed; reversal guard, disabled-state reconciliation and provider integration verification outstanding |
+| [Payroll Module](backend/modules/payroll.md) | Pay components/profiles, monthly runs, payslips, loans, remittances and accounting | R3.1 advisory-lock PostgreSQL proof and R3.2 PostgreSQL/Express verification complete; production deployment not verified |
+| [Salary Transfers Module](backend/modules/payroll-transfers.md) | Bank salary transfers, provider state machine, reconciliation, retries and transfer journals | R3.2 PostgreSQL/Express and provider-fixture verification complete; live provider integration not verified |
 | [Finance Settings Module](backend/modules/finance-settings.md) | School-level finance policy registry, validation, defaults and consumers | Source-reviewed; HTTP and cross-tenant database verification outstanding |
-| [Bank Reconciliation Module](backend/modules/bank-reconciliation.md) | Statement import, bank/book matching, missing entries, month sign-off and reopen | Source-reviewed; balance-evidence, sign-off concurrency and HTTP/DB verification outstanding |
-| [Finance Reports Module](backend/modules/finance-reports.md) | Report catalogue, financial statements, dashboard and CSV export | Source-reviewed; query limits, report/CSV tests and accountant entitlement verification outstanding |
+| [Bank Reconciliation Module](backend/modules/bank-reconciliation.md) | Statement import, bank/book matching, missing entries, month sign-off and reopen | R3.2 PostgreSQL concurrency and Express verification complete; production runtime not verified |
+| [Finance Reports Module](backend/modules/finance-reports.md) | Report catalogue, financial statements, dashboard and CSV export | R3.3 query bounds, SQL aggregation, report/CSV and entitlement-fixture tests complete; live plan grants not verified |
 | [Plans Module](backend/modules/plans.md) | Public plan catalogue, platform plan management and feature/limit grants | Source-reviewed; zero-limit presentation, atomic grants and open-invoice deactivation verification outstanding |
 | [Subscriptions and Billing Module](backend/modules/subscriptions.md) | School subscriptions, plan changes, invoices, payment attempts, renewals, dunning and platform billing | Source-reviewed; checkout uniqueness, lifecycle concurrency, coupon limits and billing integration verification outstanding |
 | [Gateway Settlements Module](backend/modules/gateway-settlements.md) | Itemized online-payment settlement reports, clearing reconciliation and settlement reversal | Source-reviewed; legacy route conflict, itemized settlement tests and preview validation outstanding |
@@ -66,7 +66,7 @@ Source code on `refactor/modules` is authoritative when a document and implement
 
 | Document | Purpose | Review status |
 |---|---|---|
-| [Finance Handoff](FINANCE_HANDOFF.md) | Finance module state, accounting invariants and next steps | Active handoff; module-by-module verification pending |
+| [Finance Handoff](FINANCE_HANDOFF.md) | Finance module state, accounting invariants, Finance Stage 4 acceptance and remaining operational checks | Updated 2027-01-02; R3.1–R3.3 implementation acceptance recorded |
 | [Finance Phase 6 Notes](FINANCE_PHASE6_NOTES.md) | Detailed Phase 6 implementation notes | Verify against current finance source before acting |
 | [Settings and Automation Handoff](SETTINGS_AUTOMATION_HANDOFF.md) | Settings, templates, notifications and automation workstream | Active handoff; verification pending |
 | [Settings and Automation Notes](SETTINGS_AUTOMATION_NOTES.md) | Supporting design and implementation notes | Verification pending |

@@ -37,11 +37,11 @@ This section documents the backend implementation for developers building and ma
 | Payments | [Payments module](modules/payments.md) | Source-reviewed; PostgreSQL concurrency, HTTP/runtime and webhook verification outstanding |
 | Ledger | [Ledger module](modules/ledger.md) | Source-reviewed; period-close concurrency, HTTP and runtime verification outstanding |
 | Expenses | [Expenses module](modules/expenses.md) | Source-reviewed; recurring authorization, budget concurrency and runtime verification outstanding |
-| Payroll | [Payroll module](modules/payroll.md) | Source-reviewed; database uniqueness, profile atomicity, HTTP and concurrency verification outstanding |
-| Salary transfers | [Salary transfers module](modules/payroll-transfers.md) | Source-reviewed; reversal guard, disabled-state reconciliation and provider integration verification outstanding |
+| Payroll | [Payroll module](modules/payroll.md) | R3.1 advisory-lock PostgreSQL proof and R3.2 PostgreSQL/Express verification complete; production deployment not verified |
+| Salary transfers | [Salary transfers module](modules/payroll-transfers.md) | R3.2 PostgreSQL/Express and provider-fixture verification complete; live provider integration not verified |
 | Finance settings | [Finance Settings module](modules/finance-settings.md) | Source-reviewed; HTTP and cross-tenant database verification outstanding |
-| Bank reconciliation | [Bank Reconciliation module](modules/bank-reconciliation.md) | Source-reviewed; balance-evidence, sign-off concurrency and HTTP/DB verification outstanding |
-| Finance reports | [Finance Reports module](modules/finance-reports.md) | Source-reviewed; query limits, report/CSV tests and accountant entitlement verification outstanding |
+| Bank reconciliation | [Bank Reconciliation module](modules/bank-reconciliation.md) | R3.2 PostgreSQL concurrency and Express verification complete; production runtime not verified |
+| Finance reports | [Finance Reports module](modules/finance-reports.md) | R3.3 query bounds, SQL aggregation, report/CSV and entitlement-fixture tests complete; live plan grants not verified |
 | Plans | [Plans module](modules/plans.md) | Source-reviewed; zero-limit presentation, atomic grants and open-invoice deactivation verification outstanding |
 | Subscriptions | [Subscriptions and Billing module](modules/subscriptions.md) | Source-reviewed; checkout uniqueness, lifecycle concurrency, coupon limits and billing integration verification outstanding |
 | Gateway settlements | [Gateway Settlements module](modules/gateway-settlements.md) | Source-reviewed; legacy route conflict, itemized settlement tests and preview validation outstanding |
