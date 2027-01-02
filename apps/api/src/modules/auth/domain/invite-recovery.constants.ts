@@ -42,3 +42,9 @@ export const INVITE_P4_MIN_REMAINING_SECONDS = Math.ceil((INVITE_P4_TX_TIMEOUT_M
 /** P5 (session issuance). PROVISIONAL like the rest. One short public transaction (two locks, one insert); there is no lease renewal at this boundary (a COMPLETED invite cannot be renewed), so P5 simply must finish inside what remains of the lease. */
 export const INVITE_P5_TX_TIMEOUT_MS  = 10_000;
 export const INVITE_P5_TX_MAX_WAIT_MS = 5_000;
+
+/** R4.1.2F sweep. PROVISIONAL. Rows of each phase handled per run; rows are processed one at a time. */
+export const INVITE_SWEEP_BATCH_SIZE = 50;
+/** Extra wait for a repeatedly failing USER_READY row: base * (2^(attempts - 1) - 1) after lease expiry, never more than the cap. */
+export const INVITE_SWEEP_BACKOFF_BASE_SECONDS = 60;
+export const INVITE_SWEEP_BACKOFF_MAX_SECONDS  = 3600;

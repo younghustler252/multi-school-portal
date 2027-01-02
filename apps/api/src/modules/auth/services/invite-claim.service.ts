@@ -60,6 +60,13 @@ export class InviteClaimService {
         return new InviteClaim(row.id, row.claimToken, row.phase, row.claimExpiresAt, row.claimAttempts, row.acceptedUserId);
     }
 
+    /** R4.1.2F: takes over an expired USER_READY claim the sweep observed. null = renewed, taken over, finished or revoked since. */
+    async takeOverAbandoned(inviteId: string, observedToken: string, leaseSeconds: number = INVITE_CLAIM_LEASE_SECONDS): Promise<ClaimHandle | null> {
+        const row = await this.invites.takeOverAbandonedUserReady(inviteId, observedToken, randomBytes(32).toString("hex"), leaseSeconds);
+        if (!row) return null;
+        return new InviteClaim(row.id, row.claimToken, row.phase, row.claimExpiresAt, row.claimAttempts, row.acceptedUserId);
+    }
+
     /**
      * True only while THIS handle is still the live owner of a USER_READY claim for the user it records (database-backed; the lease is judged
      * on the database clock). A stale, taken-over, expired, revoked or forged handle gets false. Read-only: it never changes the invite.

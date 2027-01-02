@@ -10,6 +10,7 @@ import { scheduleAuditOutbox } from "../queues/audit-outbox.queue";
 import { scheduleWebhookRetry } from "../queues/webhook-retry.queue";
 import { scheduleRecurringExpenses } from "../queues/recurring-expenses.queue";
 import { scheduleAnalyticsRefresh } from "../queues/analytics-refresh.queue";
+import { scheduleInviteReconciliation } from "../queues/invite-reconciliation.queue";
 
 /**
  * Registers every recurring scheduler, one after the other. With `signal`, it checks for cancellation before each registration, so a
@@ -30,6 +31,7 @@ export const initSchedulers = async ({ signal }: { signal?: AbortSignal } = {}):
     stopIfCancelled(); await scheduleAuditOutbox();
     stopIfCancelled(); await scheduleWebhookRetry();
     stopIfCancelled(); await scheduleAnalyticsRefresh();
+    stopIfCancelled(); await scheduleInviteReconciliation();
 
     console.log("⏰ Job schedulers initialized");
 };

@@ -17,5 +17,6 @@ export const initWorkers = (): void => {
     require("./workers/audit-outbox.worker")
     require("./workers/webhook-retry.worker")
     require("./workers/analytics-refresh.worker")
+    require("./workers/invite-reconciliation.worker")
     console.log("✅ Background workers created");
 };

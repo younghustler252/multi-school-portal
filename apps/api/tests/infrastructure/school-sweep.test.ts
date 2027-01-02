@@ -446,15 +446,15 @@ describe("limits are derived from the R0.5 connection budget", () => {
         assert.throws(() => resolveSweepSettings({ tenantConcurrency: 2, pageSize: 501, maxTenantPools: 16 }), /PAGE_SIZE/);
         assert.equal(maxSweepConcurrency(1), 1, "a one-pool process still gets one slot");
     });
-    it("the arithmetic in the design document is what the worker files declare: 19 jobs can run at once, 3 are the sweeps, 16 are not, and 14 of those 16 use the managed tenant pools (provisioning's 2 use their own plain pools)", () => {
+    it("the arithmetic in the design document is what the worker files declare: 21 jobs can run at once, 4 are the sweeps, 17 are not, and 15 of those 17 use the managed tenant pools (provisioning's 2 use their own plain pools)", () => {
         const a = workerArithmetic();
-        assert.equal(a.totalAtOnce, 20, "5 notification + 2 provisioning + 13 others at 1");
-        assert.equal(a.sweepsAtOnce, 3, "automation, audit-outbox and ledger-integrity, one job each");
-        assert.equal(a.nonSweepAtOnce, 17, "20 - 3");
+        assert.equal(a.totalAtOnce, 21, "5 notification + 2 provisioning + 14 others at 1");
+        assert.equal(a.sweepsAtOnce, 4, "automation, audit-outbox, ledger-integrity and invite-reconciliation, one job each");
+        assert.equal(a.nonSweepAtOnce, 17, "21 - 4");
         assert.equal(a.provisioningAtOnce, 2);
         assert.equal(a.competingAtOnce, 15, "17 - 2: the most non-sweep jobs that can want a managed tenant pool at the same moment");
         assert.deepEqual(a.competing.map(e => e.concurrency).sort(), [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5], "notification at 5 and ten queues at 1");
-        assert.ok(a.all.every(e => e.concurrency >= 1) && a.all.length === 15, "15 workers");
+        assert.ok(a.all.every(e => e.concurrency >= 1) && a.all.length === 16, "16 workers");
     });
     it("the sweeps add NO workers, queues or concurrency: the worker inventory in the manifest and the worker code are unchanged by R0.6", () => {
         const wk = (n: string) => readFileSync(join(process.cwd(), "src/infrastructure/jobs/workers", n), "utf8");

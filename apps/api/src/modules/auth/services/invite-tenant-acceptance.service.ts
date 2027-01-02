@@ -30,7 +30,10 @@ export interface TenantAcceptanceInput {
     claim:   ClaimHandle;
     invite:  TenantAcceptanceInvite;
     role:    { id: string; sourceTemplateKey: string | null };
-    /** For the audit event metadata only. */
+    /**
+     * For the audit event metadata only: whether this acceptance created the account. Omit it when the caller does not know (a background
+     * resume); the event then carries no `newAccount` key at all, which means "unknown", never "existing account".
+     */
     newAccount?: boolean;
     /** Request details for the audit row (absent for a background resume). */
     meta?:   { ip?: string; userAgent?: string };
@@ -174,7 +177,7 @@ export class InviteTenantAcceptanceService {
                 action: "auth.invite_accepted", userId, schoolId: invite.schoolId, actorMembershipId: membershipId,
                 entity: "Invite", entityId: invite.id, idempotencyKey: auditKey,
                 ipAddress: input.meta?.ip, userAgent: input.meta?.userAgent,
-                metadata: { persona: invite.persona, newAccount: input.newAccount ?? false },
+                metadata: { persona: invite.persona, ...(input.newAccount === undefined ? {} : { newAccount: input.newAccount }) },
             });
             const queued = await tx.auditOutbox.findUnique({ where: { id: auditEventId(auditKey) }, select: { id: true } });
             if (!queued) throw new Error("auth.invite_accepted was not enqueued in the tenant AuditOutbox (audit service has no outbox?): rolling back");
