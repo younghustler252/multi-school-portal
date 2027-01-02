@@ -7,6 +7,8 @@
     "dev": "nodemon",
     "prebuild": "npm run prisma:generate",
     "build": "tsc",
+    "postbuild": "node scripts/copy-generated.mjs",
+    "check:boot": "node scripts/boot-check.mjs",
     "start": "node dist/server.js",
     "dev:worker": "nodemon --exec ts-node src/worker.ts",
     "start:worker": "node dist/worker.js",
