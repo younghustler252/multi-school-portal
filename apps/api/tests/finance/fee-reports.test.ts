@@ -6,12 +6,12 @@
 */
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { bucketOf, buildAgeing, buildCollections, buildStatement, daysOverdue, defaultersOf } from "../../src/modules/fees/domain/report.policy";
+import { bucketOf, buildAgeing, orderCollectionLines, buildStatement, daysOverdue, defaultersOf } from "../../src/modules/fees/domain/report.policy";
 import { AgeingReportUseCase, DefaultersReportUseCase, CollectionsReportUseCase, StatementUseCase, MyChildrenUseCase, MyInvoicesUseCase, MyStatementUseCase } from "../../src/modules/fees/usecases/fee-report.usecases";
 import { AgeingQuery, CollectionsQuery, StatementQuery } from "../../src/modules/fees/dtos/report.dto";
 import { PERMISSION_REGISTRY } from "../../src/foundation/permissions.registry";
 import { ROLE_TEMPLATES } from "../../src/foundation/role-templates.registry";
-import type { OpenInvoiceRow, CollectionRow, StatementSource } from "../../src/modules/fees/domain/report.entity";
+import type { OpenInvoiceRow, StatementSource } from "../../src/modules/fees/domain/report.entity";
 
 const N = (n: number) => BigInt(n) * 100n;
 const day = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -58,28 +58,12 @@ describe("ageing maths", () => {
     });
 });
 
-describe("collections maths", () => {
-    const rows: CollectionRow[] = [
-        { id: "p1", method: "cash", amountKobo: N(30_000), paidOn: "2026-10-02", branchId: "b1", receiptNumber: "R1", byClass: [{ classId: "c1", className: "JSS 1", amountKobo: N(30_000) }], creditKobo: 0n },
-        { id: "p2", method: "paystack", amountKobo: N(50_000), paidOn: "2026-10-02", branchId: null, receiptNumber: "R2", byClass: [{ classId: "c1", className: "JSS 1", amountKobo: N(20_000) }, { classId: "c2", className: "JSS 2", amountKobo: N(20_000) }], creditKobo: N(10_000) },
-        { id: "p3", method: "cash", amountKobo: N(5_000), paidOn: "2026-11-03", branchId: "b1", receiptNumber: "R3", byClass: [{ classId: "c2", className: "JSS 2", amountKobo: N(5_000) }], creditKobo: 0n },
-    ];
-    it("groups by method, biggest first", () => {
-        const r = buildCollections(rows, "method", "2026-10-01", "2026-11-30");
-        assert.deepEqual(r.lines.map(l => [l.key, l.count, l.totalKobo]), [["paystack", 1, N(50_000)], ["cash", 2, N(35_000)]]);
-        assert.equal(r.totalKobo, N(85_000));
-        assert.equal(r.creditKobo, N(10_000));
-        assert.equal(r.payments, 3);
-    });
-    it("groups by day and month in date order", () => {
-        assert.deepEqual(buildCollections(rows, "day", "a", "b").lines.map(l => l.key), ["2026-10-02", "2026-11-03"]);
-        assert.deepEqual(buildCollections(rows, "month", "a", "b").lines.map(l => [l.key, l.totalKobo]), [["2026-10", N(80_000)], ["2026-11", N(5_000)]]);
-    });
-    it("groups by campus with names, and by class with the credit kept shown on its own", () => {
-        const b = buildCollections(rows, "branch", "a", "b", { branch: new Map([["b1", "Main campus"]]) });
-        assert.deepEqual(b.lines.map(l => l.label), ["No campus", "Main campus"]);
-        const c = buildCollections(rows, "class", "a", "b");
-        assert.deepEqual(c.lines.map(l => [l.label, l.totalKobo]).sort(), [["JSS 1", N(50_000)], ["JSS 2", N(25_000)], ["Kept as credit", N(10_000)]].sort());
+describe("collections ordering", () => {
+    const line = (key: string, totalKobo: bigint) => ({ key, label: key, count: 1, totalKobo });
+    const lines = [line("b", 5n), line("c", 9n), line("a", 5n)];          // the sums themselves are SQL: see finance-reports-aggregation.db.test.ts
+    it("puts the biggest first and breaks ties by key; days and months stay in date order", () => {
+        assert.deepEqual(orderCollectionLines(lines, "method").map(l => l.key), ["c", "a", "b"]);
+        assert.deepEqual(orderCollectionLines(lines, "day").map(l => l.key), ["a", "b", "c"]);
     });
 });
 
@@ -133,8 +117,7 @@ function fakeRepo() {
     const calls: any[] = [];
     const repo: any = {
         async openInvoices(f: any) { calls.push(["open", f]); return [open("a", "s1", N(10_000), "2026-10-10")]; },
-        async confirmedPayments(from: Date, to: Date, branch?: string) { calls.push(["paid", from, to, branch]); return []; },
-        async branchNames() { return new Map(); },
+        async collectionTotals(from: string, to: string, groupBy: string, branch?: string) { calls.push(["paid", from, to, branch]); return { lines: [], payments: 0, totalKobo: 0n, creditKobo: 0n }; },
         async statementSource(id: string) { return id === "s1" ? { student: { id: "s1", name: "Ada Obi", admissionNumber: null }, invoices: [], adjustments: [], payments: [], refunds: [], openBalanceKobo: 0n, creditKobo: 0n } : null; },
         async childIdsOf(persona: string, id: string) { return persona === "STUDENT" ? [id] : id === "g1" ? ["s1", "s2"] : []; },
         async familyInvoices(ids: string[], one?: string) { calls.push(["inv", ids, one]); return [{ id: "i", invoiceNumber: "INV-1", studentId: "s1", studentName: "Ada Obi", status: "unpaid", type: "TERM_FEES", issueDate: day("2026-09-01"), dueDate: null, totalKobo: N(1), paidKobo: 0n, balanceKobo: N(1) }]; },

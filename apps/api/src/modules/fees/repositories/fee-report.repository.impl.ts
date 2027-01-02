@@ -1,10 +1,25 @@
 import { getTenantClient } from "../../../infrastructure/database/prisma/prisma.client";
 import { dayString } from "../../ledger/domain/ledger.dates";
-import { CollectionRow, OpenInvoiceRow, ReportFilters, StatementSource } from "../domain/report.entity";
+import { CollectionGroup, CollectionTotals, OpenInvoiceRow, ReportFilters, StatementSource } from "../domain/report.entity";
 import { IFeeReportRepository } from "./fee-report.repository";
 
 const WITH_PEOPLE = { student: { select: { firstName: true, lastName: true, admissionNumber: true } }, class: { select: { name: true } } };
 const fullName = (s: { firstName: string; lastName: string }) => `${s.firstName} ${s.lastName}`;
+
+/* The lines of each collection view, over the CTEs `p` (the payments) and `credit` (what each payment kept as credit). */
+const simple = (key: string, label: string, join = "") => `SELECT ${key} AS key, ${label} AS label, COUNT(*) AS count, SUM(p."amountKobo") AS kobo FROM p ${join} GROUP BY 1, 2`;
+const LINES_SQL: Record<CollectionGroup, string> = {
+    method: simple("p.method", "p.method"),
+    day:    simple(`to_char(p."paidAt", 'YYYY-MM-DD')`, `to_char(p."paidAt", 'YYYY-MM-DD')`),
+    month:  simple(`to_char(p."paidAt", 'YYYY-MM')`, `to_char(p."paidAt", 'YYYY-MM')`),
+    branch: simple(`COALESCE(p."branchId", 'none')`, `COALESCE(b.name, p."branchId", 'No campus')`, `LEFT JOIN "Branch" b ON b.id = p."branchId"`),
+    // by the invoice's class; a payment counts once per class however many invoices it paid there
+    class: `SELECT COALESCE(i."classId", 'none') AS key, COALESCE(MIN(c.name), 'No class') AS label, COUNT(DISTINCT a."paymentId") AS count, SUM(a."amountKobo") AS kobo
+              FROM "PaymentAllocation" a JOIN p ON p.id = a."paymentId" JOIN "FeeInvoice" i ON i.id = a."invoiceId" LEFT JOIN "Class" c ON c.id = i."classId"
+             WHERE a."reversedAt" IS NULL GROUP BY 1
+            UNION ALL
+            SELECT 'credit', 'Kept as credit', COUNT(*), SUM(kobo) FROM credit WHERE kobo > 0 HAVING COUNT(*) > 0`,
+};
 
 /* Not a table repository (it reads many tables), so it does not extend the base class. It uses the tenant client. */
 export class FeeReportRepositoryImpl implements IFeeReportRepository {
@@ -16,7 +31,9 @@ export class FeeReportRepositoryImpl implements IFeeReportRepository {
                 status: { in: ["unpaid", "partial"] }, balanceKobo: { gt: 0n },
                 ...(f.branchId && { branchId: f.branchId }), ...(f.classId && { classId: f.classId }), ...(f.termId && { termId: f.termId }),
                 ...(f.studentIds && { studentId: { in: f.studentIds } }),
+                ...(f.page?.after && { id: { gt: f.page.after } }),
             },
+            ...(f.page && { orderBy: { id: "asc" as const }, take: f.page.take }),
             select: { id: true, invoiceNumber: true, studentId: true, classId: true, branchId: true, termId: true, issueDate: true, dueDate: true, totalKobo: true, balanceKobo: true, paidKobo: true, ...WITH_PEOPLE, instalmentPlan: { select: { status: true, lines: { orderBy: { lineNumber: "asc" }, select: { dueDate: true, amountKobo: true } } } } },
         });
         return rows.map(r => ({
@@ -26,32 +43,26 @@ export class FeeReportRepositoryImpl implements IFeeReportRepository {
         }));
     }
 
-    async confirmedPayments(from: Date, to: Date, branchId?: string): Promise<CollectionRow[]> {
-        const rows = await this.db.payment.findMany({
-            where: { status: "CONFIRMED", paidAt: { gte: from, lte: to }, ...(branchId && { branchId }) },
-            select: {
-                id: true, method: true, amountKobo: true, paidAt: true, createdAt: true, branchId: true, receipt: { select: { receiptNumber: true } },
-                allocations: { where: { reversedAt: null }, select: { amountKobo: true, invoiceId: true, invoice: { select: { classId: true, class: { select: { name: true } } } } } },
-            },
-            orderBy: { paidAt: "asc" },
-        });
-        return rows.map(p => {
-            const byClass = new Map<string, { classId: string | null; className: string | null; amountKobo: bigint }>();
-            let credit = 0n;
-            for (const a of p.allocations) {
-                if (!a.invoiceId) { credit += a.amountKobo; continue; }
-                const key = a.invoice?.classId ?? "none";
-                const cur = byClass.get(key) ?? { classId: a.invoice?.classId ?? null, className: a.invoice?.class?.name ?? null, amountKobo: 0n };
-                cur.amountKobo += a.amountKobo; byClass.set(key, cur);
-            }
-            return { id: p.id, method: p.method, amountKobo: p.amountKobo, paidOn: dayString(p.paidAt ?? p.createdAt), branchId: p.branchId, receiptNumber: p.receipt?.receiptNumber ?? null, byClass: [...byClass.values()], creditKobo: credit };
-        });
-    }
-
-    async branchNames(ids: string[]) {
-        if (ids.length === 0) return new Map<string, string>();
-        const rows = await this.db.branch.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
-        return new Map(rows.map(b => [b.id, b.name]));
+    /* One statement, so the lines and the totals come from the same snapshot. Every caller value is a parameter; the grouping SQL is fixed text. */
+    async collectionTotals(from: string, to: string, groupBy: CollectionGroup, branchId?: string): Promise<CollectionTotals> {
+        const rows = await this.db.$queryRawUnsafe<{ key: string | null; label: string; count: number; kobo: string; payments: number; total: string; credit: string }[]>(
+            `WITH p AS (
+                 SELECT id, method::text AS method, "amountKobo", "paidAt", "branchId" FROM "Payment"
+                  WHERE status = 'CONFIRMED' AND "paidAt" >= $1::date AND "paidAt" <= $2::date ${branchId ? 'AND "branchId" = $3' : ""}
+             ), credit AS (
+                 SELECT a."paymentId", SUM(a."amountKobo") AS kobo FROM "PaymentAllocation" a JOIN p ON p.id = a."paymentId"
+                  WHERE a."reversedAt" IS NULL AND a."invoiceId" IS NULL GROUP BY a."paymentId"
+             ), totals AS (
+                 SELECT COUNT(*)::int AS payments, COALESCE(SUM(p."amountKobo"), 0)::text AS total, COALESCE(SUM(c.kobo), 0)::text AS credit
+                   FROM p LEFT JOIN credit c ON c."paymentId" = p.id
+             ), lines AS (${LINES_SQL[groupBy]})
+             SELECT l.key, l.label, l.count::int AS count, l.kobo::text AS kobo, t.payments, t.total, t.credit
+               FROM totals t LEFT JOIN lines l ON TRUE`,
+            ...(branchId ? [from, to, branchId] : [from, to]));
+        return {
+            lines: rows.filter(r => r.key !== null).map(r => ({ key: r.key!, label: r.label, count: r.count, totalKobo: BigInt(r.kobo) })),
+            payments: rows[0].payments, totalKobo: BigInt(rows[0].total), creditKobo: BigInt(rows[0].credit),
+        };
     }
 
     async statementSource(studentId: string): Promise<StatementSource | null> {

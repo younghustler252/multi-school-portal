@@ -1,6 +1,6 @@
-import { NotFoundError, PermissionDeniedError, FeatureNotAvailableError, AppError } from "../../../shared/errors/domain.errors";
+import { NotFoundError, PermissionDeniedError, FeatureNotAvailableError } from "../../../shared/errors/domain.errors";
 import { REPORTS, REPORT_BY_KEY, ReportContext, ReportDefinition } from "./report-catalogue";
-import { MAX_REPORT_ROWS, ReportResult } from "../domain/report.types";
+import { MAX_REPORT_ROWS, ReportResult, reportTooLarge } from "../domain/report.types";
 import { toCsv } from "../domain/csv";
 
 /* Who is asking: what they may do (from their role) and what the school's plan includes. */
@@ -9,11 +9,18 @@ export interface ReportCaller {
     hasFeature(feature: string): Promise<boolean>;
 }
 
-type Dependencies = Omit<ReportContext, "now">;
-interface Options { now?: () => Date }
+type Dependencies = Omit<ReportContext, "now" | "maxRows">;
+type Snapshot = <T>(fn: () => Promise<T>) => Promise<T>;
+interface Options { now?: () => Date; maxRows?: number; snapshot?: Snapshot }
 
-const tooLarge = (rows: number) => new AppError(
-    `This report has ${rows} rows, which is more than can be shown at once. Narrow the dates or choose one account`, 400, true, "REPORT_TOO_LARGE", { rows, max: MAX_REPORT_ROWS });
+/*
+| REM-059: a report that counts rows and then reads them runs both inside one REPEATABLE READ transaction, so rows committed in between are
+| invisible to the read and it can never load more than was counted. The repositories join the transaction through getTenantClient().
+*/
+const repeatableRead: Snapshot = async fn => {
+    const { withTenantTransaction } = await import("../../../infrastructure/database/prisma/prisma.client");
+    return withTenantTransaction(async () => fn(), { isolationLevel: "RepeatableRead", timeout: 120_000 });
+};
 
 /*
 | THE REPORT ENGINE (brief 9.3): one service runs every report in the catalogue the same way. It checks the permission and the plan
@@ -21,12 +28,14 @@ const tooLarge = (rows: number) => new AppError(
 */
 export class ReportEngine {
     private readonly now: () => Date;
-    constructor(private readonly d: Dependencies, options: Options = {}) { this.now = options.now ?? (() => new Date()); }
+    private readonly maxRows: number;
+    private readonly snapshot: Snapshot;
+    constructor(private readonly d: Dependencies, options: Options = {}) { this.now = options.now ?? (() => new Date()); this.maxRows = options.maxRows ?? MAX_REPORT_ROWS; this.snapshot = options.snapshot ?? repeatableRead; }
 
     private context(): ReportContext {
         const d = this.d;
         return {
-            now: this.now(),
+            now: this.now(), maxRows: this.maxRows,
             ledgerReportRepository: d.ledgerReportRepository, statementRepository: d.statementRepository, accountBalancesUseCase: d.accountBalancesUseCase,
             cashBookUseCase: d.cashBookUseCase, expenseReportUseCase: d.expenseReportUseCase, creditorsReportUseCase: d.creditorsReportUseCase,
             ageingReportUseCase: d.ageingReportUseCase, collectionsReportUseCase: d.collectionsReportUseCase, payrollSummaryUseCase: d.payrollSummaryUseCase,
@@ -55,8 +64,9 @@ export class ReportEngine {
     async run(key: string, rawParams: unknown, caller: ReportCaller): Promise<ReportResult> {
         const def = await this.authorize(key, caller);
         const params = def.params.parse(rawParams ?? {});
-        const body = await def.run(params, this.context());
-        if (body.rows.length > MAX_REPORT_ROWS) throw tooLarge(body.rows.length);
+        const read = () => def.run(params, this.context());
+        const body = def.snapshot ? await this.snapshot(read) : await read();
+        if (body.rows.length > this.maxRows) throw reportTooLarge(body.rows.length, this.maxRows);       // backstop: the high-volume reports refuse earlier, at the query boundary
         return { key: def.key, title: def.title, generatedAt: this.now().toISOString(), params, ...body };
     }
 
