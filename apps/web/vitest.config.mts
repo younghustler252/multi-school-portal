@@ -17,7 +17,7 @@ export default defineConfig({
 	},
 	test: {
 		environment: "node",
-		server: { deps: { inline: [/@tanstack\/react-query/, /@base-ui/, /@floating-ui\/react/, /@radix-ui/, /lucide-react/, /sonner/] } },
+		server: { deps: { inline: [/react-hook-form/, /@hookform/, /@tanstack\/react-query/, /@base-ui/, /@floating-ui\/react/, /@radix-ui/, /lucide-react/, /sonner/] } },
 		setupFiles: ["tests/setup/react-resolution.ts"],
 		include: ["tests/**/*.test.{ts,tsx}"],
 		restoreMocks: true,

@@ -17,6 +17,10 @@ const env = { // built from scratch, so no loader or setting from the caller lea
     JWT_ACCESS_SECRET: random(), JWT_REFRESH_SECRET: random(), ENCRYPTION_KEY: random(),
     SUPABASE_URL: "https://boot-check.invalid", SUPABASE_SERVICE_KEY: random(), SUPABASE_BUCKET: "none", SUPABASE_PUBLIC_BUCKET: "none",
     TERMII_API_KEY: random(), TERMII_SENDER_ID: "none", PAYSTACK_SECRET_KEY: random(), PAYSTACK_PUBLIC_KEY: random(),
+    // Production refuses to start without the report PDF limits. These values exist only for this check and are not recommendations.
+    ...Object.fromEntries(["DOCUMENT_MAX_QUEUED_PER_SCHOOL", "DOCUMENT_MAX_ACTIVE_PER_SCHOOL", "DOCUMENT_REQUESTS_PER_WINDOW", "DOCUMENT_WINDOW_SECONDS",
+        "DOCUMENT_MAX_ATTEMPTS", "CLASS_MAX_CARDS", "EXPORT_MAX_CLASSES", "EXPORT_MAX_ACTIVE_PER_SCHOOL", "EXPORT_MAX_QUEUED_PER_SCHOOL", "EXPORT_MAX_ITEM_ATTEMPTS"]
+        .map((name) => [`REPORT_${name}`, "10"])),
 };
 const health = () => new Promise((resolve) => {
     const req = get({ host: "localhost", port: PORT, path: "/api/v1/health", timeout: 2000 }, (res) => { res.resume(); resolve(res.statusCode); });
