@@ -204,6 +204,7 @@ describe("report use cases", () => {
         const ledgerReportRepository: any = {
             async balancesAsOf(asOf: string, moneyOnly: boolean) { calls.push(["balances", asOf, moneyOnly]); return []; },
             async totalsBefore(id: string, before: string) { calls.push(["before", id, before]); return { debit: 100n, credit: 0n }; },
+            async movementCount() { return 1; },
             async movements(id: string, from: string, to: string) { calls.push(["moves", id, from, to]); return [{ date: "2026-10-10", journalId: "j", number: "N", description: "d", sourceType: "PAYMENT", debitKobo: 50n, creditKobo: 0n }]; },
         };
         const ledgerAccountRepository: any = { async findById(id: string) { return id === "bank" ? acct("bank", "Bank", "ASSET", { isMoneyAccount: true }) : id === "rent" ? acct("rent", "Rent", "EXPENSE") : null; } };
@@ -220,15 +221,22 @@ describe("report use cases", () => {
 
     it("cash book builds opening, movements and closing, as JSON-safe numbers", async () => {
         const { d } = setupReports();
-        const book = await new CashBookUseCase(d).execute("bank", "2026-10-01", "2026-10-31");
+        const book = await new CashBookUseCase(d, { snapshot: fn => fn() }).execute("bank", "2026-10-01", "2026-10-31");
         assert.equal(book.openingKobo, 100);
         assert.equal(book.closingKobo, 150);
         assert.doesNotThrow(() => JSON.stringify(book));
     });
 
+    it("cash book refuses more lines than the limit before reading any", async () => {
+        const { d, calls } = setupReports();
+        const uc = new CashBookUseCase(d, { maxRows: 0, snapshot: fn => fn() });
+        await assert.rejects(() => uc.execute("bank", "2026-10-01", "2026-10-31"), (e: any) => e.code === "REPORT_TOO_LARGE" && e.details.rows === 1 && e.details.max === 0);
+        assert.deepEqual(calls, []);
+    });
+
     it("cash book refuses a non-money account, an unknown account and reversed dates", async () => {
         const { d } = setupReports();
-        const uc = new CashBookUseCase(d);
+        const uc = new CashBookUseCase(d, { snapshot: fn => fn() });
         await assert.rejects(() => uc.execute("rent", "2026-10-01", "2026-10-31"), (e: any) => e.code === "NOT_A_MONEY_ACCOUNT");
         await assert.rejects(() => uc.execute("zzz", "2026-10-01", "2026-10-31"), (e: any) => e.code === "ACCOUNT_NOT_FOUND");
         await assert.rejects(() => uc.execute("bank", "2026-10-31", "2026-10-01"), (e: any) => e.code === "INVALID_JOURNAL");

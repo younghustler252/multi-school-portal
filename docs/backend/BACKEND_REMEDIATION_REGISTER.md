@@ -718,6 +718,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 - **Owner/workstream:** Finance Reports developer
 - **Acceptance criteria:** A dataset larger than the configured limit is rejected or streamed without loading all rows into application memory; performance tests cover large ledgers.
 - **Resolution (R3.3, Issue #187, PR #224, pending review): partly resolved.** General ledger, cash-book export, creditors and debtors-ageing now refuse from a count before loading rows (count and read share one `REPEATABLE READ` snapshot), and `expense-report` and `collections` group and sum in SQL. Measured on PostgreSQL 16 in CI with 120,000 journal lines: general ledger loaded 120,000 rows in about 39 s before refusing on the baseline (with only the route fix below applied), 0 rows in about 0.35 s after; cash-book export 60,000 rows to 0. Debtors-ageing reads invoices in pages of 1,000 inside the snapshot, and the creditors read loads only the bills counted. **Open (needs owner acceptance):** the Ledger-served JSON `cash-book` / `account-balances` routes have no row policy (Issue #227); see `docs/backend/modules/finance-reports.md`.
+- **Follow-up (Issue #227, pending review):** the Ledger-served JSON `cash-book` (and petty cash) now applies the 50,000-line limit with count and read in one snapshot; `account-balances` is one row per account and unchanged.
 
 ### REM-060 — Finance Reports has no dedicated report-engine, statement-builder or HTTP tests
 
