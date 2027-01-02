@@ -58,10 +58,11 @@ describe("worker tenant-pool demand", () => {
         await Promise.all(held);
     });
 
-    it("a full pool is counted as a failed candidate: the run ends normally and nothing is undone, so a later run can take it", async () => {
+    it("a full pool defers the candidate without failing the sweep or undoing state; the recurring run retries after lease expiry", async () => {
         const { sut, touched } = await service(() => { throw new TenantPoolCapacityError(5000, 16); });
         const report = await sut.run({ gate: new SweepGate(1), pressure: calm, pressureMaxWaitMs: 0 });
-        assert.equal(report.failed, 1);
+        assert.equal(report.deferredCapacity, 1);
+        assert.equal(report.failed, 0);
         assert.equal(report.completed, 0);
         assert.equal(touched.released, 0);
     });
