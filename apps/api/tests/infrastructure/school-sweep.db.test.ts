@@ -199,8 +199,8 @@ describe("R0.6 sweeps against real PostgreSQL + Redis", { skip: dbTestsEnabled ?
 
         const harness = (name: string, attempts: number) => {
             const queue = registry.createQueue(name, { connection: connection as any, prefix: PREFIX, defaultJobOptions: { attempts, backoff: { type: "fixed", delay: 1_200 }, removeOnComplete: false, removeOnFail: false } });
-            const state = { stop: false, failures: [] as Array<{ name: string; attemptsMade: number; retry: boolean; line?: string }>, completed: [] as any[] };
-            const worker = registry.createWorker(name, (job: any) => P.processLedgerIntegritySweep(job, { shouldStop: () => state.stop }), { connection: connection as any, prefix: PREFIX, concurrency: 1 });
+            const state = { stop: false, afterAttempt: undefined as undefined | (() => Promise<void>), failures: [] as Array<{ name: string; attemptsMade: number; retry: boolean; line?: string }>, completed: [] as any[] };
+            const worker = registry.createWorker(name, (job: any) => P.processLedgerIntegritySweep(job, { shouldStop: () => state.stop }).finally(() => state.afterAttempt?.()), { connection: connection as any, prefix: PREFIX, concurrency: 1 });
             worker.on("error", () => {});
             worker.on("failed", (job, err) => {
                 state.stop = false;                                           // the replacement run is not shutting down
@@ -214,6 +214,9 @@ describe("R0.6 sweeps against real PostgreSQL + Redis", { skip: dbTestsEnabled ?
         it("a school whose work fails is NOT skipped: the job fails, the checkpoint in Redis keeps it, and attempt 2 (the queue's real policy) runs only that school and completes", async () => {
             const h = harness("it-ledger-retry", 2);
             await registry.waitUntilWorkersReady();
+            // The retry must not start until the school is repaired, however long that takes: pause the queue while attempt 1 is still active.
+            // The queue's retry policy (attempts, backoff) is untouched; a delayed job that becomes due on a paused queue waits.
+            h.state.afterAttempt = async () => { h.state.afterAttempt = undefined; await h.queue.pause(); };
             await h.queue.add("run", {}, { jobId: "occ-retry-1" });
             await until("attempt 1 to fail", () => h.state.failures.length === 1);
 
@@ -224,8 +227,12 @@ describe("R0.6 sweeps against real PostgreSQL + Redis", { skip: dbTestsEnabled ?
             assert.equal(checkpoint.after, sw.sid(0x60), "the cursor reached the end, past the failed school ...");
             assert.deepEqual(checkpoint.pending.map((s: any) => [s.id, s.schemaName]), [[w.late.id, w.late.schemaName]], "... but the failed school is recorded in the same durable checkpoint");
 
-            await w.createLateSchema();                                      // the cause is fixed before the retry starts (backoff 1.2 s)
-            await until("attempt 2 to complete", () => h.state.completed.length === 1);
+            await sleep(1_500);                                              // longer than the 1.2 s backoff, as a slow schema build can be (the CI failure)
+            assert.equal(h.state.failures.length, 1, "attempt 2 has not started"); assert.equal(h.state.completed.length, 0);
+            await w.createLateSchema();                                      // the cause is fixed before the retry is allowed to start
+            await h.queue.resume();
+            await until("attempt 2 to finish", () => h.state.completed.length === 1 || h.state.failures.length > 1);
+            assert.equal(h.state.failures.length, 1, `attempt 2 failed: ${h.state.failures[1]?.line}`);
             const summary = h.state.completed[0].value;
             assert.equal(summary.schools, 1, "attempt 2 ran ONLY the pending school: the five healthy schools were not run again");
             assert.equal(summary.crashed.length, 0);
