@@ -44,13 +44,20 @@ export class LedgerReportRepositoryImpl implements ILedgerReportRepository {
         return { debit: big(row.debit), credit: big(row.credit) };
     }
 
-    async movements(accountId: string, from: string, to: string): Promise<RawMovement[]> {
+    async movementCount(accountId: string, from: string, to: string): Promise<number> {
+        const [row] = await this.db.$queryRawUnsafe<{ n: unknown }[]>(
+            `SELECT COUNT(*) AS n FROM "JournalLine" l JOIN "JournalEntry" e ON e.id = l."journalId"
+              WHERE l."ledgerAccountId" = $1 AND e."entryDate" BETWEEN $2::date AND $3::date`, accountId, from, to);
+        return Number(big(row.n));
+    }
+
+    async movements(accountId: string, from: string, to: string, limit?: number): Promise<RawMovement[]> {
         const rows = await this.db.$queryRawUnsafe<any[]>(
             `SELECT e."entryDate" AS date, e.id AS "journalId", e.number, e.description, e."sourceType"::text AS "sourceType",
                     l."debitKobo", l."creditKobo"
                FROM "JournalLine" l JOIN "JournalEntry" e ON e.id = l."journalId"
               WHERE l."ledgerAccountId" = $1 AND e."entryDate" BETWEEN $2::date AND $3::date
-              ORDER BY e."entryDate", e."postedAt", e.number, l."lineNumber"`, accountId, from, to);
+              ORDER BY e."entryDate", e."postedAt", e.number, l."lineNumber"${limit !== undefined ? ` LIMIT ${Math.max(0, Math.floor(limit))}` : ""}`, accountId, from, to);
         return rows.map(m => ({ ...m, date: day(m.date), debitKobo: big(m.debitKobo), creditKobo: big(m.creditKobo) }));
     }
 }

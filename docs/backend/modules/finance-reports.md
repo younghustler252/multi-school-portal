@@ -97,21 +97,25 @@ A report with more than 50,000 rows is refused with `400 REPORT_TOO_LARGE` (`det
 | Report | Where the limit is applied |
 |---|---|
 | general-ledger | Journal-line count per account before any line is read; the read is also capped at limit + 1 |
-| cash-book (export) | Journal-line count before the cash book is built |
+| cash-book (JSON and export) | Journal-line count before any line is read, in one snapshot with the read (Issue #227) |
 | creditors | Open-bill count before bills are loaded; the read loads only bills with something still owed, the same set |
 | debtors-ageing | Owing-student count before invoices are loaded; invoices are then read in pages of 1,000 and summed per student |
 | trial-balance, balance-sheet, income-statement, account-balances, cash-flow | Queries aggregate in SQL (per account or per source type) |
 | payroll-summary | One year of runs |
 | expense-report, collections | Grouped and summed in SQL; only the groups are loaded |
 
-`general-ledger`, `cash-book` (export), `creditors` and `debtors-ageing` run the count and the read in one `REPEATABLE READ` transaction (`snapshot: true` in the catalogue). Rows committed in between are not visible to the read, so it loads no more than was counted. The transaction may last up to 120 s and holds one tenant pool connection.
+`general-ledger`, `cash-book`, `creditors` and `debtors-ageing` run the count and the read in one `REPEATABLE READ` transaction (`snapshot: true` in the catalogue). Rows committed in between are not visible to the read, so it loads no more than was counted. The transaction may last up to 120 s and holds one tenant pool connection.
+
+The Ledger controller serves `GET /reports/cash-book` and `GET /reports/account-balances` (it is mounted first).
+
+- `cash-book` uses `CashBookUseCase`, which refuses more than 50,000 lines with `400 REPORT_TOO_LARGE`. Nothing is paginated, so opening, running and closing balances are never partial. `GET /expenses/petty-cash` uses the same use case and has the same limit. No web code calls these endpoints.
+- `account-balances` returns one row per chart-of-accounts entry, summed in SQL. Its size does not grow with transaction volume, so it has no extra limit.
 
 Known limits of the policy:
 
 - `collections` compares `paidAt` with 00:00 of the `to` date, so a payment stamped later on that day (online payments) is left out. This predates R3.3 and was kept unchanged.
 - `debtors-ageing` still reads every open invoice of the counted students, but holds at most 1,000 invoices (each with at most 24 instalment lines) at a time, plus one summary per student. Total time grows with the number of invoices and must finish within the 120 s transaction.
 - The Fees ageing and defaulters endpoints share the ageing arithmetic but are outside Finance Reports: they still read all open invoices at once.
-- `GET /reports/cash-book` and `GET /reports/account-balances` are answered by the Ledger controller (mounted first) and do not apply the row policy. Their `/export` variants run the report engine. Deferred to Issue #227.
 - Creditor bills and ageing students have a unique final sort key (id). Two `expense-report` groups with the same total and the same label (for example two suppliers with one name) can also swap.
 
 ## Accountant entitlement (REM-061)
