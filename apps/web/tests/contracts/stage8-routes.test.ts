@@ -10,6 +10,7 @@ import { notificationApi } from "@/features/notifications/services/notification.
 import { schoolSettingsApi } from "@/features/school/services/school-settings.api";
 import { studentApi } from "@/features/students/services/student.api";
 import { feedbackManagementApi } from "@/features/super-admin/services/feedback-management.api";
+import { superAdminApi } from "@/features/super-admin/services/super-admin.api";
 import { schoolManagementApi } from "@/features/super-admin/services/school-management.api";
 
 beforeEach(() => vi.clearAllMocks());
@@ -42,5 +43,13 @@ describe("Stage 8 corrected routes", () => {
 	it("resets a school admin password on the users route", async () => {
 		await schoolManagementApi.resetAdminPassword("sch1");
 		expect(API.post).toHaveBeenCalledWith("/users/schools/sch1/admin/reset-password", {});
+	});
+
+	it("impersonates with a reason and deactivates users on the real routes", async () => {
+		await superAdminApi.impersonateSchool("sch1", "Support ticket 42");
+		expect(API.post).toHaveBeenCalledWith("/platform/schools/sch1/impersonate", { reason: "Support ticket 42" });
+		await superAdminApi.deactivateUser("u1");
+		expect(API.post).toHaveBeenCalledWith("/users/u1/deactivate", {});
+		expect(API.delete).not.toHaveBeenCalled();
 	});
 });

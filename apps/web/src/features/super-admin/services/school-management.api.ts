@@ -43,9 +43,6 @@ export const schoolManagementApi = {
 	rejectDocument: (documentId: string, reason: string): Promise<ApiResponse<SchoolDocumentResponseData>> =>
 		API.put(`/platform/schools/documents/${documentId}/reject`, { reason }),
 
-	impersonateSchool: (schoolId: string): Promise<ApiResponse<{ accessToken: string; school: AdminSchoolResponseData; admin: PlatformUserResponseData }>> =>
-		API.post(`/super-admin/schools/${schoolId}/impersonate`),
-
 	getActivity: (
 		schoolId: string,
 		params: ListActivityParams,

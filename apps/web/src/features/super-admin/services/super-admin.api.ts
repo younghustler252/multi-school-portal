@@ -18,9 +18,10 @@ export const superAdminApi = {
 		API.get("/users", { params: { platformMember: "true", isActive: "true", sort: "email", limit: 100, ...(search ? { search } : {}) } }),
 
 	deactivateUser: (userId: string): Promise<ApiResponse<null>> =>
-		API.delete(`/super-admin/users/${userId}`),
+		API.post(`/users/${userId}/deactivate`, {}),
 
-	impersonateSchool: (schoolId: string): Promise<ApiResponse<{ redirectUrl: string }>> =>
-		API.post(`/super-admin/schools/${schoolId}/impersonate`),
+	/** The API requires a reason (10 to 500 characters); it is audited. */
+	impersonateSchool: (schoolId: string, reason: string): Promise<ApiResponse<{ redirectUrl: string }>> =>
+		API.post(`/platform/schools/${schoolId}/impersonate`, { reason }),
 
 };
