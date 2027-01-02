@@ -11,6 +11,7 @@ import { schoolSettingsApi } from "@/features/school/services/school-settings.ap
 import { studentApi } from "@/features/students/services/student.api";
 import { feedbackManagementApi } from "@/features/super-admin/services/feedback-management.api";
 import { superAdminApi } from "@/features/super-admin/services/super-admin.api";
+import { feeApi } from "@/features/fees/services/fee.api";
 import { schoolManagementApi } from "@/features/super-admin/services/school-management.api";
 
 beforeEach(() => vi.clearAllMocks());
@@ -51,5 +52,12 @@ describe("Stage 8 corrected routes", () => {
 		await superAdminApi.deactivateUser("u1");
 		expect(API.post).toHaveBeenCalledWith("/users/u1/deactivate", {});
 		expect(API.delete).not.toHaveBeenCalled();
+	});
+
+	it("reads defaulters from the fees report and maps its rows", async () => {
+		API.get.mockResolvedValueOnce({ success: true, message: "", data: { students: [{ studentId: "s1", studentName: "Ada", overdueKobo: 5000, invoices: 2 }] } } as never);
+		const res = await feeApi.getDefaulters("t1");
+		expect(API.get).toHaveBeenCalledWith("/fees/reports/defaulters", { params: { termId: "t1" } });
+		expect(res).toMatchObject({ data: [{ studentId: "s1", studentName: "Ada", totalOwedKobo: 5000, invoiceCount: 2 }] });
 	});
 });

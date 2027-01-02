@@ -9,7 +9,6 @@ import {
 	RejectDocumentDto,
 } from "../types/school-management.types";
 import { EnrichedAuditLog, ListActivityParams } from "../types/audit-log.types";
-import { PlatformUserResponseData } from "../types/super-admin.types";
 import { CreateSchoolFormValues } from "../schemas/create-school.schema";
 
 export const schoolManagementApi = {
