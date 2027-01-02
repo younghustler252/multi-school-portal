@@ -2,7 +2,7 @@ import { IFeeReportRepository } from "../repositories/fee-report.repository";
 import { koboOut, dayOut } from "../../ledger/mappers/kobo";
 import { parseDay, todayInFinanceZone } from "../../ledger/domain/ledger.dates";
 import { feeErrors } from "../domain/fee.errors";
-import { BUCKETS, buildAgeing, buildCollections, buildStatement, defaultersOf } from "../domain/report.policy";
+import { BUCKETS, buildAgeing, buildStatement, defaultersOf, orderCollectionLines } from "../domain/report.policy";
 import { AgeingReport, BucketTotals, Statement } from "../domain/report.entity";
 import { AgeingQueryType, CollectionsQueryType, DefaultersQueryType, StatementQueryType } from "../dtos/report.dto";
 
@@ -51,12 +51,11 @@ export class DefaultersReportUseCase {
 export class CollectionsReportUseCase {
     constructor(private readonly d: Dependencies) {}
     async execute(q: CollectionsQueryType) {
-        const rows = await this.d.feeReportRepository.confirmedPayments(parseDay(q.from), parseDay(q.to), q.branchId);
-        const ids = [...new Set(rows.map(r => r.branchId).filter((x): x is string => x !== null))];
-        const r = buildCollections(rows, q.groupBy, q.from, q.to, { branch: q.groupBy === "branch" ? await this.d.feeReportRepository.branchNames(ids) : undefined });
+        parseDay(q.from); parseDay(q.to);
+        const r = await this.d.feeReportRepository.collectionTotals(q.from, q.to, q.groupBy, q.branchId);
         return {
-            from: r.from, to: r.to, groupBy: r.groupBy, payments: r.payments, totalKobo: koboOut(r.totalKobo), creditKobo: koboOut(r.creditKobo),
-            lines: r.lines.map(l => ({ key: l.key, label: l.label, count: l.count, totalKobo: koboOut(l.totalKobo) })),
+            from: q.from, to: q.to, groupBy: q.groupBy, payments: r.payments, totalKobo: koboOut(r.totalKobo), creditKobo: koboOut(r.creditKobo),
+            lines: orderCollectionLines(r.lines, q.groupBy).map(l => ({ key: l.key, label: l.label, count: l.count, totalKobo: koboOut(l.totalKobo) })),
         };
     }
 }

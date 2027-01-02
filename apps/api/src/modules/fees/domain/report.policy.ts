@@ -1,6 +1,6 @@
 import { dayString } from "../../ledger/domain/ledger.dates";
 import {
-    AgeingBucket, AgeingReport, AgeingStudent, BucketTotals, CollectionGroup, CollectionLine, CollectionReport, CollectionRow, OpenInvoiceRow,
+    AgeingBucket, AgeingReport, AgeingStudent, BucketTotals, CollectionGroup, CollectionLine, OpenInvoiceRow,
     Statement, StatementEntry, StatementSource,
 } from "./report.entity";
 
@@ -77,29 +77,9 @@ export function defaultersOf(report: AgeingReport, minimumKobo = 1n): AgeingRepo
     return { asOf: report.asOf, students, totals, totalKobo, overdueKobo: totalKobo - totals.CURRENT };
 }
 
-/* COLLECTIONS: confirmed money in a period, grouped. "class" groups what went to invoices by the invoice's class; credit kept shows as "Kept as credit". */
-export function buildCollections(rows: CollectionRow[], groupBy: CollectionGroup, from: string, to: string, labels: { branch?: Map<string, string> } = {}): CollectionReport {
-    const lines = new Map<string, CollectionLine>();
-    const add = (key: string, label: string, kobo: bigint, counted: boolean) => {
-        const l = lines.get(key) ?? { key, label, count: 0, totalKobo: 0n };
-        l.totalKobo += kobo; if (counted) l.count++;
-        lines.set(key, l);
-    };
-    let total = 0n, credit = 0n;
-    for (const r of rows) {
-        total += r.amountKobo; credit += r.creditKobo;
-        if (groupBy === "method") add(r.method, r.method, r.amountKobo, true);
-        else if (groupBy === "day") add(r.paidOn, r.paidOn, r.amountKobo, true);
-        else if (groupBy === "month") add(r.paidOn.slice(0, 7), r.paidOn.slice(0, 7), r.amountKobo, true);
-        else if (groupBy === "branch") add(r.branchId ?? "none", r.branchId ? (labels.branch?.get(r.branchId) ?? r.branchId) : "No campus", r.amountKobo, true);
-        else {
-            const seen = new Set<string>();
-            for (const c of r.byClass) { const k = c.classId ?? "none"; add(k, c.className ?? "No class", c.amountKobo, !seen.has(k)); seen.add(k); }
-            if (r.creditKobo > 0n) add("credit", "Kept as credit", r.creditKobo, true);
-        }
-    }
-    const sorted = [...lines.values()].sort((a, b) => (groupBy === "day" || groupBy === "month" ? a.key.localeCompare(b.key) : b.totalKobo > a.totalKobo ? 1 : b.totalKobo < a.totalKobo ? -1 : a.key.localeCompare(b.key)));
-    return { from, to, groupBy, lines: sorted, payments: rows.length, totalKobo: total, creditKobo: credit };
+/* COLLECTIONS: days and months in date order, everything else biggest first. The database does the grouping and summing. */
+export function orderCollectionLines(lines: CollectionLine[], groupBy: CollectionGroup): CollectionLine[] {
+    return [...lines].sort((a, b) => (groupBy === "day" || groupBy === "month" ? a.key.localeCompare(b.key) : b.totalKobo > a.totalKobo ? 1 : b.totalKobo < a.totalKobo ? -1 : a.key.localeCompare(b.key)));
 }
 
 /*

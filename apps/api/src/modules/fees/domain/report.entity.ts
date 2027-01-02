@@ -18,16 +18,9 @@ export interface AgeingReport { asOf: string; students: AgeingStudent[]; totals:
 
 export interface ReportFilters { branchId?: string; classId?: string; termId?: string; studentIds?: string[] }
 
-// One confirmed payment as the collections report sees it
-export interface CollectionRow {
-    id: string; method: string; amountKobo: bigint; paidOn: string; branchId: string | null; receiptNumber: string | null;
-    byClass: { classId: string | null; className: string | null; amountKobo: bigint }[];      // what went to invoices, by the invoice's class
-    creditKobo: bigint;                                                                       // what was kept as credit
-}
-
 export type CollectionGroup = "method" | "day" | "month" | "branch" | "class";
 export interface CollectionLine { key: string; label: string; count: number; totalKobo: bigint }
-export interface CollectionReport { from: string; to: string; groupBy: CollectionGroup; lines: CollectionLine[]; payments: number; totalKobo: bigint; creditKobo: bigint }
+export interface CollectionTotals { lines: CollectionLine[]; payments: number; totalKobo: bigint; creditKobo: bigint }
 
 export type StatementKind = "INVOICE" | "ADJUSTMENT" | "PAYMENT" | "REVERSAL" | "REFUND";
 // Positive moves what the student owes up; negative moves it down. The running balance below zero means the student is in credit.

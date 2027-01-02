@@ -102,15 +102,15 @@ A report with more than 50,000 rows is refused with `400 REPORT_TOO_LARGE` (`det
 | debtors-ageing | Owing-student count before invoices are loaded |
 | trial-balance, balance-sheet, income-statement, account-balances, cash-flow | Queries aggregate in SQL (per account or per source type) |
 | payroll-summary | One year of runs |
-| expense-report, collections | **Only after the report is built** (see below) |
+| expense-report, collections | Grouped and summed in SQL; only the groups are loaded |
 
 Known limits of the policy:
 
-- `expense-report` and `collections` group their results but load every source row to do so. Capping source rows would refuse reports that work today, so it needs a product decision; moving the grouping into SQL is the alternative and belongs with the Expenses and Fees queries.
+- `collections` compares `paidAt` with 00:00 of the `to` date, so a payment stamped later on that day (online payments) is left out. This predates R3.3 and was kept unchanged.
 - `debtors-ageing` with 50,000 or fewer owing students still loads all of their open invoices and instalment lines.
 - `GET /reports/cash-book` and `GET /reports/account-balances` are answered by the Ledger controller (mounted first) and do not apply the row policy. Their `/export` variants run the report engine.
 - The count and the read are separate statements, not one snapshot.
-- `creditors`, `debtors-ageing`, `expense-report` and `collections` rely on Fees/Expenses queries that have no unique final sort key, so rows that tie may change order between runs.
+- `creditors` and `debtors-ageing` rely on Fees/Expenses queries that have no unique final sort key, so rows that tie may change order between runs. Two `expense-report` groups with the same total and the same label (for example two suppliers with one name) can also swap.
 
 ## Accountant entitlement (REM-061)
 

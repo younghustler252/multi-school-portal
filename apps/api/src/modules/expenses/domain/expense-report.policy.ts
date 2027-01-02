@@ -1,28 +1,10 @@
-import { ExpenseLineRow, OpenBillRow } from "../repositories/expense-report.repository";
+import { ExpenseGroup, ExpenseGroupBy, OpenBillRow } from "../repositories/expense-report.repository";
 import { BUCKETS, bucketOf, daysOverdue } from "../../fees/domain/report.policy";
 import type { AgeingBucket } from "../../fees/domain/report.entity";
-import { dayString } from "../../ledger/domain/ledger.dates";
 
-export type ExpenseGroupBy = "account" | "vendor" | "month" | "term";
-
-export interface ExpenseGroup { key: string; label: string; totalKobo: bigint; lines: number; expenses: number }
-
-/* What the school spent (approved expenses) grouped by account, vendor, month or term, biggest first. */
-export function buildExpenseReport(rows: ExpenseLineRow[], groupBy: ExpenseGroupBy, termNames: Map<string, string> = new Map()): { groups: ExpenseGroup[]; totalKobo: bigint; expenses: number } {
-    const groups = new Map<string, { label: string; total: bigint; lines: number; ids: Set<string> }>();
-    for (const r of rows) {
-        const [key, label] =
-            groupBy === "account" ? [r.ledgerAccountId, `${r.accountCode} ${r.accountName}`] :
-            groupBy === "vendor"  ? [r.vendorId ?? "NONE", r.vendorName ?? "No supplier"] :
-            groupBy === "month"   ? [dayString(r.expenseDate).slice(0, 7), dayString(r.expenseDate).slice(0, 7)] :
-                                    [r.termId ?? "NONE", r.termId ? termNames.get(r.termId) ?? "Unknown term" : "No term"];
-        const g = groups.get(key) ?? { label, total: 0n, lines: 0, ids: new Set<string>() };
-        g.total += r.amountKobo; g.lines++; g.ids.add(r.expenseId);
-        groups.set(key, g);
-    }
-    const out = [...groups].map(([key, g]) => ({ key, label: g.label, totalKobo: g.total, lines: g.lines, expenses: g.ids.size }));
-    out.sort((a, b) => (groupBy === "month" ? a.key.localeCompare(b.key) : a.totalKobo === b.totalKobo ? a.label.localeCompare(b.label) : a.totalKobo > b.totalKobo ? -1 : 1));
-    return { groups: out, totalKobo: out.reduce((s, g) => s + g.totalKobo, 0n), expenses: new Set(rows.map(r => r.expenseId)).size };
+/* What the school spent, by group: months in date order, everything else biggest first. The database does the summing. */
+export function orderExpenseGroups(groups: ExpenseGroup[], groupBy: ExpenseGroupBy): ExpenseGroup[] {
+    return [...groups].sort((a, b) => (groupBy === "month" ? a.key.localeCompare(b.key) : a.totalKobo === b.totalKobo ? a.label.localeCompare(b.label) : a.totalKobo > b.totalKobo ? -1 : 1));
 }
 
 export interface CreditorBill {
