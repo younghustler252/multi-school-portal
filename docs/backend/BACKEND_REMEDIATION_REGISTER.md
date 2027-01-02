@@ -3,7 +3,7 @@
 > **Purpose:** One developer handoff for actionable backend findings discovered during the module-by-module source audit. This register is cumulative: new findings are added as modules are reviewed. It is not a substitute for the module guides, and it does not imply that every item has been runtime-reproduced.
 >
 > **Audit branch:** `refactor/modules`  
-> **Last updated:** 2026-11-06  
+> **Last updated:** 2027-01-02  
 > **Status vocabulary:** `Confirmed behavior` means directly established from current source; `Potential risk` means the code path warrants validation but impact is not yet proven; `Verification` means the source/test state is known but runtime evidence is outstanding.
 
 ## Prioritization
@@ -625,33 +625,33 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 
 - **Module:** Bank Reconciliation
 - **Priority:** P1 — month-end control bypass
-- **Status:** Resolved in R3.2 Part 2 (Issue #151), pending merge
+- **Status:** Resolved in R3.2 Part 2 (Issue #151; PR #162 merged; post-merge CI #633 passed)
 - **Evidence:** `position` chooses the caller's `typedBalance` whenever it is provided; it does not verify that imported statement lines lack running balances or that the value matches the stored `BankStatement.closingBalanceKobo`. `CompleteReconciliationUseCase` passes the request value directly into this calculation.
 - **Risk:** A user with completion permission can override the bank's imported closing balance with a value that makes adjusted balances agree, then sign off a reconciliation that does not match the imported statement.
 - **Recommended action:** Accept typed balance only when no usable running/closing balance exists for the selected statement period. If an imported statement header has a closing balance, use it as authoritative. Require a statement covering the period or an explicitly audited manual-statement workflow. Reject a caller value that conflicts with imported evidence.
 - **Owner/workstream:** Bank Reconciliation/finance controls developer
 - **Acceptance criteria:** A test with an imported balance and a conflicting typed value cannot complete; a typed value remains supported only for the documented no-balance statement case.
-- **Resolution (branch `fix/api/p1-remediation-batch7`, not yet merged):** `position()` takes the balance from the imported running balance at month end when the statement has one; a typed value that differs is refused (409 `STATEMENT_BALANCE_CONFLICT`) on both sign-off and the summary. A typed balance is used only when the statement has no running balance, and the audit records `balanceSource` (`imported`/`typed`). Tests: `tests/finance/bank-reconciliation-races.test.ts`. **Remaining:** the statement header closing balance is still not a source (REM-054).
+- **Historical pre-merge note (superseded):** An earlier remediation branch contained a partial correction but lacked the statement-header closing-balance behavior and PostgreSQL proof. The accepted R3.2 implementation is recorded below; do not use this historical branch note as current status.
 - **Resolution (R3.2 Part 2, Issue #151):** already correct on the base; now proven over HTTP on PostgreSQL (conflicting typed value refused, source audited). See `docs/backend/modules/bank-reconciliation.md`.
 
 ### REM-053 — Reconciliation sign-off and locked-date mutations have TOCTOU races
 
 - **Module:** Bank Reconciliation
 - **Priority:** P1 — signed-off book integrity
-- **Status:** Resolved in R3.2 Part 2 (Issue #151), pending merge
+- **Status:** Resolved in R3.2 Part 2 (Issue #151; PR #162 merged; post-merge CI #633 passed)
 - **Evidence:** Completion calculates the statement/book position before opening the insert transaction. Import, match, unmatch, clear, delete and create-entry paths call `assertUnlocked` before their mutation transaction and do not recheck the lock inside it.
 - **Risk:** A concurrent completion and mutation can race: sign-off may be based on stale unmatched lines, or a mutation can pass the old lock check and commit after the account/month has been signed off.
 - **Recommended action:** Serialize by ledger account and period using a shared lock/row/advisory lock. Completion must re-read balances/matches under that lock before inserting sign-off; every mutating operation must acquire the same lock and recheck `lockedThrough` inside its transaction.
 - **Owner/workstream:** Bank Reconciliation/Ledger developer
 - **Acceptance criteria:** Two-connection tests prove a completed month cannot be changed and sign-off cannot commit against stale line/match state.
-- **Resolution (branch `fix/api/p1-remediation-batch7`, not yet merged):** every import/match/unmatch/clear/create-entry/delete-statement transaction takes a shared row lock on the bank `LedgerAccount` (`FOR SHARE`) and re-checks the lock date inside it; sign-off and reopen run wholly in one transaction under the exclusive lock (`FOR NO KEY UPDATE`: waits for in-flight changes, blocks new ones, compatible with journal-line FK locks), re-reading the existing sign-off, balances and unmatched lines before the insert. Delete-statement re-checks matches under the lock. Tests (read-write lock fake with delay sweeps, unlocked control, mutation-checked): `tests/finance/bank-reconciliation-races.test.ts`. **Remaining:** postings to the book side of a signed-off month are not covered here; the lock is a raw SQL statement not run end to end against Postgres here.
+- **Historical pre-merge note (superseded):** The initial branch-level lock design had not yet been exercised end to end against PostgreSQL. R3.2 subsequently verified the lock design and race behavior with independent PostgreSQL connections, as recorded in the accepted resolution below.
 - **Resolution (R3.2 Part 2, Issue #151):** lock design verified correct on PostgreSQL with independent connections (sign-off/reopen against every mutation, rechecks under the lock, claim uniqueness, rollback). Fixed three adjacent defects the tests found: delete statement now takes the exclusive lock (it could orphan a match), unique-violation detection for raw SQL (loser of two identical uploads answered 500), and a duplicate reopen no longer reports a second success.
 
 ### REM-054 — Imported statement closing balance is stored but ignored by summary fallback
 
 - **Module:** Bank Reconciliation
 - **Priority:** P2 — statement data flow
-- **Status:** Resolved in R3.2 Part 2 (Issue #151), pending merge
+- **Status:** Resolved in R3.2 Part 2 (Issue #151; PR #162 merged; post-merge CI #633 passed)
 - **Evidence:** Import stores `BankStatement.closingBalanceKobo`, including caller-supplied closing balance when imported lines have no running balances. `BankStatementRepositoryImpl.balancesUpTo` reads only `BankStatementLine.balanceKobo`; `position` derives fallback balance with `statementBalanceAt` from those lines and never reads the statement header closing balance.
 - **Risk:** A closing balance supplied at import is not used automatically in summary/completion. Users must re-enter it, and can enter a different value.
 - **Recommended action:** Resolve the closing balance from the latest applicable statement header when no line running balance exists, with deterministic overlap/statement-period rules. Avoid asking the caller to retype a value already stored.
@@ -663,7 +663,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 
 - **Module:** Bank Reconciliation / CSV import
 - **Priority:** P2 — statement import data loss
-- **Status:** Resolved in R3.2 Part 2 (Issue #151), pending merge
+- **Status:** Resolved in R3.2 Part 2 (Issue #151; PR #162 merged; post-merge CI #633 passed)
 - **Evidence:** `parseBankCsv` skips any row with an unreadable date when any text in the entire row matches `total|brought forward|carried forward|opening|closing|summary|balance`. This check occurs before amount validation and does not require the row to match a known summary shape.
 - **Risk:** A real transaction with an unsupported/malformed date and narration such as “balance transfer” can be silently discarded even when the user did not opt into skipping unreadable rows.
 - **Recommended action:** Detect summary rows using stricter structure/column positions and known labels. If a row contains a plausible amount but has an unreadable date, report it as a problem instead of silently skipping it.
@@ -675,7 +675,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 
 - **Module:** Bank Reconciliation / statement import
 - **Priority:** P2 — bank transaction data integrity
-- **Status:** Resolved in R3.2 Part 2 (Issue #151), pending merge
+- **Status:** Resolved in R3.2 Part 2 (Issue #151; PR #162 merged; post-merge CI #633 passed)
 - **Evidence:** `withDedupeKeys` appends an occurrence counter among rows with identical date/amount/reference/description. The counter is recalculated within each imported file. An overlapping statement containing only the second of two identical same-day transactions assigns it occurrence 1, which may collide with the first occurrence in an earlier import.
 - **Risk:** A genuine transaction can be incorrectly skipped as an already-imported duplicate, understating bank activity.
 - **Recommended action:** Prefer a stable bank transaction identifier/reference or bank-provided sequence. If identical rows have no stable identifier, detect overlap ambiguity and require manual confirmation rather than silently deduping by local occurrence order.
@@ -687,7 +687,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 
 - **Module:** Bank Reconciliation / matching
 - **Priority:** P2 — automatic matching correctness
-- **Status:** Resolved in R3.2 Part 2 (Issue #151), pending merge
+- **Status:** Resolved in R3.2 Part 2 (Issue #151; PR #162 merged; post-merge CI #633 passed)
 - **Evidence:** `suggestMatches` sorts candidate pairs by local score and greedily claims the strongest unused bank/book pair. It marks local best-score ties ambiguous, but does not solve the global maximum-weight bipartite assignment problem or flag all competing candidate graphs.
 - **Risk:** A locally strongest pair can consume the only book candidate for another bank line, leaving a second true pair unmatched even though an alternative assignment would match both. An incorrect non-ambiguous suggestion may be automatically applied.
 - **Recommended action:** Add adversarial graph tests. Either use a maximum-weight matching algorithm for the candidate graph or mark connected conflict components with competing candidates as ambiguous and leave them for manual review.
@@ -699,7 +699,7 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 
 - **Module:** Bank Reconciliation
 - **Priority:** P2 — verification gap
-- **Status:** Resolved in R3.2 Part 2 (Issue #151), pending merge
+- **Status:** Resolved in R3.2 Part 2 (Issue #151; PR #162 merged; post-merge CI #633 passed)
 - **Evidence:** `bank-reconciliation.test.ts` uses an in-memory reconciliation world and PostingService. No HTTP route test or populated PostgreSQL migration/concurrency test was found in the inspected suite.
 - **Risk:** Tests do not prove feature/permission middleware, database uniqueness/claim behavior, statement import/sign-off races or transaction rollback under concurrent line mutations.
 - **Recommended action:** Add HTTP tests for import/match/post/complete/reopen permissions and feature gate. Add PostgreSQL tests for REM-052/053/056, duplicate statement import, simultaneous line claims, and delete-vs-match behavior.
@@ -711,38 +711,38 @@ No P0 finding has been established in the modules recorded here. Priority may ch
 
 - **Module:** Finance Reports
 - **Priority:** P2 — scalability/resource exhaustion
-- **Status:** Confirmed execution order
+- **Status:** Resolved in R3.3 and Ledger follow-up Issue #227 (PRs #224 and #228 merged; integrated CI #746 passed)
 - **Evidence:** `ReportEngine.run` calls the report builder, materializes the full `body.rows` array, and only then checks `MAX_REPORT_ROWS` (50,000). General ledger and other report builders fetch/construct all matching movements before this check.
 - **Risk:** A large tenant can trigger expensive unbounded database reads and memory allocation before receiving REPORT_TOO_LARGE. The row limit protects response size but not query cost or process memory.
 - **Recommended action:** Push limits/pagination into repositories for reports that can grow without bound; use streaming for CSV where appropriate; estimate/report count before materialization. Keep deterministic ordering and ensure summaries are computed consistently.
 - **Owner/workstream:** Finance Reports developer
 - **Acceptance criteria:** A dataset larger than the configured limit is rejected or streamed without loading all rows into application memory; performance tests cover large ledgers.
-- **Resolution (R3.3, Issue #187, PR #224, pending review): partly resolved.** General ledger, cash-book export, creditors and debtors-ageing now refuse from a count before loading rows (count and read share one `REPEATABLE READ` snapshot), and `expense-report` and `collections` group and sum in SQL. Measured on PostgreSQL 16 in CI with 120,000 journal lines: general ledger loaded 120,000 rows in about 39 s before refusing on the baseline (with only the route fix below applied), 0 rows in about 0.35 s after; cash-book export 60,000 rows to 0. Debtors-ageing reads invoices in pages of 1,000 inside the snapshot, and the creditors read loads only the bills counted. **Open (needs owner acceptance):** the Ledger-served JSON `cash-book` / `account-balances` routes have no row policy (Issue #227); see `docs/backend/modules/finance-reports.md`.
-- **Follow-up (Issue #227, pending review):** the Ledger-served JSON `cash-book` (and petty cash) now applies the 50,000-line limit with count and read in one snapshot; `account-balances` is one row per account and unchanged.
+- **Accepted resolution (R3.3, Issue #187, PR #224; Ledger follow-up Issue #227, PR #228):** general ledger, cash-book export, creditors and debtors-ageing refuse from a count before loading rows (count and read share one `REPEATABLE READ` snapshot); `expense-report` and `collections` group and sum in SQL. PostgreSQL 16 CI measurement with 120,000 journal lines: general ledger changed from loading 120,000 rows before refusal (about 39 s on the measured baseline) to loading 0 rows before refusal (about 0.35 s); cash-book export changed from loading 60,000 rows to 0. Debtors-ageing reads invoices in pages of 1,000 inside the snapshot; creditors reads only the counted bills. Issue #227 subsequently applied the 50,000-line row policy to Ledger-served JSON cash-book and petty-cash routes; account-balances remains one SQL-aggregated row per account. Integrated CI #746 passed API, Web and Audit on the PR #228 integration commit.
+- **Follow-up (Issue #227, PR #228 merged):** the Ledger-served JSON `cash-book` (and petty cash) now applies the 50,000-line limit with count and read in one snapshot; `account-balances` is one row per account and unchanged.
 
 ### REM-060 — Finance Reports has no dedicated report-engine, statement-builder or HTTP tests
 
 - **Module:** Finance Reports
 - **Priority:** P2 — verification gap
-- **Status:** Confirmed test inventory finding
+- **Status:** Resolved in R3.3 (Issue #187, PR #224 merged; independent review completed; exact-head CI #740 passed API, Web and Audit)
 - **Evidence:** No report-engine test suite was found. The fee-reports test file exercises Fees report use cases, not the central catalogue, statement builders, CSV export or dashboard. No report HTTP integration tests were found.
 - **Risk:** Report permission/feature checks, accounting statement arithmetic, BigInt serialization, CSV formula defusing and route wiring can regress without detection.
 - **Recommended action:** Add pure tests for all statement builders and catalogue definitions; test CSV injection/formatting and row limits; add HTTP tests for list/run/export/dashboard, permission and feature denial, unknown keys and tenant isolation.
 - **Owner/workstream:** Finance Reports backend/QA
 - **Acceptance criteria:** Every report definition has parameter/permission/feature and arithmetic tests; CSV and HTTP export paths are covered in CI.
-- **Resolution (R3.3, Issue #187, PR #224, pending review):** pure, Express/PostgreSQL and entitlement tests added, running in CI. Verification also found that `GET /finance/reports/:key` and `/export` never loaded the caller's access and answered 401 `TOKEN_MISSING` to every caller (reproduced on baseline `c319313`); both routes now use `loadAccess`.
+- **Accepted resolution (R3.3, Issue #187, PR #224):** pure report/catalogue/statement/CSV tests, Express + PostgreSQL route tests, and entitlement allow/deny/override tests were added and run in CI. Verification also found that `GET /finance/reports/:key` and `/export` never loaded the caller's access and answered 401 `TOKEN_MISSING` to every caller (reproduced on baseline `c319313`); both routes now use `loadAccess`. Exact-head CI #740 passed API, Web and Audit; the later integrated CI #746 also passed API, Web and Audit.
 
 ### REM-061 — Accountant report entitlement definition/grants need production verification
 
 - **Module:** Finance Reports / Entitlements
 - **Priority:** P2 — feature availability verification
-- **Status:** Verification task; no runtime denial observed
+- **Status:** Code/seed and disposable-PostgreSQL entitlement paths verified in R3.3; live production plan grants remain an operational pre-launch check and are not verified.
 - **Evidence:** Trial balance, general ledger, income statement, balance sheet and cash flow use `finance.reports.accountant` as both RBAC permission and plan feature. The catalogue checks `caller.hasFeature`; an undefined or inactive FeatureDefinition denies the report even when the role permission is granted.
 - **Risk:** If the feature key is missing/inactive or not granted to intended plans, accountant reports are unavailable to every school on those plans.
 - **Recommended action:** Verify the key exists and is active in production FeatureDefinition data and is granted to intended plans. If the feature is meant to be a permission-only gate, set report feature to null; otherwise add a migration/seed and plan grants.
 - **Owner/workstream:** Platform entitlements + Finance Reports
 - **Acceptance criteria:** Integration test with real plan entitlements proves an intended plan can run accountant reports and a plan without the feature is denied.
-- **Resolution (R3.3, Issue #187, PR #224, pending review): verified in code and on a disposable database only.** The feature is defined, seeded to Standard and Premium, and allow/deny/override paths pass. **Still open (operational):** live plan grants were not read; run the query in `docs/backend/modules/finance-reports.md`.
+- **Accepted implementation resolution (R3.3, Issue #187, PR #224):** The feature is defined, seeded to Standard and Premium, and allow/deny/override paths pass. **Operational verification remains outstanding:** live plan grants were not read because there is no production environment/data verification in this review. Before enabling Finance Reports in a deployed environment, run the read-only query in `docs/backend/modules/finance-reports.md` and record the result. This is not represented as production verification.
 
 ### REM-062 — Zero-limit plan grants are displayed as granted
 
@@ -1411,8 +1411,8 @@ These are not necessarily defects. They are unfinished verification tasks record
 | Payroll | Enforce run uniqueness, fix threshold math, transact profile updates, freeze calculation inputs and serialize remittances; add HTTP/DB tests; close REM-037 through REM-043 |
 | Salary Transfers | Block reversal with live transfers, keep reconciliation available when disabled, correct actor/status/precision, and add real DB/HTTP/provider tests; close REM-044 through REM-050 |
 | Finance Settings | Add HTTP and cross-tenant DB isolation tests; close REM-051 |
-| Bank Reconciliation | Enforce imported balance evidence, serialize sign-off/mutations, fix statement data/dedupe/parser and strengthen auto-match; add HTTP/DB tests; close REM-052 through REM-058 |
-| Finance Reports | Bound query materialization, add statement/catalogue/CSV/HTTP tests and verify accountant feature grants; close REM-059 through REM-061 |
+| Bank Reconciliation | R3.2 accepted: imported balance evidence, sign-off/mutation serialization, statement data/dedupe/parser, global auto-match and PostgreSQL + Express tests; REM-052 through REM-058 resolved |
+| Finance Reports | R3.3 accepted: bounded query materialization, SQL aggregation, report/catalogue/CSV/HTTP and entitlement-fixture tests; REM-059/060 resolved; REM-061 live plan grants remain a pre-launch operational check |
 | Plans | Align zero-limit presentation, make plan+entitlement writes atomic, and handle deactivation with open invoices; close REM-062 through REM-064 |
 | Subscriptions | Prevent duplicate checkout attempts, serialize billing lifecycle/apply transitions, enforce coupon limits, recover captured-but-unapplied funds and add full billing tests; close REM-065 through REM-073 |
 | Gateway Settlements | Retire legacy aggregate settlement route, keep itemized settlement as sole writer, add parser/matcher/DB/HTTP tests and align preview dates; close REM-074 through REM-076 |
