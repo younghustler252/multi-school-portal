@@ -58,12 +58,28 @@ describe("worker tenant-pool demand", () => {
         await Promise.all(held);
     });
 
-    it("a full pool defers the candidate without failing the sweep or undoing state; the recurring run retries after lease expiry", async () => {
-        const { sut, touched } = await service(() => { throw new TenantPoolCapacityError(5000, 16); });
+    it("a full pool after takeover defers the candidate without failing or compensating; the recurring sweep retries after lease expiry", async () => {
+        let takeovers = 0;
+        let tenantStepCalls = 0;
+        const { InviteReconciliationService } = await import("../../src/modules/auth/services/invite-reconciliation.service");
+        const sut = new InviteReconciliationService({
+            prismaClient: { school: { findFirst: async () => ({ schemaName: "school_s1" }) } },
+            inviteRepository: {
+                findAbandonedClaimed: async () => [],
+                findAbandonedUserReady: async () => [{ id: "i1", schoolId: "s1", claimToken: "t" }],
+                findById: async () => ({ id: "i1", schoolId: "s1", persona: "STAFF", personaEntityId: "p1", roleId: "r1", sentById: "u1" }),
+                releaseAbandonedClaim: async () => { throw new Error("must not compensate USER_READY"); },
+            },
+            inviteClaimService: { takeOverAbandoned: async () => { takeovers++; return { inviteId: "i1", claimToken: "new-lease" }; } },
+            membershipService: { getRole: async () => { throw new TenantPoolCapacityError(5000, 16); } },
+            inviteTenantAcceptanceService: { execute: async () => { tenantStepCalls++; } },
+            invitePublicFinalizationService: { execute: async () => { throw new Error("must not finalize while capacity is unavailable"); } },
+        } as never);
         const report = await sut.run({ gate: new SweepGate(1), pressure: calm, pressureMaxWaitMs: 0 });
+        assert.equal(takeovers, 1);
+        assert.equal(tenantStepCalls, 0);
         assert.equal(report.deferredCapacity, 1);
         assert.equal(report.failed, 0);
         assert.equal(report.completed, 0);
-        assert.equal(touched.released, 0);
-    });
+    });;
 });
