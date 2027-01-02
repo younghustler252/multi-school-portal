@@ -10,7 +10,17 @@ export interface ReportCaller {
 }
 
 type Dependencies = Omit<ReportContext, "now" | "maxRows">;
-interface Options { now?: () => Date; maxRows?: number }
+type Snapshot = <T>(fn: () => Promise<T>) => Promise<T>;
+interface Options { now?: () => Date; maxRows?: number; snapshot?: Snapshot }
+
+/*
+| REM-059: a report that counts rows and then reads them runs both inside one REPEATABLE READ transaction, so rows committed in between are
+| invisible to the read and it can never load more than was counted. The repositories join the transaction through getTenantClient().
+*/
+const repeatableRead: Snapshot = async fn => {
+    const { withTenantTransaction } = await import("../../../infrastructure/database/prisma/prisma.client");
+    return withTenantTransaction(async () => fn(), { isolationLevel: "RepeatableRead", timeout: 120_000 });
+};
 
 /*
 | THE REPORT ENGINE (brief 9.3): one service runs every report in the catalogue the same way. It checks the permission and the plan
@@ -19,7 +29,8 @@ interface Options { now?: () => Date; maxRows?: number }
 export class ReportEngine {
     private readonly now: () => Date;
     private readonly maxRows: number;
-    constructor(private readonly d: Dependencies, options: Options = {}) { this.now = options.now ?? (() => new Date()); this.maxRows = options.maxRows ?? MAX_REPORT_ROWS; }
+    private readonly snapshot: Snapshot;
+    constructor(private readonly d: Dependencies, options: Options = {}) { this.now = options.now ?? (() => new Date()); this.maxRows = options.maxRows ?? MAX_REPORT_ROWS; this.snapshot = options.snapshot ?? repeatableRead; }
 
     private context(): ReportContext {
         const d = this.d;
@@ -53,7 +64,8 @@ export class ReportEngine {
     async run(key: string, rawParams: unknown, caller: ReportCaller): Promise<ReportResult> {
         const def = await this.authorize(key, caller);
         const params = def.params.parse(rawParams ?? {});
-        const body = await def.run(params, this.context());
+        const read = () => def.run(params, this.context());
+        const body = def.snapshot ? await this.snapshot(read) : await read();
         if (body.rows.length > this.maxRows) throw reportTooLarge(body.rows.length, this.maxRows);       // backstop: the high-volume reports refuse earlier, at the query boundary
         return { key: def.key, title: def.title, generatedAt: this.now().toISOString(), params, ...body };
     }

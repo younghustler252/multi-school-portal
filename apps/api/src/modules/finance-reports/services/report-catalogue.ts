@@ -41,6 +41,7 @@ export interface ReportDefinition {
     permission: string;                       // who may run it
     feature: string | null;                   // the plan entitlement it needs
     params: ZodType<any>;
+    snapshot?: boolean;                       // counts rows before reading them: run both in one database snapshot (REM-059)
     run(params: any, ctx: ReportContext): Promise<ReportBody>;
 }
 
@@ -76,7 +77,7 @@ export const REPORTS: ReportDefinition[] = [
     },
     {
         key: "general-ledger", title: "General ledger", description: "Every account's movements with a running balance. Pick one account, or leave it out for all of them.", ...ACCOUNTANT,
-        params: ReportParams.generalLedger,
+        params: ReportParams.generalLedger, snapshot: true,
         async run(p, ctx) {
             checkRange(p.from, p.to);
             const opening = await ctx.ledgerReportRepository.balancesAsOf(addDaysTo(p.from, -1), false);
@@ -175,7 +176,7 @@ export const REPORTS: ReportDefinition[] = [
     },
     {
         key: "cash-book", title: "Cash book", description: "One money account over a period: opening balance, each movement, closing balance.", ...VIEW, feature: "modules.fees",
-        params: ReportParams.cashBook,
+        params: ReportParams.cashBook, snapshot: true,
         async run(p, ctx) {
             // REM-059: one row per journal line, so the count is the row count: refuse before the cash book use case loads them
             const lines = (await ctx.statementRepository.movementCounts(p.from, p.to, p.accountId)).reduce((s, c) => s + c.lines, 0);
@@ -202,7 +203,7 @@ export const REPORTS: ReportDefinition[] = [
     },
     {
         key: "creditors", title: "Creditors and bills due", description: "What the school owes suppliers, how late it is, bill by bill.", ...VIEW, feature: "modules.expenses",
-        params: ReportParams.creditors,
+        params: ReportParams.creditors, snapshot: true,
         async run(p, ctx) {
             // REM-059: one row per open bill, so refuse from a count before the bills are loaded
             const bills = await ctx.statementRepository.openBillCount({ vendorId: p.vendorId });
@@ -219,7 +220,7 @@ export const REPORTS: ReportDefinition[] = [
     },
     {
         key: "debtors-ageing", title: "Debtors and ageing", description: "Who owes the school, how much, and how late, student by student.", ...VIEW, feature: "modules.fees",
-        params: ReportParams.ageing,
+        params: ReportParams.ageing, snapshot: true,
         async run(p, ctx) {
             // REM-059: one row per student who owes, so refuse from a count before the invoices are loaded
             const students = await ctx.statementRepository.debtorCount({ branchId: p.branchId, classId: p.classId, termId: p.termId });

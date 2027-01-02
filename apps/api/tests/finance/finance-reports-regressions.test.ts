@@ -31,7 +31,7 @@ function engineWith(o: { bills?: number; debtors?: number; creditors?: () => Pro
         accountBalancesUseCase: { execute: never("account balances") }, cashBookUseCase: { execute: async (...a: any[]) => { calls.cashBook++; return o.cashBook ? o.cashBook() : { account: { name: "Bank" }, from: "", to: "", lines: [], openingKobo: 0, totalInKobo: 0, totalOutKobo: 0, closingKobo: 0 }; } },
         expenseReportUseCase: { execute: never("expense report") }, creditorsReportUseCase: { execute: async () => { calls.creditors++; return o.creditors ? o.creditors() : never("creditors")(); } }, ageingReportUseCase: { execute: async () => { calls.ageing++; return o.ageing ? o.ageing() : never("ageing")(); } },
         collectionsReportUseCase: { execute: never("collections") }, payrollSummaryUseCase: { execute: never("payroll") },
-    } as any, { maxRows: o.maxRows ?? 10, now: () => new Date("2026-10-20T10:00:00Z") });
+    } as any, { maxRows: o.maxRows ?? 10, now: () => new Date("2026-10-20T10:00:00Z"), snapshot: fn => fn() });
     return { engine, calls };
 }
 const GL = { from: "2026-03-01", to: "2026-03-31" };

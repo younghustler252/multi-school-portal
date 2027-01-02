@@ -54,7 +54,7 @@ Execution order:
 3. Check plan feature if configured.
 4. Parse/validate raw query parameters.
 5. Execute the report builder using tenant-scoped repositories/use cases.
-6. Reject if result rows exceed MAX_REPORT_ROWS (50,000). Line-by-line reports refuse earlier, from a count (see Row policy).
+6. Reject if result rows exceed MAX_REPORT_ROWS (50,000). Line-by-line reports refuse earlier, from a count taken in the same database snapshot as the read (see Row policy).
 7. Return key/title/generated timestamp/normalized params/columns/rows/summary.
 
 CSV export requires export permission, then calls the same report execution path and serializes the returned table. Export format is currently CSV only. Filename is <report-key>-<to-or-asOf-or-generated-date>.csv.
@@ -104,12 +104,13 @@ A report with more than 50,000 rows is refused with `400 REPORT_TOO_LARGE` (`det
 | payroll-summary | One year of runs |
 | expense-report, collections | Grouped and summed in SQL; only the groups are loaded |
 
+`general-ledger`, `cash-book` (export), `creditors` and `debtors-ageing` run the count and the read in one `REPEATABLE READ` transaction (`snapshot: true` in the catalogue). Rows committed in between are not visible to the read, so it loads no more than was counted. The transaction may last up to 120 s and holds one tenant pool connection.
+
 Known limits of the policy:
 
 - `collections` compares `paidAt` with 00:00 of the `to` date, so a payment stamped later on that day (online payments) is left out. This predates R3.3 and was kept unchanged.
-- `debtors-ageing` with 50,000 or fewer owing students still loads all of their open invoices and instalment lines.
-- `GET /reports/cash-book` and `GET /reports/account-balances` are answered by the Ledger controller (mounted first) and do not apply the row policy. Their `/export` variants run the report engine.
-- The count and the read are separate statements, not one snapshot.
+- `debtors-ageing` with 50,000 or fewer owing students still loads all of their open invoices and instalment lines, which can be many more than 50,000 database rows.
+- `GET /reports/cash-book` and `GET /reports/account-balances` are answered by the Ledger controller (mounted first) and do not apply the row policy. Their `/export` variants run the report engine. Deferred to Issue #227.
 - `creditors` and `debtors-ageing` rely on Fees/Expenses queries that have no unique final sort key, so rows that tie may change order between runs. Two `expense-report` groups with the same total and the same label (for example two suppliers with one name) can also swap.
 
 ## Accountant entitlement (REM-061)

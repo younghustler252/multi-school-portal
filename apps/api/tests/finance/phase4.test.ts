@@ -124,7 +124,7 @@ describe("statements: over real postings", () => {
         await w.pay.execute(bill.id, "school-1", "bursar-1", { amountKobo: N(30_000), method: "bank_transfer" });   // 30,000 paid from the bank
         return { w, bill };
     };
-    const run = (w: any, key: string, params: any = {}) => new ReportEngine(w, { now: () => NOW }).run(key, params, everyone);
+    const run = (w: any, key: string, params: any = {}) => new ReportEngine(w, { now: () => NOW, snapshot: fn => fn() }).run(key, params, everyone);
 
     it("the trial balance balances", async () => {
         const { w } = await story();
@@ -189,7 +189,7 @@ describe("statements: over real postings", () => {
 });
 
 describe("report engine", () => {
-    const engine = (w: any) => new ReportEngine(w, { now: () => NOW });
+    const engine = (w: any) => new ReportEngine(w, { now: () => NOW, snapshot: fn => fn() });
 
     it("refuses a report the person has no permission for, a plan without the feature, and an unknown report", async () => {
         const w = reportsWorld();
