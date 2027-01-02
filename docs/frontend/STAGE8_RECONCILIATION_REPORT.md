@@ -16,8 +16,10 @@ Inventory (state at baseline): `STAGE8_ROUTE_API_INVENTORY.md`. Roadmap read: `d
 | Top defaulters | `/fees/defaulters` | `/fees/reports/defaulters`, ageing rows mapped |
 | "Remind all" button | `/fees/defaulters/ping` (no route) | removed |
 
+## Correction (2027-01-02)
+An earlier version said `report-cards/exports*` and `report-cards/template-assignments*` had no backend. **That was wrong.** Both exist as nested routers in `report-card.routes.ts`; the inventory script did not follow nested routers. Those screens stay enabled. The corrected scan finds 512 backend routes (was 505).
+
 ## Open: needs an owner decision
-- `report-cards/exports*` and `report-cards/template-assignments*`: UI exists, backend does not. Hide the UI, or schedule backend work?
 - Grade entry pages: the sheet-based client exists but no page uses it. Moving them is a screen rebuild. Is that in Stage 8?
 - Platform stats, MRR trend, school activity and the users list have no like-for-like backend response.
 

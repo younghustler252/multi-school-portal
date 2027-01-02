@@ -1,6 +1,6 @@
 # Stage 8 route / API contract inventory
 
-Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Static analysis of the source (TypeScript AST and import graph). Nothing was run against a live API.
+Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Regenerated with nested routers included; web calls reflect `0a7ef3ba`. Static analysis of the source (TypeScript AST and import graph). Nothing was run against a live API.
 
 **Status values:** PATH-OK = method and path exist (request/response shape and roles NOT yet verified). MISMATCH = reachable from a page, no such backend route. DEAD = no such route, no reachable caller found. UNUSED = route exists, no reachable caller found.
 
@@ -24,12 +24,12 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | `/(dashboard)/family/children` | GET /attendance<br>GET /attendance/summary<br>POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /fees/my/children<br>GET /guardians/me/children<br>GET /sessions/current<br>GET /users/me<br>GET /users/me/permissions |
 | `/(dashboard)/family/fees` | GET /fees/my/children<br>GET /fees/my/invoices<br>GET /fees/my/invoices/:p/payments<br>GET /payments/my/:p/receipt<br>POST /payments/online/initialize |
 | `/(dashboard)/family/fees/statement` | GET /fees/my/children<br>GET /fees/my/statement/:p |
-| `/(dashboard)/family/notifications` | GET /notifications/me<br>✗ PATCH /notifications/:p/read<br>PATCH /notifications/me/read-all |
+| `/(dashboard)/family/notifications` | GET /notifications/me<br>PATCH /notifications/me/:p/read<br>PATCH /notifications/me/read-all |
 | `/(dashboard)/family/payments` | GET /fees/my/children<br>GET /payments/my<br>GET /payments/my/:p/receipt<br>GET /payments/online/verify/:p |
 | `/(dashboard)/family/report-cards/[id]` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /report-cards/:p<br>GET /report-cards/:p/document/download<br>GET /users/me<br>GET /users/me/permissions |
 | `/(dashboard)/family/report-cards` | GET /attendance<br>POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /guardians/me/children<br>GET /report-cards/:p<br>GET /report-cards<br>GET /report-cards/:p/document/download<br>GET /users/me<br>GET /users/me/permissions |
-| `/(dashboard)/finance/dashboard` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /fees/invoices<br>✗ GET /fees/defaulters<br>GET /payments<br>GET /sessions/current<br>GET /subscriptions/invoices<br>GET /users/me<br>GET /users/me/permissions |
-| `/(dashboard)/finance/fees` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /classes<br>GET /fees/types<br>POST /fees/types<br>GET /fees/invoices<br>✗ POST /fees/invoices/class<br>✗ POST /fees/invoices/:p/record-payment<br>✗ PATCH /fees/invoices/:p/waive<br>✗ GET /fees/defaulters<br>✗ POST /fees/defaulters/ping<br>GET /sessions<br>GET /sessions/current<br>GET /subscriptions/invoices<br>GET /users/me<br>GET /users/me/permissions |
+| `/(dashboard)/finance/dashboard` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /fees/invoices<br>GET /fees/reports/defaulters<br>GET /payments<br>GET /sessions/current<br>GET /subscriptions/invoices<br>GET /users/me<br>GET /users/me/permissions |
+| `/(dashboard)/finance/fees` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /classes<br>GET /fees/types<br>POST /fees/types<br>GET /fees/invoices<br>✗ POST /fees/invoices/class<br>✗ POST /fees/invoices/:p/record-payment<br>✗ PATCH /fees/invoices/:p/waive<br>GET /fees/reports/defaulters<br>GET /sessions<br>GET /sessions/current<br>GET /subscriptions/invoices<br>GET /users/me<br>GET /users/me/permissions |
 | `/(dashboard)/finance/payments` | GET /payments |
 | `/(dashboard)/home` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /users/me<br>GET /users/me/permissions |
 | `/(dashboard)/insights/attendance` | GET /attendance<br>GET /attendance/classes/:p/register<br>GET /classes |
@@ -48,20 +48,20 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | `/(dashboard)/school/dashboard` | GET /schools/setup-checklist<br>GET /schools/dashboard |
 | `/(dashboard)/school/enrolment/promote` | GET /enrolments/promotion-preview<br>POST /enrolments/promote<br>GET /sessions<br>GET /sessions/current |
 | `/(dashboard)/school/fees/[id]` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /fees/invoices/:p<br>PUT /fees/invoices/:p<br>✗ POST /fees/invoices/:p/record-payment<br>✗ PATCH /fees/invoices/:p/waive<br>GET /fees/invoices/:p/payments<br>GET /users/me<br>GET /users/me/permissions |
-| `/(dashboard)/school/fees` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /classes<br>GET /fees/types<br>POST /fees/types<br>GET /fees/invoices<br>✗ POST /fees/invoices/class<br>✗ POST /fees/invoices/:p/record-payment<br>✗ PATCH /fees/invoices/:p/waive<br>✗ GET /fees/defaulters<br>✗ POST /fees/defaulters/ping<br>GET /sessions<br>GET /sessions/current<br>GET /subscriptions/invoices<br>GET /users/me<br>GET /users/me/permissions |
+| `/(dashboard)/school/fees` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /classes<br>GET /fees/types<br>POST /fees/types<br>GET /fees/invoices<br>✗ POST /fees/invoices/class<br>✗ POST /fees/invoices/:p/record-payment<br>✗ PATCH /fees/invoices/:p/waive<br>GET /fees/reports/defaulters<br>GET /sessions<br>GET /sessions/current<br>GET /subscriptions/invoices<br>GET /users/me<br>GET /users/me/permissions |
 | `/(dashboard)/school/grades` | GET /classes<br>GET /classes/:p/subjects<br>GET /classes/subjects/all<br>GET /enrolments<br>GET /grades<br>✗ POST /grades/bulk<br>✗ POST /grades/publish<br>GET /sessions/current<br>GET /students |
 | `/(dashboard)/school/guardians/[id]` | GET /guardians/:p<br>PUT /guardians/:p<br>POST /guardians/:p/link<br>GET /students |
 | `/(dashboard)/school/guardians/new` | POST /guardians<br>GET /students |
 | `/(dashboard)/school/guardians` | GET /guardians |
-| `/(dashboard)/school/notifications` | GET /notifications/me<br>✗ PATCH /notifications/:p/read<br>PATCH /notifications/me/read-all |
+| `/(dashboard)/school/notifications` | GET /notifications/me<br>PATCH /notifications/me/:p/read<br>PATCH /notifications/me/read-all |
 | `/(dashboard)/school/payments` | GET /payments |
-| `/(dashboard)/school/report-cards` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /classes<br>GET /report-cards<br>POST /report-cards/generate<br>POST /report-cards/publish<br>PUT /report-cards/:p/remarks<br>GET /report-cards/:p<br>GET /report-cards/:p/document/download<br>✗ POST /report-cards/exports<br>✗ GET /report-cards/exports/:p<br>✗ GET /report-cards/exports/:p/download<br>✗ POST /report-cards/exports/:p/retry<br>GET /sessions<br>GET /sessions/current<br>GET /staff/me/classes<br>GET /subscriptions<br>GET /users/me<br>GET /users/me/permissions |
+| `/(dashboard)/school/report-cards` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /classes<br>GET /report-cards<br>POST /report-cards/generate<br>POST /report-cards/publish<br>PUT /report-cards/:p/remarks<br>GET /report-cards/:p<br>GET /report-cards/:p/document/download<br>POST /report-cards/exports<br>GET /report-cards/exports/:p<br>GET /report-cards/exports/:p/download<br>POST /report-cards/exports/:p/retry<br>GET /sessions<br>GET /sessions/current<br>GET /staff/me/classes<br>GET /subscriptions<br>GET /users/me<br>GET /users/me/permissions |
 | `/(dashboard)/school/report-desk` | GET /report-cards/desk/overview<br>GET /report-cards/desk/queue<br>GET /report-cards/:p/review/workspace<br>GET /report-cards/:p/review/clarifications<br>POST /report-cards/:p/review/submit<br>POST /report-cards/:p/review/correct<br>POST /report-cards/:p/review/recall<br>POST /report-cards/:p/review/claim<br>POST /report-cards/:p/review/approve<br>POST /report-cards/:p/review/return<br>POST /report-cards/:p/review/return-approved<br>POST /report-cards/:p/review/reassign<br>POST /report-cards/:p/review/clarify<br>GET /sessions |
-| `/(dashboard)/school/settings` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /classes<br>GET /fees/invoices<br>✗ GET /grades/config<br>✗ PUT /grades/config<br>GET /schools/banks<br>POST /schools/payment-setup/verify<br>GET /plans<br>GET /report-cards/template-assignments<br>✗ PUT /report-cards/template-assignments<br>✗ DELETE /report-cards/template-assignments/:p<br>GET /roles<br>GET /permissions<br>GET /school-settings<br>PUT /school-settings<br>POST /school-settings/stamp<br>POST /school-settings/signature<br>✗ POST /school/settings/letterhead<br>GET /schools<br>PUT /schools<br>POST /schools/logo<br>POST /schools/payment-setup<br>GET /sessions<br>POST /sessions<br>PUT /sessions/:p/set-current<br>POST /sessions/terms<br>PUT /sessions/terms/:p/set-current<br>GET /subscriptions<br>POST /subscriptions/preview<br>POST /subscriptions/change-plan<br>GET /subscriptions/verify<br>GET /subscriptions/invoices<br>POST /subscriptions/invoices/:p/pay<br>POST /subscriptions/downgrade<br>DELETE /subscriptions/downgrade<br>POST /subscriptions/cancel<br>POST /subscriptions/resume<br>PUT /subscriptions/auto-renew<br>DELETE /subscriptions/payment-methods/:p<br>GET /users/me<br>GET /users/me/permissions |
+| `/(dashboard)/school/settings` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /classes<br>GET /fees/invoices<br>✗ GET /grades/config<br>✗ PUT /grades/config<br>GET /schools/banks<br>POST /schools/payment-setup/verify<br>GET /plans<br>GET /report-cards/template-assignments<br>PUT /report-cards/template-assignments<br>DELETE /report-cards/template-assignments/:p<br>GET /roles<br>GET /permissions<br>GET /school-settings<br>PUT /school-settings<br>POST /school-settings/stamp<br>POST /school-settings/signature<br>POST /school-settings/letterhead<br>GET /schools<br>PUT /schools<br>POST /schools/logo<br>POST /schools/payment-setup<br>GET /sessions<br>POST /sessions<br>PUT /sessions/:p/set-current<br>POST /sessions/terms<br>PUT /sessions/terms/:p/set-current<br>GET /subscriptions<br>POST /subscriptions/preview<br>POST /subscriptions/change-plan<br>GET /subscriptions/verify<br>GET /subscriptions/invoices<br>POST /subscriptions/invoices/:p/pay<br>POST /subscriptions/downgrade<br>DELETE /subscriptions/downgrade<br>POST /subscriptions/cancel<br>POST /subscriptions/resume<br>PUT /subscriptions/auto-renew<br>DELETE /subscriptions/payment-methods/:p<br>GET /users/me<br>GET /users/me/permissions |
 | `/(dashboard)/school/staff/[id]` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /enrolments<br>GET /sessions/current<br>GET /staff/:p<br>PUT /staff/:p<br>POST /staff/:p/deactivate<br>POST /staff/:p/reactivate<br>PUT /staff/:p/branches<br>PUT /staff/:p/roles<br>POST /staff/:p/invite<br>GET /staff/assignable-roles<br>GET /staff/assignable-branches<br>GET /staff/:p/assignments<br>GET /students<br>GET /users/me<br>GET /users/me/permissions |
 | `/(dashboard)/school/staff/new` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>POST /staff<br>GET /staff/assignable-roles<br>GET /staff/assignable-branches<br>GET /users/me<br>GET /users/me/permissions |
 | `/(dashboard)/school/staff` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /staff<br>POST /staff/:p/deactivate<br>POST /staff/:p/reactivate<br>GET /users/me<br>GET /users/me/permissions |
-| `/(dashboard)/school/students/[id]` | GET /attendance<br>GET /attendance/summary<br>GET /classes<br>GET /classes/:p/subjects<br>GET /classes/subjects/all<br>GET /enrolments<br>GET /fees/invoices<br>✗ POST /fees/invoices/copy-from-class<br>GET /grades<br>GET /guardians<br>POST /guardians/:p/link<br>GET /sessions/current<br>GET /students/:p<br>PUT /students/:p<br>✗ DELETE /students/:p<br>POST /students/:p/photo<br>GET /subscriptions/invoices |
+| `/(dashboard)/school/students/[id]` | GET /attendance<br>GET /attendance/summary<br>GET /classes<br>GET /classes/:p/subjects<br>GET /classes/subjects/all<br>GET /enrolments<br>GET /fees/invoices<br>✗ POST /fees/invoices/copy-from-class<br>GET /grades<br>GET /guardians<br>POST /guardians/:p/link<br>GET /sessions/current<br>GET /students/:p<br>PUT /students/:p<br>POST /students/:p/deactivate<br>POST /students/:p/photo<br>GET /subscriptions/invoices |
 | `/(dashboard)/school/students/new` | POST /students |
 | `/(dashboard)/school/students` | GET /classes<br>GET /sessions/current<br>GET /students<br>POST /students/import<br>✗ POST /students/bulk-create |
 | `/(dashboard)/school/subjects/[id]` | GET /classes<br>GET /classes/:p/subjects<br>POST /classes/:p/subjects<br>GET /classes/subjects/all<br>PUT /classes/subjects/:p/default-teacher<br>GET /sessions/current<br>GET /staff |
@@ -71,21 +71,21 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | `/(dashboard)/teaching/classes` | GET /staff/me/classes |
 | `/(dashboard)/teaching/dashboard` | GET /attendance<br>GET /attendance/classes/:p/register<br>POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /sessions/current<br>GET /staff/me/classes<br>GET /users/me<br>GET /users/me/permissions |
 | `/(dashboard)/teaching/grades` | GET /enrolments<br>GET /grades<br>✗ POST /grades/bulk<br>✗ POST /grades/publish<br>GET /sessions/current<br>GET /staff/me/classes<br>GET /students |
-| `/(dashboard)/teaching/notifications` | GET /notifications/me<br>✗ PATCH /notifications/:p/read<br>PATCH /notifications/me/read-all |
-| `/(dashboard)/teaching/report-cards` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /classes<br>GET /report-cards<br>POST /report-cards/generate<br>POST /report-cards/publish<br>PUT /report-cards/:p/remarks<br>GET /report-cards/:p<br>GET /report-cards/:p/document/download<br>✗ POST /report-cards/exports<br>✗ GET /report-cards/exports/:p<br>✗ GET /report-cards/exports/:p/download<br>✗ POST /report-cards/exports/:p/retry<br>GET /sessions<br>GET /sessions/current<br>GET /staff/me/classes<br>GET /subscriptions<br>GET /users/me<br>GET /users/me/permissions |
+| `/(dashboard)/teaching/notifications` | GET /notifications/me<br>PATCH /notifications/me/:p/read<br>PATCH /notifications/me/read-all |
+| `/(dashboard)/teaching/report-cards` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /classes<br>GET /report-cards<br>POST /report-cards/generate<br>POST /report-cards/publish<br>PUT /report-cards/:p/remarks<br>GET /report-cards/:p<br>GET /report-cards/:p/document/download<br>POST /report-cards/exports<br>GET /report-cards/exports/:p<br>GET /report-cards/exports/:p/download<br>POST /report-cards/exports/:p/retry<br>GET /sessions<br>GET /sessions/current<br>GET /staff/me/classes<br>GET /subscriptions<br>GET /users/me<br>GET /users/me/permissions |
 | `/(dashboard)/teaching/report-desk` | GET /report-cards/desk/overview<br>GET /report-cards/desk/queue<br>GET /report-cards/:p/review/workspace<br>GET /report-cards/:p/review/clarifications<br>POST /report-cards/:p/review/submit<br>POST /report-cards/:p/review/correct<br>POST /report-cards/:p/review/recall<br>POST /report-cards/:p/review/claim<br>POST /report-cards/:p/review/approve<br>POST /report-cards/:p/review/return<br>POST /report-cards/:p/review/return-approved<br>POST /report-cards/:p/review/reassign<br>POST /report-cards/:p/review/clarify<br>GET /sessions |
 | `/(marketing)` | no direct API call found (static or indirect) |
 | `/(marketing)/pricing` | GET /plans |
-| `/(super-admin)/dashboard` | POST /platform/schools<br>GET /platform/schools<br>✗ GET /super-admin/stats<br>✗ GET /super-admin/stats/mrr-trend<br>✗ POST /super-admin/schools/:p/impersonate |
-| `/(super-admin)/feedback` | GET /feedback<br>✗ PUT /feedback/:p |
+| `/(super-admin)/dashboard` | POST /platform/schools<br>GET /platform/schools<br>✗ GET /super-admin/stats<br>✗ GET /super-admin/stats/mrr-trend<br>POST /platform/schools/:p/impersonate |
+| `/(super-admin)/feedback` | GET /feedback<br>PATCH /feedback/:p/respond<br>PATCH /feedback/:p/status |
 | `/(super-admin)/notifications` | GET /notifications/platform<br>POST /notifications/platform<br>GET /platform/schools |
 | `/(super-admin)/plans` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /platform/plans<br>GET /platform/plans/:p<br>POST /platform/plans<br>PUT /platform/plans/:p<br>PUT /platform/plans/:p/entitlements<br>PUT /platform/plans/:p/deactivate<br>PUT /platform/plans/:p/reactivate<br>POST /platform/plans/:p/clone<br>GET /users/me<br>GET /users/me/permissions |
-| `/(super-admin)/schools/[id]` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /platform/plans<br>GET /platform/subscriptions/:p<br>PUT /platform/subscriptions/:p/plan<br>PUT /platform/subscriptions/:p/extend<br>GET /platform/schools/:p<br>PUT /platform/schools/:p/suspend<br>PUT /platform/schools/:p/reactivate<br>GET /platform/schools/:p/documents<br>PUT /platform/schools/documents/:p/approve<br>PUT /platform/schools/documents/:p/reject<br>✗ GET /super-admin/schools/:p/activity<br>✗ POST /super-admin/schools/:p/reset-admin-password<br>✗ POST /super-admin/schools/:p/impersonate<br>GET /users/me<br>GET /users/me/permissions |
+| `/(super-admin)/schools/[id]` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /platform/plans<br>GET /platform/subscriptions/:p<br>PUT /platform/subscriptions/:p/plan<br>PUT /platform/subscriptions/:p/extend<br>GET /platform/schools/:p<br>PUT /platform/schools/:p/suspend<br>PUT /platform/schools/:p/reactivate<br>GET /platform/schools/:p/documents<br>PUT /platform/schools/documents/:p/approve<br>PUT /platform/schools/documents/:p/reject<br>✗ GET /super-admin/schools/:p/activity<br>POST /users/schools/:p/admin/reset-password<br>POST /platform/schools/:p/impersonate<br>GET /users/me<br>GET /users/me/permissions |
 | `/(super-admin)/schools` | GET /platform/schools |
 | `/(super-admin)/security` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/mfa/recovery-codes<br>POST /auth/mfa/admins/:p/grant<br>POST /auth/invite/accept<br>GET /users<br>GET /users/me<br>GET /users/me/permissions |
 | `/(super-admin)/setting` | GET /platform/settings<br>PUT /platform/settings<br>POST /platform/settings/logo<br>DELETE /platform/settings/logo |
 | `/(super-admin)/subscriptions` | POST /auth/login<br>POST /auth/register<br>POST /auth/logout<br>POST /auth/invite/accept<br>GET /platform/plans<br>GET /platform/subscriptions<br>GET /platform/subscriptions/stats<br>PUT /platform/subscriptions/:p/plan<br>PUT /platform/subscriptions/:p/extend<br>GET /platform/subscriptions/invoices<br>PUT /platform/subscriptions/invoices/:p/void<br>PUT /platform/subscriptions/invoices/:p/mark-paid<br>GET /users/me<br>GET /users/me/permissions |
-| `/(super-admin)/users` | ✗ GET /super-admin/users<br>✗ DELETE /super-admin/users/:p |
+| `/(super-admin)/users` | ✗ GET /super-admin/users<br>POST /users/:p/deactivate |
 | `/billing/callback` | no direct API call found (static or indirect) |
 | `/maintenance` | GET /platform/settings |
 | `/onboarding/setup` | GET /classes<br>POST /classes<br>GET /classes/subjects/all<br>POST /classes/subjects<br>GET /schools/banks<br>POST /schools/payment-setup/verify<br>GET /school-settings<br>PUT /school-settings<br>GET /schools<br>PUT /schools<br>GET /schools/documents<br>POST /schools/documents<br>POST /schools/payment-setup<br>GET /sessions/current<br>POST /sessions<br>PUT /sessions/:p/set-current<br>POST /sessions/terms<br>PUT /sessions/terms/:p/set-current<br>GET /students<br>POST /students/import<br>✗ POST /students/bulk-create<br>GET /platform/settings |
@@ -94,44 +94,28 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 
 | Status | Web call | Web symbol (file) | Backend route (file) | Permission / persona | DTO |
 |---|---|---|---|---|---|
-| MISMATCH | PUT /feedback/:p | `feedbackManagementApi.update` (features/super-admin/services/feedback-management.api.ts:10) | — | — | — |
-| MISMATCH | GET /fees/defaulters | `feeApi.getDefaulters` (features/fees/services/fee.api.ts:110) | — | — | — |
-| MISMATCH | POST /fees/defaulters/ping | `feeApi.pingDefaulters` (features/fees/services/fee.api.ts:116) | — | — | — |
-| MISMATCH | POST /fees/invoices/:p/record-payment | `feeApi.recordPayment` (features/fees/services/fee.api.ts:89) | — | — | — |
-| MISMATCH | PATCH /fees/invoices/:p/waive | `feeApi.waiveInvoice` (features/fees/services/fee.api.ts:97) | — | — | — |
-| MISMATCH | POST /fees/invoices/class | `feeApi.invoiceClass` (features/fees/services/fee.api.ts:57) | — | — | — |
-| MISMATCH | POST /fees/invoices/copy-from-class | `feeApi.copyFromClass` (features/fees/services/fee.api.ts:60) | — | — | — |
+| MISMATCH | POST /fees/invoices/:p/record-payment | `feeApi.recordPayment` (features/fees/services/fee.api.ts:88) | — | — | — |
+| MISMATCH | PATCH /fees/invoices/:p/waive | `feeApi.waiveInvoice` (features/fees/services/fee.api.ts:96) | — | — | — |
+| MISMATCH | POST /fees/invoices/class | `feeApi.invoiceClass` (features/fees/services/fee.api.ts:56) | — | — | — |
+| MISMATCH | POST /fees/invoices/copy-from-class | `feeApi.copyFromClass` (features/fees/services/fee.api.ts:59) | — | — | — |
 | MISMATCH | POST /grades/bulk | `gradeApi.bulkEnter` (features/grades/services/grade.api.ts:32) | — | — | — |
 | MISMATCH | GET /grades/config | `gradeApi.getConfig` (features/grades/services/grade.api.ts:41) | — | — | — |
 | MISMATCH | PUT /grades/config | `gradeApi.updateConfig` (features/grades/services/grade.api.ts:47) | — | — | — |
 | MISMATCH | GET /grades/me | `gradeApi.getMyGrades` (features/grades/services/grade.api.ts:44) | — | — | — |
 | MISMATCH | GET /grades/my-children | `guardianPortalApi.getMyChildrenGrades` (features/guardians/services/guardian-portal.api.ts:17) | — | — | — |
 | MISMATCH | POST /grades/publish | `gradeApi.publish` (features/grades/services/grade.api.ts:38) | — | — | — |
-| MISMATCH | PATCH /notifications/:p/read | `notificationApi.markAsRead` (features/notifications/services/notification.api.ts:30) | — | — | — |
-| MISMATCH | POST /report-cards/exports | `reportExportApi.create` (features/report-cards/services/report-export.api.ts:7) | — | — | — |
-| MISMATCH | GET /report-cards/exports/:p | `reportExportApi.status` (features/report-cards/services/report-export.api.ts:9) | — | — | — |
-| MISMATCH | GET /report-cards/exports/:p/download | `reportExportApi.download` (features/report-cards/services/report-export.api.ts:11) | — | — | — |
-| MISMATCH | POST /report-cards/exports/:p/retry | `reportExportApi.retry` (features/report-cards/services/report-export.api.ts:13) | — | — | — |
-| MISMATCH | PUT /report-cards/template-assignments | `reportCardApi.putTemplateAssignment` (features/report-cards/services/report-card.api.ts:56) | — | — | — |
-| MISMATCH | DELETE /report-cards/template-assignments/:p | `reportCardApi.removeTemplateAssignment` (features/report-cards/services/report-card.api.ts:59) | — | — | — |
-| MISMATCH | POST /school/settings/letterhead | `schoolSettingsApi.uploadLetterhead` (features/school/services/school-settings.api.ts:53) | — | — | — |
-| MISMATCH | DELETE /students/:p | `studentApi.deactivate` (features/students/services/student.api.ts:54) | — | — | — |
 | MISMATCH | POST /students/bulk-create | `studentApi.importRows` (features/students/services/student.api.ts:94) | — | — | — |
-| MISMATCH | GET /super-admin/schools/:p/activity | `schoolManagementApi.getActivity` (features/super-admin/services/school-management.api.ts:53) | — | — | — |
-| MISMATCH | POST /super-admin/schools/:p/impersonate | `superAdminApi.impersonateSchool` (features/super-admin/services/super-admin.api.ts:24) | — | — | — |
-| MISMATCH | POST /super-admin/schools/:p/reset-admin-password | `schoolManagementApi.resetAdminPassword` (features/super-admin/services/school-management.api.ts:58) | — | — | — |
+| MISMATCH | GET /super-admin/schools/:p/activity | `schoolManagementApi.getActivity` (features/super-admin/services/school-management.api.ts:49) | — | — | — |
 | MISMATCH | GET /super-admin/stats | `superAdminApi.getStats` (features/super-admin/services/super-admin.api.ts:8) | — | — | — |
 | MISMATCH | GET /super-admin/stats/mrr-trend | `superAdminApi.getMrrTrend` (features/super-admin/services/super-admin.api.ts:11) | — | — | — |
 | MISMATCH | GET /super-admin/users | `superAdminApi.listUsers` (features/super-admin/services/super-admin.api.ts:14) | — | — | — |
-| MISMATCH | DELETE /super-admin/users/:p | `superAdminApi.deactivateUser` (features/super-admin/services/super-admin.api.ts:21) | — | — | — |
-| DEAD | PUT /fees/invoice-items/:p | `feeApi.updateInvoiceItem` (features/fees/services/fee.api.ts:75) | — | — | — |
-| DEAD | DELETE /fees/invoice-items/:p | `feeApi.removeInvoiceItem` (features/fees/services/fee.api.ts:80) | — | — | — |
-| DEAD | POST /fees/invoices/bulk | `feeApi.bulkCreateInvoices` (features/fees/services/fee.api.ts:52) | — | — | — |
+| DEAD | PUT /fees/invoice-items/:p | `feeApi.updateInvoiceItem` (features/fees/services/fee.api.ts:74) | — | — | — |
+| DEAD | DELETE /fees/invoice-items/:p | `feeApi.removeInvoiceItem` (features/fees/services/fee.api.ts:79) | — | — | — |
+| DEAD | POST /fees/invoices/bulk | `feeApi.bulkCreateInvoices` (features/fees/services/fee.api.ts:51) | — | — | — |
 | DEAD | POST /grades | `gradeApi.enter` (features/grades/services/grade.api.ts:29) | — | — | — |
 | DEAD | PUT /grades/:p | `gradeApi.update` (features/grades/services/grade.api.ts:35) | — | — | — |
 | DEAD | POST /grades/sheets/:p/:p | `gradesContractApi.transition` (features/grades/services/grades-contract.api.ts:39) | — | — | — |
 | DEAD | POST /students/batch | `studentApi.batch` (features/students/services/student.api.ts:43) | — | — | — |
-| DEAD | POST /super-admin/schools/:p/impersonate | `schoolManagementApi.impersonateSchool` (features/super-admin/services/school-management.api.ts:47) | — | — | — |
 | UNUSED | PUT /attendance/:p | `attendanceApi.update` (features/attendance/services/attendance.api.ts:27) | /attendance/:id → mark (attendance/routes/attendance.routes.ts:27) | attendance.mark | UpdateAttendanceDto |
 | UNUSED | GET /attendance/classes/:p/summary | `attendanceApi.classSummary` (features/attendance/services/attendance.api.ts:33) | /attendance/classes/:classId/summary → view (attendance/routes/attendance.routes.ts:25) | attendance.view | — |
 | UNUSED | POST /auth/refresh | `authApi.refresh` (features/auth/services/auth.api.ts:37) | /auth/refresh → refreshToken (auth/routes/auth.routes.ts:47) | — | — |
@@ -139,7 +123,7 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | UNUSED | PUT /classes/:p | `classApi.update` (features/classes/services/class.api.ts:32) | /classes/:id → manage (classes/routes/class.routes.ts:34) | classes.manage | UpdateClassDto |
 | UNUSED | POST /classes/apply-teaching-defaults | `classApi.applyTeachingDefaults` (features/classes/services/class.api.ts:95) | /classes/apply-teaching-defaults → manage (classes/routes/class.routes.ts:26) | classes.manage | — |
 | UNUSED | POST /enrolments | `enrolmentApi.enrol` (features/enrolment/services/enrolment.api.ts:26) | /enrolments → enrol (enrolment/routes/enrolment.routes.ts:24) | enrolment.manage | EnrolStudentDto |
-| UNUSED | POST /fees/invoices | `feeApi.createInvoice` (features/fees/services/fee.api.ts:47) | /fees/invoices → create (fees/routes/fee-invoice.routes.ts:36) | — | CreateInvoiceDto |
+| UNUSED | POST /fees/invoices | `feeApi.createInvoice` (features/fees/services/fee.api.ts:46) | /fees/invoices → create (fees/routes/fee-invoice.routes.ts:36) | — | CreateInvoiceDto |
 | UNUSED | GET /grades | `gradesContractApi.results` (features/grades/services/grades-contract.api.ts:44) | /grades → grades (grades/routes/grades-sheets.routes.ts:21) | — | — |
 | UNUSED | GET /grades/scales | `gradesContractApi.scales` (features/grades/services/grades-contract.api.ts:46) | /grades/scales → scales (grades/routes/grades-setup.routes.ts:22) | grades.view | — |
 | UNUSED | PUT /grades/scales/:p | `gradesContractApi.saveScale` (features/grades/services/grades-contract.api.ts:48) | /grades/scales/:level → saveScale (grades/routes/grades-setup.routes.ts:23) | grades.config;grading.custom | SaveScaleDto |
@@ -153,8 +137,8 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | UNUSED | PUT /grades/sheets/:p/scores | `gradesContractApi.saveScores` (features/grades/services/grades-contract.api.ts:36) | /grades/sheets/:classSubjectId/scores → saveScores (grades/routes/grades-sheets.routes.ts:24) | — | SaveScoresDto |
 | UNUSED | POST /guardians/:p/invite | `guardianApi.invite` (features/guardians/services/guardian.api.ts:35) | /guardians/:id/invite → invite (guardians/routes/guardian.routes.ts:31) | guardians.manage | — |
 | UNUSED | POST /guardians/invite/bulk | `guardianApi.bulkInvite` (features/guardians/services/guardian.api.ts:41) | /guardians/invite/bulk → bulkInvite (guardians/routes/guardian.routes.ts:24) | guardians.manage | BulkInviteGuardiansDto |
-| UNUSED | PUT /platform/schools/:p/reject | `schoolManagementApi.reject` (features/super-admin/services/school-management.api.ts:29) | /platform/schools/:id/reject → verify (school/routes/school.platform.routes.ts:37) | platform.schools.verify | RejectSchoolDto |
-| UNUSED | PUT /platform/schools/:p/verify | `schoolManagementApi.verify` (features/super-admin/services/school-management.api.ts:26) | /platform/schools/:id/verify → verify (school/routes/school.platform.routes.ts:36) | platform.schools.verify | VerifySchoolDto |
+| UNUSED | PUT /platform/schools/:p/reject | `schoolManagementApi.reject` (features/super-admin/services/school-management.api.ts:28) | /platform/schools/:id/reject → verify (school/routes/school.platform.routes.ts:37) | platform.schools.verify | RejectSchoolDto |
+| UNUSED | PUT /platform/schools/:p/verify | `schoolManagementApi.verify` (features/super-admin/services/school-management.api.ts:25) | /platform/schools/:id/verify → verify (school/routes/school.platform.routes.ts:36) | platform.schools.verify | VerifySchoolDto |
 | UNUSED | POST /report-cards/:p/document | `reportCardApi.requestDocument` (features/report-cards/services/report-card.api.ts:34) | /report-cards/:id/document → view (report-cards/routes/report-card.routes.ts:57) | report_cards.pdf | — |
 | UNUSED | GET /report-cards/:p/document | `reportCardApi.documentStatus` (features/report-cards/services/report-card.api.ts:40) | /report-cards/:id/document → view (report-cards/routes/report-card.routes.ts:58) | report_cards.pdf | — |
 | UNUSED | GET /report-cards/:p/history | `reportCardApi.history` (features/report-cards/services/report-card.api.ts:27) | /report-cards/:id/history → view (report-cards/routes/report-card.routes.ts:55) | — | — |
@@ -204,16 +188,19 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | PATH-OK | GET /enrolments/promotion-preview | `promotionApi.getPreview` (features/enrolment/services/promotion.api.ts:12) | /enrolments/promotion-preview → previewPromotion (enrolment/routes/enrolment.routes.ts:26) | enrolment.promote | — |
 | PATH-OK | POST /feedback | `feedbackApi.submit` (features/feedback/services/feedback.api.ts:7) | /feedback → submitFeedback (feedback/routes/feedback.routes.ts:24) | — | SubmitFeedbackDto |
 | PATH-OK | GET /feedback | `feedbackManagementApi.list` (features/super-admin/services/feedback-management.api.ts:7) | /feedback → manage (feedback/routes/feedback.routes.ts:39) | platform.feedback.manage | ListFeedbackDto |
-| PATH-OK | GET /fees/invoices | `feeApi.listInvoices` (features/fees/services/fee.api.ts:37) | /fees/invoices → view (fees/routes/fee-invoice.routes.ts:35) | — | — |
-| PATH-OK | GET /fees/invoices/:p | `feeApi.getInvoiceById` (features/fees/services/fee.api.ts:42) | /fees/invoices/:id → view (fees/routes/fee-invoice.routes.ts:41) | — | — |
-| PATH-OK | PUT /fees/invoices/:p | `feeApi.updateInvoice` (features/fees/services/fee.api.ts:66) | /fees/invoices/:id → create (fees/routes/fee-invoice.routes.ts:43) | — | UpdateDraftInvoiceDto |
-| PATH-OK | GET /fees/invoices/:p/payments | `feeApi.getInvoicePayments` (features/fees/services/fee.api.ts:104) | /fees/invoices/:id/payments → view (fees/routes/fee-invoice.routes.ts:42) | payments.view | — |
+| PATH-OK | PATCH /feedback/:p/respond | `feedbackManagementApi.update` (features/super-admin/services/feedback-management.api.ts:13) | /feedback/:id/respond → manage (feedback/routes/feedback.routes.ts:65) | platform.feedback.manage | RespondToFeedbackDto |
+| PATH-OK | PATCH /feedback/:p/status | `feedbackManagementApi.update` (features/super-admin/services/feedback-management.api.ts:14) | /feedback/:id/status → manage (feedback/routes/feedback.routes.ts:56) | platform.feedback.manage | UpdateFeedbackStatusDto |
+| PATH-OK | GET /fees/invoices | `feeApi.listInvoices` (features/fees/services/fee.api.ts:36) | /fees/invoices → view (fees/routes/fee-invoice.routes.ts:35) | — | — |
+| PATH-OK | GET /fees/invoices/:p | `feeApi.getInvoiceById` (features/fees/services/fee.api.ts:41) | /fees/invoices/:id → view (fees/routes/fee-invoice.routes.ts:41) | — | — |
+| PATH-OK | PUT /fees/invoices/:p | `feeApi.updateInvoice` (features/fees/services/fee.api.ts:65) | /fees/invoices/:id → create (fees/routes/fee-invoice.routes.ts:43) | — | UpdateDraftInvoiceDto |
+| PATH-OK | GET /fees/invoices/:p/payments | `feeApi.getInvoicePayments` (features/fees/services/fee.api.ts:103) | /fees/invoices/:id/payments → view (fees/routes/fee-invoice.routes.ts:42) | payments.view | — |
 | PATH-OK | GET /fees/my/children | `familyFeesApi.children` (features/fees/services/family-fees.api.ts:15) | /fees/my/children → myChildren (fees/routes/fee-report.routes.ts:28) | — | — |
 | PATH-OK | GET /fees/my/invoices | `familyFeesApi.invoices` (features/fees/services/family-fees.api.ts:18) | /fees/my/invoices → myInvoices (fees/routes/fee-report.routes.ts:29) | — | — |
 | PATH-OK | GET /fees/my/invoices/:p/payments | `familyFeesApi.invoicePayments` (features/fees/services/family-fees.api.ts:21) | /fees/my/invoices/:id/payments → myInvoicePayments (fees/routes/fee-report.routes.ts:30) | — | — |
 | PATH-OK | GET /fees/my/statement/:p | `familyFeesApi.statement` (features/fees/services/family-fees.api.ts:24) | /fees/my/statement/:studentId → myStatement (fees/routes/fee-report.routes.ts:31) | — | — |
-| PATH-OK | GET /fees/types | `feeApi.listFeeTypes` (features/fees/services/fee.api.ts:24) | /fees/types → listTypes (fees/routes/fee-setup.routes.ts:34) | — | — |
-| PATH-OK | POST /fees/types | `feeApi.createFeeType` (features/fees/services/fee.api.ts:29) | /fees/types → createType (fees/routes/fee-setup.routes.ts:35) | — | CreateFeeTypeDto |
+| PATH-OK | GET /fees/reports/defaulters | `feeApi.getDefaulters` (features/fees/services/fee.api.ts:110) | /fees/reports/defaulters → defaulters (fees/routes/fee-report.routes.ts:25) | — | — |
+| PATH-OK | GET /fees/types | `feeApi.listFeeTypes` (features/fees/services/fee.api.ts:23) | /fees/types → listTypes (fees/routes/fee-setup.routes.ts:34) | — | — |
+| PATH-OK | POST /fees/types | `feeApi.createFeeType` (features/fees/services/fee.api.ts:28) | /fees/types → createType (fees/routes/fee-setup.routes.ts:35) | — | CreateFeeTypeDto |
 | PATH-OK | GET /grades | `gradeApi.list` (features/grades/services/grade.api.ts:17) | /grades → grades (grades/routes/grades-sheets.routes.ts:21) | — | — |
 | PATH-OK | GET /guardians | `guardianApi.list` (features/guardians/services/guardian.api.ts:16) | /guardians → list (guardians/routes/guardian.routes.ts:26) | guardians.view | — |
 | PATH-OK | POST /guardians | `guardianApi.create` (features/guardians/services/guardian.api.ts:29) | /guardians → create (guardians/routes/guardian.routes.ts:27) | guardians.manage | CreateGuardianDto |
@@ -222,6 +209,7 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | PATH-OK | POST /guardians/:p/link | `guardianApi.link` (features/guardians/services/guardian.api.ts:38) | /guardians/:id/link → link (guardians/routes/guardian.routes.ts:32) | guardians.manage | LinkGuardianDto |
 | PATH-OK | GET /guardians/me/children | `guardianPortalApi.getMyChildren` (features/guardians/services/guardian-portal.api.ts:14) | /guardians/me/children → myChildren (guardians/routes/guardian.routes.ts:23) | GUARDIAN | — |
 | PATH-OK | GET /notifications/me | `notificationApi.getMyNotifications` (features/notifications/services/notification.api.ts:27) | /notifications/me → getMyNotifications (notifications/routes/notification.routes.ts:33) | STAFF, STUDENT, GUARDIAN | ListNotificationsDto |
+| PATH-OK | PATCH /notifications/me/:p/read | `notificationApi.markAsRead` (features/notifications/services/notification.api.ts:30) | /notifications/me/:recipientId/read → markNotificationRead (notifications/routes/notification.routes.ts:35) | STAFF, STUDENT, GUARDIAN | — |
 | PATH-OK | PATCH /notifications/me/read-all | `notificationApi.markAllAsRead` (features/notifications/services/notification.api.ts:33) | /notifications/me/read-all → markAllNotificationsRead (notifications/routes/notification.routes.ts:34) | STAFF, STUDENT, GUARDIAN | — |
 | PATH-OK | GET /notifications/platform | `platformNotificationApi.list` (features/super-admin/services/platform-notification.api.ts:12) | /notifications/platform → view (notifications/routes/notification.routes.ts:40) | platform.notifications.view | ListNotificationsDto |
 | PATH-OK | POST /notifications/platform | `platformNotificationApi.send` (features/super-admin/services/platform-notification.api.ts:15) | /notifications/platform → send (notifications/routes/notification.routes.ts:41) | platform.notifications.send | SendPlatformNotificationDto |
@@ -242,14 +230,15 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | PATH-OK | PUT /platform/plans/:p/deactivate | `planAdminApi.deactivate` (features/plans/services/plan-admin.api.ts:11) | /platform/plans/:id/deactivate → deactivate (plans/routes/plan.platform.routes.ts:19) | platform.plans.manage | — |
 | PATH-OK | PUT /platform/plans/:p/entitlements | `planAdminApi.setEntitlements` (features/plans/services/plan-admin.api.ts:10) | /platform/plans/:id/entitlements → setEntitlements (plans/routes/plan.platform.routes.ts:18) | platform.plans.manage | SetEntitlementsDto |
 | PATH-OK | PUT /platform/plans/:p/reactivate | `planAdminApi.reactivate` (features/plans/services/plan-admin.api.ts:12) | /platform/plans/:id/reactivate → reactivate (plans/routes/plan.platform.routes.ts:20) | platform.plans.manage | — |
-| PATH-OK | POST /platform/schools | `schoolManagementApi.create` (features/super-admin/services/school-management.api.ts:17) | /platform/schools → create (school/routes/school.platform.routes.ts:21) | platform.schools.create | CreateSchoolDto |
-| PATH-OK | GET /platform/schools | `schoolManagementApi.list` (features/super-admin/services/school-management.api.ts:20) | /platform/schools → view (school/routes/school.platform.routes.ts:20) | platform.schools.view | — |
-| PATH-OK | GET /platform/schools/:p | `schoolManagementApi.getById` (features/super-admin/services/school-management.api.ts:23) | /platform/schools/:id → view (school/routes/school.platform.routes.ts:33) | platform.schools.view | — |
-| PATH-OK | GET /platform/schools/:p/documents | `schoolManagementApi.getSchoolDocuments` (features/super-admin/services/school-management.api.ts:38) | /platform/schools/:id/documents → documents (school/routes/school.platform.routes.ts:35) | platform.schools.documents | — |
-| PATH-OK | PUT /platform/schools/:p/reactivate | `schoolManagementApi.activate` (features/super-admin/services/school-management.api.ts:35) | /platform/schools/:id/reactivate → suspend (school/routes/school.platform.routes.ts:39) | platform.schools.suspend | — |
-| PATH-OK | PUT /platform/schools/:p/suspend | `schoolManagementApi.suspend` (features/super-admin/services/school-management.api.ts:32) | /platform/schools/:id/suspend → suspend (school/routes/school.platform.routes.ts:38) | platform.schools.suspend | SuspendSchoolDto |
-| PATH-OK | PUT /platform/schools/documents/:p/approve | `schoolManagementApi.approveDocument` (features/super-admin/services/school-management.api.ts:41) | /platform/schools/documents/:documentId/approve → verify (school/routes/school.platform.routes.ts:29) | platform.schools.verify | — |
-| PATH-OK | PUT /platform/schools/documents/:p/reject | `schoolManagementApi.rejectDocument` (features/super-admin/services/school-management.api.ts:44) | /platform/schools/documents/:documentId/reject → verify (school/routes/school.platform.routes.ts:30) | platform.schools.verify | RejectDocumentDto |
+| PATH-OK | POST /platform/schools | `schoolManagementApi.create` (features/super-admin/services/school-management.api.ts:16) | /platform/schools → create (school/routes/school.platform.routes.ts:21) | platform.schools.create | CreateSchoolDto |
+| PATH-OK | GET /platform/schools | `schoolManagementApi.list` (features/super-admin/services/school-management.api.ts:19) | /platform/schools → view (school/routes/school.platform.routes.ts:20) | platform.schools.view | — |
+| PATH-OK | GET /platform/schools/:p | `schoolManagementApi.getById` (features/super-admin/services/school-management.api.ts:22) | /platform/schools/:id → view (school/routes/school.platform.routes.ts:33) | platform.schools.view | — |
+| PATH-OK | GET /platform/schools/:p/documents | `schoolManagementApi.getSchoolDocuments` (features/super-admin/services/school-management.api.ts:37) | /platform/schools/:id/documents → documents (school/routes/school.platform.routes.ts:35) | platform.schools.documents | — |
+| PATH-OK | POST /platform/schools/:p/impersonate | `superAdminApi.impersonateSchool` (features/super-admin/services/super-admin.api.ts:25) | /platform/schools/:id/impersonate → impersonate (school/routes/school.platform.routes.ts:32) | platform.schools.impersonate | — |
+| PATH-OK | PUT /platform/schools/:p/reactivate | `schoolManagementApi.activate` (features/super-admin/services/school-management.api.ts:34) | /platform/schools/:id/reactivate → suspend (school/routes/school.platform.routes.ts:39) | platform.schools.suspend | — |
+| PATH-OK | PUT /platform/schools/:p/suspend | `schoolManagementApi.suspend` (features/super-admin/services/school-management.api.ts:31) | /platform/schools/:id/suspend → suspend (school/routes/school.platform.routes.ts:38) | platform.schools.suspend | SuspendSchoolDto |
+| PATH-OK | PUT /platform/schools/documents/:p/approve | `schoolManagementApi.approveDocument` (features/super-admin/services/school-management.api.ts:40) | /platform/schools/documents/:documentId/approve → verify (school/routes/school.platform.routes.ts:29) | platform.schools.verify | — |
+| PATH-OK | PUT /platform/schools/documents/:p/reject | `schoolManagementApi.rejectDocument` (features/super-admin/services/school-management.api.ts:43) | /platform/schools/documents/:documentId/reject → verify (school/routes/school.platform.routes.ts:30) | platform.schools.verify | RejectDocumentDto |
 | PATH-OK | GET /platform/settings | `platformSettingsApi.get` (features/super-admin/services/platform-settings.api.ts:7) | /platform/settings → getSettings (platform-settings/routes/platform-settings.route.ts:26) | — | — |
 | PATH-OK | PUT /platform/settings | `platformSettingsApi.update` (features/super-admin/services/platform-settings.api.ts:10) | /platform/settings → updateSettings (platform-settings/routes/platform-settings.route.ts:33) | platform.settings.manage | UpdatePlatformSettingsDto |
 | PATH-OK | POST /platform/settings/logo | `platformSettingsApi.uploadLogo` (features/super-admin/services/platform-settings.api.ts:16) | /platform/settings/logo → uploadLogo (platform-settings/routes/platform-settings.route.ts:52) | platform.settings.manage | — |
@@ -280,12 +269,19 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | PATH-OK | GET /report-cards/:p/review/workspace | `reportDeskApi.workspace` (features/report-desk/services/report-desk.api.ts:30) | /report-cards/:id/review/workspace → view (report-cards/routes/report-card.routes.ts:48) | — | — |
 | PATH-OK | GET /report-cards/desk/overview | `reportDeskApi.overview` (features/report-desk/services/report-desk.api.ts:28) | /report-cards/desk/overview → view (report-cards/routes/report-card.routes.ts:34) | — | — |
 | PATH-OK | GET /report-cards/desk/queue | `reportDeskApi.queue` (features/report-desk/services/report-desk.api.ts:29) | /report-cards/desk/queue → view (report-cards/routes/report-card.routes.ts:35) | — | — |
+| PATH-OK | POST /report-cards/exports | `reportExportApi.create` (features/report-cards/services/report-export.api.ts:7) | /report-cards/exports → export (report-cards/routes/report-export.routes.ts:13) | report_cards.export;report_cards.pdf | — |
+| PATH-OK | GET /report-cards/exports/:p | `reportExportApi.status` (features/report-cards/services/report-export.api.ts:9) | /report-cards/exports/:id → export (report-cards/routes/report-export.routes.ts:14) | report_cards.export;report_cards.pdf | — |
+| PATH-OK | GET /report-cards/exports/:p/download | `reportExportApi.download` (features/report-cards/services/report-export.api.ts:11) | /report-cards/exports/:id/download → export (report-cards/routes/report-export.routes.ts:15) | report_cards.export;report_cards.pdf | — |
+| PATH-OK | POST /report-cards/exports/:p/retry | `reportExportApi.retry` (features/report-cards/services/report-export.api.ts:13) | /report-cards/exports/:id/retry → export (report-cards/routes/report-export.routes.ts:16) | report_cards.export;report_cards.pdf | — |
 | PATH-OK | POST /report-cards/generate | `reportCardApi.generate` (features/report-cards/services/report-card.api.ts:15) | /report-cards/generate → generate (report-cards/routes/report-card.routes.ts:40) | — | — |
 | PATH-OK | POST /report-cards/publish | `reportCardApi.publish` (features/report-cards/services/report-card.api.ts:18) | /report-cards/publish → publish (report-cards/routes/report-card.routes.ts:41) | — | — |
-| PATH-OK | GET /report-cards/template-assignments | `reportCardApi.listTemplateAssignments` (features/report-cards/services/report-card.api.ts:53) | /report-cards/:id → view (report-cards/routes/report-card.routes.ts:54) | — | — |
+| PATH-OK | GET /report-cards/template-assignments | `reportCardApi.listTemplateAssignments` (features/report-cards/services/report-card.api.ts:53) | /report-cards/template-assignments → templates (report-cards/routes/template-assignments.routes.ts:12) | report_cards.templates.manage | — |
+| PATH-OK | PUT /report-cards/template-assignments | `reportCardApi.putTemplateAssignment` (features/report-cards/services/report-card.api.ts:56) | /report-cards/template-assignments → templates (report-cards/routes/template-assignments.routes.ts:13) | report_cards.templates.manage | — |
+| PATH-OK | DELETE /report-cards/template-assignments/:p | `reportCardApi.removeTemplateAssignment` (features/report-cards/services/report-card.api.ts:59) | /report-cards/template-assignments/:id → templates (report-cards/routes/template-assignments.routes.ts:14) | report_cards.templates.manage | — |
 | PATH-OK | GET /roles | `roleApi.list` (features/school/services/role.api.ts:6) | /roles → list (roles/routes/roles.routes.ts:20) | roles.view | — |
 | PATH-OK | GET /school-settings | `schoolSettingsApi.getSettings` (features/school/services/school-settings.api.ts:13) | /school-settings → view (school-settings/routes/school-settings.routes.ts:43) | — | — |
 | PATH-OK | PUT /school-settings | `schoolSettingsApi.updateSettings` (features/school/services/school-settings.api.ts:18) | /school-settings → manage (school-settings/routes/school-settings.routes.ts:44) | — | UpdateSchoolSettingsDto |
+| PATH-OK | POST /school-settings/letterhead | `schoolSettingsApi.uploadLetterhead` (features/school/services/school-settings.api.ts:55) | /school-settings/letterhead → manage (school-settings/routes/school-settings.routes.ts:54) | report_cards.letterhead | — |
 | PATH-OK | POST /school-settings/signature | `schoolSettingsApi.uploadSignature` (features/school/services/school-settings.api.ts:43) | /school-settings/signature → manage (school-settings/routes/school-settings.routes.ts:51) | — | — |
 | PATH-OK | POST /school-settings/stamp | `schoolSettingsApi.uploadStamp` (features/school/services/school-settings.api.ts:28) | /school-settings/stamp → manage (school-settings/routes/school-settings.routes.ts:50) | — | — |
 | PATH-OK | GET /schools | `schoolApi.getMySchool` (features/school/services/school.api.ts:21) | /schools → view (school/routes/school.routes.ts:43) | school.view | — |
@@ -322,6 +318,7 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | PATH-OK | POST /students | `studentApi.create` (features/students/services/student.api.ts:38) | /students → create (students/routes/student.routes.ts:61) | students.manage | CreateStudentDto |
 | PATH-OK | GET /students/:p | `studentApi.getById` (features/students/services/student.api.ts:30) | /students/:id → get (students/routes/student.routes.ts:63) | students.view | — |
 | PATH-OK | PUT /students/:p | `studentApi.update` (features/students/services/student.api.ts:49) | /students/:id → update (students/routes/student.routes.ts:64) | students.manage | UpdateStudentDto |
+| PATH-OK | POST /students/:p/deactivate | `studentApi.deactivate` (features/students/services/student.api.ts:54) | /students/:id/deactivate → deactivate (students/routes/student.routes.ts:65) | students.manage | DeactivateStudentDto |
 | PATH-OK | POST /students/:p/photo | `studentApi.uploadPhoto` (features/students/services/student.api.ts:64) | /students/:id/photo → uploadPhoto (students/routes/student.routes.ts:69) | students.manage | — |
 | PATH-OK | POST /students/import | `studentApi.importCsv` (features/students/services/student.api.ts:79) | /students/import → single (students/routes/student.routes.ts:54) | students.import | — |
 | PATH-OK | GET /students/me | `studentApi.getMe` (features/students/services/student.api.ts:33) | /students/me → me (students/routes/student.routes.ts:56) | STUDENT | — |
@@ -338,10 +335,12 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | PATH-OK | POST /subscriptions/resume | `billingApi.resume` (features/subscriptions/services/billing.api.ts:34) | /subscriptions/resume → resume (subscriptions/routes/billing.routes.ts:33) | billing.manage | — |
 | PATH-OK | GET /subscriptions/verify | `billingApi.verify` (features/subscriptions/services/billing.api.ts:20) | /subscriptions/verify → verify (subscriptions/routes/billing.routes.ts:24) | billing.manage | — |
 | PATH-OK | GET /users | `superAdminApi.listPlatformAdmins` (features/super-admin/services/super-admin.api.ts:18) | /users → listPlatformUsers (user/routes/user.routes.ts:66) | platform.users.view | — |
+| PATH-OK | POST /users/:p/deactivate | `superAdminApi.deactivateUser` (features/super-admin/services/super-admin.api.ts:21) | /users/:id/deactivate → deactivatePlatformUser (user/routes/user.routes.ts:72) | platform.users.manage | DeactivateUserDto |
 | PATH-OK | GET /users/me | `userApi.getMe` (features/user/services/user.api.ts:15) | /users/me → getProfile (user/routes/user.routes.ts:38) | — | — |
 | PATH-OK | PUT /users/me | `userApi.updateProfile` (features/user/services/user.api.ts:25) | /users/me → updateProfile (user/routes/user.routes.ts:39) | — | UpdateProfileDto |
 | PATH-OK | PUT /users/me/password | `userApi.changePassword` (features/user/services/user.api.ts:33) | /users/me/password → changePassword (user/routes/user.routes.ts:42) | — | ChangePasswordDto |
 | PATH-OK | GET /users/me/permissions | `userApi.getMyPermissions` (features/user/services/user.api.ts:17) | /users/me/permissions → myPermissions (user/routes/user.routes.ts:52) | — | — |
+| PATH-OK | POST /users/schools/:p/admin/reset-password | `schoolManagementApi.resetAdminPassword` (features/super-admin/services/school-management.api.ts:54) | /users/schools/:schoolId/admin/reset-password → resetSchoolAdminPassword (user/routes/user.routes.ts:59) | platform.users.manage | ResetAdminPasswordDto |
 
 ## 3. Backend routes with no web caller
 
@@ -356,9 +355,7 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | GET /users/me/access | — |
 | GET /users/me/sessions | — |
 | DELETE /users/me/sessions/:id | — |
-| POST /users/schools/:schoolId/admin/reset-password | platform.users.manage |
 | GET /users/:id | platform.users.view |
-| POST /users/:id/deactivate | platform.users.manage |
 | POST /users/:id/reactivate | platform.users.manage |
 | GET /plans/:id | — |
 | GET /audit | audit.view |
@@ -434,7 +431,6 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | GET /students/import/template | students.import |
 | POST /students/import/preview | students.import |
 | GET /students/lookup | students.lookup |
-| POST /students/:id/deactivate | students.manage |
 | POST /students/:id/reactivate | students.manage |
 | POST /students/:id/undo-graduation | students.manage |
 | POST /students/:id/transfer | students.transfer |
@@ -574,7 +570,6 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | POST /fees/adjustments/:id/approve | — |
 | POST /fees/adjustments/:id/reject | — |
 | GET /fees/reports/ageing | — |
-| GET /fees/reports/defaulters | — |
 | GET /fees/reports/collections | — |
 | GET /fees/statements/:studentId | — |
 | GET /fees/types/:id | — |
@@ -608,12 +603,10 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | POST /payments/:id/confirm | — |
 | POST /payments/:id/reject | — |
 | POST /payments/:id/reverse | — |
-| PATCH /notifications/me/:recipientId/read | STAFF, STUDENT, GUARDIAN |
 | GET /notifications/platform-inbox | — |
 | PATCH /notifications/platform-inbox/:recipientId/read | — |
 | GET /school-settings/preferences | — |
 | PUT /school-settings/preferences | — |
-| POST /school-settings/letterhead | report_cards.letterhead |
 | GET /message-templates | — |
 | GET /message-templates/:key | — |
 | PUT /message-templates/:key/:channel | — |
@@ -628,7 +621,6 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | GET /platform/schools/overview | platform.overview.view |
 | GET /platform/schools/provisioning | platform.schools.provisioning |
 | POST /platform/schools/:id/provisioning/retry | platform.schools.provisioning.retry |
-| POST /platform/schools/:id/impersonate | platform.schools.impersonate |
 | PUT /platform/schools/:id | platform.schools.manage |
 | GET /platform/subscriptions/payment-exceptions | platform.subscriptions.view |
 | PUT /platform/subscriptions/payment-exceptions/:id/resolve | platform.subscriptions.manage |
@@ -644,8 +636,6 @@ Baseline: `refactor/modules` @ `0afa40034fd45a8e834f57f81b8074d23b5b2b29`. Stati
 | GET /platform/analytics/tenant | platform.analytics.view |
 | GET /feedback/my | — |
 | GET /feedback/:id | platform.feedback.manage |
-| PATCH /feedback/:id/status | platform.feedback.manage |
-| PATCH /feedback/:id/respond | platform.feedback.manage |
 | DELETE /feedback/:id | platform.feedback.manage |
 
 ## 4. Web source files not reachable from any page, layout or proxy
