@@ -1,7 +1,8 @@
 /* R0.7 — the REAL worker process (src/worker.ts): start-up, SIGTERM/SIGINT shutdown, and start-up failure.
    Spawns the actual entry point against the local Redis, so what is proved is what production runs, not a stand-in.
    Needs Redis at REDIS_HOST:REDIS_PORT (CI provides one). The recurring scheduler definitions it registers are the real ones; they are
-   idempotent (upsert) and are checked to SURVIVE shutdown. */
+   idempotent (upsert) and are checked to SURVIVE shutdown.
+   The worker runs in its own Redis logical database: it must not consume jobs that other test files enqueue while it is up. */
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -11,13 +12,14 @@ import { Redis } from "ioredis";
 const HOST = process.env.REDIS_HOST ?? "localhost";
 const PORT = process.env.REDIS_PORT ?? "6379";
 const ROOT = process.cwd();                                    // npm test runs from apps/api
+const WORKER_DB = 15;                                          // nothing else in the suite uses it
 const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 
 let redis: Redis; let redisUp = false;
 before(async () => {
-    redis = new Redis({ host: HOST, port: Number(PORT), maxRetriesPerRequest: null, lazyConnect: true, retryStrategy: () => null });
+    redis = new Redis({ host: HOST, port: Number(PORT), maxRetriesPerRequest: null, lazyConnect: true, retryStrategy: () => null, db: WORKER_DB });
     redis.on("error", () => {});
-    try { await redis.connect(); await redis.ping(); redisUp = true; }
+    try { await redis.connect(); await redis.ping(); await redis.flushdb(); redisUp = true; }
     catch (err) { if (process.env.CI) throw new Error(`CI must provide Redis at ${HOST}:${PORT} (${(err as Error).message})`); }
 });
 after(async () => { redis?.disconnect(); });
@@ -25,8 +27,8 @@ after(async () => { redis?.disconnect(); });
 interface Run { child: ChildProcess; out: () => string; exited: Promise<{ code: number | null; signal: string | null; ms: number }>; waitFor: (text: string, ms?: number) => Promise<void>; startedAt: number }
 function run(env: Record<string, string> = {}, preload: string[] = []): Run {
     let out = "";
-    const child = spawn(process.execPath, ["--import", "tsx", "--import", "./tests/setup/env.ts", ...preload.flatMap(p => ["--require", p]), "src/worker.ts"], {
-        cwd: ROOT, env: { ...process.env, REDIS_HOST: HOST, REDIS_PORT: PORT, ...env }, stdio: ["ignore", "pipe", "pipe"],
+    const child = spawn(process.execPath, ["--import", "tsx", "--import", "./tests/setup/env.ts", ...[join(ROOT, "tests/helpers/isolated-redis-db.cjs"), ...preload].flatMap(p => ["--require", p]), "src/worker.ts"], {
+        cwd: ROOT, env: { ...process.env, REDIS_HOST: HOST, REDIS_PORT: PORT, WORKER_TEST_REDIS_DB: String(WORKER_DB), ...env }, stdio: ["ignore", "pipe", "pipe"],
     });
     child.stdout!.on("data", d => { out += d; }); child.stderr!.on("data", d => { out += d; });
     const startedAt = Date.now();
