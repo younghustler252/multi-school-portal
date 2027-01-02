@@ -18,6 +18,7 @@ import type { EndReason, Persona, Profile, SessionState } from "@/lib/auth/sessi
 */
 
 export type LoginOutcome =
+	| { status: "mfa"; challenge: string; enrol: boolean }
 	| { status: "ready" }
 	| { status: "selecting" }
 	| { status: "must-change-password" }
@@ -31,6 +32,8 @@ export type AcceptOutcome =
 	| { status: "sign-in" };
 
 interface AuthState extends SessionState {
+	/** After the second factor: the API has set the cookies. */
+	finishMfaSignIn: (mustChangePassword: boolean) => Promise<AcceptOutcome>;
 	/** Throws ApiError when the API did not confirm the acceptance. */
 	acceptInvite: (data: AcceptInviteDto) => Promise<AcceptOutcome>;
 	/** Same object as `profile`, kept so existing `useAuthStore((s) => s.user)` call sites keep working. */
@@ -104,6 +107,9 @@ export const useAuthStore = create<AuthState>()((set, get) => {
 			}
 			const result = res.data;
 
+			if (result.status === "MFA_REQUIRED" || result.status === "MFA_ENROLMENT_REQUIRED") {
+				return { status: "mfa", challenge: result.challenge, enrol: result.status === "MFA_ENROLMENT_REQUIRED" };
+			}
 			if (result.status === "PERSONA_SELECTION_REQUIRED") {
 				dispatch({ type: "selectionRequired", selection: { kind: "persona", personas: result.personas } });
 				return { status: "selecting" };
@@ -131,6 +137,8 @@ export const useAuthStore = create<AuthState>()((set, get) => {
 			if (res.data?.status !== "AUTHENTICATED") return { status: "sign-in" };
 			return { status: (await enterSession(res.data.user.mustChangePassword)) ?? "sign-in" };
 		},
+
+		finishMfaSignIn: async (mustChangePassword) => ({ status: (await enterSession(mustChangePassword)) ?? "sign-in" }),
 
 		cancelSelection: () => dispatch({ type: "selectionCancelled" }),
 

@@ -43,6 +43,7 @@ const ctxOf = (req: Request): UserActionContext => {
         schoolId:       a.schoolId,
         membershipId:   a.membershipId,
         impersonatedBy: a.impersonatedBy,
+        mfa:            a.mfa,
         ip:             req.ip ?? req.socket.remoteAddress ?? "unknown",
         userAgent:      req.get("user-agent") ?? null,
     };

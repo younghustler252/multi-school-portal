@@ -1,3 +1,4 @@
+import { MfaService } from "../mfa/mfa.service";
 import { redisConnection }    from "../../../infrastructure/jobs/connection";
 import { IUserRepository }    from "../repositories/user.repository";
 import { UserMapper }         from "../mappers/user.mapper";
@@ -14,6 +15,7 @@ interface Dependencies {
     authSessionService: AuthSessionService;
     membershipService:  MembershipService;
     authAuditService:   AuthAuditService;
+    mfaService:         MfaService;
 }
 
 /*
@@ -38,7 +40,7 @@ export class ExchangeImpersonationTokenUseCase {
         const raw = await redisConnection.getdel(`impersonation:${ticket}`);
         if (!raw) throw authErrors.impersonationInvalid();
 
-        let payload: { userId?: string; schoolId?: string; impersonatorId?: string; membershipId?: string };
+        let payload: { userId?: string; schoolId?: string; impersonatorId?: string; membershipId?: string; impersonatorMfaVersion?: number };
         try { payload = JSON.parse(raw); } catch { throw authErrors.impersonationInvalid(); }
 
         if (!payload.userId || !payload.schoolId || !payload.impersonatorId) throw authErrors.impersonationInvalid();
@@ -48,6 +50,8 @@ export class ExchangeImpersonationTokenUseCase {
             throw authErrors.impersonationInvalid();
         }
 
+        const admin = await d.mfaService.status(payload.impersonatorId);
+        if (!admin.enrolled || admin.version !== payload.impersonatorMfaVersion) throw authErrors.impersonationInvalid();
         const user = await d.userRepository.findById(payload.userId);
         if (!user || !user.isActive) throw authErrors.impersonationInvalid();
 
@@ -59,6 +63,7 @@ export class ExchangeImpersonationTokenUseCase {
         }
 
         const tokens = await d.authSessionService.issue({
+            proof: { kind: "impersonation", impersonatorVersion: admin.version },
             userId: user.id, schoolId: hostSchoolId, membershipId: membership.id,
             mustChangePassword: false, ip: meta.ip, userAgent: meta.userAgent,
             impersonatorId: payload.impersonatorId,

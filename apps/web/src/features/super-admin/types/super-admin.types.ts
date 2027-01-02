@@ -61,3 +61,12 @@ export interface ListUsersParams {
 	role?: string;
 	search?: string;
 }
+/** One row of GET /users: the fields the administrator selector reads. */
+export interface PlatformAccount {
+	id: string;
+	email: string;
+	firstName: string | null;
+	lastName: string | null;
+	isActive: boolean;
+	platformMember: { status: string } | null;
+}

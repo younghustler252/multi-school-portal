@@ -117,6 +117,7 @@ export const ROUTES = {
 	},
 
 	platform: {
+		security: "/security", // each administrator's two-step sign-in settings
 		dashboard: "/dashboard",
 		schools: { list: "/schools", detail: (id: Id) => join("/schools", id) },
 		users: "/users",

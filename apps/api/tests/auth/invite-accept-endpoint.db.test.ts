@@ -28,7 +28,7 @@ describe("R4.1.2G accept endpoint (real app, PostgreSQL, Redis)", { skip: url ? 
         m = {
             container,
             app:     (await import("../../src/app")).default,
-            limiter: (await import("../../src/infrastructure/middleware/rate-limit.middleware")).authLimiter,
+            limiter: (await import("../../src/infrastructure/middleware/rate-limit.middleware")).inviteIpLimiter,
             P3:      (await import("../../src/modules/auth/services/invite-tenant-acceptance.service")).InviteTenantAcceptanceService.prototype,
             P4:      (await import("../../src/modules/auth/services/invite-public-finalization.service")).InvitePublicFinalizationService.prototype,
             P5:      (await import("../../src/modules/auth/services/invite-session-issuance.service")).InviteSessionIssuanceService.prototype,

@@ -126,3 +126,5 @@ export interface InvitePreview {
 	accountExists: boolean;
 	expiresAt: string;
 }
+export type MfaSignedIn = Extract<LoginResult, { status: "AUTHENTICATED" }>;
+export interface MfaEnrolStart { secret: string; otpauthUri: string }

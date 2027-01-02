@@ -1,3 +1,7 @@
+import { MfaService } from "./mfa/mfa.service";
+import { MfaChallengeStore } from "./mfa/mfa-challenge.store";
+import { MfaSignInUseCase } from "./mfa/mfa-sign-in.usecase";
+import { MfaController } from "./mfa/mfa.controller";
 import { asClass, asFunction } from "awilix";
 import type { AwilixContainer } from "awilix";
 
@@ -69,6 +73,10 @@ export const registerAuth = (container: AwilixContainer): void => {
 
         // Services
         authSessionService:  asClass(AuthSessionService).scoped(),
+        mfaService:          asClass(MfaService).scoped(),
+        mfaChallengeStore:   asClass(MfaChallengeStore).singleton(),
+        mfaSignInUseCase:    asClass(MfaSignInUseCase).scoped(),
+        mfaController:       asClass(MfaController).scoped(),
         loginAttemptService: asClass(LoginAttemptService).scoped(),
         authPolicyService:   asClass(AuthPolicyService).scoped(),
         authAuditService:    asClass(AuthAuditService).scoped(),

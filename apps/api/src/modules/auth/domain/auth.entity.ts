@@ -49,6 +49,9 @@ export interface RefreshTokenEntity {
     schoolId:       string | null;
     membershipId:   string | null;
     impersonatorId: string | null;
+    mfaVerifiedAt?:          Date | null;
+    mfaVersion?:             number | null;
+    impersonatorMfaVersion?: number | null;
     userAgent:      string | null;
     ipAddress:      string | null;
     lastUsedAt:     Date | null;

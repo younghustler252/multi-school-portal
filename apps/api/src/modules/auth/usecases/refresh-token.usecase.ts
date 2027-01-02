@@ -1,3 +1,5 @@
+import { MfaService } from "../mfa/mfa.service";
+import { SessionProof } from "../services/auth-session.service";
 import { IUserRepository }         from "../repositories/user.repository";
 import { IRefreshTokenRepository } from "../repositories/refresh-token.repository";
 import { TokenService }            from "../../../shared/services/token.service";
@@ -19,6 +21,7 @@ interface Dependencies {
     membershipService:      MembershipService;
     authAuditService:       AuthAuditService;
     userMapper:             UserMapper;
+    mfaService:             MfaService;
 }
 
 /*
@@ -75,6 +78,14 @@ export class RefreshTokenUseCase {
 
         // ── Re-validate the session's context ────────────────────────────
         let session: SessionInfo;
+        let proof: SessionProof = { kind: "school" };
+        /** Copies the proof from the row being rotated, never from the request, and only while it is still current. */
+        const stillEnrolledAt = async (adminId: string, version: number | null | undefined): Promise<number> => {
+            const current = await d.mfaService.status(adminId);
+            if (version && current.enrolled && current.version === version) return version;
+            await d.refreshTokenRepository.revokeFamily(row.familyId);
+            throw authErrors.refreshInvalid();
+        };
         if (row.schoolId) {
             if (!hostSchoolId || hostSchoolId !== row.schoolId) throw authErrors.tenantMismatch();
             const m = row.membershipId ? await d.membershipService.findById(row.membershipId) : null;
@@ -83,6 +94,7 @@ export class RefreshTokenUseCase {
                 throw authErrors.refreshInvalid();
             }
             session = { kind: "school", schoolId: row.schoolId, membershipId: m.id, persona: m.persona };
+            if (row.impersonatorId) proof = { kind: "impersonation", impersonatorVersion: await stillEnrolledAt(row.impersonatorId, row.impersonatorMfaVersion) };
         } else {
             if (hostSchoolId) throw authErrors.tenantMismatch();
             const pm = await d.membershipService.getActivePlatformMember(user.id);
@@ -91,6 +103,8 @@ export class RefreshTokenUseCase {
                 throw authErrors.refreshInvalid();
             }
             session = { kind: "platform", schoolId: null, membershipId: pm.id, persona: null };
+            const version = await stillEnrolledAt(user.id, row.mfaVerifiedAt ? row.mfaVersion : null);
+            proof = { kind: "platform", verifiedAt: row.mfaVerifiedAt!, version };
         }
 
         // ── Rotate ───────────────────────────────────────────────────────
@@ -98,6 +112,7 @@ export class RefreshTokenUseCase {
         if (!(await d.refreshTokenRepository.revokeIfActive(row.id, newId))) throw authErrors.refreshInProgress();
 
         const tokens = await d.authSessionService.issue({
+            proof,
             userId: user.id, schoolId: session.schoolId, membershipId: session.membershipId,
             mustChangePassword: row.impersonatorId ? false : user.mustChangePassword,
             ip: meta.ip, userAgent: meta.userAgent,
