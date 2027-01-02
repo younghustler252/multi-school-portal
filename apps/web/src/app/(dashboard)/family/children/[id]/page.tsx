@@ -6,7 +6,7 @@ import { ArrowLeft } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMyChildren } from "@/features/guardians/hooks/use-guardian-portal";
 import { useCurrentSession } from "@/features/school/hooks/use-sessions";
-import { ChildGradesTable } from "@/features/guardians/components/child-grades-table";
+import { GradeResults } from "@/features/grades/components/grade-results";
 import { ChildAttendanceCalendar } from "@/features/guardians/components/child-attendance-calendar";
 import { ChildReportCardsList } from "@/features/report-cards/components/child-report-cards-list";
 import { ROUTES } from "@/lib/routes";
@@ -33,7 +33,7 @@ export default function ChildDetailPage() {
 			{child.className && <p className="mb-6 text-sm text-muted-foreground">{child.className}</p>}
 
 			<div className="space-y-6">
-				<ChildGradesTable studentId={child.studentId} classId={child.classId ?? undefined} termId={termId} />
+				<GradeResults studentId={child.studentId} termId={termId} />
 				<ChildAttendanceCalendar studentId={child.studentId} termId={termId} />
 				<ChildReportCardsList studentId={child.studentId} termId={termId} />
 			</div>

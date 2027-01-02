@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useGradeResults } from "@/features/grades/hooks/use-grade-sheets";
 import { FileText } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatCard } from "@/components/ui/stat-card";
@@ -9,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useAuthStore } from "@/stores/auth.store";
 import { useCurrentSession } from "@/features/school/hooks/use-sessions";
 import { formatRate } from "@/features/attendance/lib/attendance";
-import { useMyStudentProfile, useMyGrades, useMyAttendanceSummary } from "@/features/students/hooks/use-student-portal";
+import { useMyStudentProfile, useMyAttendanceSummary } from "@/features/students/hooks/use-student-portal";
 import { useFamilyChildren } from "@/features/fees/hooks/use-family-fees";
 import { formatKobo } from "@/lib/money";
 import { ROUTES } from "@/lib/routes";
@@ -20,11 +21,11 @@ export default function StudentDashboardPage() {
 	const termId = currentSession?.currentTerm?.id;
 
 	const { data: profile, isLoading: profileLoading } = useMyStudentProfile();
-	const { data: grades } = useMyGrades(termId);
+	const { data: grades } = useGradeResults({ termId, limit: 100 }, !!termId);
 	const { data: attendance } = useMyAttendanceSummary(termId);
 	const { data: balances } = useFamilyChildren();
 
-	const publishedGrades = grades?.filter((g) => g.isPublished) ?? [];
+	const publishedGrades = grades?.data.filter((g) => g.status === "published" || g.status === "locked") ?? [];
 	const avgTotal = publishedGrades.length > 0
 		? Math.round(publishedGrades.reduce((sum, g) => sum + (g.total ?? 0), 0) / publishedGrades.length)
 		: null;

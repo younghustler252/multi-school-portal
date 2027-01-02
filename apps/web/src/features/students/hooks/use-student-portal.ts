@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { studentApi } from "@/features/students/services/student.api";
-import { gradeApi } from "@/features/grades/services/grade.api";
 import { attendanceApi } from "@/features/attendance/services/attendance.api";
 import { useAttendanceSummary } from "@/features/attendance/hooks/use-attendance";
 
@@ -9,17 +8,6 @@ export function useMyStudentProfile() {
 		queryKey: ["student-portal", "me"],
 		queryFn: async () => {
 			const res = await studentApi.getMe();
-			if (!res.success) throw res;
-			return res.data;
-		},
-	});
-}
-
-export function useMyGrades(termId?: string) {
-	return useQuery({
-		queryKey: ["student-portal", "grades", termId],
-		queryFn: async () => {
-			const res = await gradeApi.getMyGrades({ termId });
 			if (!res.success) throw res;
 			return res.data;
 		},
