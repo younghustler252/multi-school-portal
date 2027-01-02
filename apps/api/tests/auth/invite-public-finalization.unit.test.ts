@@ -60,8 +60,8 @@ describe("P4 stays inside its slice", () => {
         const updates = [...src.matchAll(/tx\.user\.update\(\{ where: \{[^}]*\}, data: \{([^}]*)\}/g)].map(m => m[1].trim());
         assert.deepEqual(updates, ["isEmailVerified: true, emailVerifiedAt: user.emailVerifiedAt ?? new Date()"]);
     });
-    it("is dormant: no use case, controller or route references P4", () => {
-        for (const f of ["src/modules/auth/usecases/accept-invite.usecase.ts"]) assert.doesNotMatch(read(f), /public-finalization|invitePublicFinalization/i);
+    it("is called only through the accept use case (R4.1.2G); the container registers it", () => {
+        for (const f of ["src/modules/auth/usecases/accept-invite.usecase.ts"]) assert.match(read(f), /invitePublicFinalizationService\.execute/);
         const container = read("src/modules/auth/auth.container.ts");
         assert.match(container, /invitePublicFinalizationService:\s*asClass\(InvitePublicFinalizationService\)/);
     });
