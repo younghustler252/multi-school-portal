@@ -87,8 +87,8 @@ const TERMINAL_CODES: ReadonlySet<string> = new Set([AuthCodes.PERSONA_LINKED_EL
 |   (d) enqueues exactly one `auth.invite_accepted` event in the tenant AuditOutbox, in the same transaction.
 | Any failure rolls back every tenant write, including the sequence increment and the outbox row.
 |
-| It does NOT: touch UserSchool, e-mail verification or the Invite's phase (P4), issue sessions (P5), send mail (P6), or delete users. It is
-| NOT called by the accept endpoint yet (R4.1.2B is a dormant slice, like R4.1.2A).
+| It does NOT: touch UserSchool, e-mail verification or the Invite's phase (P4), issue sessions (P5), send mail (P6), or delete users.
+| Called by AcceptInviteUseCase and the reconciliation sweep.
 |
 | ATOMICITY LIMIT: the Invite lives in the public database and the memberships in the tenant schema, so there is NO cross-database transaction.
 | The public claim is checked at the boundary (fenced, database clock) before the tenant transaction starts, and the tenant transaction is

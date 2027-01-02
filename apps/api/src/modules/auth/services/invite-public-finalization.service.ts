@@ -90,8 +90,8 @@ const normaliseEmail = (e: string): string => e.trim().toLowerCase();
 | WINNER SEMANTICS: `completedByThisCall` is true for exactly one call per invitation. A retry after a lost response, a follower of a concurrent call and a
 | different valid owner who finds the invite completed all get `alreadyCompleted` and must never issue a session (P5) or send a welcome mail (P6).
 |
-| It does NOT: issue sessions or tokens, send mail, sweep, touch the tenant database, change passwords or any other User field. Dormant: not called by
-| the accept endpoint yet.
+| It does NOT: issue sessions or tokens, send mail, sweep, touch the tenant database, change passwords or any other User field. Called by
+| AcceptInviteUseCase and the reconciliation sweep.
 |--------------------------------------------------------------------------
 */
 export class InvitePublicFinalizationService {

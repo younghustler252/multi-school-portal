@@ -27,11 +27,11 @@ export interface IInviteRepository {
     revokePendingForEmail(schoolId: string, email: string, persona: string): Promise<void>;
     revoke(id: string, schoolId: string): Promise<boolean>;
 
-    // ── Legacy claim (the current accept flow). Maintains  accepted = true <=> phase = COMPLETED. ──
+    // ── Legacy claim (no longer used by the accept flow). Maintains  accepted = true <=> phase = COMPLETED. ──
     claim(id: string): Promise<boolean>;
     unclaim(id: string): Promise<void>;
 
-    // ── R4.1.2A durable claim (P1). Not yet used by the accept endpoint. ──
+    // ── R4.1.2A durable claim (P1). Used by the accept flow and the reconciliation sweep. ──
     /**
      * Atomically takes the claim: PENDING -> CLAIMED for a fresh claim, or a takeover of a CLAIMED / USER_READY invite whose
      * lease has expired. One conditional UPDATE; lease times come from the database clock (UTC). Returns null when the invite

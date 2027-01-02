@@ -69,7 +69,15 @@ jobs:
       - name: Analytics S6.6 integrated verification (120 synthetic schools, correctness only)
         run: npm run test:s6-6 -w apps/api
       - name: API tests (including PostgreSQL-backed suites)
-        run: npm test -w apps/api
+        shell: bash
+        run: |
+          status=0
+          npm test -w apps/api 2>&1 | tee "$RUNNER_TEMP/api-test.log" || status=$?
+          echo "::notice title=API test totals::$(grep -E '^ℹ (tests|pass|fail|cancelled|skipped|todo) ' "$RUNNER_TEMP/api-test.log" | tr '\n' ' ')"
+          exit "$status"
+      # Upgrade path (#225): the MFA migration applied on top of a database that already has refactor/modules' migrations.
+      - name: MFA migration upgrade path
+        run: bash apps/api/scripts/verify-mfa-upgrade.sh
       # The shipped artefact: tests run from source, so only this proves `npm run build` output starts.
       - name: Build the API
         run: npm run build -w apps/api

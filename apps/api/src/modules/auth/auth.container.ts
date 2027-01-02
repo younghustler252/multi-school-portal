@@ -84,17 +84,17 @@ export const registerAuth = (container: AwilixContainer): void => {
         otpService:          asClass(OtpService).scoped(),
         membershipService:   asClass(MembershipService).scoped(),
         inviteService:       asClass(InviteService).scoped(),
-        // R4.1.2A: durable invitation state (P1 claim, P2 user resolution). Registered but not yet called by the accept endpoint.
+        // R4.1.2A: durable invitation state (P1 claim, P2 user resolution). Called by AcceptInviteUseCase; P1 also backs the reconciliation sweep's takeover.
         inviteClaimService:          asClass(InviteClaimService).scoped(),
         inviteUserResolutionService: asClass(InviteUserResolutionService).scoped(),
-        // R4.1.2B: P3 tenant acceptance transaction. Needs auditService (registerAudit). Registered but not yet called by the accept endpoint.
+        // R4.1.2B: P3 tenant acceptance transaction. Needs auditService (registerAudit). Called by AcceptInviteUseCase and the reconciliation sweep.
         inviteTenantAcceptanceService: asClass(InviteTenantAcceptanceService).scoped(),
-        // R4.1.2C: P4 public finalization transaction. Registered but not yet called by the accept endpoint.
+        // R4.1.2C: P4 public finalization transaction. Called by AcceptInviteUseCase and the reconciliation sweep.
         invitePublicFinalizationService: asClass(InvitePublicFinalizationService).scoped(),
-        // R4.1.2D: P5 winner-only session issuance. Registered but not yet called by the accept endpoint.
+        // R4.1.2D: P5 winner-only session issuance. Called by AcceptInviteUseCase only.
         inviteSessionIssuanceService: asClass(InviteSessionIssuanceService).scoped(),
         // R4.1.2E: P6 winner-only welcome email. The queue is imported on first use (like the notification queue), so building the container opens no Redis
-        // connection. Registered but not yet called by the accept endpoint.
+        // connection. Dispatched by AcceptInviteUseCase for the winner; delivered by the auth-welcome worker.
         welcomeQueue: asFunction((): WelcomeQueuePort => ({
             add: async (name, data, opts) => (await import("../../infrastructure/jobs/queues/auth-welcome.queue")).authWelcomeQueue.add(name, data, opts),
         })).singleton(),

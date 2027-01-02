@@ -86,7 +86,7 @@ const reasonOf = (e: unknown): string => (e instanceof AppError && e.code && /^[
 | One public-database transaction does, in this order:
 |   1. FENCE   conditional UPDATE of the Invite (owner token, phase CLAIMED, no user yet, not revoked, live lease on the DB clock)
 |              setting acceptedUserId + phase USER_READY. Zero rows => the claim is lost: abort before touching User.
-|   2. USER    new account: create the User with a pre-generated id, UNVERIFIED (verification is set at completion, a later part)
+|   2. USER    new account: create the User with a pre-generated id, UNVERIFIED (verification is set at completion, by P4)
 |              existing account: lock the user row and re-check it is the same account as proven (same email, still active,
 |              password unchanged since the proof). Email-verification state is never touched here.
 | Any failure rolls the fence update back too: a User never exists without the invite recording it, and the invite never
@@ -98,7 +98,7 @@ const reasonOf = (e: unknown): string => (e instanceof AppError && e.code && /^[
 | expired handle gets ACCEPT_IN_PROGRESS and must not release anything. The result is a point-in-time check: P3/P4 must fence their
 | own writes on the claim token and renew the lease at phase boundaries.
 |
-| NOT yet called by the accept endpoint.
+| Called by AcceptInviteUseCase.
 |--------------------------------------------------------------------------
 */
 export class InviteUserResolutionService {

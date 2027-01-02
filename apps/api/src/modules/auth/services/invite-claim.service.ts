@@ -42,7 +42,7 @@ export class InviteClaim implements ClaimHandle {
 | The claim is owned by `claimToken`, a fresh random value per claim; every later write that matters is fenced on it, so a
 | worker whose lease expired and was taken over can no longer change the invite.
 |
-| NOT yet called by the accept endpoint (R4.1.2A builds the foundation; wiring is a later part).
+| Called by AcceptInviteUseCase (claim) and the reconciliation sweep (takeover of abandoned claims).
 |--------------------------------------------------------------------------
 */
 export class InviteClaimService {

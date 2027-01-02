@@ -31,9 +31,9 @@ export type WelcomeDispatchOutcome =
 | identifiers and nothing else: no token, claim token, password, address or name. The worker (invite-welcome-delivery.service.ts) re-reads everything.
 |
 | BEST EFFORT, by contract: this method never throws and never retries. A refusal, a Redis error and a timeout are logged (sanitised, bounded) and returned
-| as an outcome. It does not look at, wait for or depend on P5: the future endpoint can call it for a P4 winner whose session issuance failed.
+| as an outcome. It does not look at, wait for or depend on P5: AcceptInviteUseCase calls it for a P4 winner even when session issuance failed.
 |
-| It does NOT: send mail, open a transaction, touch the Invite, User or tenant data, issue sessions, sweep, or replay itself. Dormant: nothing calls it yet.
+| It does NOT: send mail, open a transaction, touch the Invite, User or tenant data, issue sessions, sweep, or replay itself.
 |--------------------------------------------------------------------------
 */
 export class InviteWelcomeDispatchService {

@@ -51,7 +51,7 @@ const isUniqueViolation = (err: unknown): boolean => (err as { code?: string } |
 | expires with the normal refresh lifetime and is removed by the existing cleanup; the invitee signs in normally (a repeat P5 is refused, by design).
 |
 | It does NOT: change password, verification, UserSchool, roles or the Invite (P4 finished all of that); send mail (P6); retry on its own; touch tenant data.
-| Dormant: not called by the accept endpoint yet.
+| Called by AcceptInviteUseCase only.
 |--------------------------------------------------------------------------
 */
 export class InviteSessionIssuanceService {

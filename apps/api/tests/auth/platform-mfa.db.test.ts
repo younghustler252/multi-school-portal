@@ -37,9 +37,11 @@ describe("platform-admin MFA", { skip: adminUrl ? false : "TEST_DATABASE_URL is 
     let recovery: string[] = [];
 
     before(async () => {
-        await sql(adminUrl!, `CREATE DATABASE "${dbName}"`);
+        // MFA_TEST_TEMPLATE_DB: copy an already migrated database instead (scripts/verify-mfa-upgrade.sh runs these cases on an UPGRADED one).
+        const template = process.env.MFA_TEST_TEMPLATE_DB;
+        await sql(adminUrl!, `CREATE DATABASE "${dbName}"${template ? ` TEMPLATE "${template}"` : ""}`);
         const dir = join(process.cwd(), "prisma", "migrations");
-        for (const m of readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort()) {
+        for (const m of template ? [] : readdirSync(dir, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort()) {
             await sql(ownUrl, readFileSync(join(dir, m, "migration.sql"), "utf8"));
         }
         const c = await import("../../src/container"); c.initContainer(); container = c.container;
