@@ -70,6 +70,11 @@ jobs:
         run: npm run test:s6-6 -w apps/api
       - name: API tests (including PostgreSQL-backed suites)
         run: npm test -w apps/api
+      # The shipped artefact: tests run from source, so only this proves `npm run build` output starts.
+      - name: Build the API
+        run: npm run build -w apps/api
+      - name: Built API and worker start in production mode
+        run: npm run check:boot -w apps/api
 
   web:
     runs-on: ubuntu-latest
