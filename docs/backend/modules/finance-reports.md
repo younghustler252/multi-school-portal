@@ -98,8 +98,8 @@ A report with more than 50,000 rows is refused with `400 REPORT_TOO_LARGE` (`det
 |---|---|
 | general-ledger | Journal-line count per account before any line is read; the read is also capped at limit + 1 |
 | cash-book (export) | Journal-line count before the cash book is built |
-| creditors | Open-bill count before bills are loaded |
-| debtors-ageing | Owing-student count before invoices are loaded |
+| creditors | Open-bill count before bills are loaded; the read loads only bills with something still owed, the same set |
+| debtors-ageing | Owing-student count before invoices are loaded; invoices are then read in pages of 1,000 and summed per student |
 | trial-balance, balance-sheet, income-statement, account-balances, cash-flow | Queries aggregate in SQL (per account or per source type) |
 | payroll-summary | One year of runs |
 | expense-report, collections | Grouped and summed in SQL; only the groups are loaded |
@@ -109,9 +109,10 @@ A report with more than 50,000 rows is refused with `400 REPORT_TOO_LARGE` (`det
 Known limits of the policy:
 
 - `collections` compares `paidAt` with 00:00 of the `to` date, so a payment stamped later on that day (online payments) is left out. This predates R3.3 and was kept unchanged.
-- `debtors-ageing` with 50,000 or fewer owing students still loads all of their open invoices and instalment lines, which can be many more than 50,000 database rows.
+- `debtors-ageing` still reads every open invoice of the counted students, but holds at most 1,000 invoices (each with at most 24 instalment lines) at a time, plus one summary per student. Total time grows with the number of invoices and must finish within the 120 s transaction.
+- The Fees ageing and defaulters endpoints share the ageing arithmetic but are outside Finance Reports: they still read all open invoices at once.
 - `GET /reports/cash-book` and `GET /reports/account-balances` are answered by the Ledger controller (mounted first) and do not apply the row policy. Their `/export` variants run the report engine. Deferred to Issue #227.
-- `creditors` and `debtors-ageing` rely on Fees/Expenses queries that have no unique final sort key, so rows that tie may change order between runs. Two `expense-report` groups with the same total and the same label (for example two suppliers with one name) can also swap.
+- Creditor bills and ageing students have a unique final sort key (id). Two `expense-report` groups with the same total and the same label (for example two suppliers with one name) can also swap.
 
 ## Accountant entitlement (REM-061)
 

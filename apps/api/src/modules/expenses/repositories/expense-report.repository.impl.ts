@@ -41,10 +41,12 @@ export class ExpenseReportRepositoryImpl implements IExpenseReportRepository {
     }
 
     async openBills(filters: { vendorId?: string }): Promise<OpenBillRow[]> {
-        const rows = await this.db.expense.findMany({
-            where: { kind: "BILL", status: { in: ["APPROVED", "PARTIALLY_PAID"] }, ...(filters.vendorId && { vendorId: filters.vendorId }) },
+        const db = this.db;
+        const rows = await db.expense.findMany({
+            // only bills with something still owed are loaded, exactly what openBillCount counts (REM-059)
+            where: { kind: "BILL", status: { in: ["APPROVED", "PARTIALLY_PAID"] }, paidKobo: { lt: db.expense.fields.totalKobo }, ...(filters.vendorId && { vendorId: filters.vendorId }) },
             select: { id: true, expenseNumber: true, vendorId: true, description: true, expenseDate: true, dueDate: true, totalKobo: true, paidKobo: true, vendor: { select: { name: true } } },
-            orderBy: [{ dueDate: "asc" }, { expenseDate: "asc" }],
+            orderBy: [{ dueDate: "asc" }, { expenseDate: "asc" }, { id: "asc" }],
         });
         return (rows as any[]).map(r => ({
             id: r.id, expenseNumber: r.expenseNumber, vendorId: r.vendorId, vendorName: r.vendor?.name ?? null, description: r.description,

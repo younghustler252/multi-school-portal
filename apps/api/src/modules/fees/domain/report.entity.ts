@@ -16,7 +16,9 @@ export interface AgeingStudent {
 
 export interface AgeingReport { asOf: string; students: AgeingStudent[]; totals: BucketTotals; totalKobo: bigint; overdueKobo: bigint }
 
-export interface ReportFilters { branchId?: string; classId?: string; termId?: string; studentIds?: string[] }
+export interface ReportFilters { branchId?: string; classId?: string; termId?: string; studentIds?: string[];
+    /** One page of invoices in id order, after the id `after`. */
+    page?: { take: number; after?: string } }
 
 export type CollectionGroup = "method" | "day" | "month" | "branch" | "class";
 export interface CollectionLine { key: string; label: string; count: number; totalKobo: bigint }

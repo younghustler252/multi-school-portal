@@ -31,7 +31,9 @@ export class FeeReportRepositoryImpl implements IFeeReportRepository {
                 status: { in: ["unpaid", "partial"] }, balanceKobo: { gt: 0n },
                 ...(f.branchId && { branchId: f.branchId }), ...(f.classId && { classId: f.classId }), ...(f.termId && { termId: f.termId }),
                 ...(f.studentIds && { studentId: { in: f.studentIds } }),
+                ...(f.page?.after && { id: { gt: f.page.after } }),
             },
+            ...(f.page && { orderBy: { id: "asc" as const }, take: f.page.take }),
             select: { id: true, invoiceNumber: true, studentId: true, classId: true, branchId: true, termId: true, issueDate: true, dueDate: true, totalKobo: true, balanceKobo: true, paidKobo: true, ...WITH_PEOPLE, instalmentPlan: { select: { status: true, lines: { orderBy: { lineNumber: "asc" }, select: { dueDate: true, amountKobo: true } } } } },
         });
         return rows.map(r => ({

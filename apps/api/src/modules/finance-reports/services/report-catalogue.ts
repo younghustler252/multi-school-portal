@@ -15,6 +15,9 @@ import { ReportParams } from "../dtos/report.dto";
 |--------------------------------------------------------------------------
 */
 
+/** The most invoices one debtors-ageing read loads. */
+export const AGEING_PAGE_SIZE = 1_000;
+
 export interface ReportContext {
     now: Date;
     maxRows: number;                          // the row policy (MAX_REPORT_ROWS unless a test narrows it)
@@ -31,7 +34,7 @@ export interface ReportContext {
     cashBookUseCase: { execute(accountId: string, from: string, to: string): Promise<any> };
     expenseReportUseCase: { execute(q: any): Promise<any> };
     creditorsReportUseCase: { execute(q: any): Promise<any> };
-    ageingReportUseCase: { execute(q: any): Promise<any> };
+    ageingReportUseCase: { execute(q: any, options?: { pageSize?: number }): Promise<any> };
     collectionsReportUseCase: { execute(q: any): Promise<any> };
     payrollSummaryUseCase: { execute(year?: number): Promise<any> };
 }
@@ -225,7 +228,7 @@ export const REPORTS: ReportDefinition[] = [
             // REM-059: one row per student who owes, so refuse from a count before the invoices are loaded
             const students = await ctx.statementRepository.debtorCount({ branchId: p.branchId, classId: p.classId, termId: p.termId });
             if (students > ctx.maxRows) throw reportTooLarge(students, ctx.maxRows);
-            const r = await ctx.ageingReportUseCase.execute(p);
+            const r = await ctx.ageingReportUseCase.execute(p, { pageSize: AGEING_PAGE_SIZE });   // invoices outnumber students: read them in pages
             return {
                 columns: [text("studentName", "Student"), text("admissionNumber", "Admission no."), text("className", "Class"), ...BUCKETS.map(b => money(b, b)), money("totalKobo", "Owed"), money("overdueKobo", "Overdue"), num("oldestDaysOverdue", "Oldest (days)")],
                 rows: r.students.map((s: any) => ({
