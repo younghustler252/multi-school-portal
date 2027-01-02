@@ -2,8 +2,8 @@
 
 > **Repository:** `younghustler252/multi-school-portal`  
 > **Branch:** `refactor/modules`  
-> **Source snapshot:** `23a5e0a5538f747de27ddff29b24a913791eaac2` (2026-11-05)  
-> **Important:** This handoff records source-visible structure and decisions. It does not claim that migrations have been applied to every school or that the current test suite has passed.
+> **Source snapshot:** `0afa40034fd45a8e834f57f81b8074d23b5b2b29` (2027-01-02)  
+> **Important:** Finance Stage 4 implementation acceptance is recorded below with merged PR and CI evidence. This does not claim production deployment, live provider operation, or live accountant plan grants; verify those operational items before enabling finance in a deployed environment.
 
 ## 1. Core accounting decisions
 
@@ -83,8 +83,18 @@ Before deploying finance changes:
 
 ## 7. Verification status and remaining work
 
-This documentation review verified registration and route mounting for the finance areas listed above and inspected the route definitions for ledger, finance settings, bank reconciliation, gateway settlements, payroll, payments, expenses and salary transfers.
+This handoff was reconciled against the merged Finance Stage 4 implementation and the corresponding PR evidence on 2027-01-02. It is a summary of accepted implementation verification, not a deployment certification.
 
-It did **not** run builds, tests, migrations, provider calls, or live API requests. Do not reuse the old handoff's phase-specific test counts or migration instructions as current evidence.
+## 8. Finance Stage 4 acceptance status
 
-For the next finance task, first identify the exact module and inspect its current implementation, tests, migrations, and frontend contract. Update this handoff only when a verified source change alters the workstream state.
+| Work package | Accepted implementation evidence | Remaining operational boundary |
+|---|---|---|
+| R3.1 Payroll advisory-lock proof | PR #119 merged (`6a315106f4167c5caebb10f649b4530789cd9805`); 19/19 PostgreSQL-backed tests passed with the real Prisma adapter; post-merge CI #500 passed API/Web/Audit. Issue #118 closed. | Advisory-lock keys remain unqualified by schema; no production deployment/runtime validation is claimed. |
+| R3.2 Part 1 — Payroll and Salary Transfers | PR #124 merged (`23dd76c741f8146cdd5eeecba12ceaa5e0bb7301`); PostgreSQL + Express evidence documented in `docs/backend/R3_2_PART1_PAYROLL_SALARY_TRANSFERS.md`; post-merge CI #563 passed. | Live bank/provider integration is not claimed. |
+| R3.2 Part 2 — Bank Reconciliation | PR #162 merged (`de5fe8a1ecbc36df63214546699e724c5e6f1802`); PostgreSQL concurrency, migration and Express route evidence recorded; post-merge CI #633 passed. | Production runtime/deployment is not claimed. |
+| R3.3 — Finance Reports | PR #224 merged (`f3240515e5a5ec8d8176418ce084a9b02c7945a9`); independent review found no remaining R3.3 code blocker; exact-head CI #740 passed. | Live `finance.reports.accountant` plan grants were not read. Run the read-only query in `modules/finance-reports.md` before enabling in a deployed environment. |
+| R3.3 Ledger row-policy follow-up | PR #228 merged (`b49d80e10225c5ff6ba43c0df81c478c6d5ee21c`); integrated CI #746 passed API/Web/Audit. | Existing report limits and ageing runtime boundaries remain as documented in `modules/finance-reports.md`. |
+
+Finance Stage 4 implementation acceptance is complete for the above scope. CI #741's merge-push API worker-test failure was superseded by integrated CI #746 passing on the PR #228 integration commit; do not treat the earlier failure as the final integrated result. No production/staging deployment, live plan-grant query, or live provider transaction is claimed.
+
+The next Finance work should be driven by a concrete roadmap item or operational requirement. Do not reopen these merged work packages solely because older documentation used stale “verification outstanding” wording.
