@@ -2,7 +2,7 @@ import { IExpenseReportRepository } from "../repositories/expense-report.reposit
 import { ILedgerAccountRepository } from "../../ledger/repositories/ledger-account.repository";
 import { CashBookUseCase } from "../../ledger/usecases/ledger-report.usecases";
 import { BUCKETS } from "../../fees/domain/report.policy";
-import { buildCreditors, buildExpenseReport } from "../domain/expense-report.policy";
+import { buildCreditors, orderExpenseGroups } from "../domain/expense-report.policy";
 import { expenseErrors } from "../domain/expense.errors";
 import { addDays } from "../domain/expense.policy";
 import { dayOut, koboOut } from "../../ledger/mappers/kobo";
@@ -20,12 +20,10 @@ export class ExpenseReportUseCase {
     async execute(q: ExpenseReportQueryType) {
         parseDay(q.from); parseDay(q.to);
         if (q.from > q.to) throw ledgerErrors.invalidJournal("The start date is after the end date");
-        const rows = await this.d.expenseReportRepository.expenseLines(q.from, q.to, { vendorId: q.vendorId, termId: q.termId });
-        const names = q.groupBy === "term" ? await this.d.expenseReportRepository.termNames([...new Set(rows.map(r => r.termId).filter((t): t is string => !!t))]) : new Map<string, string>();
-        const r = buildExpenseReport(rows, q.groupBy, names);
+        const r = await this.d.expenseReportRepository.expenseTotals(q.from, q.to, q.groupBy, { vendorId: q.vendorId, termId: q.termId });
         return {
             from: q.from, to: q.to, groupBy: q.groupBy, expenses: r.expenses, totalKobo: koboOut(r.totalKobo),
-            groups: r.groups.map(g => ({ key: g.key, label: g.label, totalKobo: koboOut(g.totalKobo), lines: g.lines, expenses: g.expenses })),
+            groups: orderExpenseGroups(r.groups, q.groupBy).map(g => ({ key: g.key, label: g.label, totalKobo: koboOut(g.totalKobo), lines: g.lines, expenses: g.expenses })),
         };
     }
 }

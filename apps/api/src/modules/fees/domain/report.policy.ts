@@ -1,6 +1,6 @@
 import { dayString } from "../../ledger/domain/ledger.dates";
 import {
-    AgeingBucket, AgeingReport, AgeingStudent, BucketTotals, CollectionGroup, CollectionLine, CollectionReport, CollectionRow, OpenInvoiceRow,
+    AgeingBucket, AgeingReport, AgeingStudent, BucketTotals, CollectionGroup, CollectionLine, OpenInvoiceRow,
     Statement, StatementEntry, StatementSource,
 } from "./report.entity";
 
@@ -43,29 +43,45 @@ export function expandByPlan(r: OpenInvoiceRow): OpenInvoiceRow[] {
     return out;
 }
 
-/* AGEING: what each student owes, split by how late it is. Sorted by what is overdue, biggest first. */
-export function buildAgeing(rows: OpenInvoiceRow[], asOf: string): AgeingReport {
+/* AGEING: what each student owes, split by how late it is. Sorted by what is overdue, biggest first. Invoices may be added a page at a time
+   (each invoice once): only one entry per student is kept, never the invoices. A student's class is that of their earliest invoice. */
+export function ageingAccumulator(asOf: string) {
     const byStudent = new Map<string, AgeingStudent>();
-    const seen = new Map<string, Set<string>>();
+    const latest = new Map<string, { invoiceId: string; classFrom: string }>();
     const totals = emptyBuckets();
-    for (const r of rows.flatMap(expandByPlan)) {
-        if (r.balanceKobo <= 0n) continue;
-        const days = daysOverdue(asOf, r.dueDate, r.issueDate);
-        const bucket = bucketOf(days);
-        let s = byStudent.get(r.studentId);
-        if (!s) {
-            s = { studentId: r.studentId, studentName: r.studentName, admissionNumber: r.admissionNumber, classId: r.classId, className: r.className, buckets: emptyBuckets(), totalKobo: 0n, overdueKobo: 0n, oldestDaysOverdue: 0, invoices: 0 };
-            byStudent.set(r.studentId, s);
-        }
-        s.buckets[bucket] += r.balanceKobo; s.totalKobo += r.balanceKobo;
-        const ids = seen.get(r.studentId) ?? new Set<string>(); ids.add(r.id); seen.set(r.studentId, ids); s.invoices = ids.size;
-        if (bucket !== "CURRENT") s.overdueKobo += r.balanceKobo;
-        if (days > s.oldestDaysOverdue) s.oldestDaysOverdue = days;
-        totals[bucket] += r.balanceKobo;
-    }
-    const students = [...byStudent.values()].sort((a, b) => (b.overdueKobo > a.overdueKobo ? 1 : b.overdueKobo < a.overdueKobo ? -1 : a.studentName.localeCompare(b.studentName)));
-    const totalKobo = BUCKETS.reduce((s, b) => s + totals[b], 0n);
-    return { asOf, students, totals, totalKobo, overdueKobo: totalKobo - totals.CURRENT };
+    return {
+        add(rows: OpenInvoiceRow[]) {
+            for (const r of rows.flatMap(expandByPlan)) {                 // the parts of one invoice stay next to each other
+                if (r.balanceKobo <= 0n) continue;
+                const days = daysOverdue(asOf, r.dueDate, r.issueDate);
+                const bucket = bucketOf(days);
+                const classFrom = `${r.issueDate?.toISOString() ?? "~"} ${r.id}`;          // undated invoices sort last
+                let s = byStudent.get(r.studentId), seen = latest.get(r.studentId);
+                if (!s || !seen) {
+                    s = { studentId: r.studentId, studentName: r.studentName, admissionNumber: r.admissionNumber, classId: r.classId, className: r.className, buckets: emptyBuckets(), totalKobo: 0n, overdueKobo: 0n, oldestDaysOverdue: 0, invoices: 0 };
+                    seen = { invoiceId: "", classFrom };
+                    byStudent.set(r.studentId, s); latest.set(r.studentId, seen);
+                }
+                if (classFrom < seen.classFrom) { seen.classFrom = classFrom; s.classId = r.classId; s.className = r.className; }
+                if (seen.invoiceId !== r.id) { seen.invoiceId = r.id; s.invoices++; }
+                s.buckets[bucket] += r.balanceKobo; s.totalKobo += r.balanceKobo;
+                if (bucket !== "CURRENT") s.overdueKobo += r.balanceKobo;
+                if (days > s.oldestDaysOverdue) s.oldestDaysOverdue = days;
+                totals[bucket] += r.balanceKobo;
+            }
+        },
+        result(): AgeingReport {
+            const students = [...byStudent.values()].sort((a, b) => (b.overdueKobo > a.overdueKobo ? 1 : b.overdueKobo < a.overdueKobo ? -1 : a.studentName.localeCompare(b.studentName) || a.studentId.localeCompare(b.studentId)));
+            const totalKobo = BUCKETS.reduce((s, b) => s + totals[b], 0n);
+            return { asOf, students, totals: { ...totals }, totalKobo, overdueKobo: totalKobo - totals.CURRENT };
+        },
+    };
+}
+
+export function buildAgeing(rows: OpenInvoiceRow[], asOf: string): AgeingReport {
+    const ageing = ageingAccumulator(asOf);
+    ageing.add(rows);
+    return ageing.result();
 }
 
 /* DEFAULTERS: the students with something overdue, most overdue first. */
@@ -77,29 +93,9 @@ export function defaultersOf(report: AgeingReport, minimumKobo = 1n): AgeingRepo
     return { asOf: report.asOf, students, totals, totalKobo, overdueKobo: totalKobo - totals.CURRENT };
 }
 
-/* COLLECTIONS: confirmed money in a period, grouped. "class" groups what went to invoices by the invoice's class; credit kept shows as "Kept as credit". */
-export function buildCollections(rows: CollectionRow[], groupBy: CollectionGroup, from: string, to: string, labels: { branch?: Map<string, string> } = {}): CollectionReport {
-    const lines = new Map<string, CollectionLine>();
-    const add = (key: string, label: string, kobo: bigint, counted: boolean) => {
-        const l = lines.get(key) ?? { key, label, count: 0, totalKobo: 0n };
-        l.totalKobo += kobo; if (counted) l.count++;
-        lines.set(key, l);
-    };
-    let total = 0n, credit = 0n;
-    for (const r of rows) {
-        total += r.amountKobo; credit += r.creditKobo;
-        if (groupBy === "method") add(r.method, r.method, r.amountKobo, true);
-        else if (groupBy === "day") add(r.paidOn, r.paidOn, r.amountKobo, true);
-        else if (groupBy === "month") add(r.paidOn.slice(0, 7), r.paidOn.slice(0, 7), r.amountKobo, true);
-        else if (groupBy === "branch") add(r.branchId ?? "none", r.branchId ? (labels.branch?.get(r.branchId) ?? r.branchId) : "No campus", r.amountKobo, true);
-        else {
-            const seen = new Set<string>();
-            for (const c of r.byClass) { const k = c.classId ?? "none"; add(k, c.className ?? "No class", c.amountKobo, !seen.has(k)); seen.add(k); }
-            if (r.creditKobo > 0n) add("credit", "Kept as credit", r.creditKobo, true);
-        }
-    }
-    const sorted = [...lines.values()].sort((a, b) => (groupBy === "day" || groupBy === "month" ? a.key.localeCompare(b.key) : b.totalKobo > a.totalKobo ? 1 : b.totalKobo < a.totalKobo ? -1 : a.key.localeCompare(b.key)));
-    return { from, to, groupBy, lines: sorted, payments: rows.length, totalKobo: total, creditKobo: credit };
+/* COLLECTIONS: days and months in date order, everything else biggest first. The database does the grouping and summing. */
+export function orderCollectionLines(lines: CollectionLine[], groupBy: CollectionGroup): CollectionLine[] {
+    return [...lines].sort((a, b) => (groupBy === "day" || groupBy === "month" ? a.key.localeCompare(b.key) : b.totalKobo > a.totalKobo ? 1 : b.totalKobo < a.totalKobo ? -1 : a.key.localeCompare(b.key)));
 }
 
 /*

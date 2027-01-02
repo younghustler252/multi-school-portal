@@ -1,6 +1,6 @@
 # Finance Reports Module
 
-> **Source snapshot:** refactor/modules, reviewed 2026-11-06. This guide documents the report catalogue, report engine, dashboard, statement builders and CSV export. No dedicated finance-reports test suite was found; no runtime checks were executed.
+> **Source snapshot:** refactor/modules at `c319313`, updated for R3.3 (Issue #187, REM-059..061). Test and measurement results are recorded on the R3.3 pull request (#224).
 
 ## Responsibility and boundaries
 
@@ -54,7 +54,7 @@ Execution order:
 3. Check plan feature if configured.
 4. Parse/validate raw query parameters.
 5. Execute the report builder using tenant-scoped repositories/use cases.
-6. Reject if result rows exceed MAX_REPORT_ROWS (50,000).
+6. Reject if result rows exceed MAX_REPORT_ROWS (50,000). Line-by-line reports refuse earlier, from a count taken in the same database snapshot as the read (see Row policy).
 7. Return key/title/generated timestamp/normalized params/columns/rows/summary.
 
 CSV export requires export permission, then calls the same report execution path and serializes the returned table. Export format is currently CSV only. Filename is <report-key>-<to-or-asOf-or-generated-date>.csv.
@@ -90,20 +90,68 @@ Fiscal year starts at finance.fiscal_year_start_month (default January). The das
 
 Finance Reports has no dedicated write models or migrations. It reads JournalEntry/JournalLine/LedgerAccount/FinancePeriod, FeeInvoice/Payment/PaymentAllocation/Refund, Expense/ExpenseLine/ExpensePayment/Vendor, and PayrollRun/Payslip. Source records remain owned by their respective modules.
 
-## Tests and verification status
+## Row policy
 
-No dedicated apps/api/tests/finance-reports suite or report-engine test was found in the inspected tree. apps/api/tests/finance/fee-reports.test.ts covers fee ageing, collections and statements in Fees, not the central catalogue/engine/dashboard or CSV export. The pure statement builders are not independently covered in the inspected tests.
+A report with more than 50,000 rows is refused with `400 REPORT_TOO_LARGE` (`details: { rows, max }`). Nothing is truncated.
 
-Not executed in this review: tests, typecheck, build, report execution against PostgreSQL, CSV download, dashboard queries or live HTTP requests.
+| Report | Where the limit is applied |
+|---|---|
+| general-ledger | Journal-line count per account before any line is read; the read is also capped at limit + 1 |
+| cash-book (export) | Journal-line count before the cash book is built |
+| creditors | Open-bill count before bills are loaded; the read loads only bills with something still owed, the same set |
+| debtors-ageing | Owing-student count before invoices are loaded; invoices are then read in pages of 1,000 and summed per student |
+| trial-balance, balance-sheet, income-statement, account-balances, cash-flow | Queries aggregate in SQL (per account or per source type) |
+| payroll-summary | One year of runs |
+| expense-report, collections | Grouped and summed in SQL; only the groups are loaded |
 
-## Open implementation and verification items
+`general-ledger`, `cash-book` (export), `creditors` and `debtors-ageing` run the count and the read in one `REPEATABLE READ` transaction (`snapshot: true` in the catalogue). Rows committed in between are not visible to the read, so it loads no more than was counted. The transaction may last up to 120 s and holds one tenant pool connection.
 
-1. **Report row limit is checked after the entire report body is materialized.** General ledger, trial balance and other builders can fetch/construct a very large result before MAX_REPORT_ROWS rejects it. Add DB-level limits/pagination or streaming for high-volume reports; enforce a safe query plan before loading all rows.
-2. **No dedicated report-engine/statement-builder/CSV tests were found.** Add tests for every report's parameter parsing, permission/feature checks, financial arithmetic, BigInt serialization, CSV formula injection and row limits.
-3. **No HTTP integration tests were found.** Test report listing, individual report execution, export permission, unknown keys, unavailable features and tenant isolation through Express routes.
-4. **Accountant feature definition must be present in platform entitlements.** The catalogue uses finance.reports.accountant both as permission and feature. Verify the feature is seeded/active in production plan definitions and intended plans grant it; otherwise accountant reports will all be denied.
-5. **Dashboard/report output has no explicit freshness/cache contract.** It is live from posted journals on every request; document expected latency and introduce tenant-safe caching only with invalidation on journal/posting changes.
-6. **Run finance report tests (once added), typecheck/build and high-volume query profiling** before enabling accountant reports for large schools.
+Known limits of the policy:
+
+- `collections` compares `paidAt` with 00:00 of the `to` date, so a payment stamped later on that day (online payments) is left out. This predates R3.3 and was kept unchanged.
+- `debtors-ageing` still reads every open invoice of the counted students, but holds at most 1,000 invoices (each with at most 24 instalment lines) at a time, plus one summary per student. Total time grows with the number of invoices and must finish within the 120 s transaction.
+- The Fees ageing and defaulters endpoints share the ageing arithmetic but are outside Finance Reports: they still read all open invoices at once.
+- `GET /reports/cash-book` and `GET /reports/account-balances` are answered by the Ledger controller (mounted first) and do not apply the row policy. Their `/export` variants run the report engine. Deferred to Issue #227.
+- Creditor bills and ageing students have a unique final sort key (id). Two `expense-report` groups with the same total and the same label (for example two suppliers with one name) can also swap.
+
+## Accountant entitlement (REM-061)
+
+`finance.reports.accountant` is a BOOLEAN feature (requires `modules.fees`) that the default plan seed grants to Standard and Premium. It must stay **active** with **BLOCK** enforcement: an inactive definition is not enforced at all, and WARN lets ungranted plans through.
+
+Default plans are created once and never overwritten, so the seed does not prove what a live plan holds. **No production data was read in R3.3.** An operator can check it with this read-only query on the public schema:
+
+```sql
+SELECT p.name, p."systemKey", p."isActive" AS plan_active, e."boolValue" AS granted,
+       f."isActive" AS feature_active, f.enforcement
+  FROM "Plan" p
+  LEFT JOIN "FeatureDefinition" f ON f.key = 'finance.reports.accountant'
+  LEFT JOIN "PlanEntitlement" e ON e."planId" = p.id AND e."featureKey" = 'finance.reports.accountant'
+ ORDER BY p.name;
+```
+
+School-level overrides (`SchoolEntitlementOverride`) can grant or deny it independently of the plan.
+
+## Tests
+
+- `tests/finance/finance-reports-regressions.test.ts`: row policy, every catalogue definition, statement arithmetic and ordering, BigInt output, CSV.
+- `tests/finance/finance-reports-http.db.test.ts`: real Express routes on PostgreSQL (gates, validation, figures, export, tenant isolation, read-only, row policy).
+- `tests/finance/finance-reports-entitlements.db.test.ts`: registry, seed, plan grant and override behaviour.
+- `tests/evidence/finance-reports-measure.ts`: before/after measurement, run by hand (not part of `npm test`).
+
+### Measurement (CI, PostgreSQL 16, 120,000 journal lines, 3 runs each)
+
+| Request | Baseline `c319313` | Baseline + route fix only | R3.3 |
+|---|---|---|---|
+| general-ledger, all accounts | 401, nothing runs | refused after loading 120,000 rows, 39.0 to 39.7 s | refused, 0 rows, 341 to 393 ms |
+| cash-book export | 401, nothing runs | refused after loading 60,000 rows, 236 to 368 ms | refused, 0 rows, 28 to 29 ms |
+
+Rows loaded is the reliable figure; timings are from one shared CI runner. The general-ledger baseline time also includes the old quadratic builder (one account, 40,000 lines, measured apart: 3,584 ms before, 24 ms after).
+
+## Open items
+
+- The limitations listed under Row policy.
+- Live plan grants for `finance.reports.accountant` are unverified (operator check above).
+- Dashboard output has no freshness or cache contract; it is computed from posted journals on each request.
 
 ## Source paths reviewed
 

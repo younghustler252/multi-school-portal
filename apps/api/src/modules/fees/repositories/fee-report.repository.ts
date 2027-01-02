@@ -1,4 +1,4 @@
-import { CollectionRow, OpenInvoiceRow, ReportFilters, StatementSource } from "../domain/report.entity";
+import { CollectionGroup, CollectionTotals, OpenInvoiceRow, ReportFilters, StatementSource } from "../domain/report.entity";
 
 export interface InvoicePaymentRow {
     paymentId: string; allocatedKobo: bigint; allocatedAt: Date; method: string; status: string; reference: string | null;
@@ -8,8 +8,8 @@ export interface InvoicePaymentRow {
 /* Read-only questions for the reports, statements and the family views. */
 export interface IFeeReportRepository {
     openInvoices(filters: ReportFilters): Promise<OpenInvoiceRow[]>;                                        // issued, still owing
-    confirmedPayments(from: Date, to: Date, branchId?: string): Promise<CollectionRow[]>;
-    branchNames(ids: string[]): Promise<Map<string, string>>;
+    /** Confirmed payments with paidAt from `from` to `to` (YYYY-MM-DD, compared at 00:00), grouped and summed in the database. Lines are unordered. */
+    collectionTotals(from: string, to: string, groupBy: CollectionGroup, branchId?: string): Promise<CollectionTotals>;
     statementSource(studentId: string): Promise<StatementSource | null>;
     childIdsOf(persona: "GUARDIAN" | "STUDENT", personaEntityId: string): Promise<string[]>;               // who a family login may see
     familyInvoices(studentIds: string[], studentId?: string): Promise<{ id: string; invoiceNumber: string | null; studentId: string; studentName: string; status: string; type: string;

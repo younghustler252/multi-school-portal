@@ -1,5 +1,5 @@
 import { ZodType } from "zod";
-import { ReportBody } from "../domain/report.types";
+import { ReportBody, reportTooLarge } from "../domain/report.types";
 import { koboOut } from "../../ledger/mappers/kobo";
 import { addDaysTo, buildBalanceSheet, buildCashFlow, buildGeneralLedger, buildIncomeStatement, buildTrialBalance } from "../domain/statements";
 import { naturalBalance } from "../../ledger/domain/cash-book";
@@ -15,19 +15,26 @@ import { ReportParams } from "../dtos/report.dto";
 |--------------------------------------------------------------------------
 */
 
+/** The most invoices one debtors-ageing read loads. */
+export const AGEING_PAGE_SIZE = 1_000;
+
 export interface ReportContext {
     now: Date;
+    maxRows: number;                          // the row policy (MAX_REPORT_ROWS unless a test narrows it)
     ledgerReportRepository: { balancesAsOf(asOf: string, moneyOnly: boolean): Promise<any[]> };
     statementRepository: {
         activityBetween(from: string, to: string): Promise<any[]>;
         moneyMovementsBySource(from: string, to: string): Promise<any[]>;
-        movements(from: string, to: string, accountId?: string): Promise<any[]>;
+        movements(from: string, to: string, accountId?: string, limit?: number): Promise<any[]>;
+        movementCounts(from: string, to: string, accountId?: string): Promise<{ accountId: string; lines: number }[]>;
+        openBillCount(filters: { vendorId?: string }): Promise<number>;
+        debtorCount(filters: { branchId?: string; classId?: string; termId?: string }): Promise<number>;
     };
     accountBalancesUseCase: { execute(asOf: string | undefined, moneyOnly: boolean): Promise<any> };
     cashBookUseCase: { execute(accountId: string, from: string, to: string): Promise<any> };
     expenseReportUseCase: { execute(q: any): Promise<any> };
     creditorsReportUseCase: { execute(q: any): Promise<any> };
-    ageingReportUseCase: { execute(q: any): Promise<any> };
+    ageingReportUseCase: { execute(q: any, options?: { pageSize?: number }): Promise<any> };
     collectionsReportUseCase: { execute(q: any): Promise<any> };
     payrollSummaryUseCase: { execute(year?: number): Promise<any> };
 }
@@ -37,6 +44,7 @@ export interface ReportDefinition {
     permission: string;                       // who may run it
     feature: string | null;                   // the plan entitlement it needs
     params: ZodType<any>;
+    snapshot?: boolean;                       // counts rows before reading them: run both in one database snapshot (REM-059)
     run(params: any, ctx: ReportContext): Promise<ReportBody>;
 }
 
@@ -72,13 +80,19 @@ export const REPORTS: ReportDefinition[] = [
     },
     {
         key: "general-ledger", title: "General ledger", description: "Every account's movements with a running balance. Pick one account, or leave it out for all of them.", ...ACCOUNTANT,
-        params: ReportParams.generalLedger,
+        params: ReportParams.generalLedger, snapshot: true,
         async run(p, ctx) {
             checkRange(p.from, p.to);
             const opening = await ctx.ledgerReportRepository.balancesAsOf(addDaysTo(p.from, -1), false);
             const accounts = p.accountId ? opening.filter((a: any) => a.accountId === p.accountId) : opening;
             if (p.accountId && accounts.length === 0) throw ledgerErrors.accountNotFound(p.accountId);
-            const gl = buildGeneralLedger(accounts, await ctx.statementRepository.movements(p.from, p.to, p.accountId), p.from, p.to);
+            // REM-059: the row policy is applied BEFORE the lines are loaded. A section is an account with movement or an opening balance, and costs its lines plus an opening and a closing row.
+            const counts = new Map((await ctx.statementRepository.movementCounts(p.from, p.to, p.accountId)).map(c => [c.accountId, c.lines]));
+            const rowsNeeded = accounts.reduce((s: number, a: any) => { const lines = counts.get(a.accountId) ?? 0; return lines > 0 || naturalBalance(a.type, a.debitKobo, a.creditKobo) !== 0n ? s + lines + 2 : s; }, 0);
+            if (rowsNeeded > ctx.maxRows) throw reportTooLarge(rowsNeeded, ctx.maxRows);
+            const moves = await ctx.statementRepository.movements(p.from, p.to, p.accountId, ctx.maxRows + 1);       // a hard cap even if lines are posted between the count and this read
+            if (moves.length > ctx.maxRows) throw reportTooLarge(moves.length, ctx.maxRows);
+            const gl = buildGeneralLedger(accounts, moves, p.from, p.to);
             const rows: ReportBody["rows"] = [];
             for (const s of gl.sections) {
                 const who = { accountCode: s.account.code, accountName: s.account.name };
@@ -165,8 +179,11 @@ export const REPORTS: ReportDefinition[] = [
     },
     {
         key: "cash-book", title: "Cash book", description: "One money account over a period: opening balance, each movement, closing balance.", ...VIEW, feature: "modules.fees",
-        params: ReportParams.cashBook,
+        params: ReportParams.cashBook, snapshot: true,
         async run(p, ctx) {
+            // REM-059: one row per journal line, so the count is the row count: refuse before the cash book use case loads them
+            const lines = (await ctx.statementRepository.movementCounts(p.from, p.to, p.accountId)).reduce((s, c) => s + c.lines, 0);
+            if (lines > ctx.maxRows) throw reportTooLarge(lines, ctx.maxRows);
             const b = await ctx.cashBookUseCase.execute(p.accountId, p.from, p.to);
             return {
                 columns: [date("date", "Date"), text("number", "Journal"), text("description", "Description"), text("sourceType", "Source"), money("inKobo", "In"), money("outKobo", "Out"), money("balanceKobo", "Balance")],
@@ -189,8 +206,11 @@ export const REPORTS: ReportDefinition[] = [
     },
     {
         key: "creditors", title: "Creditors and bills due", description: "What the school owes suppliers, how late it is, bill by bill.", ...VIEW, feature: "modules.expenses",
-        params: ReportParams.creditors,
+        params: ReportParams.creditors, snapshot: true,
         async run(p, ctx) {
+            // REM-059: one row per open bill, so refuse from a count before the bills are loaded
+            const bills = await ctx.statementRepository.openBillCount({ vendorId: p.vendorId });
+            if (bills > ctx.maxRows) throw reportTooLarge(bills, ctx.maxRows);
             const r = await ctx.creditorsReportUseCase.execute(p);
             return {
                 columns: [text("vendor", "Supplier"), text("expenseNumber", "Bill"), text("description", "Description"), date("dueDate", "Due"), money("totalKobo", "Bill total"), money("paidKobo", "Paid"), money("balanceKobo", "Owed"), num("daysOverdue", "Days overdue"), text("bucket", "Age")],
@@ -203,9 +223,12 @@ export const REPORTS: ReportDefinition[] = [
     },
     {
         key: "debtors-ageing", title: "Debtors and ageing", description: "Who owes the school, how much, and how late, student by student.", ...VIEW, feature: "modules.fees",
-        params: ReportParams.ageing,
+        params: ReportParams.ageing, snapshot: true,
         async run(p, ctx) {
-            const r = await ctx.ageingReportUseCase.execute(p);
+            // REM-059: one row per student who owes, so refuse from a count before the invoices are loaded
+            const students = await ctx.statementRepository.debtorCount({ branchId: p.branchId, classId: p.classId, termId: p.termId });
+            if (students > ctx.maxRows) throw reportTooLarge(students, ctx.maxRows);
+            const r = await ctx.ageingReportUseCase.execute(p, { pageSize: AGEING_PAGE_SIZE });   // invoices outnumber students: read them in pages
             return {
                 columns: [text("studentName", "Student"), text("admissionNumber", "Admission no."), text("className", "Class"), ...BUCKETS.map(b => money(b, b)), money("totalKobo", "Owed"), money("overdueKobo", "Overdue"), num("oldestDaysOverdue", "Oldest (days)")],
                 rows: r.students.map((s: any) => ({
