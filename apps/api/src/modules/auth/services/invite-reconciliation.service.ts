@@ -2,6 +2,7 @@ import { PrismaClient } from "../../../generated/public/client";
 import { TenantContext } from "../../../infrastructure/database/prisma/tenant.context";
 import { SweepGate } from "../../../infrastructure/jobs/sweep/sweep-gate";
 import { PressureProbe, poolPressure, waitForRelief, isSqueezed } from "../../../infrastructure/jobs/sweep/sweep-pressure";
+import { TenantPoolCapacityError } from "../../../infrastructure/database/prisma/pool/managed-pg-adapter";
 import { AppError } from "../../../shared/errors/domain.errors";
 import { AbandonedInvite, IInviteRepository } from "../repositories/invite.repository";
 import { InviteClaimService } from "./invite-claim.service";
@@ -20,7 +21,7 @@ import { INVITE_SWEEP_BATCH_SIZE } from "../domain/invite-recovery.constants";
 |
 | It never creates or resolves a user, checks a password, issues a session (P5) or sends a welcome mail (P6): it has no dependency that could.
 | P4 hands the completing call a winner authority; this class drops that result at once and never passes it on.
-| Failures are left for a later run (the lease runs out again). Nothing is ever compensated after P3.
+| Pool-capacity pressure is deferred, not failed: the candidate lease expires and the one-minute recurring sweep rediscovers it. Other failures are reported. Nothing is ever compensated after P3.
 | Reports and logs carry counts and machine codes only: no ids, tokens, addresses or error messages.
 |--------------------------------------------------------------------------
 */
@@ -32,6 +33,8 @@ export interface InviteReconciliationReport {
     alreadyCompleted: number;
     /** USER_READY candidates not acquired: the school stopped being serviceable, or the row changed. Left alone. */
     takeoverSkipped:  number;
+    /** Deferred for temporary tenant-pool capacity pressure; the recurring sweep retries after lease expiry. */
+    deferredCapacity: number;
     failed:           number;
     failures:         Record<string, number>;
     interrupted:      boolean;
@@ -73,7 +76,7 @@ export class InviteReconciliationService {
         const limit = o.batchSize ?? INVITE_SWEEP_BATCH_SIZE;
         if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw new RangeError("batchSize must be an integer from 1 to 500");
         const report: InviteReconciliationReport = {
-            released: 0, releaseSkipped: 0, completed: 0, alreadyCompleted: 0, takeoverSkipped: 0, failed: 0, failures: {}, interrupted: false,
+            released: 0, releaseSkipped: 0, completed: 0, alreadyCompleted: 0, takeoverSkipped: 0, deferredCapacity: 0, failed: 0, failures: {}, interrupted: false,
         };
         const stopping = () => { if (o.shouldStop?.()) report.interrupted = true; return report.interrupted; };
         const fail = (err: unknown) => { report.failed++; const c = category(err); report.failures[c] = (report.failures[c] ?? 0) + 1; };
@@ -119,7 +122,12 @@ export class InviteReconciliationService {
                         const outcome = await this.rollForward(c, o);
                         report[outcome]++;
                     });
-                } catch (err) { fail(err); }
+                } catch (err) {
+                    // The pool manager enforces the hard process-wide bound. Temporary capacity pressure is deferred:
+                    // the takeover lease expires and the recurring one-minute sweep rediscovers the candidate.
+                    if (err instanceof TenantPoolCapacityError) report.deferredCapacity++;
+                    else fail(err);
+                }
             }
             return report;
         } finally {
