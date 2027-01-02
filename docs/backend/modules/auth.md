@@ -1,6 +1,6 @@
 # Auth Module
 
-> **Verification status:** Source-reviewed; endpoint behavior and principal DTOs checked against the current route, controller, DTO, use-case and service implementations. Runtime behavior and database-backed flows have not been executed as part of this documentation pass.
+> **Verification status:** The integrated invitation and platform-MFA implementation has API/database-backed CI coverage in PR #226, including an MFA migration upgrade-path check. This module guide is being aligned with that implementation. Deployed Redis persistence, real email delivery, HTTPS/cookie-domain and browser/device checks remain pre-launch verification.
 > **Source snapshot:** `refactor/modules`, source snapshot recorded as `23a5e0a5538f747de27ddff29b24a913791eaac2` (2026-11-05).
 > **Primary source:** `apps/api/src/modules/auth/`
 > **Route mount:** `/api/v1/auth`, registered in `apps/api/src/routes/index.ts`.
@@ -310,9 +310,16 @@ Email verification consumes the OTP and marks the public user verified. It then 
 
 ### Invite acceptance
 
-Invitation acceptance spans public and tenant data. The current compensation handler releases the invitation claim and deletes a newly created public user if a later operation fails.
+Invitation acceptance is a staged P1–P6 workflow across public and tenant databases; it does not assume a cross-database transaction:
 
-**Open consistency concern:** when accepting an invite for an existing user, tenant persona linking and membership creation can occur before later operations such as session issuance. The catch handler does not explicitly remove those tenant-side changes. This is a cross-database compensation gap to resolve or formally constrain.
+1. **P1 — claim:** atomically claim the invitation with a lease and fencing token.
+2. **P2 — public identity:** create or resolve the public user and persist the invite's recorded user/phase atomically. Existing accounts must prove ownership with their current password; email equality alone never adopts an account. New accounts remain unverified at this stage.
+3. **P3 — tenant membership:** create or verify the deterministic persona link, membership and role grant in the tenant transaction. This is the point of no return: after P3 commits, the workflow rolls forward and does not compensate by deleting tenant state or the public user.
+4. **P4 — public finalization:** atomically finalize the invite, complete the public UserSchool link and email-verification state, and identify the winning caller.
+5. **P5 — session:** only the P4 winner authority may issue the session; followers and reconciliation cannot mint a session.
+6. **P6 — welcome message:** only the winner may enqueue the best-effort welcome message. Delivery failure does not roll back account, membership or session state.
+
+Failures before P3 may release/retry the claim according to the phase rules. After P3, retries must complete the recorded user's workflow; they must not reset the invite to a fresh-user path or remove committed membership. The reconciliation worker may finish P3/P4 for an abandoned USER_READY invite, but never performs P5 or P6.
 
 ## 9. Permissions
 
@@ -331,7 +338,7 @@ It guards invitation send/list/revoke/resend routes. The use case separately che
 - Email delivery uses platform-managed message templates, with code defaults as fallback when a template row is missing or inactive.
 - OTP, invite and welcome/password-change emails are sent through the shared mail service.
 - Auth uses Redis directly for registration throttling, login-attempt counters and impersonation tickets.
-- **Invitation welcome e-mail (R4.1.2E, P6, dormant until the endpoint slice).** `InviteWelcomeDispatchService` enqueues one best-effort job on the `auth-welcome` queue, only from the object P4 returned to the winning call (`winnerAuthorityOf`); followers, copies, forged objects and the sweep are refused before any I/O. Logical dedupe key `welcome:<inviteId>`, physical BullMQ job id `welcome_<inviteId>`; completed jobs are retained 30 days and failed jobs 90 days, so the key dedupes for that window (not permanently; permanence comes from P4's single winner) and assumes Redis `noeviction` plus persistence. The job holds `inviteId, userId, schoolId` only; the worker (`InviteWelcomeDeliveryService`, concurrency 1, one attempt, stalled jobs are failed not replayed) re-reads Invite, User, School and the UserSchool link, skips safely on any mismatch, and sends `auth.welcome` through `AuthMessageService` to the accepted user's persisted address. Enqueue is bounded to 3 s and never throws; delivery failures are logged sanitised and never touch the accepted account or the P5 session. Details: `docs/backend/r4.1.2e-implementation-notes.md`.
+- **Invitation welcome e-mail (R4.1.2E, P6, active).** `InviteWelcomeDispatchService` enqueues one best-effort job on the `auth-welcome` queue, only from the object P4 returned to the winning call (`winnerAuthorityOf`); followers, copies, forged objects and the sweep are refused before any I/O. Logical dedupe key `welcome:<inviteId>`, physical BullMQ job id `welcome_<inviteId>`; completed jobs are retained 30 days and failed jobs 90 days, so the key dedupes for that window (not permanently; permanence comes from P4's single winner) and assumes Redis `noeviction` plus persistence. The job holds `inviteId, userId, schoolId` only; the worker (`InviteWelcomeDeliveryService`, concurrency 1, one attempt, stalled jobs are failed not replayed) re-reads Invite, User, School and the UserSchool link, skips safely on any mismatch, and sends `auth.welcome` through `AuthMessageService` to the accepted user's persisted address. Enqueue is bounded to 3 s and never throws; delivery failures are logged sanitised and never touch the accepted account or the P5 session. Details: `docs/backend/r4.1.2e-implementation-notes.md`.
 
 Auth-related cleanup operations are exposed through repository methods for expired OTPs, invitations and refresh-token rows. The scheduler/worker registration and cadence for each cleanup must be verified before documenting operational guarantees.
 
@@ -377,9 +384,7 @@ The inspected Auth test directory currently contains:
 
 - `apps/api/tests/auth/role-delegation.test.ts`: unit tests for scope coverage and invitation role delegation, including the AUTH-01 regression cases.
 
-These tests cover the role-delegation rule but do not constitute end-to-end coverage of registration, email verification, login, refresh rotation/reuse, logout, password recovery, persona switching, invitation acceptance compensation or impersonation exchange.
-
-**Verification performed for this documentation:** source inspection only. Tests, typecheck, migrations, Redis, mail delivery and live HTTP requests were not run.
+The current API CI suite includes invitation acceptance endpoint, legacy acceptance, public finalization, tenant acceptance, session issuance, welcome dispatch, reconciliation, platform MFA and rate-limit separation coverage. The migration-upgrade job applies the existing baseline migrations before the MFA migration and verifies preservation of pre-existing probe data. These CI checks do not replace deployed Redis, real-mail, HTTPS/cookie-domain or browser/device verification.
 
 ## 13. Frontend integration requirements
 
@@ -404,10 +409,10 @@ The frontend should consume the Auth module as follows:
 | Principal Auth DTOs | Source-verified |
 | Controller response envelopes and typed session result | Source-verified |
 | Public vs tenant membership boundary | Source-verified |
-| Refresh rotation and reuse behavior | Source-reviewed; not runtime-tested |
-| OTP hashing, attempt limit and single-use behavior | Source-reviewed; not runtime-tested |
-| Invite role delegation and regression tests | Source-reviewed; tests not run |
-| Invite acceptance compensation for existing users | Open consistency concern |
+| Refresh rotation and reuse behavior | Covered by API CI; deployed cookie/host behavior remains pre-launch verification |
+| OTP hashing, attempt limit and single-use behavior | Covered by API CI; real email delivery remains pre-launch verification |
+| Invite role delegation and regression tests | Covered by API CI |
+| Invite acceptance P1–P6 phase/roll-forward behavior | Covered by API/database-backed CI; deployed behavior remains pre-launch verification |
 | Access-token invalidation after password reset | Open security gap |
 | Rate limiter behavior in multi-instance production | Deployment verification required |
 | Cleanup scheduler registration/cadence | Not yet verified |
