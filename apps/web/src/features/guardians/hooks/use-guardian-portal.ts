@@ -14,17 +14,6 @@ export function useMyChildren() {
 	});
 }
 
-export function useMyChildrenGrades(params: MyChildrenParams) {
-	return useQuery({
-		queryKey: ["guardian-portal", "grades", params],
-		queryFn: async () => {
-			const res = await guardianPortalApi.getMyChildrenGrades(params);
-			if (!res.success) throw res;
-			return res.data;
-		},
-	});
-}
-
 /*
 | A guardian reads a linked child's marks through the normal attendance list (OWN scope): GET /attendance?studentId=.
 | One child at a time; the list is capped at 100 marks, enough for a term of school days.

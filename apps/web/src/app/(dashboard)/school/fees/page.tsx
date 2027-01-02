@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Search, MoreHorizontal, CreditCard, X, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { Plus, Search, MoreHorizontal, CreditCard, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,7 +23,7 @@ import {
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAccess } from "@/lib/use-access";
-import { useInvoices, useDefaulters, usePingDefaulters } from "@/features/fees/hooks/use-fees";
+import { useInvoices, useDefaulters } from "@/features/fees/hooks/use-fees";
 import { useCurrentSession, useSessions } from "@/features/school/hooks/use-sessions";
 import { useClasses } from "@/features/classes/hooks/use-classes";
 import { CreateFeeTypeDialog } from "@/features/fees/components/create-fee-type-dialog";
@@ -34,7 +33,6 @@ import { WaiveInvoiceDialog } from "@/features/fees/components/waive-invoice-dia
 import { INVOICE_STATUS_LABELS, INVOICE_STATUS_VARIANT } from "@/features/fees/constants/invoice-status";
 import { InvoiceStatus, EnrichedInvoice } from "@/features/fees/types/fee.types";
 import { formatNaira } from "@/lib/format-money";
-import { ApiErrorResponse } from "@/types/api-response";
 import { ROUTES } from "@/lib/routes";
 
 export default function FeesPage() {
@@ -85,21 +83,7 @@ export default function FeesPage() {
 
 	const { data: defaulters } = useDefaulters(termId);
 
-	const pingDefaulters = usePingDefaulters();
-
 	const selectedTerm = terms.find((term) => term.id === termId);
-
-	async function handlePingDefaulters() {
-		if (!termId) return;
-
-		try {
-			await pingDefaulters.mutateAsync({ termId });
-			toast.success("Reminder sent to all defaulting guardians");
-		} catch (err) {
-			const apiErr = err as ApiErrorResponse;
-			toast.error(apiErr.message || "Couldn't send reminders");
-		}
-	}
 
 	const filteredInvoices = useMemo(() => {
 		if (!invoiceData) return [];
@@ -202,16 +186,6 @@ export default function FeesPage() {
 				<div className="mb-6 rounded-xl border border-border bg-card/80 p-5 backdrop-blur-sm">
 					<div className="flex items-center justify-between">
 						<h3 className="font-medium">Top defaulters</h3>
-
-						<Button
-							size="sm"
-							variant="outline"
-							onClick={handlePingDefaulters}
-							disabled={pingDefaulters.isPending || !termId}
-						>
-							{pingDefaulters.isPending && <Loader2 className="size-3.5 animate-spin" />}
-							Remind all
-						</Button>
 					</div>
 
 					<ul className="mt-3 space-y-2.5">

@@ -161,9 +161,6 @@ export interface CreateFeeTypeDto {
 }
 
 
-export interface PingDefaultersDto {
-	termId: string;
-}
 
 
 export interface CopyInvoiceFromClassDto {

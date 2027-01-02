@@ -1,7 +1,6 @@
 import { API } from "@/lib/api/api-client";
 import { ApiResponse, PaginationMeta } from "@/types/api-response";
 import { MyChildResponseData, MyChildrenParams } from "../types/guardian-portal.types";
-import { GradeResponseData } from "@/features/grades/types/grade.types";
 
 export interface PaginatedResponse<T> {
 	data: T[];
@@ -12,9 +11,6 @@ export const guardianPortalApi = {
 
 	getMyChildren: (): Promise<ApiResponse<MyChildResponseData[]>> =>
 		API.get("/guardians/me/children"),
-
-	getMyChildrenGrades: (params: MyChildrenParams): Promise<ApiResponse<GradeResponseData[]>> =>
-		API.get("/grades/my-children", { params }),
 
 
 };

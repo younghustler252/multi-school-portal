@@ -15,7 +15,6 @@ import {
 	UpdateInvoiceDto,
 	UpdateInvoiceItemDto,
 	RecordPaymentDto,
-	PingDefaultersDto,
 	ListInvoicesParams,
 } from "../types/fee.types";
 
@@ -394,16 +393,6 @@ export function useWaiveInvoice() {
 			queryClient.invalidateQueries({ queryKey: ["fees", "invoices"] });
 			queryClient.invalidateQueries({ queryKey: ["fees", "invoices", id] });
 			queryClient.invalidateQueries({ queryKey: ["fees", "defaulters"] });
-		},
-	});
-}
-
-export function usePingDefaulters() {
-	return useMutation({
-		mutationFn: async (data: PingDefaultersDto) => {
-			const res = await feeApi.pingDefaulters(data);
-			if (!res.success) throw res;
-			return res.data;
 		},
 	});
 }

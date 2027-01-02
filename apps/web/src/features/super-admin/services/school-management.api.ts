@@ -9,7 +9,6 @@ import {
 	RejectDocumentDto,
 } from "../types/school-management.types";
 import { EnrichedAuditLog, ListActivityParams } from "../types/audit-log.types";
-import { PlatformUserResponseData } from "../types/super-admin.types";
 import { CreateSchoolFormValues } from "../schemas/create-school.schema";
 
 export const schoolManagementApi = {
@@ -43,9 +42,6 @@ export const schoolManagementApi = {
 	rejectDocument: (documentId: string, reason: string): Promise<ApiResponse<SchoolDocumentResponseData>> =>
 		API.put(`/platform/schools/documents/${documentId}/reject`, { reason }),
 
-	impersonateSchool: (schoolId: string): Promise<ApiResponse<{ accessToken: string; school: AdminSchoolResponseData; admin: PlatformUserResponseData }>> =>
-		API.post(`/super-admin/schools/${schoolId}/impersonate`),
-
 	getActivity: (
 		schoolId: string,
 		params: ListActivityParams,
@@ -54,6 +50,6 @@ export const schoolManagementApi = {
 
 	resetAdminPassword: (
 		schoolId: string,
-	): Promise<ApiResponse<{ message: string }>> =>
-		API.post(`/super-admin/schools/${schoolId}/reset-admin-password`),
+	): Promise<ApiResponse<null>> =>
+		API.post(`/users/schools/${schoolId}/admin/reset-password`, {}),
 };

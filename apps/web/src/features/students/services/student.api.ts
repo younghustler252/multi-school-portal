@@ -51,7 +51,7 @@ export const studentApi = {
 	deactivate: (
 		id: string
 	): Promise<ApiResponse<null>> =>
-		API.delete(`/students/${id}`),
+		API.post(`/students/${id}/deactivate`, {}),
 
 	uploadPhoto: (
 		id: string,

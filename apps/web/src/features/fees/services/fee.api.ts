@@ -12,8 +12,7 @@ import {
 	UpdateInvoiceItemDto,
 	RecordPaymentDto,
 	ListInvoicesParams,
-	DefaulterEntry,
-	PingDefaultersDto
+	DefaulterEntry
 } from "../types/fee.types";
 import { PaymentResponseData } from "@/features/payments/types/payment.types";
 
@@ -106,13 +105,11 @@ export const feeApi = {
 
 	// ── Reports ───────────────────────────────────────────────────────────
 
-	getDefaulters: (termId: string): Promise<ApiResponse<DefaulterEntry[]>> =>
-		API.get("/fees/defaulters", {
-			params: { termId },
-		}),
-
-
-	pingDefaulters: (data: PingDefaultersDto): Promise<ApiResponse<null>> =>
-		API.post("/fees/defaulters/ping", data),
+	/** The report answers ageing rows, most overdue first; the cards only need what is overdue and on how many invoices. Term is optional. */
+	getDefaulters: async (termId?: string): Promise<ApiResponse<DefaulterEntry[]>> => {
+		const res = await API.get<{ students: { studentId: string; studentName: string; overdueKobo: number | string; invoices: number }[] }>("/fees/reports/defaulters", { params: { termId } });
+		if (!res.success) return res;
+		return { ...res, data: res.data.students.map((s) => ({ studentId: s.studentId, studentName: s.studentName, totalOwedKobo: Number(s.overdueKobo), invoiceCount: s.invoices })) };
+	},
 
 };
