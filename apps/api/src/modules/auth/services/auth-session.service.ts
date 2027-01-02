@@ -1,4 +1,5 @@
 import { randomUUID } from "crypto";
+import type { Prisma } from "../../../generated/public/client";
 import { TokenService, AccessTokenPayload } from "../../../shared/services/token.service";
 import { IRefreshTokenRepository } from "../repositories/refresh-token.repository";
 import { TokenHashService } from "./token-hash.service";
@@ -46,7 +47,11 @@ export class AuthSessionService {
         return randomUUID();
     }
 
-    async issue(p: IssueSessionParams): Promise<AuthTokens> {
+    /**
+     * `opts.tx` (R4.1.2D): persist the refresh row inside the caller's public transaction. The tokens are still only RETURNED here, after the row is
+     * written, and the caller must not release them before its own transaction commits. Omitted = unchanged behaviour for every existing caller.
+     */
+    async issue(p: IssueSessionParams, opts: { tx?: Prisma.TransactionClient } = {}): Promise<AuthTokens> {
         const tokenId = p.tokenId ?? this.newTokenId();
 
         const claims: AccessTokenPayload = {
@@ -70,7 +75,7 @@ export class AuthSessionService {
             userAgent:      p.userAgent ? p.userAgent.slice(0, 255) : null,
             ipAddress:      p.ip,
             expiresAt:      p.expiresAt ?? this.tokens.getRefreshTokenExpiry(),
-        });
+        }, opts.tx);
 
         return { accessToken: pair.accessToken, refreshToken: pair.refreshToken };
     }

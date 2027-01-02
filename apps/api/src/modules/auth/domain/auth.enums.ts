@@ -28,6 +28,12 @@ export const AuthCodes = {
     ACCEPT_ACCOUNT_CHANGED: "ACCEPT_ACCOUNT_CHANGED",       // the account changed while accepting: retry and prove again
     ACCOUNT_EXISTS_SIGN_IN_REQUIRED: "ACCOUNT_EXISTS_SIGN_IN_REQUIRED", // 409: an account appeared for this email; use its existing password
     ACCEPT_STATE_INCONSISTENT: "ACCEPT_STATE_INCONSISTENT", // recorded user missing/different: fail closed, needs an administrator
+    // R4.1.2B: tenant acceptance (P3). Both are terminal for the attempt (not retryable without administrator action).
+    PERSONA_LINKED_ELSEWHERE: "PERSONA_LINKED_ELSEWHERE",   // the staff/guardian/student record already belongs to a different login
+    PERSONA_INACTIVE:      "PERSONA_INACTIVE",              // D13: the target person was deactivated/removed before P3 committed; nothing was granted
+    SESSION_AUTHORITY_LOST: "SESSION_AUTHORITY_LOST",           // R4.1.2D: the P4 winner's claim lapsed or was replaced before P5 could sign the person in; terminal, not retryable
+    SESSION_ALREADY_ISSUED: "SESSION_ALREADY_ISSUED",           // R4.1.2D: this invitation has already minted its one session; a repeat can never mint another
+    ACCEPT_MEMBERSHIP_CONFLICT: "ACCEPT_MEMBERSHIP_CONFLICT", // the invite's deterministic Membership exists but does not match this invite: integrity conflict
     ROLE_NOT_ALLOWED:      "ROLE_NOT_ALLOWED",
     PERSONA_NOT_AVAILABLE: "PERSONA_NOT_AVAILABLE",
     IMPERSONATION_INVALID: "IMPERSONATION_INVALID",
